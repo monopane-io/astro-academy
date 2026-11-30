@@ -29,17 +29,24 @@ import {
 	type EnrollmentProgress,
 	type Lesson,
 	type OutlineSection,
+	type Path,
+	type PathEnrollment,
 	type Progress,
 	type Submission,
 	completeActivity,
 	enrol,
+	enrolInPath,
 	findEnrollment,
 	getOutline,
 	getPublishedCourse,
+	getPublishedPath,
 	issueCredential,
+	issuePathCredential,
 	listEnrollments,
 	listLessonActivities,
+	listPathEnrollments,
 	listPublishedCourses,
+	listPublishedPaths,
 	progressByActivity,
 	publishedTags,
 	readEnrollment,
@@ -193,6 +200,15 @@ export interface HomePage {
 	path: { title: string; href: string; state: "todo" | "started" | "done" }[];
 	/** "3 courses", or for a signed-in user "1 of 3 courses completed". */
 	pathCaption: string;
+	/** Published learning paths, when the catalogue is not narrowed to a topic. */
+	learningPaths: PathRow[];
+}
+
+/** A learning path in a list: its name, and how many courses or how far along. */
+export interface PathRow {
+	title: string;
+	href: string;
+	meta: string;
 }
 
 /** The topic that sets a course above the others on the home page. */
@@ -217,6 +233,10 @@ export async function homePage(context: PageContext): Promise<PageResult<HomePag
 			: null;
 	const completed = cards.filter((card) => card.enrolled === "completed").length;
 	const count = `${cards.length} ${cards.length === 1 ? "course" : "courses"}`;
+	const [paths, pathEnrollments] = await Promise.all([
+		tag === null ? listPublishedPaths() : Promise.resolve([]),
+		user && tag === null ? listPathEnrollments(user.userId) : Promise.resolve([]),
+	]);
 	return page({
 		tag,
 		path: cards.map((card) => ({
@@ -238,6 +258,178 @@ export async function homePage(context: PageContext): Promise<PageResult<HomePag
 						...tags.map((name) => ({ name, href: tagHref(name), current: name === tag })),
 					],
 		courses: cards.filter((card) => card !== featured),
+		learningPaths: paths.map((path) => {
+			const enrollment = pathEnrollments.find((e) => e.pathId === path.id);
+			return {
+				title: path.title,
+				href: pathHref(path),
+				meta: enrollment ? pathProgressLine(enrollment) : coursesCount(path, courses),
+			};
+		}),
+	});
+}
+
+// --- Learning paths ---------------------------------------------------------
+
+const pathHref = (path: Pick<Path, "slug">) => `/paths/${path.slug}`;
+
+/** "3 courses": the path's courses a user can see. */
+function coursesCount(path: Path, published: Course[]): string {
+	const shown = path.courses.filter((entry) => published.some((c) => c.id === entry.courseId));
+	return `${shown.length} ${shown.length === 1 ? "course" : "courses"}`;
+}
+
+/** "1 of 3 courses completed", or "Completed on 1 December 2026". */
+function pathProgressLine(enrollment: PathEnrollment): string {
+	if (enrollment.status === "completed" && enrollment.completedAt) {
+		return `Completed on ${longDate(enrollment.completedAt)}`;
+	}
+	const progress = enrollment.progress ?? { completed: 0, total: 0 };
+	return `${progress.completed} of ${progress.total} courses completed`;
+}
+
+export type PathStepState = "done" | "started" | "todo" | "locked";
+
+export interface PathStep {
+	title: string;
+	href: string;
+	description: string | null;
+	state: PathStepState;
+	required: boolean;
+	/** "Completed", "In progress", "Optional"... Empty when there is nothing to say. */
+	label: string;
+}
+
+export interface PathPage {
+	path: { title: string; description: string | null; imageUrl: string | null; href: string };
+	steps: PathStep[];
+	sequential: boolean;
+	signedIn: boolean;
+	enrolled: boolean;
+	completed: boolean;
+	/** Required courses completed and in total, for an enrolled user. */
+	progress: LessonState | null;
+	/** The course to go on with, for an enrolled user. */
+	next: { href: string; started: boolean } | null;
+	certificateHref: string;
+}
+
+const STEP_STATE: Record<string, PathStepState> = {
+	completed: "done",
+	in_progress: "started",
+	not_started: "todo",
+	locked: "locked",
+};
+const STEP_LABEL: Record<PathStepState, string> = {
+	done: "Completed",
+	started: "In progress",
+	todo: "Not started",
+	locked: "Opens when the courses before it are completed",
+};
+
+function pathSteps(path: Path, published: Course[], enrollment: PathEnrollment | null): PathStep[] {
+	return path.courses.flatMap((entry) => {
+		const course = published.find((c) => c.id === entry.courseId);
+		if (!course) return [];
+		const standing = enrollment?.courses?.find((c) => c.courseId === entry.courseId);
+		const state = standing ? (STEP_STATE[standing.state] ?? "todo") : "todo";
+		const said = enrollment ? [STEP_LABEL[state]] : [];
+		if (!entry.required) said.push("Optional");
+		return [
+			{
+				title: course.title,
+				href: `/courses/${course.slug}`,
+				description: course.description ?? null,
+				state,
+				required: entry.required,
+				label: said.join(". "),
+			},
+		];
+	});
+}
+
+async function findPathEnrollment(userId: string, pathId: string): Promise<PathEnrollment | null> {
+	return (await listPathEnrollments(userId)).find((e) => e.pathId === pathId) ?? null;
+}
+
+/** GET shows the path. POST enrols the user (after sign-in) in it and its courses. */
+export async function pathPage(context: PageContext): Promise<PageResult<PathPage>> {
+	const { user } = context.locals;
+	const path = await getPublishedPath(context.params.slug ?? "");
+	if (!path) return notFound(context);
+	const here = pathHref(path);
+
+	if (context.request.method === "POST") {
+		if (!user) return respond(context.redirect(signInUrl(here)));
+		await enrolInPath(user.userId, path.id);
+		return respond(context.redirect(here, 303));
+	}
+
+	const [published, enrollment] = await Promise.all([
+		listPublishedCourses(),
+		user ? findPathEnrollment(user.userId, path.id) : Promise.resolve(null),
+	]);
+	const steps = pathSteps(path, published, enrollment);
+	// The first course the user can work on: required ones before optional ones.
+	const open = (step: PathStep) => step.state === "started" || step.state === "todo";
+	const next = steps.find((step) => open(step) && step.required) ?? steps.find(open);
+	return page({
+		path: {
+			title: path.title,
+			description: path.description ?? null,
+			imageUrl: path.imageUrl,
+			href: here,
+		},
+		steps,
+		sequential: path.sequential,
+		signedIn: user !== null,
+		enrolled: enrollment !== null,
+		completed: enrollment?.status === "completed",
+		progress: enrollment?.progress
+			? { done: enrollment.progress.completed, total: enrollment.progress.total }
+			: null,
+		next: enrollment && next ? { href: next.href, started: next.state === "started" } : null,
+		certificateHref: `${here}/complete`,
+	});
+}
+
+export interface PathCompletePage {
+	path: { title: string; href: string };
+	userName: string;
+	/** Required courses completed and in total, until the path is completed. */
+	progress: LessonState | null;
+	/** Null until the path is completed. */
+	certificate: { code: string; issuedOn: string; verifyPath: string; verifyUrl: string } | null;
+}
+
+export async function pathCompletePage(
+	context: PageContext,
+): Promise<PageResult<PathCompletePage>> {
+	const { user } = context.locals;
+	const path = await getPublishedPath(context.params.slug ?? "");
+	if (!path) return notFound(context);
+	const here = pathHref(path);
+	if (!user) return respond(context.redirect(signInUrl(`${here}/complete`)));
+
+	const enrollment = await findPathEnrollment(user.userId, path.id);
+	if (!enrollment) return respond(context.redirect(here));
+	const credential =
+		enrollment.status === "completed" ? await issuePathCredential(enrollment.id) : null;
+	const verifyPath = credential ? `/credentials/${credential.code}` : "";
+	return page({
+		path: { title: path.title, href: here },
+		userName: user.name,
+		progress: enrollment.progress
+			? { done: enrollment.progress.completed, total: enrollment.progress.total }
+			: null,
+		certificate: credential
+			? {
+					code: credential.code,
+					issuedOn: longDate(credential.issuedAt),
+					verifyPath,
+					verifyUrl: new URL(verifyPath, context.url).href,
+				}
+			: null,
 	});
 }
 
@@ -515,7 +707,19 @@ export interface LearningItem {
 	certificateHref: string;
 }
 
+export interface LearningPathItem {
+	title: string;
+	href: string;
+	progress: LessonState;
+	completed: boolean;
+	/** "2 of 3 courses completed", or "Completed on ...". */
+	meta: string;
+	certificateHref: string;
+}
+
 export interface MyLearningPage {
+	/** The learning paths the user is enrolled in. */
+	paths: LearningPathItem[];
 	inProgress: LearningItem[];
 	completed: LearningItem[];
 }
@@ -524,9 +728,11 @@ export async function myLearningPage(context: PageContext): Promise<PageResult<M
 	const { user } = context.locals;
 	if (!user) return respond(context.redirect(signInUrl("/my-learning")));
 
-	const [enrollments, courses] = await Promise.all([
+	const [enrollments, courses, pathEnrollments, paths] = await Promise.all([
 		listEnrollments(user.userId),
 		listPublishedCourses(),
+		listPathEnrollments(user.userId),
+		listPublishedPaths(),
 	]);
 	// A course that has since been unpublished drops off the list; its progress is kept in Monopane.
 	const items = (
@@ -557,7 +763,25 @@ export async function myLearningPage(context: PageContext): Promise<PageResult<M
 		)
 	).filter((item) => item !== null);
 
+	// A path that has since been unpublished drops off the list, as a course does.
+	const pathItems = pathEnrollments.flatMap((enrollment): LearningPathItem[] => {
+		const path = paths.find((p) => p.id === enrollment.pathId);
+		if (!path) return [];
+		const progress = enrollment.progress ?? { completed: 0, total: 0 };
+		return [
+			{
+				title: path.title,
+				href: pathHref(path),
+				progress: { done: progress.completed, total: progress.total },
+				completed: enrollment.status === "completed",
+				meta: pathProgressLine(enrollment),
+				certificateHref: `${pathHref(path)}/complete`,
+			},
+		];
+	});
+
 	return page({
+		paths: pathItems,
 		inProgress: items.filter((item) => item.course.enrolled !== "completed"),
 		completed: items.filter((item) => item.course.enrolled === "completed"),
 	});
@@ -611,6 +835,8 @@ export interface CredentialPage {
 	/** Null when no valid credential has this code. */
 	credential: {
 		code: string;
+		/** What it was earned for: a course, or a learning path. */
+		kind: "course" | "path";
 		courseTitle: string;
 		userName: string;
 		issuedBy: string;
@@ -629,6 +855,8 @@ export async function credentialPage(context: PageContext): Promise<PageResult<C
 			credential && result
 				? {
 						code: credential.code,
+						// Older APIs give no kind: every credential was for a course.
+						kind: (credential as { kind?: string }).kind === "path" ? "path" : "course",
 						courseTitle: result.courseTitle ?? "",
 						userName: result.userName ?? "Someone (no name on record)",
 						issuedBy: result.projectName ?? "",

@@ -4,6 +4,8 @@ import CourseGrid from "../components/blocks/CourseGrid.astro";
 import CoursePath from "../components/blocks/CoursePath.astro";
 import FeaturedCourse from "../components/blocks/FeaturedCourse.astro";
 import Hero from "../components/blocks/Hero.astro";
+import LearningList from "../components/blocks/LearningList.astro";
+import LearningRow from "../components/blocks/LearningRow.astro";
 import Alert from "../components/ui/Alert.astro";
 import Tag from "../components/ui/Tag.astro";
 import Base from "../layouts/Base.astro";
@@ -46,6 +48,16 @@ if (response) return response;
 			</Alert>
 		) : (
 			<CourseGrid courses={data.courses} />
+		)
+	}
+
+	{
+		data.learningPaths.length > 0 && (
+			<LearningList title="Paths" data-paths-list>
+				{data.learningPaths.map((path) => (
+					<LearningRow title={path.title} href={path.href} meta={path.meta} />
+				))}
+			</LearningList>
 		)
 	}
 </Base>

@@ -104,6 +104,7 @@ Pick from these. Do not invent a new one until none fits.
 | How things stand at a glance | `Stats`, then the tables people open next |
 | Saying one thing (not found, something went wrong, signed out) | `Message` |
 | A course's lessons, for a user | `CourseOutline` on the track |
+| A learning path's courses, for a user | `PathOutline` on the track, under `PathAction` |
 | Reading and doing a lesson | the `Lesson` layout: contents beside one reading column |
 
 The order on an admin page is always `PageHeader` (with `Tabs` if the thing
@@ -266,13 +267,13 @@ layer and add it here and on `/design`.
 
 `AdminNav` (with `AdminNavBody`), `PageHeader` (with `Breadcrumbs`), `Tabs`,
 `FormCard`, `DeleteAction`, `Checklist`, `CourseHeader`, `LessonHeader`,
-`QuestionFields`.
+`PathHeader`, `QuestionFields`.
 
 ### Blocks for the user pages
 
 `SiteHeader`, `SiteFooter`, `Hero`, `PageIntro`, `CoursePath`, `Continue`,
 `FeaturedCourse`, `CourseGrid`, `CourseTile`, `CourseAction`,
-`CourseOutline`, `LearningList`, `LearningRow`, `LessonOutline` (with
+`CourseOutline`, `PathAction`, `PathOutline`, `LearningList`, `LearningRow`, `LessonOutline` (with
 `LessonOutlineList`), `LessonNav`, `Activity` (with `ActivityHeader`,
 `VideoPlayer`, `Quiz`, `QuizResult`), `Certificate`.
 

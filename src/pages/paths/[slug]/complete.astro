@@ -1,0 +1,60 @@
+---
+import Certificate from "../../../components/blocks/Certificate.astro";
+import Message from "../../../components/blocks/Message.astro";
+import PageIntro from "../../../components/blocks/PageIntro.astro";
+import Button from "../../../components/ui/Button.astro";
+import ProgressRing from "../../../components/ui/ProgressRing.astro";
+import TextLink from "../../../components/ui/TextLink.astro";
+import Base from "../../../layouts/Base.astro";
+import { pathCompletePage } from "../../../lib/pages";
+
+const { config } = Astro.locals;
+const { response, data } = await pathCompletePage(Astro);
+if (response) return response;
+const { path, certificate, progress } = data;
+---
+
+<Base title={`${path.title}: certificate`}>
+	{
+		certificate ? (
+			<>
+				<PageIntro
+					class="no-print"
+					title={`You completed ${path.title}`}
+					back={{ href: path.href, label: path.title }}
+				/>
+				<div class="mt-8">
+					<Certificate
+						issuer={config.siteName}
+						name={data.userName}
+						course={path.title}
+						issuedOn={certificate.issuedOn}
+						code={certificate.code}
+					/>
+				</div>
+				<p class="no-print mt-8">
+					Anyone can check this certificate at{" "}
+					<TextLink class="break-all" href={certificate.verifyPath}>
+						{certificate.verifyUrl}
+					</TextLink>
+				</p>
+				<p class="no-print mt-2 text-muted-foreground text-sm">
+					To keep a copy, use your browser's Print command and choose "Save as PDF".
+				</p>
+			</>
+		) : (
+			<Message
+				title="Not finished yet"
+				text={`${progress && progress.total > 0 ? `${progress.done} of ${progress.total} courses completed. ` : ""}You get a certificate when every required course in ${path.title} is completed.`}
+				data-not-finished
+			>
+				{progress && progress.total > 0 && (
+					<ProgressRing slot="lead" size="lg" value={progress.done} max={progress.total} />
+				)}
+				<Button variant="primary" size="lg" href={path.href}>
+					Go back to the path
+				</Button>
+			</Message>
+		)
+	}
+</Base>

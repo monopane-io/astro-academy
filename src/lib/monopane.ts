@@ -427,6 +427,116 @@ export async function submitQuiz(
 	return data;
 }
 
+// --- Learning paths -----------------------------------------------------------
+//
+// A path is courses in order that end in a credential. The SDK this site was
+// written against has no functions for paths yet, so these call the API
+// through the SDK's own client, with the key and environment it already has.
+
+const bearer = [{ scheme: "bearer" as const, type: "http" as const }];
+
+export interface PathCourse {
+	courseId: string;
+	position: number;
+	required: boolean;
+}
+
+export interface Path {
+	id: string;
+	title: string;
+	slug: string;
+	description?: string;
+	imageUrl: string | null;
+	status: "draft" | "published" | "archived";
+	sequential: boolean;
+	/** In order. Only the published ones reach a user's pages. */
+	courses: PathCourse[];
+}
+
+export type PathCourseState = "completed" | "in_progress" | "not_started" | "locked";
+
+export interface PathEnrollment {
+	id: string;
+	pathId: string;
+	userId: string;
+	status: "active" | "completed" | "dropped";
+	completedAt: string | null;
+	/** Required courses completed, of all required. */
+	progress?: { completed: number; total: number };
+	courses?: {
+		courseId: string;
+		required: boolean;
+		state: PathCourseState;
+		enrollmentId: string | null;
+	}[];
+}
+
+/** Published paths, newest first. */
+export function listPublishedPaths(): Promise<Path[]> {
+	return cached("paths", () =>
+		all(async (cursor) => {
+			const { data } = await client.get<{ 200: Page<Path> }, unknown, true>({
+				security: bearer,
+				throwOnError: true,
+				url: "/projects/{projectId}/paths",
+				path: { projectId: project() },
+				query: { status: "published", limit: 100, cursor },
+			});
+			return data;
+		}),
+	);
+}
+
+/** The published path with this slug, or null. */
+export async function getPublishedPath(slug: string): Promise<Path | null> {
+	if (!/^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?$/.test(slug) || slug.length > 255) return null;
+	return (await listPublishedPaths()).find((path) => path.slug === slug) ?? null;
+}
+
+/** The user's path enrollments, each with where they stand in every course. */
+export async function listPathEnrollments(userId: string): Promise<PathEnrollment[]> {
+	const enrollments = await all(async (cursor) => {
+		const { data } = await client.get<{ 200: Page<PathEnrollment> }, unknown, true>({
+			security: bearer,
+			throwOnError: true,
+			url: "/projects/{projectId}/users/{userId}/path-enrollments",
+			path: { projectId: project(), userId },
+			query: { limit: 100, cursor },
+		});
+		return data;
+	});
+	return enrollments.filter((enrollment) => enrollment.status !== "dropped");
+}
+
+/**
+ * Enrol the user in a path, which enrols them in its required courses
+ * (in a sequential one, those they can start now). Enrolling twice returns
+ * the path enrollment that already exists.
+ */
+export async function enrolInPath(userId: string, pathId: string): Promise<void> {
+	const existing = (await listPathEnrollments(userId)).find((e) => e.pathId === pathId);
+	if (existing) return;
+	const created = await client.post<{ 201: PathEnrollment }, unknown, false>({
+		security: bearer,
+		url: "/projects/{projectId}/paths/{pathId}/enrollments",
+		path: { projectId: project(), pathId },
+		body: { userId },
+		headers: { "Content-Type": "application/json" },
+	});
+	if (created.data || created.response?.status === 409) return;
+	throw new Error(`Could not enrol in the path (${created.response?.status}).`);
+}
+
+/** The credential for a completed path enrollment. Asking again returns the same one. */
+export async function issuePathCredential(pathEnrollmentId: string): Promise<Credential | null> {
+	const result = await client.post<{ 200: Credential; 201: Credential }, unknown, false>({
+		security: bearer,
+		url: "/projects/{projectId}/path-enrollments/{pathEnrollmentId}/credentials",
+		path: { projectId: project(), pathEnrollmentId },
+	});
+	return result.data ?? null;
+}
+
 // --- Credentials ------------------------------------------------------------
 
 /** The credential for a completed enrollment. Asking again returns the same one. */

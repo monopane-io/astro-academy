@@ -83,7 +83,7 @@ npm run seed
 
 `npm run setup` creates the academy's own API key, limited to the [seven scopes](#the-academys-api-key) the site uses, and generates the secret that signs the sign-in cookie. It adds both to `.dev.vars` and writes `.prod.vars` for step 5.
 
-`npm run seed` creates the demo course, "A tour of this academy". Both commands are safe to run again.
+`npm run seed` creates the demo courses, "A tour of this academy" and "Taking a path", and a learning path of the two, "Academy basics". Both commands are safe to run again.
 
 ### 4. Run it
 
@@ -275,11 +275,16 @@ A course can have a cover image (`imageUrl`), topics (`tags`, which become the f
 
 Only published content appears: a course, lesson or activity must be published, and so must the module a lesson sits in. Drafts are not listed and their addresses return "Page not found".
 
+### Learning paths
+
+A path is courses taken one after another, with a certificate at the end (`/paths/<slug>`). Each course in it is required or optional, and a path can be taken in order: then a course opens when the required ones before it are completed. Enrolling in a path enrols the user in its required courses as each one opens; when every required course is completed, the path is too, and its certificate is issued and checked like a course's. Paths are listed under the courses on the home page and on My learning. Make them in the admin area, with the connector, or through the API (`/projects/{projectId}/paths`).
+
 ## The admin area
 
-`/admin` is for the people who run the academy. It opens on an overview (published courses, enrolments, completions, the newest users, and what is left to set up) and has two parts:
+`/admin` is for the people who run the academy. It opens on an overview (published courses, enrolments, completions, the newest users, and what is left to set up) and has three parts:
 
 - **Courses.** Make a course, write its lessons and activities (readings, videos, links, and quizzes with four kinds of question), group lessons into modules, put things in order, and publish. Everything starts as a draft. A user sees a lesson only when the course, the lesson, its module and the activity are all published; "Publish everything" does all of them at once. What you change shows on the site straight away.
+- **Paths.** Make a learning path, add courses to it, put them in order, mark a course optional, choose whether they are taken in order, and publish it.
 - **Users.** Everyone who has signed in, to search by name, email or reference and to order by name or by when they joined; then the courses each is enrolled in, how far along they are, and what they did lately. Reading only: nothing there changes a user.
 
 When you are signed in as an admin, a course and a lesson on the site itself carry an "Edit" button that takes you to it in the editor.
@@ -297,7 +302,7 @@ When you are signed in as an admin, a course and a lesson on the site itself car
   This replaces the list, so send every address you want kept. Preview deployments cannot be used for admin sign-in.
 - **Leaving.** "Leave admin" ends the token at Monopane and removes the cookie. Otherwise it ends by itself after an hour and you are asked to sign in again.
 
-The code is in `src/lib/admin/` (`sign-in.ts`, `session.ts`, `api.ts`, `pages.ts`, `content.ts` for the editor, `users.ts`) and `src/pages/admin/`. Every change in the editor is an ordinary form post, so it works without JavaScript. `src/middleware.ts` refuses any form sent to `/admin` from another site and marks every reply from it as private.
+The code is in `src/lib/admin/` (`sign-in.ts`, `session.ts`, `api.ts`, `pages.ts`, `content.ts` for the editor, `paths.ts` for paths, `users.ts`) and `src/pages/admin/`. Every change in the editor is an ordinary form post, so it works without JavaScript. `src/middleware.ts` refuses any form sent to `/admin` from another site and marks every reply from it as private.
 
 ## How it works
 
@@ -317,7 +322,7 @@ src/
   components/            the course tile
   layouts/Base.astro     the frame around every page
   styles/global.css      colours, typeface and shared components (Tailwind CSS)
-seed/                    the demo course
+seed/                    the demo courses and path
 tests/                   unit tests, an end-to-end test, a check of the built site
 ```
 

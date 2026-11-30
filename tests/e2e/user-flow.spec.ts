@@ -2,7 +2,8 @@ import { type Page, expect, test } from "@playwright/test";
 
 /**
  * The whole user journey against a real Monopane API, in demo mode:
- * catalogue, sign in, enrol, reading, quiz, completion, credential.
+ * catalogue, sign in, enrol, reading, quiz, completion, credential, and a
+ * learning path of two courses with its own credential.
  *
  * The API key (if the test is told it) and the quiz answers must never reach
  * the browser, and the browser must never call the Monopane API. Both are
@@ -12,6 +13,7 @@ import { type Page, expect, test } from "@playwright/test";
 const API_KEY = process.env.MONOPANE_API_KEY ?? "";
 const API_URL = process.env.MONOPANE_API_URL ?? "https://api.monopane.io";
 const COURSE = "/courses/academy-tour";
+const PATH = "/paths/academy-basics";
 
 /** Text that only exists in the quiz's answer keys (see seed/demo-course.mjs). */
 const ANSWER_KEY_FIELDS = [
@@ -68,7 +70,11 @@ test("a signed-out visitor can browse, and is asked to sign in for a lesson", as
 	await expect(page.getByRole("heading", { level: 2 })).toHaveText("Courses: Getting started");
 	await expect(page.locator("[data-course-tile]")).toHaveCount(1);
 	await page.goto("/?tag=No-such-topic");
-	await expect(page.getByRole("heading", { level: 2 })).toHaveText("Courses");
+	await expect(page.getByRole("heading", { level: 2 }).first()).toHaveText("Courses");
+	// The whole catalogue lists the learning paths too.
+	await expect(
+		page.locator("[data-paths-list]").getByRole("link", { name: "Academy basics" }),
+	).toBeVisible();
 	await page.goto("/");
 	// Demo mode says so on every page.
 	await expect(page.locator("[data-demo-notice]")).toContainText("Not for production");
@@ -289,6 +295,45 @@ test("the user flow, from sign-in to a verified credential", async ({ page, brow
 	expect(unknown?.status()).toBe(404);
 	await expect(verifyPage.locator("[data-credential-invalid]")).toBeVisible();
 	await stranger.close();
+
+	// --- A learning path, after its first course -----------------------------
+	await page.goto("/");
+	await page.locator("[data-paths-list]").getByRole("link", { name: "Academy basics" }).click();
+	await expect(page).toHaveURL(PATH);
+	await expect(page.locator("[data-path-step]")).toHaveCount(2);
+	await page.getByRole("button", { name: "Enrol in this path" }).click();
+	await expect(page).toHaveURL(PATH);
+	// The tour is completed already, so the second course is open and the user is enrolled in it.
+	await expect(page.locator("[data-path-progress]")).toContainText("1 of 2 courses completed");
+	await expect(page.locator("[data-path-step=done]")).toHaveCount(1);
+	await expect(page.locator("[data-path-step=started]")).toHaveCount(1);
+	await page.getByRole("link", { name: "Continue" }).click();
+	await expect(page).toHaveURL("/courses/taking-a-path");
+	await page.getByRole("link", { name: "Start the course" }).click();
+	await page.getByRole("button", { name: "Mark as read" }).click();
+	await expect(page.locator("[data-course-complete]")).toBeVisible();
+
+	await page.goto(PATH);
+	await expect(page.locator("[data-path-progress]")).toContainText("You have completed this path");
+	await page.getByRole("link", { name: "See your certificate" }).click();
+	await expect(page).toHaveURL(`${PATH}/complete`);
+	await expect(page.locator("[data-credential]")).toContainText("Academy basics");
+	await expect(page.locator("[data-credential]")).toContainText("Ada Lovelace");
+	const pathCode = (await page.locator("[data-credential-code]").innerText()).trim();
+	expect(pathCode).not.toBe(code);
+
+	await page.goto("/my-learning");
+	await expect(page.locator("[data-paths]")).toContainText("Academy basics");
+	await expect(page.locator("[data-paths]")).toContainText("Completed on");
+
+	const checker = await browser.newContext();
+	const checkPage = await checker.newPage();
+	watch(checkPage);
+	await checkPage.goto(`/credentials/${pathCode}`);
+	const pathValid = checkPage.locator("[data-credential-valid]");
+	await expect(pathValid).toContainText("Path");
+	await expect(pathValid).toContainText("Academy basics");
+	await checker.close();
 
 	// --- Sign out ------------------------------------------------------------
 	// Signing out is in the account menu, behind the avatar.

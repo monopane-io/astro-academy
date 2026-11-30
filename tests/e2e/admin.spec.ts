@@ -422,3 +422,69 @@ test("an admin builds a course in the editor, and a user takes it", async ({ pag
 	await expect(page.locator(`[data-admin-course="${slug}"]`)).toHaveCount(0);
 	await page.getByRole("button", { name: "Leave admin" }).click();
 });
+
+test("an admin makes a learning path, orders its courses and publishes it", async ({ page }) => {
+	test.skip(!EMAIL || !PASSWORD, "MONOPANE_ADMIN_EMAIL and MONOPANE_ADMIN_PASSWORD are not set");
+	const title = `Path ${Date.now()}`;
+	const slug = title.toLowerCase().replace(/ /g, "-");
+	const done = page.locator("[data-admin-done]");
+	const heading = page.getByRole("heading", { level: 1 });
+	const rows = page.locator("[data-admin-path-course]");
+	const rowAction = async (row: string, action: string) => {
+		await page.getByLabel(`Actions for ${row}`, { exact: true }).click();
+		await page.getByRole("button", { name: action, exact: true }).click();
+	};
+
+	await signInAsAdmin(page);
+	await page
+		.getByRole("navigation", { name: "Admin" })
+		.getByRole("link", { name: "Paths" })
+		.click();
+	await page.getByRole("link", { name: "Create path" }).first().click();
+	await expect(heading).toHaveText("New path");
+	await page.getByLabel("Path title").fill(title);
+	await page.getByLabel(/^Taken in order/).check();
+	await page.getByRole("button", { name: "Create path" }).click();
+	await expect(page).toHaveURL(/\/admin\/paths\/pth_/);
+	await expect(heading).toHaveText(title);
+	await expect(page.locator("[data-path-state]")).toHaveText("Draft");
+
+	// Two courses, then the second moved first and made optional.
+	for (const course of ["A tour of this academy", "Taking a path"]) {
+		await page.getByLabel("Course to add").selectOption({ label: course });
+		await page.getByRole("button", { name: "Add course" }).click();
+		await expect(done).toHaveText("Course added");
+	}
+	await expect(rows).toHaveCount(2);
+	await rowAction("Taking a path", "Move up");
+	await expect(done).toHaveText("Course moved");
+	await expect(rows.first()).toHaveAttribute("data-admin-path-course", "Taking a path");
+	await rowAction("Taking a path", "Make optional");
+	await expect(done).toHaveText("The course is now optional");
+	await expect(rows.first().locator("[data-state]")).toHaveText("Optional");
+
+	await page.getByRole("button", { name: "Publish path" }).click();
+	await expect(done).toHaveText("Path published");
+	await expect(page.locator("[data-path-state]")).toHaveText("Published");
+
+	// A visitor sees it, in that order, the optional course marked.
+	await page.goto(`/paths/${slug}`);
+	await expect(page.getByRole("heading", { level: 1 })).toHaveText(title);
+	await expect(page.locator("[data-path-step]").first()).toContainText("Taking a path");
+	await expect(page.locator("[data-path-step]").first()).toContainText("Optional");
+
+	// Deleting it leaves the courses where they were.
+	await page.goto("/admin/paths");
+	await page.locator(`[data-admin-path="${slug}"]`).getByRole("link").click();
+	await page.getByRole("link", { name: "Details", exact: true }).click();
+	await page.getByLabel(`More actions for ${title}`, { exact: true }).click();
+	await page.getByRole("button", { name: "Delete path", exact: true }).click();
+	await page
+		.getByRole("alertdialog", { name: `Delete ${title}?` })
+		.getByRole("button", { name: "Delete", exact: true })
+		.click();
+	await expect(done).toHaveText("Path deleted");
+	await expect(page.locator(`[data-admin-path="${slug}"]`)).toHaveCount(0);
+	await page.goto("/courses/taking-a-path");
+	await expect(page.getByRole("heading", { level: 1 })).toHaveText("Taking a path");
+});

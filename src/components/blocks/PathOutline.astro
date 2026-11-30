@@ -1,0 +1,31 @@
+---
+import type { PathStep } from "../../lib/pages";
+
+/**
+ * A learning path's courses in order, on the track, each with where the user
+ * stands in it. Every course is a link: a course page is open to anyone.
+ */
+interface Props {
+	steps: PathStep[];
+}
+
+const { steps } = Astro.props;
+const track = { done: "done", started: "started", todo: "todo", locked: "todo" } as const;
+---
+
+<section class="mt-10">
+	<h2 class="text-heading">Courses</h2>
+	<ol class="track mt-3" data-path-outline>
+		{
+			steps.map((step) => (
+				<li data-track={track[step.state]} data-path-step={step.state}>
+					<a class="font-medium text-lg hover:text-primary" href={step.href}>
+						{step.title}
+					</a>
+					{step.label && <span class="text-muted-foreground text-sm">{step.label}</span>}
+					{step.description && <span class="basis-full text-muted-foreground">{step.description}</span>}
+				</li>
+			))
+		}
+	</ol>
+</section>

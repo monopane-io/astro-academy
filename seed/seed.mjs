@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Creates the demo course in your Monopane project, through the SDK.
+ * Creates the demo courses and learning path in your Monopane project, through the SDK.
  *
  *   npm run seed
  *
@@ -29,7 +29,7 @@ import {
 	updateLesson,
 	updateModule,
 } from "@monopane/sdk";
-import { courses } from "./demo-course.mjs";
+import { courses, paths } from "./demo-course.mjs";
 
 const apiKey = process.env.MONOPANE_SETUP_API_KEY;
 const projectId = process.env.MONOPANE_PROJECT_ID || process.env.MONOPANE_TENANT_ID; // the second is its older name
@@ -186,11 +186,74 @@ async function seedCourse(spec) {
 	console.log(`  ${spec.draft ? "draft    " : "published"}  /courses/${spec.slug}  ${spec.title}`);
 }
 
+/**
+ * A learning path, through the SDK's client: the SDK this was written
+ * against has no functions for paths yet. Its courses are set every time, so
+ * the path always holds the ones the demo describes, in that order.
+ */
+async function seedPath(spec) {
+	const request = { security: [{ scheme: "bearer", type: "http" }], throwOnError: true };
+	const found = await client.get({
+		...request,
+		url: "/projects/{projectId}/paths",
+		path: { projectId },
+		query: { slug: spec.slug, limit: 1 },
+	});
+	let path = found.data.data[0];
+	if (!path) {
+		({ data: path } = await client.post({
+			...request,
+			url: "/projects/{projectId}/paths",
+			path: { projectId },
+			body: {
+				title: spec.title,
+				slug: spec.slug,
+				description: spec.description,
+				sequential: spec.sequential,
+			},
+			headers: { "Content-Type": "application/json" },
+		}));
+		created++;
+	}
+	const ids = [];
+	for (const slug of spec.courses) {
+		const { data } = await listCourses({
+			throwOnError: true,
+			path: { projectId },
+			query: { slug, limit: 1 },
+		});
+		if (data.data[0]) ids.push(data.data[0].id);
+	}
+	const pathRoute = { projectId, pathId: path.id };
+	await client.put({
+		...request,
+		url: "/projects/{projectId}/paths/{pathId}/courses",
+		path: pathRoute,
+		body: { courses: ids.map((courseId) => ({ courseId, required: true })) },
+		headers: { "Content-Type": "application/json" },
+	});
+	if (path.status !== "published") {
+		await client.patch({
+			...request,
+			url: "/projects/{projectId}/paths/{pathId}",
+			path: pathRoute,
+			body: { status: "published" },
+			headers: { "Content-Type": "application/json" },
+		});
+	}
+	console.log(`  published  /paths/${spec.slug}  ${spec.title}`);
+}
+
 console.log(`Seeding project ${projectId} (${environment}) at ${baseUrl}`);
 try {
 	for (const spec of courses) await seedCourse(spec);
 } catch (error) {
 	fail("seed the demo course", error);
+}
+try {
+	for (const spec of paths) await seedPath(spec);
+} catch (error) {
+	fail("seed the demo path", error);
 }
 console.log(
 	created === 0

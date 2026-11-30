@@ -68,6 +68,54 @@ const tiles = [
 	tile("In progress", "active", { done: 3, total: 8 }),
 	tile("Completed", "completed", { done: 8, total: 8 }),
 ];
+import PathAction from "../components/blocks/PathAction.astro";
+import PathOutline from "../components/blocks/PathOutline.astro";
+import type { PathPage } from "../lib/pages";
+
+const designPath: PathPage = {
+	path: { title: "Certified developer", description: null, imageUrl: null, href: "#" },
+	sequential: true,
+	signedIn: true,
+	enrolled: true,
+	completed: false,
+	progress: { done: 1, total: 3 },
+	next: { href: "#", started: true },
+	certificateHref: "#",
+	steps: [
+		{
+			title: "Foundations",
+			href: "#",
+			description: null,
+			state: "done",
+			required: true,
+			label: "Completed",
+		},
+		{
+			title: "Building on the API",
+			href: "#",
+			description: null,
+			state: "started",
+			required: true,
+			label: "In progress",
+		},
+		{
+			title: "A note on style",
+			href: "#",
+			description: null,
+			state: "todo",
+			required: false,
+			label: "Not started. Optional",
+		},
+		{
+			title: "Going to production",
+			href: "#",
+			description: null,
+			state: "locked",
+			required: true,
+			label: "Opens when the courses before it are completed",
+		},
+	],
+};
 ---
 
 <Document title="Design" class="mx-auto max-w-4xl px-4 py-10 sm:px-8">
@@ -311,6 +359,11 @@ const tiles = [
 			<li data-track="started"><span class="font-medium text-lg">One in progress</span></li>
 			<li data-track="todo"><span class="font-medium text-lg">One not started</span></li>
 		</ol>
+	</Section>
+
+	<Section title="A learning path" description="PathAction (Reference: shadcn/ui card, as CourseAction) and PathOutline (ours: the courses of a path on the track; a locked course is an empty step with a line saying when it opens).">
+		<PathAction page={designPath} />
+		<PathOutline steps={designPath.steps} />
 	</Section>
 
 	<Section title="Type scale" description="Reference: shadcn/ui's typography sizes, with one larger step for the hero.">

@@ -1,0 +1,49 @@
+---
+import FormCard from "../../../../components/blocks/FormCard.astro";
+import Notice from "../../../../components/blocks/Notice.astro";
+import PathHeader from "../../../../components/blocks/PathHeader.astro";
+import Button from "../../../../components/ui/Button.astro";
+import Checkbox from "../../../../components/ui/Checkbox.astro";
+import Field from "../../../../components/ui/Field.astro";
+import Admin from "../../../../layouts/Admin.astro";
+import { pathDetailsPage } from "../../../../lib/admin/paths";
+
+const { response, data } = await pathDetailsPage(Astro);
+if (response) return response;
+const { path, values } = data;
+---
+
+<Admin title={path.title} minutesLeft={data.minutesLeft}>
+	<Notice done={data.done} error={data.error} />
+	<PathHeader path={path} tab="details" />
+
+	<FormCard do="save-path">
+		<Field label="Title" name="title" value={values.title} required maxlength="500" />
+		<Field
+			label="Address"
+			name="slug"
+			value={values.slug}
+			required
+			maxlength="255"
+			pattern="[a-z0-9]([a-z0-9-]*[a-z0-9])?"
+			hint={`The path is at /paths/${values.slug}. Small letters, numbers and hyphens. Changing it breaks links people already have.`}
+		/>
+		<Field label="What it leads to" name="description" as="textarea" value={values.description} maxlength="5000" />
+		<Field
+			label="Cover picture"
+			name="imageUrl"
+			type="url"
+			value={values.imageUrl}
+			pattern="https://.*"
+			maxlength="2000"
+			placeholder="https://"
+			hint="The https address of a picture kept somewhere else. Leave empty for none."
+		/>
+		<Checkbox
+			label="Taken in order: a course opens when the required ones before it are completed"
+			name="sequential"
+			checked={values.sequential === "on"}
+		/>
+		<Button slot="actions" variant="primary" type="submit">Save path</Button>
+	</FormCard>
+</Admin>

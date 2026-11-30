@@ -11,12 +11,12 @@ import { myLearningPage } from "../lib/pages";
 /** The user's own page: what they are enrolled in, how far along, and their credentials. */
 const { response, data } = await myLearningPage(Astro);
 if (response) return response;
-const { inProgress, completed } = data;
+const { paths, inProgress, completed } = data;
 ---
 
 <Base title="My learning">
 	{
-		inProgress.length + completed.length === 0 ? (
+		paths.length + inProgress.length + completed.length === 0 ? (
 			<Message title="My learning" text="You are not enrolled in anything yet.">
 				<Button variant="primary" size="lg" href="/">
 					Browse courses
@@ -24,6 +24,27 @@ const { inProgress, completed } = data;
 			</Message>
 		) : (
 			<PageIntro title="My learning" />
+		)
+	}
+
+	{
+		paths.length > 0 && (
+			<LearningList title="Paths" data-paths>
+				{paths.map((path) => (
+					<LearningRow title={path.title} href={path.href} meta={path.meta}>
+						<ProgressRing slot="lead" value={path.progress.done} max={path.progress.total} />
+						{path.completed ? (
+							<Button slot="action" variant="secondary" size="lg" href={path.certificateHref}>
+								See your certificate
+							</Button>
+						) : (
+							<Button slot="action" variant="secondary" size="lg" href={path.href}>
+								Open the path
+							</Button>
+						)}
+					</LearningRow>
+				))}
+			</LearningList>
 		)
 	}
 

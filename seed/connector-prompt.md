@@ -2,7 +2,7 @@
 
 Monopane has a connector for Claude at `https://mcp.monopane.io`. Add it as a custom connector, sign in to your project, and you can create content by describing it.
 
-The prompt below creates the same demo course as `npm run seed`. Paste it into Claude with the connector on, or change it to describe a course of your own.
+The prompt below creates the same demo courses and path as `npm run seed`. Paste it into Claude with the connector on, or change it to describe a course of your own.
 
 ```text
 In my Monopane project, create a course with the slug "academy-tour", titled
@@ -43,6 +43,17 @@ Lesson 3: "Your credential"
   code can check it without signing in.
 
 Publish every activity, every lesson, the module, and then the course.
+
+Then create a second course with the slug "taking-a-path", titled "Taking a
+path", with one lesson, "Paths", holding one reading, "Courses in order",
+about 2 minutes: a path is a set of courses taken one after another, some
+required and some optional; completing every required course completes the
+path and earns a certificate; in a path taken in order a course opens when
+the required ones before it are completed. Publish it.
+
+Last, create a learning path with the slug "academy-basics", titled "Academy
+basics", taken in order, with the courses "academy-tour" and then
+"taking-a-path", both required. Publish the path.
 ```
 
 Nothing appears on the site until it is published, and a lesson inside a module needs the module published too. If the course does not show up, ask Claude to list what is still a draft.

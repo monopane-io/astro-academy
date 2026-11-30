@@ -1,5 +1,5 @@
 /**
- * The demo content, as plain data. seed.mjs creates it through the Monopane
+ * The demo content, as plain data: courses, and a learning path made of two of them. seed.mjs creates it through the Monopane
  * SDK; connector-prompt.md describes the same content for the MCP connector.
  *
  * Everything is published except what is marked `draft: true`. The drafts are
@@ -151,11 +151,52 @@ export const courses = [
 		],
 	},
 	{
+		slug: "taking-a-path",
+		title: "Taking a path",
+		description:
+			"Two minutes on learning paths: courses taken one after another, with a certificate at the end.",
+		tags: ["Paths"],
+		estimatedMinutes: 2,
+		lessons: [
+			{
+				title: "Paths",
+				description: "What a path is, and how you finish one.",
+				activities: [
+					{
+						title: "Courses in order",
+						type: "reading",
+						config: {
+							estimatedMinutes: 2,
+							content: [
+								"A **path** is a set of courses taken one after another. This course is the second of the path *Academy basics*; the tour is the first.",
+								"Some courses in a path are required and some are optional. When every required course is completed, the path is complete and you get a certificate for it, as you do for a course.",
+								"In a path taken in order, a course opens when the required courses before it are completed. Enrolling in the path enrols you in each course as it opens.",
+								"Mark this as read to complete the course, and with it the path.",
+							].join("\n\n"),
+						},
+					},
+				],
+			},
+		],
+		modules: [],
+	},
+	{
 		slug: "unpublished-course",
 		title: "Unpublished course (you should never see this)",
 		description: "A draft. It is not in the catalogue and its address returns Not found.",
 		draft: true,
 		lessons: [],
 		modules: [],
+	},
+];
+
+/** Learning paths: courses taken in order, with a certificate at the end. */
+export const paths = [
+	{
+		slug: "academy-basics",
+		title: "Academy basics",
+		description: "The tour, then how paths work. Complete both for the path's certificate.",
+		sequential: true,
+		courses: ["academy-tour", "taking-a-path"],
 	},
 ];

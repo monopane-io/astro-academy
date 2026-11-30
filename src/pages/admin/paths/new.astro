@@ -1,0 +1,43 @@
+---
+import FormCard from "../../../components/blocks/FormCard.astro";
+import Notice from "../../../components/blocks/Notice.astro";
+import PageHeader from "../../../components/blocks/PageHeader.astro";
+import Button from "../../../components/ui/Button.astro";
+import Checkbox from "../../../components/ui/Checkbox.astro";
+import Field from "../../../components/ui/Field.astro";
+import Admin from "../../../layouts/Admin.astro";
+import { newPathPage } from "../../../lib/admin/paths";
+
+const { response, data } = await newPathPage(Astro);
+if (response) return response;
+const { values } = data;
+---
+
+<Admin title="New path" minutesLeft={data.minutesLeft}>
+	<Notice error={data.error} />
+	<PageHeader
+		title="New path"
+		trail={[{ href: "/admin/paths", label: "Paths" }]}
+		description="It starts as a draft: users do not see it until you publish it."
+	/>
+	<FormCard do="create-path">
+		<Field label="Path title" name="title" value={values.title} required maxlength="500" autofocus />
+		<Field
+			label="What it leads to"
+			name="description"
+			as="textarea"
+			value={values.description}
+			optional
+			maxlength="5000"
+		/>
+		<Checkbox
+			label="Taken in order: a course opens when the required ones before it are completed"
+			name="sequential"
+			checked={values.sequential === "on"}
+		/>
+		<Fragment slot="actions">
+			<Button href="/admin/paths" variant="ghost">Cancel</Button>
+			<Button variant="primary" type="submit">Create path</Button>
+		</Fragment>
+	</FormCard>
+</Admin>

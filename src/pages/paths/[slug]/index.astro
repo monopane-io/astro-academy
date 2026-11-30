@@ -1,0 +1,35 @@
+---
+import PageIntro from "../../../components/blocks/PageIntro.astro";
+import PathAction from "../../../components/blocks/PathAction.astro";
+import PathOutline from "../../../components/blocks/PathOutline.astro";
+import Base from "../../../layouts/Base.astro";
+import { pathPage } from "../../../lib/pages";
+
+const { response, data } = await pathPage(Astro);
+if (response) return response;
+const { path } = data;
+---
+
+<Base title={path.title} description={path.description}>
+	<PageIntro
+		title={path.title}
+		text={path.description}
+		back={{ href: "/", label: "All courses" }}
+	>
+		{
+			data.sequential && (
+				<span slot="meta" class="text-muted-foreground" data-path-sequential>
+					Taken in order
+				</span>
+			)
+		}
+	</PageIntro>
+	{
+		path.imageUrl && (
+			<img class="mt-8 aspect-[16/9] w-full rounded-xl object-cover" src={path.imageUrl} alt="" />
+		)
+	}
+
+	<PathAction page={data} />
+	<PathOutline steps={data.steps} />
+</Base>

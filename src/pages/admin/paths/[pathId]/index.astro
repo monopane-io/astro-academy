@@ -1,0 +1,88 @@
+---
+import ItemList from "../../../../components/blocks/ItemList.astro";
+import ItemRow from "../../../../components/blocks/ItemRow.astro";
+import Notice from "../../../../components/blocks/Notice.astro";
+import PathHeader from "../../../../components/blocks/PathHeader.astro";
+import Section from "../../../../components/blocks/Section.astro";
+import Badge from "../../../../components/ui/Badge.astro";
+import Button from "../../../../components/ui/Button.astro";
+import Input from "../../../../components/ui/Input.astro";
+import Menu from "../../../../components/ui/Menu.astro";
+import MenuItem from "../../../../components/ui/MenuItem.astro";
+import Admin from "../../../../layouts/Admin.astro";
+import { pathCoursesPage } from "../../../../lib/admin/paths";
+
+const { response, data } = await pathCoursesPage(Astro);
+if (response) return response;
+const { path } = data;
+---
+
+<Admin title={path.title} minutesLeft={data.minutesLeft}>
+	<Notice done={data.done} error={data.error} />
+	<PathHeader path={path} tab="courses">
+		<form slot="actions" method="post">
+			<input type="hidden" name="do" value="toggle-path" />
+			<input type="hidden" name="status" value={path.published ? "published" : "draft"} />
+			{
+				path.published ? (
+					<Button type="submit">Move back to draft</Button>
+				) : (
+					<Button variant="primary" type="submit">Publish path</Button>
+				)
+			}
+		</form>
+	</PathHeader>
+
+	<Section
+		id="courses"
+		description={data.sequential
+			? "Taken in this order: a course opens when the required ones before it are completed. Users see only the published courses."
+			: "Users see only the published courses, and can take them in any order."}
+	>
+		<ItemList ordered>
+			{data.courses.map((course) => (
+				<ItemRow
+					title={course.title}
+					href={course.href}
+					meta={course.published ? null : "This course is a draft: users do not see it in the path."}
+					data-admin-path-course={course.title}
+				>
+					{!course.required && (
+						<Badge slot="status" data-state>
+							Optional
+						</Badge>
+					)}
+					<Menu slot="actions" label={`Actions for ${course.title}`}>
+						<MenuItem fields={{ do: "move-course", id: course.id, direction: "up" }} disabled={course.first}>
+							Move up
+						</MenuItem>
+						<MenuItem fields={{ do: "move-course", id: course.id, direction: "down" }} disabled={course.last}>
+							Move down
+						</MenuItem>
+						<MenuItem fields={{ do: "toggle-required", id: course.id }}>
+							{course.required ? "Make optional" : "Make required"}
+						</MenuItem>
+						<MenuItem fields={{ do: "remove-course", id: course.id }}>Remove from path</MenuItem>
+					</Menu>
+				</ItemRow>
+			))}
+			<li class="px-4 py-3 sm:px-5">
+				{
+					data.addable.length > 0 ? (
+						<form class="flex flex-wrap gap-2" method="post">
+							<input type="hidden" name="do" value="add-course" />
+							<Input as="select" class="min-w-0 flex-1" name="id" required aria-label="Course to add">
+								{data.addable.map((course) => (
+									<option value={course.id}>{course.title}</option>
+								))}
+							</Input>
+							<Button type="submit">Add course</Button>
+						</form>
+					) : (
+						<p class="text-muted-foreground text-sm">Every course is in this path.</p>
+					)
+				}
+			</li>
+		</ItemList>
+	</Section>
+</Admin>

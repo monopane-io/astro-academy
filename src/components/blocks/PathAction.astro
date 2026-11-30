@@ -1,0 +1,57 @@
+---
+import type { PathPage } from "../../lib/pages";
+import Button from "../ui/Button.astro";
+import Card from "../ui/Card.astro";
+import ProgressRing from "../ui/ProgressRing.astro";
+
+/**
+ * What a visitor does next with a learning path: enrol, go on with its next
+ * course, or see the certificate, with how many courses are completed.
+ */
+interface Props {
+	page: PathPage;
+}
+
+const { page } = Astro.props;
+const { progress } = page;
+---
+
+<Card class="mt-8">
+	<div class="flex flex-wrap items-center justify-between gap-x-6 gap-y-4">
+	{
+		progress && (
+			<div class="flex min-w-56 flex-1 items-center gap-4" data-path-progress>
+				<ProgressRing value={progress.done} max={progress.total} />
+				<p class="font-medium">
+					{page.completed
+						? "You have completed this path."
+						: `${progress.done} of ${progress.total} courses completed`}
+				</p>
+			</div>
+		)
+	}
+	{
+		page.completed ? (
+			<Button variant="primary" size="lg" href={page.certificateHref}>
+				See your certificate
+			</Button>
+		) : page.enrolled && page.next ? (
+			<Button variant="primary" size="lg" href={page.next.href}>
+				{page.next.started ? "Continue" : "Start the next course"}
+			</Button>
+		) : !page.enrolled && page.steps.length > 0 ? (
+			<form class="flex flex-wrap items-center gap-x-4 gap-y-2" method="post">
+				<Button variant="primary" size="lg" type="submit">
+					Enrol in this path
+				</Button>
+				<p class="text-muted-foreground text-sm">
+					{page.signedIn
+						? "You are enrolled in its courses as well."
+						: "You will be asked to sign in first."}
+				</p>
+			</form>
+		) : null
+	}
+	{page.steps.length === 0 && <p class="text-muted-foreground">This path has no published courses yet.</p>}
+	</div>
+</Card>

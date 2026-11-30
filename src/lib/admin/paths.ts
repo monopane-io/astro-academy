@@ -1,0 +1,295 @@
+/**
+ * The learning path editor: what the pages under /admin/paths do.
+ *
+ * A path is courses in order that end in a credential. Each course in it is
+ * required (it must be completed to complete the path) or optional, and a
+ * path can be taken in order, in which case a course opens only when the
+ * required ones before it are completed. A path starts as a draft; users see
+ * it, with its published courses, once it is published.
+ *
+ * As in the course editor, every change is a form post with a `do` field,
+ * carried out with the admin's token and answered with a redirect.
+ */
+import type { PageContext, PageResult } from "../pages";
+import { AdminRequestFailed } from "./api";
+import {
+	type AdminPage,
+	doneMessage,
+	found,
+	go,
+	handle,
+	minutesLeft,
+	moved,
+	optional,
+	slugFrom,
+	text,
+} from "./content";
+import { signedIn } from "./pages";
+
+type Status = "draft" | "published" | "archived";
+
+interface ApiPath {
+	id: string;
+	title: string;
+	slug: string;
+	description?: string | null;
+	imageUrl: string | null;
+	status: Status;
+	sequential: boolean;
+	courses: { courseId: string; position: number; required: boolean }[];
+	updatedAt: string;
+}
+interface ApiCourse {
+	id: string;
+	title: string;
+	status: Status;
+}
+
+const pathsPath = "/admin/paths";
+const pathPath = (pathId: string) => `${pathsPath}/${pathId}`;
+
+const longDate = (iso: string) =>
+	new Date(iso).toLocaleDateString("en-GB", { dateStyle: "long", timeZone: "UTC" });
+
+/** The top of the two pages about a path. */
+export interface PathHead {
+	id: string;
+	title: string;
+	published: boolean;
+	href: string;
+	detailsHref: string;
+	/** The path as users see it; null while it is a draft. */
+	viewHref: string | null;
+}
+
+function pathHead(path: ApiPath): PathHead {
+	return {
+		id: path.id,
+		title: path.title,
+		published: path.status === "published",
+		href: pathPath(path.id),
+		detailsHref: `${pathPath(path.id)}/details`,
+		viewHref: path.status === "published" ? `/paths/${path.slug}` : null,
+	};
+}
+
+// --- The list ----------------------------------------------------------------
+
+export interface AdminPathRow {
+	id: string;
+	title: string;
+	slug: string;
+	published: boolean;
+	courses: number;
+	updatedOn: string;
+	editHref: string;
+}
+
+export interface PathsData extends AdminPage {
+	paths: AdminPathRow[];
+}
+
+export function pathsPage(context: PageContext): Promise<PageResult<PathsData>> {
+	return signedIn(context, async (api, session) => {
+		const paths = await api.all<ApiPath>("/paths");
+		return {
+			paths: paths.map((path) => ({
+				id: path.id,
+				title: path.title,
+				slug: path.slug,
+				published: path.status === "published",
+				courses: path.courses.length,
+				updatedOn: longDate(path.updatedAt),
+				editHref: pathPath(path.id),
+			})),
+			done: doneMessage(context),
+			minutesLeft: minutesLeft(session.expires),
+		};
+	});
+}
+
+// --- A new path ----------------------------------------------------------------
+
+export interface NewPathData extends AdminPage {
+	values: Record<string, string>;
+}
+
+export function newPathPage(context: PageContext): Promise<PageResult<NewPathData>> {
+	return signedIn(context, async (api, session) => {
+		const result = await handle(context, async (form) => {
+			const title = text(form, "title");
+			const base = slugFrom(title) || "path";
+			// The address must be free; if it is taken, try the next few.
+			for (const slug of [base, `${base}-2`, `${base}-3`, `${base}-${Date.now().toString(36)}`]) {
+				try {
+					const path = await api.send<ApiPath>("POST", "/paths", {
+						title,
+						slug,
+						description: optional(form, "description"),
+						sequential: text(form, "sequential") === "on",
+					});
+					return go(context, pathPath(path.id), "Path created as a draft. Add its courses.");
+				} catch (error) {
+					if (!(error instanceof AdminRequestFailed) || error.status !== 409) throw error;
+				}
+			}
+			throw new AdminRequestFailed(409, "A path already has that address. Try another title.");
+		});
+		if (result instanceof Response) return result;
+		return {
+			values: result.typed ?? {},
+			error: result.error,
+			minutesLeft: minutesLeft(session.expires),
+		};
+	});
+}
+
+// --- A path's courses ------------------------------------------------------------
+
+export interface EditorPathCourse {
+	id: string;
+	title: string;
+	/** The course itself: a draft course is in the path but users do not see it. */
+	published: boolean;
+	required: boolean;
+	href: string;
+	first: boolean;
+	last: boolean;
+}
+
+export interface PathCoursesData extends AdminPage {
+	path: PathHead;
+	sequential: boolean;
+	courses: EditorPathCourse[];
+	/** Courses that can be added: the project's courses not in the path yet. */
+	addable: { id: string; title: string }[];
+}
+
+type Entry = { courseId: string; required: boolean };
+
+export function pathCoursesPage(context: PageContext): Promise<PageResult<PathCoursesData>> {
+	return signedIn(context, async (api, session) => {
+		const pathId = context.params.pathId ?? "";
+		const base = `/paths/${pathId}`;
+		const here = pathPath(pathId);
+
+		const result = await handle(context, async (form) => {
+			const action = text(form, "do");
+			if (action === "toggle-path") {
+				const publish = text(form, "status") !== "published";
+				await api.send("PATCH", base, { status: publish ? "published" : "draft" });
+				return go(context, here, publish ? "Path published" : "Path moved back to draft");
+			}
+			const path = await api.get<ApiPath>(base);
+			const entries: Entry[] = path.courses
+				.sort((a, b) => a.position - b.position)
+				.map(({ courseId, required }) => ({ courseId, required }));
+			const id = text(form, "id");
+			let next = entries;
+			let message = "";
+			if (action === "add-course") {
+				if (!id) throw new AdminRequestFailed(400, "Choose a course to add.");
+				next = [...entries, { courseId: id, required: text(form, "required") !== "no" }];
+				message = "Course added";
+			} else if (action === "move-course") {
+				const order = moved(
+					entries.map((entry) => entry.courseId),
+					id,
+					text(form, "direction"),
+				);
+				next = order.map((courseId) => entries.find((e) => e.courseId === courseId) as Entry);
+				message = "Course moved";
+			} else if (action === "toggle-required") {
+				next = entries.map((entry) =>
+					entry.courseId === id ? { ...entry, required: !entry.required } : entry,
+				);
+				const now = next.find((entry) => entry.courseId === id);
+				message = now?.required ? "The course is now required" : "The course is now optional";
+			} else if (action === "remove-course") {
+				next = entries.filter((entry) => entry.courseId !== id);
+				message = "Course removed from the path";
+			} else {
+				throw new AdminRequestFailed(400, "That form is not one this page knows.");
+			}
+			await api.send("PUT", `${base}/courses`, { courses: next });
+			return go(context, here, message, "courses");
+		});
+		if (result instanceof Response) return result;
+
+		const path = await found(context, api.get<ApiPath>(base));
+		if (path instanceof Response) return path;
+		const all = await api.all<ApiCourse>("/courses");
+		const byId = new Map(all.map((course) => [course.id, course]));
+		const ordered = [...path.courses].sort((a, b) => a.position - b.position);
+		return {
+			path: pathHead(path),
+			sequential: path.sequential,
+			courses: ordered.map((entry, i) => {
+				const course = byId.get(entry.courseId);
+				return {
+					id: entry.courseId,
+					title: course?.title ?? entry.courseId,
+					published: course?.status === "published",
+					required: entry.required,
+					href: `/admin/courses/${entry.courseId}`,
+					first: i === 0,
+					last: i === ordered.length - 1,
+				};
+			}),
+			addable: all
+				.filter((course) => !path.courses.some((entry) => entry.courseId === course.id))
+				.map((course) => ({ id: course.id, title: course.title })),
+			done: doneMessage(context),
+			error: result.error,
+			minutesLeft: minutesLeft(session.expires),
+		};
+	});
+}
+
+// --- A path's details ----------------------------------------------------------
+
+export interface PathDetailsData extends AdminPage {
+	path: PathHead;
+	values: Record<string, string>;
+}
+
+export function pathDetailsPage(context: PageContext): Promise<PageResult<PathDetailsData>> {
+	return signedIn(context, async (api, session) => {
+		const pathId = context.params.pathId ?? "";
+		const base = `/paths/${pathId}`;
+		const result = await handle(context, async (form) => {
+			if (text(form, "do") === "delete-path") {
+				if (text(form, "confirm") !== "yes") {
+					throw new AdminRequestFailed(400, "Tick the box to confirm deleting the path.");
+				}
+				await api.send("DELETE", base);
+				return go(context, pathsPath, "Path deleted");
+			}
+			await api.send("PATCH", base, {
+				title: text(form, "title"),
+				slug: text(form, "slug"),
+				description: text(form, "description"),
+				imageUrl: optional(form, "imageUrl") ?? null,
+				sequential: text(form, "sequential") === "on",
+			});
+			return go(context, `${pathPath(pathId)}/details`, "Path saved");
+		});
+		if (result instanceof Response) return result;
+
+		const path = await found(context, api.get<ApiPath>(base));
+		if (path instanceof Response) return path;
+		return {
+			path: pathHead(path),
+			values: result.typed ?? {
+				title: path.title,
+				slug: path.slug,
+				description: path.description ?? "",
+				imageUrl: path.imageUrl ?? "",
+				sequential: path.sequential ? "on" : "",
+			},
+			done: doneMessage(context),
+			error: result.error,
+			minutesLeft: minutesLeft(session.expires),
+		};
+	});
+}

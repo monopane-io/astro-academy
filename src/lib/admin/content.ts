@@ -61,12 +61,12 @@ const byPosition = (a: { position: number }, b: { position: number }) => a.posit
 
 // --- Reading a form ---------------------------------------------------------
 
-const text = (form: FormData, name: string): string => {
+export const text = (form: FormData, name: string): string => {
 	const value = form.get(name);
 	return typeof value === "string" ? value.trim() : "";
 };
 /** Left empty, a field is cleared rather than set to nothing. */
-const optional = (form: FormData, name: string): string | undefined =>
+export const optional = (form: FormData, name: string): string | undefined =>
 	text(form, name) || undefined;
 /** One item per line, blank lines dropped. */
 const lines = (form: FormData, name: string): string[] =>
@@ -106,12 +106,14 @@ export function moved(ids: string[], id: string, direction: string): string[] {
 const flip = (status: string): Status => (status === "published" ? "draft" : "published");
 
 /** What the last form did, shown once at the top of the page. */
-const doneMessage = (context: PageContext) => context.url.searchParams.get("done")?.slice(0, 200);
+export const doneMessage = (context: PageContext) =>
+	context.url.searchParams.get("done")?.slice(0, 200);
 
 // --- Shared ----------------------------------------------------------------
 
-const minutesLeft = (expires: number) => Math.max(1, Math.floor((expires - Date.now()) / 60000));
-const go = (context: PageContext, path: string, message: string, anchor = "") =>
+export const minutesLeft = (expires: number) =>
+	Math.max(1, Math.floor((expires - Date.now()) / 60000));
+export const go = (context: PageContext, path: string, message: string, anchor = "") =>
 	context.redirect(`${path}?done=${encodeURIComponent(message)}${anchor ? `#${anchor}` : ""}`, 303);
 
 /** What a form held, to draw it again when it was refused. */
@@ -131,7 +133,7 @@ export interface AdminPage {
  * Deal with a form if one was sent. Returns the redirect on success; when
  * Monopane refuses, the reason and what was typed, for the page to show.
  */
-async function handle(
+export async function handle(
 	context: PageContext,
 	act: (form: FormData) => Promise<Response>,
 ): Promise<Response | { error?: string; typed?: Record<string, string> }> {
@@ -146,7 +148,7 @@ async function handle(
 }
 
 /** Read something by its address, or answer "Page not found". */
-async function found<T>(context: PageContext, read: Promise<T>): Promise<T | Response> {
+export async function found<T>(context: PageContext, read: Promise<T>): Promise<T | Response> {
 	try {
 		return await read;
 	} catch (failure) {
