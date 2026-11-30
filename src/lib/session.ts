@@ -96,6 +96,68 @@ export async function openSession(
 	}
 }
 
+/**
+ * Sign any small value into a cookie, under a `purpose` that must match when
+ * it is opened, so a value made for one cookie is never accepted as another.
+ * Used for the OpenID Connect sign-in's state (auth/oidc.ts).
+ */
+export async function sealValue(
+	purpose: string,
+	value: unknown,
+	secret: string,
+	maxAge: number,
+	now = Date.now(),
+): Promise<string> {
+	const payload = toBase64Url(
+		encoder.encode(JSON.stringify({ purpose, value, exp: Math.floor(now / 1000) + maxAge })),
+	);
+	const signature = await crypto.subtle.sign("HMAC", await key(secret), encoder.encode(payload));
+	return `${payload}.${toBase64Url(new Uint8Array(signature))}`;
+}
+
+/** The value sealed by sealValue for `purpose`, or null if missing, altered, expired or another's. */
+export async function openValue(
+	purpose: string,
+	sealed: string | undefined,
+	secret: string,
+	now = Date.now(),
+): Promise<unknown> {
+	if (!sealed) return null;
+	const [payload, signature, ...rest] = sealed.split(".");
+	if (!payload || !signature || rest.length > 0) return null;
+	try {
+		const valid = await crypto.subtle.verify(
+			"HMAC",
+			await key(secret),
+			fromBase64Url(signature),
+			encoder.encode(payload),
+		);
+		if (!valid) return null;
+		const data = JSON.parse(new TextDecoder().decode(fromBase64Url(payload))) as {
+			purpose?: unknown;
+			value?: unknown;
+			exp?: unknown;
+		};
+		if (data.purpose !== purpose) return null;
+		if (typeof data.exp !== "number" || data.exp * 1000 <= now) return null;
+		return data.value ?? null;
+	} catch {
+		return null;
+	}
+}
+
+/**
+ * `next` as given to a sign-in hand-off: a path, or a full address on this
+ * site (what `return_to` carries), made safe by safeNext. An address on any
+ * other site becomes the home page.
+ */
+export function safeReturn(next: string | null | undefined, origin: string): string {
+	if (next && (next === origin || next.startsWith(`${origin}/`))) {
+		return safeNext(next.slice(origin.length) || "/");
+	}
+	return safeNext(next);
+}
+
 /** Stands for this site's own origin when checking where `next` leads. */
 const HERE = "https://this-site.invalid";
 

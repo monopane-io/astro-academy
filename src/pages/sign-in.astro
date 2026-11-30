@@ -12,7 +12,20 @@ if (response) return response;
 
 <Auth title="Sign in">
 	{
-		data.linkSent ? (
+		data.mode === "jwt" || data.mode === "oidc" ? (
+			<>
+				{data.error ? (
+					<Alert variant="error" class="mt-6" role="alert">
+						{data.error}
+					</Alert>
+				) : (
+					<p class="mt-2 text-center text-muted-foreground text-sm" data-sso-elsewhere>
+						You sign in to this academy from your account with us. Sign in there, then follow its
+						link to the academy.
+					</p>
+				)}
+			</>
+		) : data.linkSent ? (
 			<Alert variant="success" class="mt-6" data-link-sent>
 				If that address can receive email, a sign-in link is on its way. It works once and expires in
 				15 minutes.

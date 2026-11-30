@@ -20,3 +20,11 @@ MONOPANE_SETUP_API_KEY=
 # EMAIL_VIA=resend          # who sends sign-in email: your own Resend account
 #                           # (RESEND_API_KEY and EMAIL_FROM), or "monopane"
 #                           # when Monopane hosts the site, which sets it for you
+
+# AUTH_MODE=jwt or oidc: single sign-on with your own product (see the README).
+# SSO_JWT_SECRET=           # jwt: at least 32 random characters
+# SSO_LOGIN_URL=            # jwt: your product's sign-in page
+# OIDC_ISSUER=              # oidc: the provider's issuer, exactly
+# OIDC_CLIENT_ID=
+# OIDC_CLIENT_SECRET=
+# SSO_METADATA_CLAIMS=      # e.g. plan,company

@@ -2,10 +2,14 @@
  * The site's settings, read from the Worker's environment.
  *
  * Three are required: MONOPANE_API_KEY, MONOPANE_PROJECT_ID and SESSION_SECRET.
+ * The rest have defaults, or are needed only by the sign-in mode that uses them.
  * This file has no imports on purpose, so it can be tested anywhere.
  */
 
-export type AuthMode = "demo" | "magic-link";
+/** How users sign in. See src/lib/auth/ and the README. */
+export type AuthMode = "demo" | "magic-link" | "jwt" | "oidc";
+
+const AUTH_MODES: readonly AuthMode[] = ["demo", "magic-link", "jwt", "oidc"];
 
 /** Who sends the sign-in email: your own Resend account, or Monopane when it hosts the site. */
 export type EmailVia = "resend" | "monopane";
@@ -24,7 +28,21 @@ export interface Config {
 	emailVia: EmailVia;
 	resendApiKey: string | null;
 	emailFrom: string | null;
+	/** AUTH_MODE=jwt: the key your product signs its hand-off tokens with (HS256). */
+	ssoJwtSecret: string | null;
+	/** AUTH_MODE=jwt: where to send someone who is not signed in. */
+	ssoLoginUrl: string | null;
+	/** AUTH_MODE=oidc: your OpenID provider and this site's client there. */
+	oidcIssuer: string | null;
+	oidcClientId: string | null;
+	oidcClientSecret: string | null;
+	oidcScopes: string;
+	/** Claims from the token kept on the user's metadata, by name (jwt and oidc). */
+	ssoMetadataClaims: string[];
 }
+
+/** The shortest SSO_JWT_SECRET, in bytes: the length of the HS256 hash. */
+export const MIN_SSO_JWT_SECRET_BYTES = 32;
 
 /** Thrown when the site cannot run as configured. `problems` are safe to show. */
 export class SetupError extends Error {
@@ -59,10 +77,11 @@ export function readConfig(env: RawEnv): Config {
 	}
 
 	const rawMode = text(env, "AUTH_MODE") || "demo";
-	if (rawMode !== "demo" && rawMode !== "magic-link") {
-		problems.push(`AUTH_MODE is "${rawMode}". Use "demo" or "magic-link".`);
+	const known = (AUTH_MODES as readonly string[]).includes(rawMode);
+	if (!known) {
+		problems.push(`AUTH_MODE is "${rawMode}". Use "demo", "magic-link", "jwt" or "oidc".`);
 	}
-	const authMode: AuthMode = rawMode === "magic-link" ? "magic-link" : "demo";
+	const authMode = (known ? rawMode : "demo") as AuthMode;
 
 	const resendApiKey = text(env, "RESEND_API_KEY") || null;
 	const emailFrom = text(env, "EMAIL_FROM") || null;
@@ -78,11 +97,46 @@ export function readConfig(env: RawEnv): Config {
 		if (!resendApiKey) problems.push("AUTH_MODE is magic-link but RESEND_API_KEY is not set.");
 		if (!emailFrom) problems.push("AUTH_MODE is magic-link but EMAIL_FROM is not set.");
 	}
-	if (authMode === "magic-link") {
-		if (!env.MAGIC_LINKS) {
-			problems.push("AUTH_MODE is magic-link but the MAGIC_LINKS KV binding is missing.");
+	if ((authMode === "magic-link" || authMode === "jwt") && !env.MAGIC_LINKS) {
+		problems.push(`AUTH_MODE is ${authMode} but the MAGIC_LINKS KV binding is missing.`);
+	}
+
+	// Single sign-on with your own product (jwt) or identity provider (oidc).
+	const ssoJwtSecret = text(env, "SSO_JWT_SECRET") || null;
+	if (authMode === "jwt") {
+		if (!ssoJwtSecret) problems.push("AUTH_MODE is jwt but SSO_JWT_SECRET is not set.");
+		else if (new TextEncoder().encode(ssoJwtSecret).length < MIN_SSO_JWT_SECRET_BYTES) {
+			problems.push(
+				`SSO_JWT_SECRET is too short. Use at least ${MIN_SSO_JWT_SECRET_BYTES} random characters.`,
+			);
 		}
 	}
+	const ssoLoginUrl = text(env, "SSO_LOGIN_URL") || null;
+	if (ssoLoginUrl && !webAddress(ssoLoginUrl)) {
+		problems.push("SSO_LOGIN_URL is not an https:// address.");
+	}
+
+	// Kept exactly as given: a provider may end its issuer with "/" (Auth0 does).
+	const oidcIssuer = text(env, "OIDC_ISSUER") || null;
+	const oidcClientId = text(env, "OIDC_CLIENT_ID") || null;
+	const oidcClientSecret = text(env, "OIDC_CLIENT_SECRET") || null;
+	const oidcScopes = text(env, "OIDC_SCOPES").replace(/\s+/g, " ") || "openid email profile";
+	if (authMode === "oidc") {
+		if (!oidcIssuer) problems.push("AUTH_MODE is oidc but OIDC_ISSUER is not set.");
+		else if (!webAddress(oidcIssuer)) problems.push("OIDC_ISSUER is not an https:// address.");
+		if (!oidcClientId) problems.push("AUTH_MODE is oidc but OIDC_CLIENT_ID is not set.");
+		if (!oidcClientSecret) problems.push("AUTH_MODE is oidc but OIDC_CLIENT_SECRET is not set.");
+		if (!oidcScopes.split(" ").includes("openid")) {
+			problems.push('OIDC_SCOPES must include "openid".');
+		}
+	}
+
+	const ssoMetadataClaims = text(env, "SSO_METADATA_CLAIMS")
+		.split(/[\s,]+/)
+		.filter(Boolean);
+	const badClaim = ssoMetadataClaims.find((name) => !/^[A-Za-z0-9_.:/-]{1,100}$/.test(name));
+	if (badClaim)
+		problems.push(`SSO_METADATA_CLAIMS names "${badClaim}", which is not a claim name.`);
 
 	if (problems.length > 0) throw new SetupError(problems);
 
@@ -98,5 +152,27 @@ export function readConfig(env: RawEnv): Config {
 		emailVia,
 		resendApiKey,
 		emailFrom,
+		ssoJwtSecret,
+		ssoLoginUrl,
+		oidcIssuer,
+		oidcClientId,
+		oidcClientSecret,
+		oidcScopes,
+		ssoMetadataClaims,
 	};
+}
+
+/**
+ * An https:// address, or http:// on this machine (for trying sign-in
+ * against a provider running locally).
+ */
+function webAddress(value: string): boolean {
+	let url: URL;
+	try {
+		url = new URL(value);
+	} catch {
+		return false;
+	}
+	if (url.protocol === "https:") return true;
+	return url.protocol === "http:" && ["localhost", "127.0.0.1", "[::1]"].includes(url.hostname);
 }

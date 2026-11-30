@@ -24,6 +24,13 @@ function config(): Config {
 		emailVia: "resend",
 		resendApiKey: null,
 		emailFrom: null,
+		ssoJwtSecret: null,
+		ssoLoginUrl: null,
+		oidcIssuer: null,
+		oidcClientId: null,
+		oidcClientSecret: null,
+		oidcScopes: "openid email profile",
+		ssoMetadataClaims: [],
 	};
 }
 

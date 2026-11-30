@@ -1,0 +1,32 @@
+---
+import Alert from "../../components/ui/Alert.astro";
+import TextLink from "../../components/ui/TextLink.astro";
+import Auth from "../../layouts/Auth.astro";
+import { jwtHandoffPage } from "../../lib/pages";
+
+/**
+ * Where your product sends a signed-in person with a hand-off token
+ * (AUTH_MODE=jwt). A good token signs them in and redirects; this page is
+ * drawn only when the token did not work. See jwtHandoffPage.
+ */
+const { response, data } = await jwtHandoffPage(Astro);
+if (response) return response;
+Astro.response.status = 400;
+Astro.response.headers.set("Cache-Control", "no-store");
+Astro.response.headers.set("Referrer-Policy", "no-referrer");
+---
+
+<Auth title="Sign in">
+	<Alert variant="error" class="mt-6" role="alert" data-sso-failed>
+		This sign-in link did not work. It may have expired or been used already.
+	</Alert>
+	<p class="mt-6 text-center text-sm">
+		{
+			data.retry ? (
+				<TextLink href={data.retry}>Sign in again</TextLink>
+			) : (
+				"Go back to your account with us and follow its link to the academy again."
+			)
+		}
+	</p>
+</Auth>

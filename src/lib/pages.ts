@@ -11,6 +11,15 @@
 import { env } from "cloudflare:workers";
 import type { APIContext } from "astro";
 import { getAuthAdapter } from "./auth";
+import { loginRedirect, verifyHandoff } from "./auth/jwt";
+import {
+	OIDC_PENDING_MAX_AGE,
+	addPending,
+	createOidcClient,
+	pendingFor,
+	readPendingList,
+} from "./auth/oidc";
+import type { Config } from "./config";
 import { formatMinutes, formatSeconds } from "./format";
 import {
 	type Activity,
@@ -39,8 +48,8 @@ import {
 } from "./monopane";
 import { type LessonState, isDone, lessonStates, totals } from "./progress";
 import { type Question, answersFromForm, fieldName, passingThreshold, readQuestions } from "./quiz";
-import { safeNext } from "./session";
-import { signIn, signInUrl, signOut } from "./sign-in";
+import { openValue, safeNext, safeReturn, sealValue } from "./session";
+import { keepOidcState, readOidcState, signIn, signInUrl, signOut, takeOidcState } from "./sign-in";
 import { renderText } from "./text";
 import { type VideoPlayer, videoPlayer } from "./video";
 
@@ -632,7 +641,7 @@ export async function credentialPage(context: PageContext): Promise<PageResult<C
 // --- Signing in and out -----------------------------------------------------
 
 export interface SignInPage {
-	mode: "demo" | "magic-link";
+	mode: Config["authMode"];
 	/** True once a sign-in link has been sent (or would have been). */
 	linkSent: boolean;
 	error: string;
@@ -648,6 +657,31 @@ export async function signInPage(context: PageContext): Promise<PageResult<SignI
 	if (user) return respond(context.redirect(next));
 
 	const data: SignInPage = { mode: adapter.mode, linkSent: false, error: "", name: "", email: "" };
+
+	// Single sign-on: people sign in at your product or identity provider, not here.
+	if (config.authMode === "jwt") {
+		const location = loginRedirect(config.ssoLoginUrl, context.url.origin, next);
+		// Without SSO_LOGIN_URL the page explains where to sign in.
+		return location ? respond(context.redirect(location, 302)) : page(data);
+	}
+	if (config.authMode === "oidc") {
+		try {
+			const { location, pending } = await oidcClient(config).begin(context.url.origin, next);
+			// Kept beside any other sign-in started in the last few minutes (OIDC_PENDING_KEPT).
+			const earlier = readPendingList(
+				await openValue("oidc", readOidcState(context.cookies, context.url), config.sessionSecret),
+			);
+			const all = addPending(earlier, pending);
+			const sealed = await sealValue("oidc", all, config.sessionSecret, OIDC_PENDING_MAX_AGE);
+			keepOidcState(context.cookies, context.url, sealed, OIDC_PENDING_MAX_AGE);
+			return respond(context.redirect(location, 302));
+		} catch (error) {
+			console.error("OpenID Connect sign-in could not start:", error);
+			data.error = "Signing in is not available right now. Try again in a few minutes.";
+			return page(data);
+		}
+	}
+
 	if (context.request.method === "POST") {
 		const form = await context.request.formData();
 		data.name = String(form.get("name") ?? "");
@@ -666,6 +700,84 @@ export async function signInPage(context: PageContext): Promise<PageResult<SignI
 		else data.error = result.message;
 	}
 	return page(data);
+}
+
+function oidcClient(config: Config) {
+	return createOidcClient({
+		issuer: config.oidcIssuer ?? "",
+		clientId: config.oidcClientId ?? "",
+		clientSecret: config.oidcClientSecret ?? "",
+		scopes: config.oidcScopes,
+		metadataClaims: config.ssoMetadataClaims,
+	});
+}
+
+export interface SsoFailedPage {
+	/** Where to try again: your product's sign-in, or this site's; null when there is none. */
+	retry: string | null;
+	/** True when the provider could not be reached, rather than the sign-in being refused. */
+	unavailable: boolean;
+}
+
+/**
+ * Where your product sends a signed-in person with a hand-off token
+ * (AUTH_MODE=jwt; see auth/jwt.ts). A good token signs them in and goes on
+ * to `next`; any other shows a page that says it did not work, and nobody
+ * is signed in. Why it failed goes to the logs, not to the page.
+ */
+export async function jwtHandoffPage(context: PageContext): Promise<PageResult<SsoFailedPage>> {
+	const { config } = context.locals;
+	if (config.authMode !== "jwt" || !config.ssoJwtSecret || !env.MAGIC_LINKS) {
+		return notFound(context);
+	}
+	const params = context.url.searchParams;
+	const next = safeReturn(params.get("next"), context.url.origin);
+	const result = await verifyHandoff(params.get("token") ?? "", {
+		secret: config.ssoJwtSecret,
+		store: env.MAGIC_LINKS,
+		metadataClaims: config.ssoMetadataClaims,
+	});
+	if (result.ok) {
+		const adapter = getAuthAdapter(config, env.MAGIC_LINKS);
+		await signIn(result.identity, adapter, config, context.cookies, context.url);
+		return respond(context.redirect(next, 303));
+	}
+	console.warn(`A sign-in token was refused (${result.reason}).`);
+	return page({
+		retry: loginRedirect(config.ssoLoginUrl, context.url.origin, next),
+		unavailable: false,
+	});
+}
+
+/**
+ * Where the OpenID provider sends people back (AUTH_MODE=oidc; see
+ * auth/oidc.ts). The state kept in a cookie is used once: it is removed
+ * before anything else, so the same callback cannot sign anyone in twice.
+ * The cookie may hold a few sign-ins in progress; the one whose state the
+ * callback carries is used.
+ */
+export async function oidcCallbackPage(context: PageContext): Promise<PageResult<SsoFailedPage>> {
+	const { config } = context.locals;
+	if (config.authMode !== "oidc") return notFound(context);
+	const sealed = takeOidcState(context.cookies, context.url);
+	const pending = pendingFor(
+		readPendingList(await openValue("oidc", sealed, config.sessionSecret)),
+		context.url.searchParams.get("state"),
+	);
+
+	const result = await oidcClient(config).finish(context.url, pending);
+	if (result.ok) {
+		const adapter = getAuthAdapter(config, env.MAGIC_LINKS);
+		await signIn(result.identity, adapter, config, context.cookies, context.url);
+		return respond(context.redirect(result.next, 303));
+	}
+	console.warn(
+		`OpenID Connect sign-in failed (${result.reason}${result.detail ? `: ${result.detail}` : ""}).`,
+	);
+	return page({
+		retry: signInUrl(pending?.next ?? "/"),
+		unavailable: result.reason === "unavailable",
+	});
 }
 
 export interface VerifyLinkPage {

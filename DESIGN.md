@@ -214,7 +214,10 @@ layer and add it here and on `/design`.
   catalogue), a `band` slot across the page under the bar, footer.
 - `Lesson`: a lesson. The course's contents beside one reading column; on a
   phone the contents fold away above it.
-- `Auth`: one card in the middle, for signing in.
+- `Auth`: one card in the middle, for signing in: the sign-in form, an
+  emailed link, and a single sign-on (`AUTH_MODE` `jwt` or `oidc`, see the
+  README) that did not work. With single sign-on the sign-in page has no
+  form; it sends people to the product or provider, or says to sign in there.
 - `Admin`: the admin area. Sidebar, one column; below a wide screen the
   sidebar becomes a drawer.
 - `Document`: the page itself, the skip link and the scripts every page

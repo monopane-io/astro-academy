@@ -1,0 +1,34 @@
+---
+import Alert from "../../../components/ui/Alert.astro";
+import TextLink from "../../../components/ui/TextLink.astro";
+import Auth from "../../../layouts/Auth.astro";
+import { oidcCallbackPage } from "../../../lib/pages";
+
+/**
+ * Where the OpenID provider sends people back (AUTH_MODE=oidc). A good
+ * answer signs them in and redirects; this page is drawn only when it did
+ * not work. See oidcCallbackPage.
+ */
+const { response, data } = await oidcCallbackPage(Astro);
+if (response) return response;
+Astro.response.status = data.unavailable ? 503 : 400;
+Astro.response.headers.set("Cache-Control", "no-store");
+Astro.response.headers.set("Referrer-Policy", "no-referrer");
+---
+
+<Auth title="Sign in">
+	<Alert variant="error" class="mt-6" role="alert" data-sso-failed>
+		{
+			data.unavailable
+				? "Signing in is not available right now. Try again in a few minutes."
+				: "Signing in did not work. It may have taken too long, or been started in another window."
+		}
+	</Alert>
+	{
+		data.retry && (
+			<p class="mt-6 text-center text-sm">
+				<TextLink href={data.retry}>Try again</TextLink>
+			</p>
+		)
+	}
+</Auth>

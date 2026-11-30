@@ -22,7 +22,6 @@ import {
 	createEnrollment,
 	createProgress,
 	createSubmission,
-	createUser,
 	getCurrentApiKey,
 	getEnrollment,
 	listActivities,
@@ -31,9 +30,7 @@ import {
 	listModules,
 	listProgress,
 	listUserEnrollments,
-	listUsers,
 	updateProgress,
-	updateUser,
 	verifyCredential,
 } from "@monopane/sdk";
 import type { Identity } from "./auth/types";
@@ -274,50 +271,33 @@ export function listLessonActivities(courseId: string, lessonId: string): Promis
 // --- Users ---------------------------------------------------------------
 
 /**
- * The Monopane user for a signed-in person: found by `externalId`, created
- * on their first visit. `email` is passed only when the sign-in adapter has
- * verified it.
+ * The Monopane user for a signed-in person, created on their first visit and
+ * brought up to date on every later one, in one call: an upsert by
+ * `externalId`. `email` is passed only when the sign-in adapter can vouch for
+ * it (not in demo mode). The identity's metadata (SSO_METADATA_CLAIMS) is
+ * merged into the user's, with `emailVerified` when the provider says.
  */
 export async function findOrCreateUser(
 	identity: Identity,
 	options: { emailVerified: boolean },
 ): Promise<User> {
-	const path = { projectId: project() };
-	const find = async () => {
-		const { data } = await listUsers({
-			throwOnError: true,
-			path,
-			query: { externalId: identity.id, limit: 1 },
-		});
-		return data.data[0] ?? null;
-	};
-
-	const existing = await find();
-	if (existing) {
-		if (existing.displayName === identity.name) return existing;
-		const { data } = await updateUser({
-			throwOnError: true,
-			path: { ...path, userId: existing.id },
-			body: { displayName: identity.name },
-		});
-		return data;
-	}
-
-	const created = await createUser({
-		path,
+	const metadata: Record<string, unknown> = { ...identity.metadata };
+	if (identity.emailVerified !== undefined) metadata.emailVerified = identity.emailVerified;
+	// `upsertUser` is newer than the SDK version this site is on, so the route
+	// is called through the SDK's own client, with the same key and environment.
+	const { data } = await client.put({
+		security: [{ scheme: "bearer", type: "http" }],
+		url: "/projects/{projectId}/users/by-external-id/{externalId}",
+		path: { projectId: project(), externalId: identity.id },
+		headers: { "Content-Type": "application/json" },
 		body: {
-			externalId: identity.id,
 			displayName: identity.name,
 			...(options.emailVerified ? { email: identity.email } : {}),
+			...(Object.keys(metadata).length > 0 ? { metadata } : {}),
 		},
+		throwOnError: true,
 	});
-	if (created.data) return created.data;
-	// Two first visits at once: the other request created the user.
-	if (created.response?.status === 409) {
-		const raced = await find();
-		if (raced) return raced;
-	}
-	throw new Error(`Could not create the user (${created.response?.status}).`);
+	return data as User;
 }
 
 // --- Enrollment and progress ------------------------------------------------

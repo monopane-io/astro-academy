@@ -1,9 +1,13 @@
 /**
  * Sign-in is an adapter: one small interface, with the way a person proves
- * who they are behind it. Two adapters ship with the starter (demo.ts and
- * magic-link.ts). To use your own identity provider, write a third and return
- * it from auth/index.ts; no page changes.
+ * who they are behind it. Four ship with the starter, chosen by AUTH_MODE:
+ * demo.ts and magic-link.ts sign people in with the form on /sign-in;
+ * jwt.ts and oidc.ts send them to your own product or identity provider and
+ * take them back signed in. To use something else, write another and return
+ * it from auth/index.ts.
  */
+
+import type { AuthMode } from "../config";
 
 /** Someone the adapter has identified. `id` must be stable for that person. */
 export interface Identity {
@@ -11,6 +15,13 @@ export interface Identity {
 	id: string;
 	name: string;
 	email: string;
+	/**
+	 * Whether the identity provider has checked the email address, when it
+	 * says. Kept on the user as `metadata.emailVerified`.
+	 */
+	emailVerified?: boolean;
+	/** Attributes to keep on the user (SSO_METADATA_CLAIMS), merged into its metadata. */
+	metadata?: Record<string, unknown>;
 }
 
 /** The signed-in person as kept in the session cookie. */
@@ -37,10 +48,13 @@ export interface SignInForm {
 }
 
 export interface AuthAdapter {
-	readonly mode: "demo" | "magic-link";
+	readonly mode: AuthMode;
 	/** False for adapters that must not be used on a real site. */
 	readonly forProduction: boolean;
-	/** Handle the sign-in form. */
+	/**
+	 * Handle the sign-in form. Adapters that sign people in elsewhere (jwt,
+	 * oidc) show no form and answer "invalid".
+	 */
 	start(form: SignInForm): Promise<SignInResult>;
 	/**
 	 * Exchange a one-time token from an emailed link for the person it was

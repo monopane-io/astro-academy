@@ -36,6 +36,13 @@ describe("readConfig", () => {
 			emailVia: "resend",
 			resendApiKey: null,
 			emailFrom: null,
+			ssoJwtSecret: null,
+			ssoLoginUrl: null,
+			oidcIssuer: null,
+			oidcClientId: null,
+			oidcClientSecret: null,
+			oidcScopes: "openid email profile",
+			ssoMetadataClaims: [],
 		});
 	});
 
@@ -64,7 +71,7 @@ describe("readConfig", () => {
 			"SESSION_SECRET is too short. Use at least 32 random characters.",
 		]);
 		expect(problems({ ...base, AUTH_MODE: "password" })).toEqual([
-			'AUTH_MODE is "password". Use "demo" or "magic-link".',
+			'AUTH_MODE is "password". Use "demo", "magic-link", "jwt" or "oidc".',
 		]);
 	});
 
@@ -83,6 +90,65 @@ describe("readConfig", () => {
 		});
 		expect(config.authMode).toBe("magic-link");
 		expect(config.emailVia).toBe("resend");
+	});
+
+	it("needs a long enough secret and a token store for the jwt hand-off", () => {
+		expect(problems({ ...base, AUTH_MODE: "jwt" })).toEqual([
+			"AUTH_MODE is jwt but the MAGIC_LINKS KV binding is missing.",
+			"AUTH_MODE is jwt but SSO_JWT_SECRET is not set.",
+		]);
+		// 31 bytes is too short; 32 is enough, counted in bytes, not characters.
+		const jwt = { ...base, AUTH_MODE: "jwt", MAGIC_LINKS: {} };
+		expect(problems({ ...jwt, SSO_JWT_SECRET: "k".repeat(31) })).toEqual([
+			"SSO_JWT_SECRET is too short. Use at least 32 random characters.",
+		]);
+		expect(problems({ ...jwt, SSO_JWT_SECRET: "é".repeat(16) })).toEqual([]);
+		const config = readConfig({
+			...jwt,
+			SSO_JWT_SECRET: "k".repeat(32),
+			SSO_LOGIN_URL: "https://app.example.com/login",
+			SSO_METADATA_CLAIMS: "plan, company",
+		});
+		expect(config).toMatchObject({
+			authMode: "jwt",
+			ssoJwtSecret: "k".repeat(32),
+			ssoLoginUrl: "https://app.example.com/login",
+			ssoMetadataClaims: ["plan", "company"],
+		});
+		expect(problems({ ...jwt, SSO_JWT_SECRET: "k".repeat(32), SSO_LOGIN_URL: "ftp://x" })).toEqual([
+			"SSO_LOGIN_URL is not an https:// address.",
+		]);
+		expect(problems({ ...base, SSO_METADATA_CLAIMS: "plan,a b{" })).toEqual([
+			'SSO_METADATA_CLAIMS names "b{", which is not a claim name.',
+		]);
+	});
+
+	it("needs an issuer, a client and its secret for OpenID Connect", () => {
+		expect(problems({ ...base, AUTH_MODE: "oidc" })).toEqual([
+			"AUTH_MODE is oidc but OIDC_ISSUER is not set.",
+			"AUTH_MODE is oidc but OIDC_CLIENT_ID is not set.",
+			"AUTH_MODE is oidc but OIDC_CLIENT_SECRET is not set.",
+		]);
+		const oidc = {
+			...base,
+			AUTH_MODE: "oidc",
+			OIDC_ISSUER: "https://acme.example.com/",
+			OIDC_CLIENT_ID: "academy",
+			OIDC_CLIENT_SECRET: "shh",
+		};
+		// The issuer is kept exactly, trailing slash and all: it must match the token's.
+		expect(readConfig(oidc)).toMatchObject({
+			oidcIssuer: "https://acme.example.com/",
+			oidcScopes: "openid email profile",
+		});
+		expect(problems({ ...oidc, OIDC_ISSUER: "http://acme.example.com" })).toEqual([
+			"OIDC_ISSUER is not an https:// address.",
+		]);
+		// Plain http only on this machine, for a provider run locally.
+		expect(problems({ ...oidc, OIDC_ISSUER: "http://127.0.0.1:9000" })).toEqual([]);
+		expect(problems({ ...oidc, OIDC_SCOPES: "email profile" })).toEqual([
+			'OIDC_SCOPES must include "openid".',
+		]);
 	});
 
 	it("needs no email account when the host sends the sign-in email", () => {

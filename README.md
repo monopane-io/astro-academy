@@ -21,13 +21,15 @@ What is in it:
 
 ## Hosting with Monopane
 
-Monopane can host the academy for you. Connect GitHub in the Monopane console and create a site from your copy of this repository. From then on, every push builds and goes live:
+Monopane can host the academy for you. Connect GitHub in the Monopane console and deploy a project from your copy of this repository. Monopane builds it straight away, and from then on every push builds and goes live:
 
 - A push to the repository's default branch is deployed at your site's address, `<name>.monopane.dev`.
 - A push to any other branch becomes a preview with an address of its own. If the branch has an open pull request, Monopane comments the address on it.
 - Each commit gets a **Monopane** status that links to its deployment.
 
-The build runs in your repository with GitHub Actions (`.github/workflows/monopane.yml`), so Actions must be enabled for it (**Settings → Actions → General**). The workflow proves which repository and commit it builds with a token GitHub gives the job; no key or secret is stored in the repository. If the repository is not connected to a Monopane site, the workflow ends with a notice and deploys nothing. To turn it off, delete `.github/workflows/monopane.yml`.
+Monopane runs the build itself (`npm ci`, then `npm run build`, on Node 22), so the repository needs no workflow, deploy script or secret, and GitHub Actions plays no part. Each build has 45 minutes, and its log is shown with the deployment in the Monopane console. The build can download what `npm ci` needs over HTTP and HTTPS, and nothing else. The project's environment variables for the target (production or preview) are set while it builds.
+
+A copy made before Monopane built pushes itself has `.github/workflows/monopane.yml` and `scripts/deploy.mjs`. Delete both: the workflow no longer deploys anything, and ends its run with a notice saying so.
 
 Preview and deployment addresses ask for a Monopane sign-in: only people who work on the project can open them. Your site's own address and your domains stay public. A project's owner can turn this off, or make a bypass secret for automated tests, in the project's deployment settings.
 
@@ -109,7 +111,9 @@ To rename the Worker, change `name` in `wrangler.jsonc`. To use your own domain,
 
 ## Before you invite users
 
-Demo sign-in lets anyone sign in as anyone. It is there so the first deploy needs no email provider. Switch to email magic links before real people use the academy:
+Demo sign-in lets anyone sign in as anyone. It is there so the first deploy needs no email provider. Before real people use the academy, switch to email magic links, below, or, if they already have accounts with your product, to [single sign-on](#signing-users-in-with-your-own-product).
+
+To switch to magic links:
 
 1. Create a [Resend](https://resend.com) account, verify a domain you send from, and create an API key.
 2. Give the Worker the key:
@@ -138,6 +142,83 @@ People who signed in during demo mode do not carry over: a demo identity is neve
 
 Sign-in is open to anyone with an email address. If the academy is for a known list of people, put [Cloudflare Access](https://developers.cloudflare.com/cloudflare-one/policies/access/) in front of it or write your own adapter (below). The sign-in form has no rate limit of its own; add a [rate limiting rule](https://developers.cloudflare.com/waf/rate-limiting-rules/) for `/sign-in` if you see abuse.
 
+## Signing users in with your own product
+
+If the people who take your courses already have an account with your product, they can arrive at the academy signed in, with no second account. Two modes do this, chosen by `AUTH_MODE`; in both, the academy keeps your ID for the person as the user's `externalId` in Monopane.
+
+### A signed hand-off from your product (`AUTH_MODE=jwt`)
+
+Your product, where the person is signed in, signs a short-lived token and sends their browser to the academy:
+
+```
+https://<your academy>/auth/jwt?token=<JWT>&next=<page on the academy>
+```
+
+The token is a JWT signed with HS256 under `SSO_JWT_SECRET`, a random value of at least 32 characters that only your product and the academy know. Its claims:
+
+| Claim | |
+|---|---|
+| `sub` | Your ID for the person. Becomes their `externalId`. |
+| `email` | Their email address. |
+| `name` | Their name (optional). |
+| `iat`, `exp` | When it was signed, and when it stops working: at most 5 minutes later. |
+| `jti` | A random ID, new for every token. Each token works once. |
+
+For example, in Node:
+
+```js
+import { createHmac, randomUUID } from "node:crypto";
+
+const b64 = (value) => Buffer.from(JSON.stringify(value)).toString("base64url");
+const now = Math.floor(Date.now() / 1000);
+const body = `${b64({ alg: "HS256", typ: "JWT" })}.${b64({
+	sub: user.id, email: user.email, name: user.name, plan: user.plan,
+	iat: now, exp: now + 60, jti: randomUUID(),
+})}`;
+const token = `${body}.${createHmac("sha256", process.env.SSO_JWT_SECRET).update(body).digest("base64url")}`;
+redirect(`https://academy.example.com/auth/jwt?token=${token}&next=${encodeURIComponent(returnTo ?? "/")}`);
+```
+
+A token that is altered, signed any other way (including `alg: none`), expired, meant to live more than 5 minutes, dated more than a minute ahead, or used before is refused: the page says the link did not work and nobody is signed in. Why it failed is in the Worker's logs. `next` is followed only to a page on the academy.
+
+Set `SSO_LOGIN_URL` to your product's sign-in page, and someone who opens the academy's sign-in is sent there with `return_to` set to the address they wanted; send them back to `/auth/jwt` with a token and `next` set to it. Without it, the sign-in page says to sign in from your product.
+
+```sh
+npx wrangler secret put SSO_JWT_SECRET
+```
+
+```jsonc
+"vars": { "AUTH_MODE": "jwt", "SSO_LOGIN_URL": "https://app.example.com/login" }
+```
+
+Used tokens are remembered in the `MAGIC_LINKS` KV namespace until they expire.
+
+### OpenID Connect (`AUTH_MODE=oidc`)
+
+Any OpenID provider: Auth0, Okta, Microsoft Entra ID, Google, Clerk, WorkOS or your own. Register the academy with it as a web application (a confidential client) with the redirect address `https://<your academy>/auth/oidc/callback`, then set:
+
+```sh
+npx wrangler secret put OIDC_CLIENT_SECRET
+```
+
+```jsonc
+"vars": {
+	"AUTH_MODE": "oidc",
+	"OIDC_ISSUER": "https://your-tenant.example-idp.com/",
+	"OIDC_CLIENT_ID": "..."
+}
+```
+
+`OIDC_ISSUER` is the issuer exactly as the provider writes it, trailing slash included; the academy reads the rest from its `/.well-known/openid-configuration`. Signing in uses the authorization code flow with PKCE, `state` and `nonce`, and the ID token's signature (RS256 or ES256, from the provider's published keys), issuer, audience, expiry and nonce are all checked. The ID token's `sub` becomes the `externalId`; `email` and `name` fill in the user. An address the provider has not verified (`email_verified: false`) is accepted and kept as `emailVerified: false` on the user's metadata; the academy never matches people by email.
+
+### For both
+
+- `SSO_METADATA_CLAIMS` names claims to keep on the user's metadata in Monopane, for example `plan,company`. They are updated at every sign-in.
+- Sign-out ends the academy's session only, not the one with your product or provider.
+- The [admin area](#the-admin-area) is not affected: admins sign in with Monopane.
+- If Monopane hosts the site, set these in the project's environment variables. `SSO_JWT_SECRET` and `OIDC_CLIENT_SECRET` can only be stored as secrets, and a deployment that needs one and lacks it fails, naming it. Previews keep demo sign-in unless you set `AUTH_MODE` for previews too.
+- SAML is not built in. A broker that speaks OpenID Connect (WorkOS, Auth0, Okta) covers it.
+
 ## Settings
 
 Secrets are set with `npx wrangler secret put NAME` (or `secret bulk`), and locally in `.dev.vars`. The others can go in `vars` in `wrangler.jsonc`.
@@ -148,11 +229,18 @@ Secrets are set with `npx wrangler secret put NAME` (or `secret bulk`), and loca
 | `MONOPANE_PROJECT_ID` | yes | Your project's ID (`prj_...`). |
 | `SESSION_SECRET` | yes, secret | At least 32 random characters. Changing it signs everyone out. |
 | `MONOPANE_ENVIRONMENT` | no | The Monopane environment to read from. Default `production`. An API key works in one environment only, so `MONOPANE_API_KEY` must be a key made for this one. |
-| `AUTH_MODE` | no | `demo` (default) or `magic-link`. |
+| `AUTH_MODE` | no | `demo` (default), `magic-link`, `jwt` or `oidc`. |
 | `SITE_NAME` | no | Shown in the header, page titles, certificates and emails. Default `Site`. |
 | `SITE_TAGLINE` | no | One line under the name on the home page. |
 | `RESEND_API_KEY` | for magic links, secret | Your Resend API key. |
 | `EMAIL_FROM` | for magic links | The sender, on a domain verified in Resend. |
+| `SSO_JWT_SECRET` | for `jwt`, secret | At least 32 random characters, shared with your product. |
+| `SSO_LOGIN_URL` | no | For `jwt`: your product's sign-in page. |
+| `OIDC_ISSUER` | for `oidc` | Your OpenID provider's issuer. |
+| `OIDC_CLIENT_ID` | for `oidc` | The academy's client ID there. |
+| `OIDC_CLIENT_SECRET` | for `oidc`, secret | Its client secret. |
+| `OIDC_SCOPES` | no | Default `openid email profile`. |
+| `SSO_METADATA_CLAIMS` | no | For `jwt` and `oidc`: claims to keep on the user's metadata, comma-separated. |
 | `EMAIL_VIA` | no | Who sends the sign-in email: `resend` (default; your own account, with the two settings above) or `monopane`. Monopane sends it only for sites it hosts, and sets this for you there. |
 | `MONOPANE_API_URL` | no | Default `https://api.monopane.io`. |
 
@@ -165,8 +253,8 @@ The site needs a key with exactly these scopes, and checks for them when it star
 | Scope | Used for |
 |---|---|
 | `content:read` | Courses, modules, lessons and activities |
-| `users:read` | Finding the user for a signed-in person |
-| `users:write` | Creating that user on their first visit |
+| `users:read` | Reading users (older versions of this site looked them up with it) |
+| `users:write` | Creating or updating the user for a signed-in person, at each sign-in |
 | `enrollments:read` | Whether a user is enrolled, and whether they have finished |
 | `enrollments:write` | Enrolling, and issuing the credential |
 | `progress:write` | Marking activities done and submitting quizzes |
@@ -220,7 +308,7 @@ src/
   middleware.ts          checks the settings and the key, works out who is signed in
   lib/pages.ts           what each page does: one function per page, no markup
   lib/monopane.ts        every call to Monopane, in one file
-  lib/auth/              sign-in adapters: demo.ts, magic-link.ts, and the interface
+  lib/auth/              sign-in adapters: demo.ts, magic-link.ts, jwt.ts, oidc.ts, and the interface
   lib/session.ts         the signed session cookie
   lib/quiz.ts            reading a submitted quiz form
   lib/text.ts            turning a reading's text into HTML
@@ -243,9 +331,9 @@ Things worth knowing before you change it:
 
 ### Using your own sign-in
 
-Sign-in is one interface, `AuthAdapter` in [`src/lib/auth/types.ts`](src/lib/auth/types.ts). An adapter turns a submitted form, or a token from a link, into an identity: a stable ID, a name and an email address. The ID becomes the user's `externalId` in Monopane. Everything after that (creating the user, the session cookie, signing out) is shared.
+Sign-in is one interface, `AuthAdapter` in [`src/lib/auth/types.ts`](src/lib/auth/types.ts). An adapter turns a submitted form, or a token from a link, into an identity: a stable ID, a name and an email address. The ID becomes the user's `externalId` in Monopane. Everything after that (creating or updating the user, the session cookie, signing out) is shared.
 
-To use your identity provider, write an adapter and return it from `getAuthAdapter` in `src/lib/auth/index.ts`. No page needs to change.
+Before writing one, see whether [single sign-on](#signing-users-in-with-your-own-product) already covers your provider. Otherwise, write an adapter and return it from `getAuthAdapter` in `src/lib/auth/index.ts`.
 
 To send email through something other than Resend, write a function that returns an `EmailSender` (one method, `send`) and pass it to `createMagicLinkAdapter`.
 
@@ -274,10 +362,10 @@ This starter does not use user tokens; it has a server, so it does not need them
 ## Tests
 
 ```sh
-npm test            # unit tests: settings, session cookie, sign-in adapters, quizzes, videos, deploy script
+npm test            # unit tests: settings, session cookie, sign-in adapters, quizzes, videos
 npm run check       # type check
 npm run build && npm run test:build   # no key in what is built
-npm run test:e2e    # the whole user journey in a browser
+npm run test:e2e    # the whole user journey in a browser (single sign-on too, when its sites are running: see tests/e2e/sso.spec.ts)
 ```
 
 The end-to-end test needs the site running (`npm run dev`) in demo mode against a project that has been seeded, and Playwright's browser (`npx playwright install chromium`). It signs in as a new user each time and completes the demo course, so it leaves one user and one credential behind per run.

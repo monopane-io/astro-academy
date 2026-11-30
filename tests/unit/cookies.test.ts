@@ -11,7 +11,13 @@ vi.mock("../../src/lib/monopane", () => ({
 import type { AuthAdapter } from "../../src/lib/auth/types";
 import type { Config } from "../../src/lib/config";
 import { SESSION_MAX_AGE, sessionCookieName } from "../../src/lib/session";
-import { sessionCookieOptions, signIn, signOut } from "../../src/lib/sign-in";
+import {
+	keepOidcState,
+	sessionCookieOptions,
+	signIn,
+	signOut,
+	takeOidcState,
+} from "../../src/lib/sign-in";
 
 /**
  * The site may share a parent domain with other sites (each on its own
@@ -47,9 +53,11 @@ const identity = { id: "demo:ada@example.com", name: "Ada", email: "ada@example.
 const HTTPS = new URL("https://academy.example.com/sign-in");
 const HTTP = new URL("http://localhost:4321/sign-in");
 
-/** Everything the site writes to cookies: signing in, then signing out. */
+/** Everything the site writes to cookies: an OpenID Connect round trip, signing in, then signing out. */
 async function everyCookieWritten(url: URL): Promise<Written[]> {
 	const { cookies, written } = recordingCookies();
+	keepOidcState(cookies, url, "sealed", 600);
+	takeOidcState(cookies, url);
 	await signIn(identity, adapter, config, cookies, url);
 	signOut(cookies, url);
 	return written;
@@ -65,15 +73,19 @@ function expectHostOnly(cookie: Written, secure: boolean) {
 }
 
 describe("cookies the site sets", () => {
-	it("are the session cookie, set on sign-in and removed on sign-out", async () => {
+	it("are the session cookie and the OpenID Connect state, and nothing else", async () => {
 		const written = await everyCookieWritten(HTTPS);
 		expect(written.map((w) => [w.op, w.name])).toEqual([
+			["set", "__Host-site_oidc"],
+			["delete", "__Host-site_oidc"],
 			["set", "__Host-site_session"],
 			["delete", "__Host-site_session"],
 		]);
 		// The prefix needs https; on this machine during development it is left off.
 		expect(sessionCookieName(new URL("http://localhost:4321/"))).toBe("site_session");
-		expect(written[0]?.options.maxAge).toBe(SESSION_MAX_AGE);
+		expect(written[0]?.options.maxAge).toBe(600);
+		expect(written[2]?.options.maxAge).toBe(SESSION_MAX_AGE);
+		expect((await everyCookieWritten(HTTP))[0]?.name).toBe("site_oidc");
 	});
 
 	it("are host-only, HttpOnly, Secure, SameSite=Lax and on / over https", async () => {

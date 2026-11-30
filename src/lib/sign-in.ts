@@ -26,6 +26,39 @@ export function sessionCookieOptions(
 }
 
 /**
+ * The cookie that holds an OpenID Connect sign-in's state, nonce and PKCE
+ * verifier while the person is at the provider (auth/oidc.ts), sealed with
+ * SESSION_SECRET. Same attributes as the session cookie: `SameSite=Lax`
+ * still lets the browser send it on the provider's redirect back, which is
+ * a top-level GET.
+ */
+function oidcCookieName(url: URL): string {
+	return url.protocol === "https:" ? "__Host-site_oidc" : "site_oidc";
+}
+
+/** Keep a sealed OpenID Connect sign-in state for `maxAge` seconds. */
+export function keepOidcState(
+	cookies: AstroCookies,
+	url: URL,
+	sealed: string,
+	maxAge: number,
+): void {
+	cookies.set(oidcCookieName(url), sealed, { ...sessionCookieOptions(url), maxAge });
+}
+
+/** Read the sealed state, leaving it in place (to add another sign-in to it). */
+export function readOidcState(cookies: AstroCookies, url: URL): string | undefined {
+	return cookies.get(oidcCookieName(url))?.value;
+}
+
+/** Take the sealed state back, once: the cookie is removed as it is read. */
+export function takeOidcState(cookies: AstroCookies, url: URL): string | undefined {
+	const sealed = cookies.get(oidcCookieName(url))?.value;
+	cookies.delete(oidcCookieName(url), sessionCookieOptions(url));
+	return sealed;
+}
+
+/**
  * Sign an identified person in: find or create their user in Monopane and
  * set the session cookie. The same for every sign-in adapter.
  */
