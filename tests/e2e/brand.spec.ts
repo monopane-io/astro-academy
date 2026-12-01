@@ -1,0 +1,213 @@
+import { readFileSync, readdirSync } from "node:fs";
+import { join } from "node:path";
+import { type Page, expect, test } from "@playwright/test";
+
+/**
+ * The brand (src/lib/brand.ts, the top of src/styles/global.css).
+ *
+ * First, the colours worked out from it: for a very light, a very dark and a
+ * few ordinary brand colours, in light and dark, the text on a filled button,
+ * a link and the progress bar must stay readable (WCAG: 4.5:1 for text, 3:1
+ * for the bar), and a grey brand's button must stand out from the page. These
+ * run against the built stylesheet (`npm run build` first), in a real browser,
+ * since only a browser works the colours out.
+ *
+ * Then, with Monopane's API at hand (MONOPANE_API_URL, MONOPANE_PROJECT_ID and
+ * a key that may change the branding, MONOPANE_SETUP_API_KEY), that branding
+ * set in Monopane restyles the running site on the next page, with no
+ * redeploy, and that unsetting it brings the default look back.
+ */
+
+const BRANDS = {
+	"very light": "#fafafa",
+	"very dark": "#0a0a0a",
+	yellow: "#ffe600",
+	"light blue": "#00a3ff",
+	red: "#e4002b",
+	"mid grey": "#7a7a7a",
+	default: "#2f4bdb",
+	"dark navy": "#0b1f4d",
+};
+
+function builtStylesheet(): string {
+	const dir = join(process.cwd(), "dist", "client", "_astro");
+	let files: string[];
+	try {
+		files = readdirSync(dir).filter((file) => file.endsWith(".css"));
+	} catch {
+		throw new Error("No built stylesheet in dist/client/_astro: run `npm run build` first.");
+	}
+	return files.map((file) => readFileSync(join(dir, file), "utf8")).join("\n");
+}
+
+type Rgb = [number, number, number];
+
+/** Luminance as WCAG defines it, of an sRGB colour (0 to 255 per channel). */
+function luminance([r, g, b]: Rgb): number {
+	const linear = (v: number) => {
+		const c = v / 255;
+		return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+	};
+	return 0.2126 * linear(r) + 0.7152 * linear(g) + 0.0722 * linear(b);
+}
+
+function contrast(a: Rgb, b: Rgb): number {
+	const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x) as [number, number];
+	return (hi + 0.05) / (lo + 0.05);
+}
+
+/**
+ * The colours the page shows for the brand's button, its text, a link, the
+ * progress bar and the page itself, as sRGB: each is drawn on a canvas and
+ * read back, so whatever form the browser computed it in is what is measured.
+ * The bar is filled with --color-primary (`.meter` in global.css); a browser
+ * does not report the colour of the bar inside a <progress>, so a box filled
+ * the same way stands in for it.
+ */
+async function colours(page: Page) {
+	return page.evaluate(() => {
+		const canvas = document.createElement("canvas");
+		canvas.width = canvas.height = 1;
+		const context = canvas.getContext("2d", { willReadFrequently: true });
+		if (!context) throw new Error("No canvas");
+		const rgb = (css: string): [number, number, number] => {
+			context.clearRect(0, 0, 1, 1);
+			context.fillStyle = "#010203";
+			context.fillStyle = css;
+			context.fillRect(0, 0, 1, 1);
+			const [r = 0, g = 0, b = 0] = context.getImageData(0, 0, 1, 1).data;
+			return [r, g, b];
+		};
+		const style = (selector: string) => {
+			const element = document.querySelector(selector);
+			if (!element) throw new Error(`No ${selector}`);
+			return getComputedStyle(element);
+		};
+		return {
+			page: rgb(style("body").backgroundColor),
+			button: rgb(style("[data-button]").backgroundColor),
+			buttonText: rgb(style("[data-button]").color),
+			link: rgb(style("[data-link]").color),
+			bar: rgb(style("[data-bar]").backgroundColor),
+		};
+	});
+}
+
+test.describe("the colours worked out from the brand", () => {
+	let css = "";
+	test.beforeAll(() => {
+		css = builtStylesheet();
+	});
+
+	for (const scheme of ["light", "dark"] as const) {
+		for (const [name, brand] of Object.entries(BRANDS)) {
+			test(`stay readable for a ${name} brand (${brand}) in ${scheme}`, async ({ page }) => {
+				await page.emulateMedia({ colorScheme: scheme });
+				await page.setContent(
+					`<!doctype html><html style="--brand: ${brand}"><head><style>${css}</style></head>
+					<body class="bg-background text-foreground">
+						<button data-button class="bg-brand text-brand-foreground">Enrol</button>
+						<a data-link class="text-primary" href="#">A link</a>
+						<div data-bar style="background-color: var(--color-primary); height: 8px"></div>
+					</body></html>`,
+				);
+				const shown = await colours(page);
+				expect(contrast(shown.button, shown.buttonText), "button text").toBeGreaterThanOrEqual(4.5);
+				expect(contrast(shown.link, shown.page), "link").toBeGreaterThanOrEqual(4.5);
+				expect(contrast(shown.bar, shown.page), "progress bar").toBeGreaterThanOrEqual(3);
+				// A grey brand fills its button so it stands out (in dark, a near-black
+				// brand used to come out a dull mid-grey).
+				if (name === "very dark" || name === "very light" || name === "mid grey") {
+					expect(contrast(shown.button, shown.page), "button on the page").toBeGreaterThanOrEqual(
+						3,
+					);
+				}
+			});
+		}
+	}
+
+	test("are the stylesheet's own when no brand is set", async ({ page }) => {
+		await page.setContent(
+			`<!doctype html><html><head><style>${css}</style></head><body class="bg-background">
+			<button data-button class="bg-brand text-brand-foreground">Enrol</button>
+			<a data-link class="text-primary" href="#">A link</a><div data-bar style="background-color: var(--color-primary)"></div></body></html>`,
+		);
+		const shown = await colours(page);
+		// #2f4bdb, give or take the rounding of a colour worked out in oklch.
+		shown.button.forEach((channel, i) => {
+			expect(Math.abs(channel - ([47, 75, 219][i] ?? 0))).toBeLessThanOrEqual(1);
+		});
+		expect(shown.buttonText).toEqual([255, 255, 255]);
+	});
+});
+
+const API = process.env.MONOPANE_API_URL ?? "";
+const PROJECT = process.env.MONOPANE_PROJECT_ID ?? "";
+const KEY = process.env.MONOPANE_SETUP_API_KEY ?? "";
+
+async function setBranding(body: Record<string, unknown>) {
+	const response = await fetch(`${API.replace(/\/+$/, "")}/projects/${PROJECT}/branding`, {
+		method: "PUT",
+		headers: { Authorization: `Bearer ${KEY}`, "Content-Type": "application/json" },
+		body: JSON.stringify(body),
+	});
+	expect(response.status, await response.clone().text()).toBe(200);
+}
+
+test.describe("branding set in Monopane", () => {
+	test.skip(
+		!API || !PROJECT || !KEY,
+		"Needs MONOPANE_API_URL, MONOPANE_PROJECT_ID and MONOPANE_SETUP_API_KEY",
+	);
+	test.describe.configure({ mode: "serial" });
+
+	test.afterAll(async () => {
+		if (API && PROJECT && KEY) await setBranding({});
+	});
+
+	test("restyles the site on the next page, and unsetting it brings the default back", async ({
+		page,
+	}) => {
+		await setBranding({});
+		await page.goto("/");
+		const root = page.locator("html");
+		await expect(root).not.toHaveAttribute("style");
+		await expect(page.locator("[data-brand-logo]")).toHaveCount(0);
+
+		await setBranding({
+			color: "#e4002b",
+			font: "inter",
+			radius: 1,
+			logoUrl: "https://logo.example.com/mark.svg",
+			name: "Brand <b>Test</b> & Co",
+		});
+		// No redeploy: the site reads it on each request (kept a few seconds, and a
+		// signed-out page may itself be kept a few seconds more).
+		await expect(async () => {
+			await page.goto("/");
+			await expect(root).toHaveAttribute("style", /--brand: #e4002b/, { timeout: 1000 });
+		}).toPass({ timeout: 30_000 });
+		await expect(root).toHaveAttribute("style", /--brand-font: "Inter Variable"/);
+		await expect(root).toHaveAttribute("style", /--brand-radius: 1rem/);
+		const header = page.getByRole("banner");
+		// The name is text: what looks like markup in it is shown, not obeyed.
+		const home = header.getByRole("link", { name: "Brand <b>Test</b> & Co" });
+		await expect(home).toBeVisible();
+		await expect(home.locator("[data-brand-logo]")).toHaveAttribute(
+			"src",
+			"https://logo.example.com/mark.svg",
+		);
+		await expect(header.locator("b")).toHaveCount(0);
+		expect(await page.evaluate(() => getComputedStyle(document.body).fontFamily)).toContain(
+			"Inter Variable",
+		);
+		await expect(page).toHaveTitle(/Brand <b>Test<\/b> & Co/);
+
+		await setBranding({});
+		await expect(async () => {
+			await page.goto("/");
+			await expect(root).not.toHaveAttribute("style", { timeout: 1000 });
+		}).toPass({ timeout: 30_000 });
+		await expect(page.locator("[data-brand-logo]")).toHaveCount(0);
+	});
+});

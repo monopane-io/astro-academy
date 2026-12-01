@@ -5,6 +5,7 @@ import AvatarLabel from "../ui/AvatarLabel.astro";
 import Button from "../ui/Button.astro";
 import Drawer from "../ui/Drawer.astro";
 import Icon from "../ui/Icon.astro";
+import Logo from "../ui/Logo.astro";
 import Menu from "../ui/Menu.astro";
 import MenuItem from "../ui/MenuItem.astro";
 
@@ -29,7 +30,10 @@ const drawerLink =
 	transition:name="site-header"
 >
 	<div class="mx-auto flex h-14 max-w-page items-center justify-between p-3 pl-4 sm:px-6 lg:h-16">
-		<a class="mr-4 rounded-xs font-bold text-lg tracking-tight" href="/">{config.siteName}</a>
+		<a class="mr-4 flex min-w-0 items-center gap-2.5 rounded-xs font-bold text-lg tracking-tight" href="/">
+			<Logo />
+			<span class="truncate">{config.siteName}</span>
+		</a>
 
 		{/* A wide window: the pages, then the account. */}
 		<nav class="hidden sm:block" aria-label="Main">
@@ -83,7 +87,10 @@ const drawerLink =
 		<div class="sm:hidden">
 			<Drawer id="site-menu" label="Menu">
 				<div class="flex flex-col gap-5 px-4 pt-4">
-					<a class="font-bold text-lg tracking-tight" href="/">{config.siteName}</a>
+					<a class="flex items-center gap-2 font-bold text-lg tracking-tight" href="/">
+						<Logo size="sm" />
+						{config.siteName}
+					</a>
 				</div>
 				<nav aria-label="Main">
 					<ul class="flex flex-col px-4 pt-5">

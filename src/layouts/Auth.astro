@@ -1,7 +1,7 @@
 ---
 import DemoNotice from "../components/blocks/DemoNotice.astro";
 import Card from "../components/ui/Card.astro";
-import Icon from "../components/ui/Icon.astro";
+import Logo from "../components/ui/Logo.astro";
 import TextLink from "../components/ui/TextLink.astro";
 import Document from "./Document.astro";
 
@@ -23,9 +23,7 @@ const { config } = Astro.locals;
 	<DemoNotice />
 	<main id="main" class="flex flex-1 flex-col items-center justify-center gap-6 p-6 md:p-10">
 		<a class="flex items-center gap-2 self-center font-medium" href="/">
-			<span class="flex size-6 items-center justify-center rounded-md bg-brand text-brand-foreground">
-				<Icon name="graduation" />
-			</span>
+			<Logo size="sm" mark />
 			{config.siteName}
 		</a>
 		<div class="flex w-full max-w-sm flex-col gap-6">

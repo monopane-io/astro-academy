@@ -241,7 +241,9 @@ layer and add it here and on `/design`.
   `Checkbox`, `RadioGroup`, `Toggle`.
 - **Showing things:** `Card` (`title`, `description`, an `actions` slot, a
   `footer` slot; `flush` when what it holds brings its own edges), `Badge`
-  (a state), `Avatar` and `AvatarLabel`, `Icon`, `Progress`, `ProgressRing`
+  (a state), `Avatar` and `AvatarLabel`, `Icon`, `Logo` (the brand's logo,
+  beside the academy's name, which is always written next to it; `mark` for
+  the brand-coloured square when there is no logo), `Progress`, `ProgressRing`
   (`xs` is a ring without the number, before a line that says "3 of 8 done"),
   `Skeleton`.
 - **Telling people things:** `Alert` (stays on the page), `Toast` (a change

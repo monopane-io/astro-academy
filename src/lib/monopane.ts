@@ -34,6 +34,7 @@ import {
 	verifyCredential,
 } from "@monopane/sdk";
 import type { Identity } from "./auth/types";
+import { type Brand, NO_BRAND, toBrand } from "./brand";
 import { type Config, SetupError } from "./config";
 import type { Offer } from "./selling";
 
@@ -54,6 +55,9 @@ export const REQUIRED_SCOPES = [
  * asking again is quick.
  */
 const CONTENT_CACHE_SECONDS = 30;
+
+/** The brand is read far more often than it changes, but a change should show at once. */
+const BRAND_CACHE_SECONDS = 5;
 
 let configured: Config | null = null;
 let keyChecked: Promise<void> | null = null;
@@ -95,12 +99,16 @@ function project(): string {
 }
 
 /** Remember the answer to a content question for a short while. */
-function cached<T>(key: string, load: () => Promise<T>): Promise<T> {
+function cached<T>(
+	key: string,
+	load: () => Promise<T>,
+	seconds = CONTENT_CACHE_SECONDS,
+): Promise<T> {
 	const scope = `${project()}|${configured?.environment}|${key}`;
 	const hit = cache.get(scope);
 	if (hit && hit.expires > Date.now()) return hit.value as Promise<T>;
 	const value = load();
-	cache.set(scope, { expires: Date.now() + CONTENT_CACHE_SECONDS * 1000, value });
+	cache.set(scope, { expires: Date.now() + seconds * 1000, value });
 	// A failed request is not worth remembering.
 	value.catch(() => cache.delete(scope));
 	return value;
@@ -649,6 +657,36 @@ export async function readOrder(orderId: string): Promise<Order | null> {
 		path: { projectId: project(), orderId },
 	});
 	return result.data ?? null;
+}
+
+// --- Brand ------------------------------------------------------------------
+
+/**
+ * The project's branding, as set in Monopane for this environment, checked
+ * value by value (src/lib/brand.ts). Read on every request and kept only a
+ * few seconds, so a change in the console shows on the next page. Nothing
+ * set (NO_BRAND) when Monopane has none, when the API is too old to have
+ * branding, or when it cannot be read: the site then looks as its settings
+ * and stylesheet say, rather than failing.
+ */
+export function readBranding(): Promise<Brand> {
+	return cached(
+		"branding",
+		async () => {
+			try {
+				const result = await client.get<{ 200: Record<string, unknown> }, unknown, false>({
+					security: bearer,
+					url: "/projects/{projectId}/branding",
+					path: { projectId: project() },
+				});
+				return result.data ? toBrand(result.data) : { ...NO_BRAND };
+			} catch (error) {
+				console.error("Could not read the project's branding:", error);
+				return { ...NO_BRAND };
+			}
+		},
+		BRAND_CACHE_SECONDS,
+	);
 }
 
 // --- Credentials ------------------------------------------------------------

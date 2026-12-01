@@ -29,6 +29,7 @@ import Field from "../components/ui/Field.astro";
 import FieldGroup from "../components/ui/FieldGroup.astro";
 import Icon from "../components/ui/Icon.astro";
 import Input from "../components/ui/Input.astro";
+import Logo from "../components/ui/Logo.astro";
 import Menu from "../components/ui/Menu.astro";
 import MenuItem from "../components/ui/MenuItem.astro";
 import Progress from "../components/ui/Progress.astro";
@@ -179,7 +180,7 @@ const designPath: PathPage = {
 		</div>
 	</Section>
 
-	<Section title="Badges, tags and avatars" description="References: shadcn/ui badge (Badge, and Tag as an outline badge that is a link); Untitled UI avatar.">
+	<Section title="Badges, tags, avatars and the logo" description="References: shadcn/ui badge (Badge, and Tag as an outline badge that is a link); Untitled UI avatar. The logo is ours.">
 		<div class="flex flex-col gap-3">
 			<div class={row}>
 				<Badge>Draft</Badge>
@@ -199,6 +200,11 @@ const designPath: PathPage = {
 				<Avatar name="Grace Hopper" />
 				<Avatar name="Ada" size="lg" />
 				<AvatarLabel name="Grace Hopper" detail="grace@example.com" />
+			</div>
+			<div class={row}>
+				{/* The brand's logo when it has one (BRAND_LOGO_URL or the project's branding); else the mark. */}
+				<span class="flex items-center gap-2 font-bold text-lg tracking-tight"><Logo mark />{Astro.locals.config.siteName}</span>
+				<span class="flex items-center gap-2 font-medium"><Logo size="sm" mark />{Astro.locals.config.siteName}</span>
 			</div>
 		</div>
 	</Section>

@@ -2,9 +2,10 @@ import { defineMiddleware } from "astro:middleware";
 import { env } from "cloudflare:workers";
 import { fromThisSite, isAdminPath, protectAdminReply } from "./lib/admin/pages";
 import { adminCookieNames, openAdminSession } from "./lib/admin/session";
+import { brandFromSettings, mergeBrand } from "./lib/brand";
 import { withPageCaching } from "./lib/caching";
 import { type Config, SetupError, readConfig } from "./lib/config";
-import { checkApiKey, configure } from "./lib/monopane";
+import { checkApiKey, configure, readBranding } from "./lib/monopane";
 import { openSession, sessionCookieName } from "./lib/session";
 
 /**
@@ -25,7 +26,15 @@ export const onRequest = defineMiddleware(async (context, next) => {
 		throw error;
 	}
 
-	context.locals.config = config;
+	// The look: the site's own settings, then the project's branding in
+	// Monopane where it sets a value. Read on every request, so a change
+	// there shows without a redeploy.
+	const brand = mergeBrand(
+		brandFromSettings(env as unknown as Record<string, unknown>),
+		await readBranding(),
+	);
+	context.locals.brand = brand;
+	context.locals.config = brand.name ? { ...config, siteName: brand.name } : config;
 	context.locals.user = await openSession(
 		context.cookies.get(sessionCookieName(context.url))?.value,
 		config.sessionSecret,

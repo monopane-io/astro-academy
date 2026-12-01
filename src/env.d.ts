@@ -11,6 +11,11 @@ interface Env {
 	AUTH_MODE?: string;
 	SITE_NAME?: string;
 	SITE_TAGLINE?: string;
+	BRAND_COLOR?: string;
+	BRAND_FONT?: string;
+	BRAND_RADIUS?: string;
+	BRAND_TINT?: string;
+	BRAND_LOGO_URL?: string;
 	RESEND_API_KEY?: string;
 	EMAIL_FROM?: string;
 	MAGIC_LINKS?: import("./lib/auth/types").TokenStore;
@@ -27,5 +32,7 @@ declare namespace App {
 		/** The signed-in admin's session, or null. Set by src/middleware.ts. */
 		admin: import("./lib/admin/session").AdminSession | null;
 		config: import("./lib/config").Config;
+		/** The academy's brand: its settings, then the project's branding in Monopane. */
+		brand: import("./lib/brand").Brand;
 	}
 }

@@ -232,8 +232,13 @@ Secrets are set with `npx wrangler secret put NAME` (or `secret bulk`), and loca
 | `SESSION_SECRET` | yes, secret | At least 32 random characters. Changing it signs everyone out. |
 | `MONOPANE_ENVIRONMENT` | no | The Monopane environment to read from. Default `production`. An API key works in one environment only, so `MONOPANE_API_KEY` must be a key made for this one. |
 | `AUTH_MODE` | no | `demo` (default), `magic-link`, `jwt` or `oidc`. |
-| `SITE_NAME` | no | Shown in the header, page titles, certificates and emails. Default `Site`. |
+| `SITE_NAME` | no | Shown in the header, page titles, certificates and emails. Default `Site`. The project's branding in Monopane, if it names the academy, wins. |
 | `SITE_TAGLINE` | no | One line under the name on the home page. |
+| `BRAND_COLOR` | no | The main colour, `#rrggbb`. See "Making it yours". |
+| `BRAND_FONT` | no | The typeface: `schibsted-grotesk` (default), `inter`, `dm-sans`, `manrope`, `ibm-plex-sans`, `source-serif-4`, `lora` or `system`. |
+| `BRAND_RADIUS` | no | Corners in rem, `0` to `1.5`. Default `0.5`. |
+| `BRAND_TINT` | no | How much of the colour the greys carry, `0` to `0.05`. Default `0.006`. |
+| `BRAND_LOGO_URL` | no | An `https://` address of a logo, shown beside the name in the header. |
 | `RESEND_API_KEY` | for magic links, secret | Your Resend API key. |
 | `EMAIL_FROM` | for magic links | The sender, on a domain verified in Resend. |
 | `SSO_JWT_SECRET` | for `jwt`, secret | At least 32 random characters, shared with your product. |
@@ -418,7 +423,7 @@ The end-to-end test needs the site running (`npm run dev`) in demo mode against 
 
 ## Making it yours
 
-- **Look:** change the four brand values at the top of `src/styles/global.css` (colour, typeface, corner radius, tint); every other colour, light and dark, follows from them. The colours are named the way shadcn-style kits name theirs (`background`, `foreground`, `primary`, `border`, ...). The elements themselves are components; see "How the pages are built" below.
+- **Look:** set the brand in Monopane's console (the project's Branding page, which can also propose one from your company's website), or set `BRAND_COLOR`, `BRAND_FONT`, `BRAND_RADIUS`, `BRAND_TINT` and `BRAND_LOGO_URL` (see "Settings"), or change the four brand values at the top of `src/styles/global.css` (colour, typeface, corner radius, tint). Monopane's branding wins where it sets a value, then the settings, then the stylesheet. The site reads Monopane's on each request (kept a few seconds), so a change there shows without a redeploy. Every other colour, light and dark, follows from those values, with readable text on every button whatever the colour; a value that is not what it should be (a colour that is not `#rrggbb`, a logo that is not `https://`) is ignored. The colours are named the way shadcn-style kits name theirs (`background`, `foreground`, `primary`, `border`, ...). The elements themselves are components; see "How the pages are built" below.
 - **Name and tagline:** `SITE_NAME` and `SITE_TAGLINE`.
 - **Pages:** each is one `.astro` file under `src/pages`, and is almost all HTML. What a page does (who may see it, what a form does, what it shows) is a function in `src/lib/pages.ts`; the page calls it and draws the result. So you can rewrite every page's HTML, or rebuild the site on a UI library, without touching how it behaves.
 - **Words:** all the text users see is in those page files and in `layouts/Base.astro`.

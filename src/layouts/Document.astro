@@ -1,5 +1,6 @@
 ---
 import { ClientRouter } from "astro:transitions";
+import { brandStyle } from "../lib/brand";
 import "../styles/global.css";
 
 /**
@@ -15,11 +16,13 @@ interface Props {
 }
 
 const { title, description, class: bodyClass = "flex min-h-dvh flex-col" } = Astro.props;
-const { config } = Astro.locals;
+const { config, brand } = Astro.locals;
+// The brand's values, set where global.css reads them; nothing when none is set.
+const style = (brand && brandStyle(brand)) || undefined;
 ---
 
 <!doctype html>
-<html lang="en">
+<html lang="en" style={style}>
 	<head>
 		<meta charset="utf-8" />
 		<meta name="viewport" content="width=device-width, initial-scale=1" />

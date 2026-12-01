@@ -1,0 +1,48 @@
+---
+import { variants } from "../../lib/ui";
+import Icon from "./Icon.astro";
+
+/**
+ * The academy's logo, from its brand (src/lib/brand.ts), sized to sit beside
+ * the academy's name, which is always written next to it: the picture is
+ * decoration, so it has no text of its own. Without a logo it is nothing,
+ * or with `mark`, a small square of the brand colour with a cap in it.
+ */
+interface Props {
+	size?: "sm" | "md";
+	/** Without a logo, show the brand-coloured mark instead of nothing. */
+	mark?: boolean;
+	class?: string;
+}
+
+const logo = variants(
+	"block w-auto shrink-0 object-contain",
+	{ size: { sm: "h-6 max-w-24", md: "h-7 max-w-32" } },
+	{ size: "md" },
+);
+const fallback = variants(
+	"flex shrink-0 items-center justify-center rounded-md bg-brand text-brand-foreground",
+	{ size: { sm: "size-6", md: "size-7" } },
+	{ size: "md" },
+);
+
+const { size, mark = false, class: extra } = Astro.props;
+const logoUrl = Astro.locals.brand?.logoUrl;
+---
+
+{
+	logoUrl ? (
+		<img
+			class={logo({ size }, extra)}
+			src={logoUrl}
+			alt=""
+			referrerpolicy="no-referrer"
+			decoding="async"
+			data-brand-logo
+		/>
+	) : mark ? (
+		<span class={fallback({ size }, extra)} aria-hidden="true">
+			<Icon name="graduation" />
+		</span>
+	) : null
+}
