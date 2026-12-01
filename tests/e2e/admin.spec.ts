@@ -477,6 +477,8 @@ test("an admin makes a learning path, orders its courses and publishes it", asyn
 	await page.goto("/admin/paths");
 	await page.locator(`[data-admin-path="${slug}"]`).getByRole("link").click();
 	await page.getByRole("link", { name: "Details", exact: true }).click();
+	// Both tabs have this menu: wait for the page to be swapped before opening it.
+	await expect(page).toHaveURL(/\/admin\/paths\/pth_[^/]+\/details$/, { timeout: 20_000 });
 	await page.getByLabel(`More actions for ${title}`, { exact: true }).click();
 	await page.getByRole("button", { name: "Delete path", exact: true }).click();
 	await page
