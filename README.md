@@ -55,6 +55,8 @@ Create your own copy of this repository (on GitHub: **Use this template**), clon
 npm install
 ```
 
+npm 12 does not run a dependency's install script unless `package.json` allows it. The `allowScripts` list there allows `esbuild` and `workerd`, which the build needs; if npm warns that another package's script was blocked, review it with `npm install-scripts ls` before approving it.
+
 ### 2. Create a project and a key in Monopane
 
 1. Open the link in your invite email and register. You are asked for an organization name and a project name; any names will do.

@@ -37,5 +37,9 @@
 	},
 	"site": {
 		"clientJavaScript": true
+	},
+	"allowScripts": {
+		"esbuild": true,
+		"workerd": true
 	}
 }
