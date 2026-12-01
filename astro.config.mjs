@@ -15,6 +15,11 @@ export default defineConfig({
 	// Astro's own KV-backed sessions are switched off.
 	session: false,
 	devToolbar: { enabled: false },
+	// A link's page is fetched while the pointer rests on it (or it has focus),
+	// so it is there when the link is clicked. A signed-out visitor's pages may
+	// be reused for a few seconds (src/lib/caching.ts), so the page fetched
+	// ahead is the one shown; a signed-in user's pages are fetched again.
+	prefetch: { prefetchAll: true, defaultStrategy: "hover" },
 	vite: {
 		plugins: [tailwindcss()],
 	},

@@ -44,7 +44,43 @@ function watch(page: Page) {
 	});
 }
 
+/**
+ * The paths of the responses that came from the server, not from the
+ * browser's cache: a page fetched ahead and then used is counted once.
+ */
+async function fromServer(page: Page): Promise<() => string[]> {
+	const cdp = await page.context().newCDPSession(page);
+	await cdp.send("Network.enable");
+	const paths: string[] = [];
+	cdp.on("Network.responseReceived", ({ response }) => {
+		if (response.fromDiskCache || response.fromPrefetchCache || response.fromServiceWorker) return;
+		paths.push(new URL(response.url).pathname);
+	});
+	return () => paths;
+}
+
 test.describe.configure({ mode: "serial" });
+
+test("a signed-out page fetched ahead on hover is used on click, not fetched again", async ({
+	page,
+}) => {
+	const home = await page.goto("/");
+	expect(home?.headers()["cache-control"]).toBe("public, max-age=10, s-maxage=10");
+	const served = await fromServer(page);
+	const link = page
+		.locator("[data-course-tile]")
+		.getByRole("link", { name: "A tour of this academy" });
+	const ahead = page.waitForResponse((response) => new URL(response.url()).pathname === COURSE);
+	await link.hover();
+	const prefetched = await ahead;
+	expect(prefetched.headers()["cache-control"]).toBe("public, max-age=10, s-maxage=10");
+	expect(prefetched.headers().vary).toContain("Cookie");
+
+	await link.click();
+	await expect(page).toHaveURL(COURSE);
+	await expect(page.getByRole("heading", { level: 1 })).toHaveText("A tour of this academy");
+	expect(served().filter((path) => path === COURSE)).toHaveLength(1);
+});
 
 test("a signed-out visitor can browse, and is asked to sign in for a lesson", async ({ page }) => {
 	watch(page);
@@ -156,12 +192,23 @@ test("the user flow, from sign-in to a verified credential", async ({ page, brow
 	await expect(video.locator("[data-state]")).toHaveText("Watched");
 
 	// --- A link --------------------------------------------------------------
+	// The course page is fetched ahead while the pointer rests on its link,
+	// before the activity is done. A signed-in page is never kept, so the
+	// click fetches it again and it shows the progress made in between.
+	const toCourse = page
+		.getByRole("complementary", { name: "Course contents" })
+		.getByRole("link", { name: "A tour of this academy" });
+	const ahead = page.waitForResponse((response) => new URL(response.url()).pathname === COURSE);
+	await toCourse.hover();
+	expect((await ahead).headers()["cache-control"]).toBe("private, no-store");
+
 	const link = page.locator("[data-activity=external_link]");
 	await expect(link.getByRole("link", { name: "https://monopane.io" })).toBeVisible();
 	await link.getByRole("button", { name: "Mark as done" }).click();
 	await expect(link.locator("[data-state]")).toHaveText("Done");
 
-	await page.goto(COURSE);
+	await toCourse.click();
+	await expect(page).toHaveURL(COURSE);
 	await expect(page.locator("[data-course-progress]")).toContainText("3 of 6 activities done");
 	await expect(page.locator("[data-lesson-state=done]")).toHaveCount(1);
 

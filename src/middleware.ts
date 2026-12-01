@@ -2,6 +2,7 @@ import { defineMiddleware } from "astro:middleware";
 import { env } from "cloudflare:workers";
 import { fromThisSite, isAdminPath, protectAdminReply } from "./lib/admin/pages";
 import { adminCookieNames, openAdminSession } from "./lib/admin/session";
+import { withPageCaching } from "./lib/caching";
 import { type Config, SetupError, readConfig } from "./lib/config";
 import { checkApiKey, configure } from "./lib/monopane";
 import { openSession, sessionCookieName } from "./lib/session";
@@ -36,7 +37,18 @@ export const onRequest = defineMiddleware(async (context, next) => {
 
 	// The admin area: a form sent from anywhere but this site is refused, and
 	// nothing it answers may be stored or shown inside another page.
-	if (!isAdminPath(context.url.pathname)) return next();
+	if (!isAdminPath(context.url.pathname)) {
+		// A signed-out visitor's catalogue, course and path pages may be kept for
+		// a few seconds; anything else is never kept (lib/caching.ts).
+		const response = await next();
+		return withPageCaching(response, {
+			method: context.request.method,
+			pathname: context.url.pathname,
+			status: response.status,
+			signedIn: context.locals.user !== null || context.locals.admin !== null,
+			setsCookie: [...context.cookies.headers()].length > 0,
+		});
+	}
 	if (!fromThisSite(context.request, context.url)) {
 		return new Response("This form was not sent from this site.", {
 			status: 403,

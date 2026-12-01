@@ -275,7 +275,7 @@ A key without them still runs the site. A course with a price then says it is no
 
 ## Adding your own courses
 
-Anything you publish in Monopane shows up on the site within a minute. Four ways to add content:
+Anything you publish in Monopane shows up on the site within about a minute. Four ways to add content:
 
 - **The site's own [admin area](#the-admin-area)**, at `/admin`: an editor for courses, lessons, activities and quizzes.
 - **Ask Claude.** Monopane has a connector at `https://mcp.monopane.io`. Add it as a custom connector in Claude, sign in, and describe the course you want. [`seed/connector-prompt.md`](seed/connector-prompt.md) is a prompt that creates the demo course this way; use it as a pattern.
@@ -368,7 +368,9 @@ tests/                   unit tests, an end-to-end test, a check of the built si
 Things worth knowing before you change it:
 
 - **Quiz answers never reach the site.** Activities are requested with `answers=omit`, so Monopane leaves the answer keys out. Quizzes are marked by Monopane, which says which questions were right and nothing more.
-- **Course content is cached for 60 seconds** in the Worker's memory, because it is the same for every user. Progress is never cached. Change `CONTENT_CACHE_SECONDS` in `lib/monopane.ts`.
+- **Course content is cached for 30 seconds** in the Worker's memory, because it is the same for every user. Progress is never cached. Change `CONTENT_CACHE_SECONDS` in `lib/monopane.ts`.
+- **A signed-out visitor's pages may be kept for 10 seconds.** The catalogue, a course and a learning path, shown to someone not signed in, are sent with `Cache-Control: public, max-age=10, s-maxage=10` and `Vary: Cookie`. Every other page, every page for a signed-in user or admin, and any reply that sets a cookie is sent with `private, no-store`, so nobody sees old progress. See `lib/caching.ts`.
+- **Links are fetched ahead.** The client router fetches a link's page while the pointer rests on it (Astro's `prefetch`, in `astro.config.mjs`). A signed-out page fetched that way is the one shown on click; a signed-in page is fetched again. If you put a cache of your own in front of the site, make sure it never serves a stored page to a request that carries the session cookie: not every cache honours `Vary: Cookie`.
 - **A course page makes one request per lesson** the first time it is shown, to count activities. Cloudflare's free plan allows 50 outgoing requests per page view, so a course with more than about 40 lessons needs a paid plan or a change to how progress is counted.
 - **Forms are protected against cross-site requests** by Astro's origin check, which is on by default. Leave it on.
 - **Readings** understand a small, safe subset of Markdown (see `lib/text.ts`). All text is escaped.

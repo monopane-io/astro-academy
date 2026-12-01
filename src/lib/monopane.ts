@@ -48,8 +48,12 @@ export const REQUIRED_SCOPES = [
 	"analytics:read",
 ] as const;
 
-/** Course content is the same for every user, so it is kept this long. */
-const CONTENT_CACHE_SECONDS = 60;
+/**
+ * Course content is the same for every user, so it is kept this long. Monopane
+ * keeps the answers to the site's key for a while too, close to the site, so
+ * asking again is quick.
+ */
+const CONTENT_CACHE_SECONDS = 30;
 
 let configured: Config | null = null;
 let keyChecked: Promise<void> | null = null;
