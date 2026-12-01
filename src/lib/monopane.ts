@@ -454,7 +454,8 @@ export interface Path {
 	courses: PathCourse[];
 }
 
-export type PathCourseState = "completed" | "in_progress" | "not_started" | "locked";
+/** `to_buy`: the course has a price and the user has not bought it. */
+export type PathCourseState = "completed" | "in_progress" | "not_started" | "locked" | "to_buy";
 
 export interface PathEnrollment {
 	id: string;
@@ -488,10 +489,22 @@ export function listPublishedPaths(): Promise<Path[]> {
 	);
 }
 
-/** The published path with this slug, or null. */
+/**
+ * The published path with this slug, or null. Asked for by its slug, as a
+ * course is, so a path published a moment ago is found at once.
+ */
 export async function getPublishedPath(slug: string): Promise<Path | null> {
 	if (!/^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?$/.test(slug) || slug.length > 255) return null;
-	return (await listPublishedPaths()).find((path) => path.slug === slug) ?? null;
+	return cached(`path:${slug}`, async () => {
+		const { data } = await client.get<{ 200: Page<Path> }, unknown, true>({
+			security: bearer,
+			throwOnError: true,
+			url: "/projects/{projectId}/paths",
+			path: { projectId: project() },
+			query: { status: "published", slug, limit: 1 },
+		});
+		return data.data[0] ?? null;
+	});
 }
 
 /** The user's path enrollments, each with where they stand in every course. */

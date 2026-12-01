@@ -6,7 +6,8 @@ import ProgressRing from "../ui/ProgressRing.astro";
 
 /**
  * What a visitor does next with a learning path: enrol, go on with its next
- * course, or see the certificate, with how many courses are completed.
+ * course (or buy it, when it has a price), or see the certificate, with how
+ * many courses are completed.
  */
 interface Props {
 	page: PathPage;
@@ -37,7 +38,7 @@ const { progress } = page;
 			</Button>
 		) : page.enrolled && page.next ? (
 			<Button variant="primary" size="lg" href={page.next.href}>
-				{page.next.started ? "Continue" : "Start the next course"}
+				{page.next.buy ? "Buy the next course" : page.next.started ? "Continue" : "Start the next course"}
 			</Button>
 		) : !page.enrolled && page.steps.length > 0 ? (
 			<form class="flex flex-wrap items-center gap-x-4 gap-y-2" method="post">

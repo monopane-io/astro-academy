@@ -97,7 +97,7 @@ const designPath: PathPage = {
 	enrolled: true,
 	completed: false,
 	progress: { done: 1, total: 3 },
-	next: { href: "#", started: true },
+	next: { href: "#", started: false, buy: true },
 	certificateHref: "#",
 	steps: [
 		{
@@ -107,22 +107,34 @@ const designPath: PathPage = {
 			state: "done",
 			required: true,
 			label: "Completed",
+			prices: null,
 		},
 		{
 			title: "Building on the API",
 			href: "#",
 			description: null,
-			state: "started",
+			state: "buy",
 			required: true,
-			label: "In progress",
+			label: "To buy",
+			prices: [{ offerId: "#", name: "Lifetime access", price: "$49.00", every: "" }],
 		},
 		{
 			title: "A note on style",
 			href: "#",
 			description: null,
+			state: "started",
+			required: false,
+			label: "In progress. Optional",
+			prices: null,
+		},
+		{
+			title: "Testing your integration",
+			href: "#",
+			description: null,
 			state: "todo",
 			required: false,
 			label: "Not started. Optional",
+			prices: null,
 		},
 		{
 			title: "Going to production",
@@ -131,6 +143,7 @@ const designPath: PathPage = {
 			state: "locked",
 			required: true,
 			label: "Opens when the courses before it are completed",
+			prices: null,
 		},
 	],
 };
@@ -379,7 +392,7 @@ const designPath: PathPage = {
 		</ol>
 	</Section>
 
-	<Section title="A learning path" description="PathAction (Reference: shadcn/ui card, as CourseAction) and PathOutline (ours: the courses of a path on the track; a locked course is an empty step with a line saying when it opens).">
+	<Section title="A learning path" description="PathAction (Reference: shadcn/ui card, as CourseAction) and PathOutline (ours: the courses of a path on the track; a locked course is an empty step with a line saying when it opens; a course to buy shows its price and a Buy button that posts to the course page).">
 		<PathAction page={designPath} />
 		<PathOutline steps={designPath.steps} />
 	</Section>

@@ -4,7 +4,9 @@ import { type APIRequestContext, type Page, expect, test } from "@playwright/tes
  * Selling a course, against a real Monopane API: a course with a price shows
  * it and a "Buy" button; the buyer pays on the payment page, comes back
  * enrolled, and sees it as purchased; an admin then refunds the order, and
- * the buyer no longer has the course.
+ * the buyer no longer has the course. In a learning path, a course with a
+ * price the user has not bought is shown as one to buy, with its price, and
+ * bought from there.
  *
  * It needs a project that can take payments, and a key that can set a price:
  * MONOPANE_SETUP_API_KEY (an unrestricted key) and a Stripe account connected
@@ -40,10 +42,10 @@ async function api(request: APIRequestContext, method: string, path: string, dat
 	return { status: response.status(), body };
 }
 
-async function signIn(page: Page, next: string) {
+async function signIn(page: Page, next: string, person = BUYER) {
 	await page.goto(`/sign-in?next=${encodeURIComponent(next)}`);
-	await page.getByLabel("Your name").fill(BUYER.name);
-	await page.getByLabel("Email address").fill(BUYER.email);
+	await page.getByLabel("Your name").fill(person.name);
+	await page.getByLabel("Email address").fill(person.email);
 	await page.getByRole("button", { name: "Sign in" }).click();
 	await expect(page).toHaveURL(new RegExp(`${next.replace(/[/]/g, "\\/")}$`));
 }
@@ -245,5 +247,52 @@ test("an admin sees the order and refunds it; the buyer no longer has the course
 	await signIn(buyer, COURSE);
 	await expect(buyer.getByRole("button", { name: "Buy this course" })).toBeVisible();
 	await expect(buyer.getByRole("link", { name: /Start the course|Continue/ })).toHaveCount(0);
+	await theirs.close();
+});
+
+test("a course with a price in a learning path is shown as to buy, and bought from the path", async ({
+	browser,
+	request,
+}) => {
+	test.skip(!canSell, "MONOPANE_SETUP_API_KEY is not set, or the project cannot take payments");
+	// A published path whose one required course is the paid one.
+	const slug = `paid-path-${stamp}`;
+	const made = await api(request, "POST", "/paths", { title: `Paid path ${stamp}`, slug });
+	expect(made.status, JSON.stringify(made.body)).toBe(201);
+	const set = await api(request, "PUT", `/paths/${made.body.id}/courses`, {
+		courses: [{ courseId, required: true }],
+	});
+	expect(set.status, JSON.stringify(set.body)).toBe(200);
+	const published = await api(request, "PATCH", `/paths/${made.body.id}`, { status: "published" });
+	expect(published.status, JSON.stringify(published.body)).toBe(200);
+
+	// Someone who has not bought the course, in their own browser.
+	const theirs = await browser.newContext();
+	const page = await theirs.newPage();
+	const learner = { name: "Katherine Johnson", email: `katherine-${stamp}@example.com` };
+	const PATH = `/paths/${slug}`;
+	await signIn(page, PATH, learner);
+	await page.getByRole("button", { name: "Enrol in this path" }).click();
+
+	// Enrolling did not give the course away: it is to buy, with its price.
+	const step = page.locator("[data-path-outline] > li").filter({ hasText: TITLE });
+	await expect(step).toHaveAttribute("data-path-step", "buy");
+	await expect(step).toContainText("To buy");
+	await expect(step.locator("[data-price-amount]")).toHaveText("$49.00");
+	await expect(step).toContainText("Lifetime access");
+	await expect(page.getByRole("link", { name: "Buy the next course" })).toBeVisible();
+
+	// Buying it from the path goes through the course's own checkout.
+	await step.getByRole("button", { name: `Buy ${TITLE}` }).click();
+	await expect(page.locator("[data-amount]")).toHaveText("$49.00");
+	await page.getByRole("button", { name: "Pay" }).click();
+	await expect(page).toHaveURL(new RegExp(`${COURSE}\\?order=ord_`));
+	await expect(page.locator("[data-payment=paid]")).toContainText("Payment received");
+
+	// Back on the path, the course is theirs.
+	await page.goto(PATH);
+	await expect(step).toHaveAttribute("data-path-step", "started");
+	await expect(step.locator("[data-path-prices]")).toHaveCount(0);
+	await expect(page.getByRole("link", { name: /Start the next course|Continue/ })).toBeVisible();
 	await theirs.close();
 });

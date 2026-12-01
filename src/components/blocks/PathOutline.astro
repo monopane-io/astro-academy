@@ -1,16 +1,25 @@
 ---
 import type { PathStep } from "../../lib/pages";
+import Button from "../ui/Button.astro";
 
 /**
  * A learning path's courses in order, on the track, each with where the user
- * stands in it. Every course is a link: a course page is open to anyone.
+ * stands in it. Every course is a link: a course page is open to anyone. A
+ * course the user has still to buy shows its price and a button that buys it
+ * through the course page, as buying it there does.
  */
 interface Props {
 	steps: PathStep[];
 }
 
 const { steps } = Astro.props;
-const track = { done: "done", started: "started", todo: "todo", locked: "todo" } as const;
+const track = {
+	done: "done",
+	started: "started",
+	todo: "todo",
+	locked: "todo",
+	buy: "todo",
+} as const;
 ---
 
 <section class="mt-10">
@@ -24,6 +33,37 @@ const track = { done: "done", started: "started", todo: "todo", locked: "todo" }
 					</a>
 					{step.label && <span class="text-muted-foreground text-sm">{step.label}</span>}
 					{step.description && <span class="basis-full text-muted-foreground">{step.description}</span>}
+					{step.prices && step.prices.length === 0 && (
+						<span class="basis-full text-muted-foreground text-sm" data-path-not-on-sale>
+							Not on sale yet.
+						</span>
+					)}
+					{step.prices && step.prices.length > 0 && (
+						<ul class="mt-2 flex basis-full flex-col gap-3" data-path-prices>
+							{step.prices.map((price) => (
+								<li class="flex flex-wrap items-center gap-x-4 gap-y-2" data-price={price.name}>
+									<p>
+										<span class="font-semibold" data-price-amount>
+											{price.price}
+										</span>
+										{price.every && <span class="text-muted-foreground"> {price.every}</span>}
+										<span class="text-muted-foreground text-sm"> · {price.name}</span>
+									</p>
+									{/* Posted to the course page, which takes the payment; a full page load, as paying happens on another site. */}
+									<form method="post" action={step.href} data-astro-reload>
+										<input type="hidden" name="offer" value={price.offerId} />
+										<Button
+											variant="secondary"
+											type="submit"
+											aria-label={step.prices && step.prices.length > 1 ? `Buy ${step.title}: ${price.name}` : `Buy ${step.title}`}
+										>
+											Buy
+										</Button>
+									</form>
+								</li>
+							))}
+						</ul>
+					)}
 				</li>
 			))
 		}

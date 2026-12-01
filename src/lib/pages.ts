@@ -60,7 +60,7 @@ import {
 } from "./monopane";
 import { type LessonState, isDone, lessonStates, totals } from "./progress";
 import { type Question, answersFromForm, fieldName, passingThreshold, readQuestions } from "./quiz";
-import { type PriceView, saleFor } from "./selling";
+import { type Offer, type PriceView, priceView, saleFor } from "./selling";
 import { openValue, safeNext, safeReturn, sealValue } from "./session";
 import { keepOidcState, readOidcState, signIn, signInUrl, signOut, takeOidcState } from "./sign-in";
 import { renderText } from "./text";
@@ -294,7 +294,7 @@ function pathProgressLine(enrollment: PathEnrollment): string {
 	return `${progress.completed} of ${progress.total} courses completed`;
 }
 
-export type PathStepState = "done" | "started" | "todo" | "locked";
+export type PathStepState = "done" | "started" | "todo" | "locked" | "buy";
 
 export interface PathStep {
 	title: string;
@@ -304,6 +304,12 @@ export interface PathStep {
 	required: boolean;
 	/** "Completed", "In progress", "Optional"... Empty when there is nothing to say. */
 	label: string;
+	/**
+	 * For a course to buy (`buy`): the prices it can be bought at now, each
+	 * bought through the course page's own checkout. Empty when it is not on
+	 * sale yet. Null for every other course.
+	 */
+	prices: PriceView[] | null;
 }
 
 export interface PathPage {
@@ -315,8 +321,8 @@ export interface PathPage {
 	completed: boolean;
 	/** Required courses completed and in total, for an enrolled user. */
 	progress: LessonState | null;
-	/** The course to go on with, for an enrolled user. */
-	next: { href: string; started: boolean } | null;
+	/** The course to go on with, for an enrolled user; `buy` when it is to be bought first. */
+	next: { href: string; started: boolean; buy: boolean } | null;
 	certificateHref: string;
 }
 
@@ -325,15 +331,22 @@ const STEP_STATE: Record<string, PathStepState> = {
 	in_progress: "started",
 	not_started: "todo",
 	locked: "locked",
+	to_buy: "buy",
 };
 const STEP_LABEL: Record<PathStepState, string> = {
 	done: "Completed",
 	started: "In progress",
 	todo: "Not started",
 	locked: "Opens when the courses before it are completed",
+	buy: "To buy",
 };
 
-function pathSteps(path: Path, published: Course[], enrollment: PathEnrollment | null): PathStep[] {
+function pathSteps(
+	path: Path,
+	published: Course[],
+	enrollment: PathEnrollment | null,
+	offers: Map<string, Offer[]>,
+): PathStep[] {
 	return path.courses.flatMap((entry) => {
 		const course = published.find((c) => c.id === entry.courseId);
 		if (!course) return [];
@@ -349,6 +362,10 @@ function pathSteps(path: Path, published: Course[], enrollment: PathEnrollment |
 				state,
 				required: entry.required,
 				label: said.join(". "),
+				prices:
+					state === "buy"
+						? (offers.get(course.id) ?? []).filter((offer) => offer.purchasable).map(priceView)
+						: null,
 			},
 		];
 	});
@@ -375,10 +392,19 @@ export async function pathPage(context: PageContext): Promise<PageResult<PathPag
 		listPublishedCourses(),
 		user ? findPathEnrollment(user.userId, path.id) : Promise.resolve(null),
 	]);
-	const steps = pathSteps(path, published, enrollment);
-	// The first course the user can work on: required ones before optional ones.
+	// The prices of the courses the user has still to buy.
+	const toBuy = (enrollment?.courses ?? []).filter((c) => c.state === "to_buy");
+	const offers = new Map(
+		await Promise.all(toBuy.map(async (c) => [c.courseId, await listOffers(c.courseId)] as const)),
+	);
+	const steps = pathSteps(path, published, enrollment, offers);
+	// The first course the user can work on: required ones before optional
+	// ones, and one they can start before one they have to buy.
 	const open = (step: PathStep) => step.state === "started" || step.state === "todo";
-	const next = steps.find((step) => open(step) && step.required) ?? steps.find(open);
+	const next =
+		steps.find((step) => open(step) && step.required) ??
+		steps.find((step) => step.state === "buy" && step.required) ??
+		steps.find(open);
 	return page({
 		path: {
 			title: path.title,
@@ -394,7 +420,10 @@ export async function pathPage(context: PageContext): Promise<PageResult<PathPag
 		progress: enrollment?.progress
 			? { done: enrollment.progress.completed, total: enrollment.progress.total }
 			: null,
-		next: enrollment && next ? { href: next.href, started: next.state === "started" } : null,
+		next:
+			enrollment && next
+				? { href: next.href, started: next.state === "started", buy: next.state === "buy" }
+				: null,
 		certificateHref: `${here}/complete`,
 	});
 }
