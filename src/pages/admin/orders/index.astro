@@ -1,0 +1,119 @@
+---
+import DeleteAction from "../../../components/blocks/DeleteAction.astro";
+import Empty from "../../../components/blocks/Empty.astro";
+import Notice from "../../../components/blocks/Notice.astro";
+import PageHeader from "../../../components/blocks/PageHeader.astro";
+import Pager from "../../../components/blocks/Pager.astro";
+import Table from "../../../components/blocks/Table.astro";
+import TableFilters from "../../../components/blocks/TableFilters.astro";
+import Badge from "../../../components/ui/Badge.astro";
+import Menu from "../../../components/ui/Menu.astro";
+import Admin from "../../../layouts/Admin.astro";
+import { ORDER_STATES, ordersPage } from "../../../lib/admin/orders";
+
+const { response, data } = await ordersPage(Astro);
+if (response) return response;
+const tone = { paid: "success", refunded: "destructive" } as const;
+---
+
+<Admin title="Orders" minutesLeft={data.minutesLeft}>
+	<Notice done={data.done} error={data.error} />
+	<PageHeader
+		title="Orders"
+		description="What has been bought, newest first. A refund pays the buyer back in full and ends their access to the course."
+	/>
+
+	<Table
+		label="Orders"
+		columns={[
+			{ label: "Buyer" },
+			{ label: "Course", hide: true },
+			{ label: "Amount", align: "right" },
+			{ label: "Status" },
+			{ label: "Date", align: "right", hide: true },
+			{ label: "" },
+		]}
+	>
+		<TableFilters
+			slot="toolbar"
+			filters={[
+				{ name: "status", label: "Status", value: data.status, anyLabel: "Any status", options: ORDER_STATES },
+			]}
+			clearHref={data.clearHref}
+		/>
+		{
+			data.orders.map((order) => (
+				<tr data-admin-order={order.id} data-order-course={order.course}>
+					<td class="font-medium">
+						{order.buyerHref ? (
+							<a class="hover:text-primary" href={order.buyerHref}>
+								{order.buyer}
+							</a>
+						) : (
+							order.buyer
+						)}
+					</td>
+					<td class="hidden md:table-cell">{order.course}</td>
+					<td class="whitespace-nowrap text-right">
+						{order.price}
+						{order.every && <span class="block text-muted-foreground text-sm">{order.every}</span>}
+					</td>
+					<td>
+						<Badge variant={tone[order.state as keyof typeof tone] ?? "neutral"} data-state={order.state}>
+							{order.stateLabel}
+						</Badge>
+					</td>
+					<td class="hidden whitespace-nowrap text-right text-muted-foreground text-sm md:table-cell">
+						{order.date}
+					</td>
+					<td class="text-right">
+						{order.canRefund && (
+							<Menu label={`Actions for ${order.buyer}'s order`}>
+								<DeleteAction part="item" do="refund" of={order.id} label="Refund" />
+							</Menu>
+						)}
+					</td>
+				</tr>
+			))
+		}
+		{
+			data.orders.length === 0 && (
+				<Empty
+					slot="empty"
+					icon="receipt"
+					bare
+					title={data.status ? "No order is in this state" : "Nothing has been bought yet"}
+					description={
+						data.status
+							? "Clear the filter to see every order."
+							: "An order appears here when someone pays for a course that has a price."
+					}
+				/>
+			)
+		}
+		<Pager
+			slot="footer"
+			summary={data.summary}
+			firstHref={data.firstHref}
+			firstLabel="Back to the start"
+			nextHref={data.moreHref}
+			nextLabel="More"
+		/>
+	</Table>
+
+	{
+		data.orders
+			.filter((order) => order.canRefund)
+			.map((order) => (
+				<DeleteAction
+					part="dialog"
+					do="refund"
+					of={order.id}
+					fields={{ order: order.id }}
+					question={`Refund ${order.buyer}'s order?`}
+					confirm="Refund"
+					consequence={`${order.price} goes back to them through Stripe, and they lose access to ${order.course}. A certificate they earned in it stops being valid.`}
+				/>
+			))
+	}
+</Admin>

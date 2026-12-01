@@ -1,5 +1,6 @@
 ---
 import { surface } from "../../lib/ui";
+import Badge from "../ui/Badge.astro";
 /**
  * One of the user's courses: its name, a line about where they stand, and
  * what to do next (the `action` slot). `lead` holds a progress ring.
@@ -8,16 +9,19 @@ interface Props {
 	title: string;
 	href: string;
 	meta?: string | null;
+	/** A state to show beside the name: "Purchased". */
+	state?: string | null;
 }
 
-const { title, href, meta } = Astro.props;
+const { title, href, meta, state } = Astro.props;
 ---
 
 <li class={`flex flex-wrap items-center gap-4 p-4 sm:p-5 ${surface}`}>
 	<slot name="lead" />
 	<div class="min-w-48 flex-1">
-		<h3 class="text-subheading">
+		<h3 class="flex flex-wrap items-center gap-x-2 gap-y-1 text-subheading">
 			<a class="hover:text-primary" href={href}>{title}</a>
+			{state && <Badge data-state>{state}</Badge>}
 		</h3>
 		{meta && <p class="mt-1 text-muted-foreground text-sm">{meta}</p>}
 	</div>

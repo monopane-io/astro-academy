@@ -35,6 +35,7 @@ import {
 } from "@monopane/sdk";
 import type { Identity } from "./auth/types";
 import { type Config, SetupError } from "./config";
+import type { Offer } from "./selling";
 
 /** The scopes the site's API key needs. Listed in the README. */
 export const REQUIRED_SCOPES = [
@@ -533,6 +534,102 @@ export async function issuePathCredential(pathEnrollmentId: string): Promise<Cre
 		security: bearer,
 		url: "/projects/{projectId}/path-enrollments/{pathEnrollmentId}/credentials",
 		path: { projectId: project(), pathEnrollmentId },
+	});
+	return result.data ?? null;
+}
+
+// --- Selling a course ---------------------------------------------------------
+//
+// A course with a price is bought through the project's own Stripe account:
+// Monopane makes the payment page, and enrols the user once it is paid. These
+// routes are newer than the SDK version this was written against, so they
+// are called through the SDK's client, by address, as the paths above are.
+
+/** One purchase. `paid` means the user is enrolled. */
+export interface Order {
+	id: string;
+	courseId: string;
+	userId: string;
+	status: "pending" | "paid" | "refunded" | "cancelled" | "expired";
+}
+
+/** Whether enrolling in the course takes a payment. An API too old to say leaves it open. */
+export function isPaid(course: Course): boolean {
+	return (course as { access?: string }).access === "paid";
+}
+
+/**
+ * The prices a course is on sale at. Empty when it has none, and also when
+ * the site's API key may not read them (it needs the scope offers:read): the
+ * course page then says the course is not on sale, rather than failing.
+ */
+export function listOffers(courseId: string): Promise<Offer[]> {
+	return cached(`offers:${courseId}`, async () => {
+		const result = await client.get<{ 200: Page<Offer> }, unknown, false>({
+			security: bearer,
+			url: "/projects/{projectId}/offers",
+			path: { projectId: project() },
+			query: { courseId, status: "active", limit: 100 },
+		});
+		if (result.data) return result.data.data;
+		if (result.response?.status === 403) return [];
+		throw new Error(`Could not read the course's prices (${result.response?.status}).`);
+	});
+}
+
+export type Checkout =
+	/** Send the user to `url` to pay. */
+	| { url: string }
+	/** They have the course already: paid for, or enrolled some other way. */
+	| { already: true }
+	/** An earlier payment of theirs for it is still on its way (a bank debit takes days). */
+	| { pending: true }
+	/** It cannot be bought right now. `reason` is for the site's log, not for the user. */
+	| { refused: string };
+
+/**
+ * Start a payment for an offer. Stripe sends the user back to `successUrl`
+ * once they have paid (`{ORDER_ID}` in it becomes the order's ID) or to
+ * `cancelUrl` if they leave. Both must be addresses of this site that
+ * Monopane knows for the project.
+ */
+export async function startCheckout(
+	userId: string,
+	offerId: string,
+	urls: { successUrl: string; cancelUrl: string },
+): Promise<Checkout> {
+	const result = await client.post<{ 201: { url: string } }, unknown, false>({
+		security: bearer,
+		url: "/projects/{projectId}/checkout-sessions",
+		path: { projectId: project() },
+		body: { offerId, userId, ...urls },
+		headers: { "Content-Type": "application/json" },
+	});
+	if (result.data) return { url: result.data.url };
+	const error = (result.error as { error?: { code?: unknown; message?: unknown } } | undefined)
+		?.error;
+	const code = typeof error?.code === "string" ? error.code : "";
+	if (code === "ALREADY_PURCHASED" || code === "ALREADY_ENROLLED") return { already: true };
+	if (code === "PAYMENT_PENDING") return { pending: true };
+	return {
+		refused: `${result.response?.status ?? "no answer"} ${code}: ${
+			typeof error?.message === "string" ? error.message : "no reason given"
+		}`,
+	};
+}
+
+/**
+ * The order a user comes back from paying. Reading it also makes Monopane
+ * check with Stripe, so a payment is seen here even when Stripe's own
+ * message about it has not arrived yet. Null when it cannot be read: no such
+ * order, or the site's API key lacks the scope orders:read.
+ */
+export async function readOrder(orderId: string): Promise<Order | null> {
+	if (!/^ord_[a-z0-9]{10,64}$/.test(orderId)) return null;
+	const result = await client.get<{ 200: Order }, unknown, false>({
+		security: bearer,
+		url: "/projects/{projectId}/orders/{orderId}",
+		path: { projectId: project(), orderId },
 	});
 	return result.data ?? null;
 }

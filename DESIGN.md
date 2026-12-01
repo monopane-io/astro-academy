@@ -98,7 +98,7 @@ Pick from these. Do not invent a new one until none fits.
 | The page is about | Use |
 | --- | --- |
 | Things to open and act on, in an order (lessons, activities) | `Section` holding an `ItemList` of `ItemRow`s |
-| Rows to compare by column (users, courses, a user's enrolments) | `Table`, with `TableFilters` in its toolbar and a `Pager` when long |
+| Rows to compare by column (users, courses, orders, a user's enrolments) | `Table`, with `TableFilters` in its toolbar and a `Pager` when long |
 | Creating or editing one thing | `FormCard`, fields no wider than `max-w-form` |
 | One thing with facts beside it (a course, a user) | `Split`: content in two thirds, `Facts` in one third |
 | How things stand at a glance | `Stats`, then the tables people open next |
@@ -118,7 +118,12 @@ Where things go, every time:
   under the introduction on a user page.
 - Actions on a row are in a `Menu` at the end of the row.
 - Deleting is the last line of a menu, in red, and asks once more in a
-  `Dialog` that names what will go with it (`DeleteAction`).
+  `Dialog` that names what will go with it (`DeleteAction`). Anything else
+  that cannot be taken back, such as a refund, asks the same way, with its
+  own question and its own word on the button.
+- A course's price sits in `CourseAction`, beside the button that buys it.
+  A price is never a badge. With more than one price, the first has the
+  page's one primary button.
 - A change that worked is a `Toast`. A change that was refused is an `Alert`
   that stays until the person has dealt with it. `Notice` does both.
 - Status is a `Badge`. Progress through steps is the track.
@@ -273,7 +278,8 @@ layer and add it here and on `/design`.
 
 `SiteHeader`, `SiteFooter`, `Hero`, `PageIntro`, `CoursePath`, `Continue`,
 `FeaturedCourse`, `CourseGrid`, `CourseTile`, `CourseAction`,
-`CourseOutline`, `PathAction`, `PathOutline`, `LearningList`, `LearningRow`, `LessonOutline` (with
+`CourseOutline`, `PathAction`, `PathOutline`, `LearningList`, `LearningRow` (`state` for a word beside
+the name: "Purchased"), `LessonOutline` (with
 `LessonOutlineList`), `LessonNav`, `Activity` (with `ActivityHeader`,
 `VideoPlayer`, `Quiz`, `QuizResult`), `Certificate`.
 

@@ -1,0 +1,249 @@
+import { type APIRequestContext, type Page, expect, test } from "@playwright/test";
+
+/**
+ * Selling a course, against a real Monopane API: a course with a price shows
+ * it and a "Buy" button; the buyer pays on the payment page, comes back
+ * enrolled, and sees it as purchased; an admin then refunds the order, and
+ * the buyer no longer has the course.
+ *
+ * It needs a project that can take payments, and a key that can set a price:
+ * MONOPANE_SETUP_API_KEY (an unrestricted key) and a Stripe account connected
+ * to the project. Without them it is skipped (SELLING_TEST=required makes
+ * that a failure instead). The payment page it drives is
+ * the one the API under test sends buyers to; in this starter's own tests
+ * that is a stand-in for Stripe, which has one button, "Pay".
+ */
+
+const SETUP_KEY = process.env.MONOPANE_SETUP_API_KEY ?? "";
+const PROJECT = process.env.MONOPANE_PROJECT_ID ?? "";
+const API_URL = (process.env.MONOPANE_API_URL ?? "https://api.monopane.io").replace(/\/$/, "");
+const EMAIL = process.env.MONOPANE_ADMIN_EMAIL ?? "";
+const PASSWORD = process.env.MONOPANE_ADMIN_PASSWORD ?? "";
+
+const stamp = Date.now().toString(36);
+const SLUG = `paid-course-${stamp}`;
+const TITLE = `Paid course ${stamp}`;
+const COURSE = `/courses/${SLUG}`;
+const BUYER = { name: "Grace Hopper", email: `grace-${stamp}@example.com` };
+
+let canSell = false;
+let courseId = "";
+let lessonId = "";
+
+async function api(request: APIRequestContext, method: string, path: string, data?: unknown) {
+	const response = await request.fetch(`${API_URL}/projects/${PROJECT}${path}`, {
+		method,
+		headers: { Authorization: `Bearer ${SETUP_KEY}`, "Content-Type": "application/json" },
+		data: data === undefined ? undefined : JSON.stringify(data),
+	});
+	const body = await response.json().catch(() => null);
+	return { status: response.status(), body };
+}
+
+async function signIn(page: Page, next: string) {
+	await page.goto(`/sign-in?next=${encodeURIComponent(next)}`);
+	await page.getByLabel("Your name").fill(BUYER.name);
+	await page.getByLabel("Email address").fill(BUYER.email);
+	await page.getByRole("button", { name: "Sign in" }).click();
+	await expect(page).toHaveURL(new RegExp(`${next.replace(/[/]/g, "\\/")}$`));
+}
+
+test.describe.configure({ mode: "serial" });
+
+test.beforeAll(async ({ request }) => {
+	const required = process.env.SELLING_TEST === "required";
+	if (!SETUP_KEY || !PROJECT) {
+		if (required) throw new Error("MONOPANE_SETUP_API_KEY and MONOPANE_PROJECT_ID are not set");
+		return;
+	}
+	const payments = await api(request, "GET", "/payments");
+	if (payments.status !== 200 || payments.body?.ready !== true) {
+		if (required)
+			throw new Error(`The project cannot take payments: ${JSON.stringify(payments.body)}`);
+		return;
+	}
+
+	// A published course of one lesson with one reading, and a price on it.
+	const course = await api(request, "POST", "/courses", {
+		title: TITLE,
+		slug: SLUG,
+		description: "A course that is paid for, made by the selling test.",
+	});
+	expect(course.status, JSON.stringify(course.body)).toBe(201);
+	courseId = course.body.id;
+	const lesson = await api(request, "POST", `/courses/${courseId}/lessons`, {
+		title: "The only lesson",
+	});
+	expect(lesson.status, JSON.stringify(lesson.body)).toBe(201);
+	lessonId = lesson.body.id;
+	const activity = await api(
+		request,
+		"POST",
+		`/courses/${courseId}/lessons/${lesson.body.id}/activities`,
+		{ type: "reading", title: "Read this", config: { content: "Thank you for buying." } },
+	);
+	expect(activity.status, JSON.stringify(activity.body)).toBe(201);
+	const published = { status: "published" };
+	const lessonPath = `/courses/${courseId}/lessons/${lesson.body.id}`;
+	expect(
+		(await api(request, "PATCH", `${lessonPath}/activities/${activity.body.id}`, published)).status,
+	).toBe(200);
+	expect((await api(request, "PATCH", lessonPath, published)).status).toBe(200);
+	expect((await api(request, "PATCH", `/courses/${courseId}`, published)).status).toBe(200);
+
+	const offer = await api(request, "POST", "/offers", {
+		courseId,
+		name: "Lifetime access",
+		amount: 4900,
+		currency: "usd",
+	});
+	expect(offer.status, JSON.stringify(offer.body)).toBe(201);
+	expect(offer.body.purchasable).toBe(true);
+	canSell = true;
+});
+
+test("a course with a price is bought, and the buyer comes back enrolled", async ({ page }) => {
+	test.skip(!canSell, "MONOPANE_SETUP_API_KEY is not set, or the project cannot take payments");
+
+	// Signed out: the price, and the button that buys it.
+	await page.goto(COURSE);
+	await expect(page.getByRole("heading", { level: 1 })).toHaveText(TITLE);
+	const prices = page.locator("[data-course-prices]");
+	await expect(prices.locator("[data-price-amount]")).toHaveText("$49.00");
+	await expect(prices).toContainText("Lifetime access");
+	await expect(page.getByRole("button", { name: "Enrol in this course" })).toHaveCount(0);
+
+	// Buying asks them to sign in first, then brings them back to the course.
+	await page.getByRole("button", { name: "Buy this course" }).click();
+	await expect(page).toHaveURL(/\/sign-in\?next=/);
+	await signIn(page, COURSE);
+	// The lesson is not open to someone who has not paid: its address leads back here.
+	await page.goto(`${COURSE}/${lessonId}`);
+	await expect(page).toHaveURL(new RegExp(`${COURSE}$`));
+
+	// Paying happens on another site.
+	await page.getByRole("button", { name: "Buy this course" }).click();
+	await expect(page).not.toHaveURL(new RegExp(`^${new URL(page.url()).origin}${COURSE}`));
+	expect(new URL(page.url()).origin).not.toBe(
+		new URL(process.env.SITE_URL ?? "http://127.0.0.1:4321").origin,
+	);
+	await expect(page.locator("[data-amount]")).toHaveText("$49.00");
+	// (Demo sign-in does not verify an email address, so none is passed on to fill in.)
+	await expect(page.getByRole("heading", { level: 1 })).toHaveText(TITLE);
+	await page.getByRole("button", { name: "Pay" }).click();
+
+	// Back on the course, enrolled.
+	await expect(page).toHaveURL(new RegExp(`${COURSE}\\?order=ord_`));
+	await expect(page.locator("[data-payment=paid]")).toContainText("Payment received");
+	await expect(page.getByRole("link", { name: "Start the course" })).toBeVisible();
+	await expect(page.locator("[data-course-prices]")).toHaveCount(0);
+	// Coming back to the same address later says nothing more about paying.
+	await page.getByRole("link", { name: "Start the course" }).click();
+	await expect(page.getByRole("heading", { level: 1 })).toHaveText("The only lesson");
+
+	// My learning has it at once, although the course is seconds old and the
+	// site remembers its list of courses for a minute: paying clears that.
+	await page.goto("/my-learning");
+	const row = page.locator("[data-in-progress] li").filter({ hasText: TITLE });
+	await expect(row.locator("[data-state]")).toHaveText("Purchased");
+
+	// Buying it again is not offered, and asking anyway only leads back to the course.
+	await page.goto(COURSE);
+	await expect(page.getByRole("button", { name: /^Buy/ })).toHaveCount(0);
+});
+
+test("a payment still being confirmed says so, and is found on the next look", async ({
+	page,
+	request,
+}) => {
+	test.skip(!canSell, "MONOPANE_SETUP_API_KEY is not set, or the project cannot take payments");
+	// A second course, so this buyer has nothing yet.
+	const slug = `${SLUG}-late`;
+	const course = await api(request, "POST", "/courses", { title: `${TITLE} (late)`, slug });
+	const lesson = await api(request, "POST", `/courses/${course.body.id}/lessons`, {
+		title: "A lesson",
+	});
+	await api(request, "PATCH", `/courses/${course.body.id}/lessons/${lesson.body.id}`, {
+		status: "published",
+	});
+	await api(request, "PATCH", `/courses/${course.body.id}`, { status: "published" });
+	const offer = await api(request, "POST", "/offers", {
+		courseId: course.body.id,
+		name: "One year",
+		amount: 1900,
+		currency: "eur",
+		interval: "year",
+	});
+	expect(offer.status, JSON.stringify(offer.body)).toBe(201);
+
+	await signIn(page, `/courses/${slug}`);
+	await expect(page.locator("[data-price-amount]")).toHaveText("€19.00");
+	await expect(page.locator("[data-course-prices]")).toContainText("every year");
+	await page.getByRole("button", { name: "Buy this course" }).click();
+	await expect(page.getByRole("button", { name: "Pay" })).toBeVisible();
+	// Leaving without paying comes back to the course, with nothing changed.
+	await page.getByRole("link", { name: "Back" }).click();
+	await expect(page).toHaveURL(new RegExp(`/courses/${slug}$`));
+	await expect(page.getByRole("button", { name: "Buy this course" })).toBeVisible();
+
+	// Paid, but the payment's own message has not reached Monopane: the site
+	// reads the order when the buyer lands, and Monopane asks Stripe itself.
+	await page.getByRole("button", { name: "Buy this course" }).click();
+	await page.goto(`${page.url()}?webhook=late`);
+	await page.getByRole("button", { name: "Pay" }).click();
+	await expect(page).toHaveURL(new RegExp(`/courses/${slug}\\?order=ord_`));
+	await expect(page.locator("[data-payment=paid]")).toBeVisible();
+	await expect(page.getByRole("link", { name: "Start the course" })).toBeVisible();
+});
+
+test("an admin sees the order and refunds it; the buyer no longer has the course", async ({
+	page,
+	browser,
+}) => {
+	test.skip(!canSell, "MONOPANE_SETUP_API_KEY is not set, or the project cannot take payments");
+	test.skip(!EMAIL || !PASSWORD, "MONOPANE_ADMIN_EMAIL and MONOPANE_ADMIN_PASSWORD are not set");
+
+	await page.goto("/admin/orders");
+	await expect(page).toHaveURL(new RegExp(`^${API_URL.replace(/[.]/g, "\\.")}/oauth/authorize`));
+	await page.getByLabel("Email").fill(EMAIL);
+	await page.getByLabel("Password").fill(PASSWORD);
+	await page.getByRole("button", { name: "Sign in" }).click();
+	await page.getByRole("button", { name: "Allow" }).click();
+
+	await expect(page).toHaveURL(/\/admin\/orders$/);
+	await expect(page.getByRole("heading", { level: 1 })).toHaveText("Orders");
+	await expect(
+		page.getByRole("navigation", { name: "Admin" }).getByRole("link", { name: "Orders" }),
+	).toHaveAttribute("aria-current", "page");
+	const order = page.locator(`tr[data-order-course="${TITLE}"]`);
+	await expect(order).toHaveCount(1);
+	await expect(order).toContainText(BUYER.name);
+	await expect(order).toContainText("$49.00");
+	await expect(order.locator("[data-state]")).toHaveText("Paid");
+
+	// Narrowing to a state that has none says so.
+	await page.getByLabel("Status").selectOption("refunded");
+	await page.getByRole("button", { name: "Apply" }).click();
+	await expect(page.locator(`tr[data-order-course="${TITLE}"]`)).toHaveCount(0);
+	await page.getByRole("link", { name: "Clear" }).click();
+
+	// Refunding asks first, and says what it does.
+	await order.locator("summary").click();
+	await order.getByRole("button", { name: "Refund" }).click();
+	const dialog = page.getByRole("alertdialog");
+	await expect(dialog).toContainText(`Refund ${BUYER.name}'s order?`);
+	await expect(dialog).toContainText("$49.00 goes back to them");
+	await dialog.getByRole("button", { name: "Refund" }).click();
+	await expect(page.locator("[data-admin-done]")).toContainText("Order refunded");
+	await expect(order.locator("[data-state]")).toHaveText("Refunded");
+	// A refunded order cannot be refunded again.
+	await expect(order.locator("summary")).toHaveCount(0);
+
+	// The buyer, in their own browser: the course is for sale to them again.
+	const theirs = await browser.newContext();
+	const buyer = await theirs.newPage();
+	await signIn(buyer, COURSE);
+	await expect(buyer.getByRole("button", { name: "Buy this course" })).toBeVisible();
+	await expect(buyer.getByRole("link", { name: /Start the course|Continue/ })).toHaveCount(0);
+	await theirs.close();
+});

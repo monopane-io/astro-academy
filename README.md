@@ -81,7 +81,7 @@ npm run setup
 npm run seed
 ```
 
-`npm run setup` creates the academy's own API key, limited to the [seven scopes](#the-academys-api-key) the site uses, and generates the secret that signs the sign-in cookie. It adds both to `.dev.vars` and writes `.prod.vars` for step 5.
+`npm run setup` creates the academy's own API key, limited to the [nine scopes](#the-academys-api-key) the site uses, and generates the secret that signs the sign-in cookie. It adds both to `.dev.vars` and writes `.prod.vars` for step 5.
 
 `npm run seed` creates the demo courses, "A tour of this academy" and "Taking a path", and a learning path of the two, "Academy basics". Both commands are safe to run again.
 
@@ -248,7 +248,7 @@ If a required setting is missing or wrong, every page says which one instead of 
 
 ### The academy's API key
 
-The site needs a key with exactly these scopes, and checks for them when it starts:
+The site needs a key with these seven scopes, and checks for them when it starts:
 
 | Scope | Used for |
 |---|---|
@@ -261,6 +261,15 @@ The site needs a key with exactly these scopes, and checks for them when it star
 | `analytics:read` | Reading a user's progress |
 
 If the key lacks one, the site names it: "MONOPANE_API_KEY is missing the scope progress:write."
+
+Two more are used only for [selling a course](#selling-a-course), and `npm run setup` includes them:
+
+| Scope | Used for |
+|---|---|
+| `offers:read` | A course's price |
+| `orders:read` | Confirming a payment when the buyer comes back from paying |
+
+A key without them still runs the site. A course with a price then says it is not on sale yet.
 
 ## Adding your own courses
 
@@ -279,6 +288,33 @@ Only published content appears: a course, lesson or activity must be published, 
 
 A path is courses taken one after another, with a certificate at the end (`/paths/<slug>`). Each course in it is required or optional, and a path can be taken in order: then a course opens when the required ones before it are completed. Enrolling in a path enrols the user in its required courses as each one opens; when every required course is completed, the path is too, and its certificate is issued and checked like a course's. Paths are listed under the courses on the home page and on My learning. Make them in the admin area, with the connector, or through the API (`/projects/{projectId}/paths`).
 
+## Selling a course
+
+A course can have a price. People then pay before they can start it, on a payment page hosted by Stripe, and the money goes straight to your own Stripe account. Monopane does not hold it and takes no part of it.
+
+1. **Connect Stripe to your project**, in the Monopane console under Settings, then Payments. Stripe asks for your business and bank details there.
+2. **Put a price on a published course.** Ask Claude through the connector ("put a price of 49 dollars on the course A tour of this academy"), or call the API with your setup key:
+
+   ```bash
+   curl https://api.monopane.io/projects/$MONOPANE_PROJECT_ID/offers \
+     -H "Authorization: Bearer $MONOPANE_SETUP_API_KEY" -H "Content-Type: application/json" \
+     -d '{"courseId": "crs_...", "name": "Lifetime access", "amount": 4900, "currency": "usd"}'
+   ```
+
+   `amount` is in the currency's smallest unit: 4900 is $49.00. Add `"interval": "month"` or `"year"` for a subscription. A price cannot be changed afterwards; archive it and make another.
+
+The site needs nothing else. The course's page shows the price and a "Buy" button (with more than one price, the newest comes first and has the main button); the buyer pays on Stripe's page and lands back on the course, enrolled. "My learning" marks it as purchased, and the order appears in the admin area.
+
+What to know before you sell:
+
+- **Until Stripe has approved your account**, a course with a price says "This course is not on sale yet".
+- **People already enrolled stay enrolled** when a course gets a price. To let someone in without paying, enrol them through the API with `"grant": true`.
+- **Refunds** are made in the admin area under Orders, by an owner or admin of the project, or in Stripe's own dashboard. A full refund ends the buyer's access to the course and the certificate they earned in it; their progress is kept, and they can buy it again.
+- **A subscription that ends**, because it was cancelled or could not be paid, ends access in the same way.
+- **A course with a price inside a learning path** is still bought on its own. Enrolling in the path does not include it, and a path taken in order waits at it until it is bought.
+- **The site's address must be one Monopane knows for your project**, because that is where buyers are sent back to. It is, when Monopane hosts the site. Hosting it yourself, add the address to the project's sign-in addresses, the same list the admin area needs.
+- **To try it without real money**, use an environment other than production: it sells in Stripe's test mode, on a test account you connect in the same way from that environment, and takes Stripe's test cards.
+
 ## The admin area
 
 `/admin` is for the people who run the academy. It opens on an overview (published courses, enrolments, completions, the newest users, and what is left to set up) and has three parts:
@@ -286,6 +322,7 @@ A path is courses taken one after another, with a certificate at the end (`/path
 - **Courses.** Make a course, write its lessons and activities (readings, videos, links, and quizzes with four kinds of question), group lessons into modules, put things in order, and publish. Everything starts as a draft. A user sees a lesson only when the course, the lesson, its module and the activity are all published; "Publish everything" does all of them at once. What you change shows on the site straight away.
 - **Paths.** Make a learning path, add courses to it, put them in order, mark a course optional, choose whether they are taken in order, and publish it.
 - **Users.** Everyone who has signed in, to search by name, email or reference and to order by name or by when they joined; then the courses each is enrolled in, how far along they are, and what they did lately. Reading only: nothing there changes a user.
+- **Orders.** What has been bought, newest first, with who bought it, the amount and where it stands. An owner or admin of the project can refund a paid order from its row. See [Selling a course](#selling-a-course).
 
 When you are signed in as an admin, a course and a lesson on the site itself carry an "Edit" button that takes you to it in the editor.
 

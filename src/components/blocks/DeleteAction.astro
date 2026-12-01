@@ -5,7 +5,9 @@ import MenuItem from "../ui/MenuItem.astro";
 
 /**
  * Deleting something for good: the last line of a menu of actions, in red,
- * which asks once more in a dialog before anything is sent.
+ * which asks once more in a dialog before anything is sent. The same piece
+ * asks before anything else that cannot be taken back (a refund): give it
+ * the `question` and the word for the button.
  *
  * It has two parts, placed separately: `part="item"` inside the <Menu>, and
  * `part="dialog"` outside it (a menu hides what is in it when it closes).
@@ -26,6 +28,10 @@ interface Props {
 	/** Its name, for the question. */
 	name?: string;
 	consequence?: string;
+	/** The dialog's title, when it is not a delete: "Refund Ada's order?". */
+	question?: string;
+	/** What the red button says, when it is not "Delete". */
+	confirm?: string;
 	/** Shown, but cannot be chosen: something must be done first. */
 	disabled?: boolean;
 }
@@ -39,6 +45,8 @@ const {
 	label = "Delete",
 	name = "this",
 	consequence = "",
+	question,
+	confirm = "Delete",
 	disabled = false,
 } = Astro.props;
 const dialog = `confirm-${task}${of ? `-${of}` : ""}`.replace(/[^a-zA-Z0-9_-]/g, "-");
@@ -54,7 +62,7 @@ const dialog = `confirm-${task}${of ? `-${of}` : ""}`.replace(/[^a-zA-Z0-9_-]/g,
 
 {
 	part === "dialog" && (
-		<Dialog id={dialog} title={`Delete ${name}?`} alert>
+		<Dialog id={dialog} title={question ?? `Delete ${name}?`} alert>
 			{consequence} This cannot be undone.
 			<Fragment slot="actions">
 				<form method="dialog">
@@ -69,7 +77,7 @@ const dialog = `confirm-${task}${of ? `-${of}` : ""}`.replace(/[^a-zA-Z0-9_-]/g,
 						<input type="hidden" name={key} value={value} />
 					))}
 					<Button variant="destructive" type="submit" class="w-full">
-						Delete
+						{confirm}
 					</Button>
 				</form>
 			</Fragment>

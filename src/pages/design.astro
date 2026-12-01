@@ -3,6 +3,7 @@ import Banner from "../components/blocks/Banner.astro";
 import Breadcrumbs from "../components/blocks/Breadcrumbs.astro";
 import Certificate from "../components/blocks/Certificate.astro";
 import Checklist from "../components/blocks/Checklist.astro";
+import CourseAction from "../components/blocks/CourseAction.astro";
 import CourseGrid from "../components/blocks/CourseGrid.astro";
 import CoursePath from "../components/blocks/CoursePath.astro";
 import Empty from "../components/blocks/Empty.astro";
@@ -39,7 +40,7 @@ import TextLink from "../components/ui/TextLink.astro";
 import Toggle from "../components/ui/Toggle.astro";
 import Tooltip from "../components/ui/Tooltip.astro";
 import Document from "../layouts/Document.astro";
-import type { CourseCard } from "../lib/pages";
+import type { CourseCard, CoursePage } from "../lib/pages";
 
 // Every component in every variant, on one page, to look the system over.
 // It exists only while developing (npm run dev); a built site answers 404.
@@ -62,6 +63,23 @@ const tile = (
 	duration: "45 min",
 	enrolled,
 	progress,
+});
+// A course's page as a visitor who does not have it yet finds it.
+const forSale = (prices: NonNullable<CoursePage["sale"]>["prices"] | null): CoursePage => ({
+	editHref: null,
+	course: tile("A course", null, null),
+	outline: [],
+	hasLessons: true,
+	signedIn: true,
+	enrolled: false,
+	completed: false,
+	progress: null,
+	nextHref: null,
+	certificateHref: "#",
+	sale: prices ? { prices } : null,
+	paid: false,
+	confirming: null,
+	refused: false,
 });
 const tiles = [
 	tile("Not enrolled", null, null),
@@ -397,6 +415,28 @@ const designPath: PathPage = {
 			<Message title="Page not found" text="There is nothing at this address.">
 				<Button variant="primary">See all courses</Button>
 			</Message>
+		</div>
+	</Section>
+
+	<Section title="A course's next step" description="Reference: shadcn/ui card (CourseAction). Free to enrol in; for sale at one price; at two (the first is the main action); paid for, but not on sale yet.">
+		<div class="flex flex-col gap-2">
+			<CourseAction page={forSale(null)} />
+			<CourseAction
+				page={forSale([{ offerId: "a", name: "Lifetime access", price: "$49.00", every: "" }])}
+			/>
+			<CourseAction
+				page={forSale([
+					{ offerId: "a", name: "Yearly access", price: "€90.00", every: "every year" },
+					{ offerId: "b", name: "Monthly access", price: "€9.00", every: "every month" },
+				])}
+			/>
+			<CourseAction page={forSale([])} />
+			<ul class="mt-8 max-w-form">
+				<LearningRow title="A course that was paid for" href="#" meta="3 of 8 activities done" state="Purchased">
+					<ProgressRing slot="lead" value={3} max={8} />
+					<Button slot="action" variant="primary">Continue</Button>
+				</LearningRow>
+			</ul>
 		</div>
 	</Section>
 

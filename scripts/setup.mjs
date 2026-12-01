@@ -7,7 +7,7 @@
  *
  * It does two things you would otherwise do by hand:
  *
- *   1. Creates the site's own API key in Monopane, limited to the seven
+ *   1. Creates the site's own API key in Monopane, limited to the nine
  *      scopes the site uses. (The console creates unrestricted keys only, so
  *      the scoped key is made through the API with your setup key.)
  *   2. Generates SESSION_SECRET.
@@ -28,6 +28,9 @@ const SCOPES = [
 	"enrollments:write",
 	"progress:write",
 	"analytics:read",
+	// For selling a course: its price, and the order a buyer comes back from paying.
+	"offers:read",
+	"orders:read",
 ];
 
 const projectId = process.env.MONOPANE_PROJECT_ID || process.env.MONOPANE_TENANT_ID; // the second is its older name
@@ -64,7 +67,7 @@ if (!apiKey) {
 	apiKey = result.data.rawKey;
 	appendFileSync(
 		".dev.vars",
-		`\n# The site's own key (seven scopes). Created by npm run setup.\nMONOPANE_API_KEY=${apiKey}\n`,
+		`\n# The site's own key (nine scopes). Created by npm run setup.\nMONOPANE_API_KEY=${apiKey}\n`,
 	);
 	added.push(`MONOPANE_API_KEY (new key "Site", scopes: ${SCOPES.join(", ")})`);
 }

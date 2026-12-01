@@ -51,11 +51,12 @@ const { paths, inProgress, completed } = data;
 	{
 		inProgress.length > 0 && (
 			<LearningList title="In progress" data-in-progress>
-				{inProgress.map(({ course, progress, nextHref, started }) => (
+				{inProgress.map(({ course, progress, nextHref, started, purchased }) => (
 					<LearningRow
 						title={course.title}
 						href={course.href}
 						meta={`${progress.done} of ${progress.total} activities done`}
+						state={purchased ? "Purchased" : null}
 					>
 						<ProgressRing slot="lead" value={progress.done} max={progress.total} />
 						{nextHref && (
@@ -72,11 +73,12 @@ const { paths, inProgress, completed } = data;
 	{
 		completed.length > 0 && (
 			<LearningList title="Completed" data-completed>
-				{completed.map(({ course, completedOn, certificateHref }) => (
+				{completed.map(({ course, completedOn, certificateHref, purchased }) => (
 					<LearningRow
 						title={course.title}
 						href={course.href}
 						meta={completedOn ? `Completed on ${completedOn}` : null}
+						state={purchased ? "Purchased" : null}
 					>
 						<Button slot="action" variant="secondary" size="lg" href={certificateHref}>
 							See your certificate

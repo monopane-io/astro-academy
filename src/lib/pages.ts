@@ -37,24 +37,30 @@ import {
 	enrol,
 	enrolInPath,
 	findEnrollment,
+	forgetContent,
 	getOutline,
 	getPublishedCourse,
 	getPublishedPath,
+	isPaid,
 	issueCredential,
 	issuePathCredential,
 	listEnrollments,
 	listLessonActivities,
+	listOffers,
 	listPathEnrollments,
 	listPublishedCourses,
 	listPublishedPaths,
 	progressByActivity,
 	publishedTags,
 	readEnrollment,
+	readOrder,
+	startCheckout,
 	submitQuiz,
 	verify,
 } from "./monopane";
 import { type LessonState, isDone, lessonStates, totals } from "./progress";
 import { type Question, answersFromForm, fieldName, passingThreshold, readQuestions } from "./quiz";
+import { type PriceView, saleFor } from "./selling";
 import { openValue, safeNext, safeReturn, sealValue } from "./session";
 import { keepOidcState, readOidcState, signIn, signInUrl, signOut, takeOidcState } from "./sign-in";
 import { renderText } from "./text";
@@ -435,10 +441,30 @@ export async function pathCompletePage(
 
 // --- A course ---------------------------------------------------------------
 
+/** In the address of a course page a user comes back to after paying: the order. */
+const ORDER_PARAM = "order";
+/** In the address when a payment could not be started (`refused`) or an earlier one is still on its way (`pending`). */
+const REFUSED_PARAM = "buy";
+
 export interface CoursePage {
 	/** Where an admin edits this, when one is signed in. Null for everyone else. */
 	editHref: string | null;
 	course: CourseCard;
+	/**
+	 * Set for a course that is paid for, when the visitor does not have it:
+	 * the prices it can be bought at. With none, it is not on sale yet (the
+	 * academy has not finished setting up payments).
+	 */
+	sale: { prices: PriceView[] } | null;
+	/** Back from paying, and the payment has gone through. */
+	paid: boolean;
+	/**
+	 * Back from paying and the payment is still being confirmed, or an earlier
+	 * payment of theirs is still on its way. `href` looks again.
+	 */
+	confirming: { href: string } | null;
+	/** A payment could not be started. */
+	refused: boolean;
 	outline: Outline[];
 	hasLessons: boolean;
 	signedIn: boolean;
@@ -451,18 +477,54 @@ export interface CoursePage {
 	certificateHref: string;
 }
 
-/** GET shows the course. POST enrols the user (after sign-in) and shows it again. */
+/**
+ * GET shows the course. POST enrols the user (after sign-in) and shows it
+ * again; in a course that is paid for, it sends them to pay instead, and
+ * they come back here enrolled.
+ */
 export async function coursePage(context: PageContext): Promise<PageResult<CoursePage>> {
 	const { user } = context.locals;
 	const course = await getPublishedCourse(context.params.slug ?? "");
 	if (!course) return notFound(context);
 	const here = `/courses/${course.slug}`;
+	const paidFor = isPaid(course);
+	const offers = paidFor ? await listOffers(course.id) : [];
 
 	if (context.request.method === "POST") {
 		if (!user) return respond(context.redirect(signInUrl(here)));
+		if (paidFor && !(await findEnrollment(user.userId, course.id))) {
+			const form = await context.request.formData();
+			const buyable = offers.filter((item) => item.purchasable);
+			const offer = buyable.find((item) => item.id === form.get("offer")) ?? buyable[0];
+			const refused = respond<CoursePage>(
+				context.redirect(`${here}?${REFUSED_PARAM}=refused`, 303),
+			);
+			if (!offer) return refused;
+			const checkout = await startCheckout(user.userId, offer.id, {
+				successUrl: `${context.url.origin}${here}?${ORDER_PARAM}={ORDER_ID}`,
+				cancelUrl: `${context.url.origin}${here}`,
+			});
+			if ("url" in checkout) return respond(context.redirect(checkout.url, 303));
+			if ("already" in checkout) return respond(context.redirect(here, 303));
+			if ("pending" in checkout) {
+				return respond(context.redirect(`${here}?${REFUSED_PARAM}=pending`, 303));
+			}
+			// For whoever runs the site: the user is only told it did not work.
+			console.error(`A payment for ${course.slug} could not be started: ${checkout.refused}`);
+			return refused;
+		}
 		await enrol(user.userId, course.id);
 		return respond(context.redirect(here, 303));
 	}
+
+	// Back from paying. Reading the order is what makes sure of the payment,
+	// so it comes before looking for the enrollment it makes.
+	const orderId = context.url.searchParams.get(ORDER_PARAM);
+	const order = user && orderId ? await readOrder(orderId) : null;
+	const theirs = order && user && order.userId === user.userId && order.courseId === course.id;
+	// Someone who has just paid finds the course everywhere at once, My
+	// learning included, whatever the site remembered a moment ago.
+	if (theirs && order.status === "paid") forgetContent();
 
 	const sections = await getOutline(course.id);
 	const lessons = sections.flatMap((section) => section.lessons);
@@ -483,6 +545,15 @@ export async function coursePage(context: PageContext): Promise<PageResult<Cours
 		progress: enrollment ? totals(states) : null,
 		nextHref: next ? `${here}/${next.id}` : null,
 		certificateHref: `${here}/complete`,
+		sale: saleFor(paidFor, enrollment !== null, offers),
+		paid: Boolean(theirs && order?.status === "paid" && enrollment),
+		confirming:
+			theirs && order?.status === "pending" && !enrollment
+				? { href: `${here}?${ORDER_PARAM}=${order.id}` }
+				: context.url.searchParams.get(REFUSED_PARAM) === "pending" && !enrollment
+					? { href: here }
+					: null,
+		refused: context.url.searchParams.get(REFUSED_PARAM) === "refused" && !enrollment,
 	});
 }
 
@@ -699,6 +770,8 @@ export async function lessonPage(context: PageContext): Promise<PageResult<Lesso
 
 export interface LearningItem {
 	course: CourseCard;
+	/** The user paid for this course. */
+	purchased: boolean;
 	progress: LessonState;
 	/** Where "Start" or "Continue" goes. */
 	nextHref: string | null;
@@ -753,6 +826,8 @@ export async function myLearningPage(context: PageContext): Promise<PageResult<M
 				);
 				return {
 					course: courseCard(course, enrollment.status),
+					// `source` is newer than some versions of the SDK's types.
+					purchased: (enrollment as { source?: string }).source === "purchase",
 					progress,
 					nextHref: next ? `/courses/${course.slug}/${next.id}` : null,
 					started: progress.done > 0,
