@@ -1,0 +1,120 @@
+---
+import CourseHeader from "../../../../../components/blocks/CourseHeader.astro";
+import DeleteAction from "../../../../../components/blocks/DeleteAction.astro";
+import Empty from "../../../../../components/blocks/Empty.astro";
+import FormCard from "../../../../../components/blocks/FormCard.astro";
+import ItemList from "../../../../../components/blocks/ItemList.astro";
+import ItemRow from "../../../../../components/blocks/ItemRow.astro";
+import Notice from "../../../../../components/blocks/Notice.astro";
+import Section from "../../../../../components/blocks/Section.astro";
+import Badge from "../../../../../components/ui/Badge.astro";
+import Button from "../../../../../components/ui/Button.astro";
+import Field from "../../../../../components/ui/Field.astro";
+import Menu from "../../../../../components/ui/Menu.astro";
+import MenuItem from "../../../../../components/ui/MenuItem.astro";
+import Admin from "../../../../../layouts/Admin.astro";
+import { courseDispatchesPage } from "../../../../../lib/admin/dispatches";
+
+const { response, data } = await courseDispatchesPage(Astro);
+if (response) return response;
+const { course, dispatches, values } = data;
+---
+
+<Admin title={course.title} minutesLeft={data.minutesLeft}>
+	<Notice done={data.done} error={data.error} />
+	<CourseHeader course={course} tab="dispatches" />
+
+	<Section
+		title="In other learning systems"
+		id="dispatches"
+		description="A dispatch sends this course to a client's or a partner's LMS as a small SCORM package. The course still plays from here: a change reaches every LMS at once, and turning a dispatch off stops it there. Each person it sends becomes a user of this academy."
+	>
+		{
+			dispatches.length === 0 ? (
+				<Empty
+					icon="send"
+					title="Not sent anywhere yet"
+					description="Make a dispatch below, then load its package into the other LMS."
+				/>
+			) : (
+				<ItemList>
+					{dispatches.map((dispatch) => (
+						<ItemRow title={dispatch.name} meta={dispatch.summary} data-admin-dispatch={dispatch.name}>
+							<Badge
+								slot="status"
+								variant={dispatch.state === "active" ? "success" : "neutral"}
+								data-state={dispatch.state}
+							>
+								{dispatch.stateLabel}
+							</Badge>
+							<div slot="actions" class="flex items-center gap-2">
+								<Menu label={`Actions for ${dispatch.name}`}>
+									{dispatch.packages.map((pkg) => (
+										<MenuItem href={pkg.href}>Download {pkg.label}</MenuItem>
+									))}
+									<MenuItem
+										fields={{ do: "toggle-dispatch", id: dispatch.id, enabled: String(!dispatch.enabled) }}
+									>
+										{dispatch.enabled ? "Turn off" : "Turn on"}
+									</MenuItem>
+									<DeleteAction part="item" do="delete-dispatch" of={dispatch.id} />
+								</Menu>
+								<DeleteAction
+									part="dialog"
+									do="delete-dispatch"
+									of={dispatch.id}
+									fields={{ id: dispatch.id }}
+									name={`the dispatch to ${dispatch.name}`}
+									consequence="Its packages stop working at once. Its users stay users of this academy, with their progress. To pause it instead, turn it off."
+								/>
+							</div>
+						</ItemRow>
+					))}
+				</ItemList>
+			)
+		}
+	</Section>
+
+	<Section title="Send it to another LMS" id="new-dispatch">
+		<FormCard do="make-dispatch">
+			<Field
+				label="Sent to"
+				name="name"
+				value={values.name}
+				required
+				maxlength="120"
+				placeholder="Acme Corp"
+				hint="Who gets it: a client, a partner. Only you see this name."
+			/>
+			<Field
+				label="Users"
+				name="maxUsers"
+				type="number"
+				value={values.maxUsers}
+				min="1"
+				max="1000000"
+				optional
+				narrow
+				hint="The most users their LMS may send. Past it, a new user is told the course is full."
+			/>
+			<Field
+				label="Ends after"
+				name="endsOn"
+				type="date"
+				value={values.endsOn}
+				optional
+				narrow
+				hint="After this day the package shows a message instead of the course."
+			/>
+			<Field
+				label="LMS addresses"
+				name="allowedOrigins"
+				value={values.allowedOrigins}
+				optional
+				placeholder="https://lms.example.com"
+				hint="Only these may show the course, separated by spaces. Left empty, any may."
+			/>
+			<Button slot="actions" variant="primary" type="submit">Make dispatch</Button>
+		</FormCard>
+	</Section>
+</Admin>

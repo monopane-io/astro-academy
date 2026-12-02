@@ -34,6 +34,8 @@ export interface AdminApi {
 	send<T>(method: "POST" | "PUT" | "PATCH" | "DELETE", path: string, body?: unknown): Promise<T>;
 	/** Read a list to its end, following `nextCursor`. */
 	all<T>(path: string, query?: Record<string, string | number | undefined>): Promise<T[]>;
+	/** A file Monopane makes (a dispatch's package), as its reply, to hand on to the browser. */
+	download(path: string, query?: Record<string, string | number | undefined>): Promise<Response>;
 }
 
 interface Page<T> {
@@ -47,6 +49,12 @@ export function adminApi(config: Config, session: AdminSession): AdminApi {
 	const base = `${config.apiUrl.replace(/\/$/, "")}/projects/${config.projectId}`;
 
 	async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
+		const response = await call(method, path, body);
+		return response.status === 204 ? (undefined as T) : ((await response.json()) as T);
+	}
+
+	/** Monopane's reply to a request, once it is known to be a success. */
+	async function call(method: string, path: string, body?: unknown): Promise<Response> {
 		// The admin's own bookmark (lib/bookmark.ts): a read is answered by a
 		// nearby copy of the database that has every change they made.
 		const bookmark = bookmarkFor(method);
@@ -71,7 +79,7 @@ export function adminApi(config: Config, session: AdminSession): AdminApi {
 				typeof message === "string" ? message : "Monopane could not do that. Try again.",
 			);
 		}
-		return response.status === 204 ? (undefined as T) : ((await response.json()) as T);
+		return response;
 	}
 
 	const withQuery = (path: string, query?: Record<string, string | number | undefined>) => {
@@ -86,6 +94,7 @@ export function adminApi(config: Config, session: AdminSession): AdminApi {
 	return {
 		get: (path, query) => request("GET", withQuery(path, query)),
 		send: (method, path, body) => request(method, path, body),
+		download: (path, query) => call("GET", withQuery(path, query)),
 		async all<T>(path: string, query?: Record<string, string | number | undefined>) {
 			const items: T[] = [];
 			let cursor: string | undefined;

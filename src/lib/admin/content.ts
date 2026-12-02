@@ -19,7 +19,7 @@ import { signedIn } from "./pages";
 
 type Status = "draft" | "published" | "archived";
 
-interface ApiCourse {
+export interface ApiCourse {
 	id: string;
 	title: string;
 	slug: string;
@@ -219,9 +219,10 @@ export interface CourseHead {
 	id: string;
 	title: string;
 	published: boolean;
-	/** The lessons page, and the details page. */
+	/** The lessons page, the details page, and where it is sent to other LMSs. */
 	href: string;
 	detailsHref: string;
+	dispatchesHref: string;
 	/** The course as users see it; null while it is a draft. */
 	viewHref: string | null;
 }
@@ -232,13 +233,14 @@ const lessonPath = (courseId: string, lessonId: string) =>
 const activityPath = (courseId: string, lessonId: string, activityId: string) =>
 	`${lessonPath(courseId, lessonId)}/activities/${activityId}`;
 
-function courseHead(course: ApiCourse): CourseHead {
+export function courseHead(course: ApiCourse): CourseHead {
 	return {
 		id: course.id,
 		title: course.title,
 		published: course.status === "published",
 		href: coursePath(course.id),
 		detailsHref: `${coursePath(course.id)}/details`,
+		dispatchesHref: `${coursePath(course.id)}/dispatches`,
 		viewHref: course.status === "published" ? `/courses/${course.slug}` : null,
 	};
 }

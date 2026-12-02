@@ -551,3 +551,57 @@ test("an admin makes a learning path, orders its courses and publishes it", asyn
 	await page.goto("/courses/taking-a-path");
 	await expect(page.getByRole("heading", { level: 1 })).toHaveText("Taking a path");
 });
+
+test("an admin sends a course to another LMS, downloads its package and turns it off", async ({
+	page,
+}) => {
+	test.skip(!EMAIL || !PASSWORD, "MONOPANE_ADMIN_EMAIL and MONOPANE_ADMIN_PASSWORD are not set");
+	const name = `Acme ${Date.now()}`;
+	const done = page.locator("[data-admin-done]");
+	const row = page.locator(`[data-admin-dispatch="${name}"]`);
+	const rowAction = async (action: string) => {
+		await page.getByLabel(`Actions for ${name}`, { exact: true }).click();
+		await page.getByRole("button", { name: action, exact: true }).click();
+	};
+
+	await signInAsAdmin(page);
+	await page.goto("/admin/courses");
+	await page.locator("[data-admin-course=academy-tour]").getByRole("link").first().click();
+	await page.getByRole("link", { name: "Dispatches", exact: true }).click();
+	await expect(page).toHaveURL(/\/admin\/courses\/crs_[^/]+\/dispatches$/, { timeout: 20_000 });
+
+	await page.getByLabel("Sent to", { exact: true }).fill(name);
+	await page.getByLabel(/^Users/).fill("5");
+	await page.getByRole("button", { name: "Make dispatch" }).click();
+	await expect(done).toContainText("Dispatch made");
+	await expect(row).toContainText("0 of 5 users");
+	await expect(row).toContainText("not opened yet");
+	await expect(row.locator("[data-state]")).toHaveText("Active");
+
+	// Its package, through this site, with the admin's own token.
+	await page.getByLabel(`Actions for ${name}`, { exact: true }).click();
+	const download = page.waitForEvent("download");
+	await page.getByRole("link", { name: "Download SCORM 2004", exact: true }).click();
+	const file = await download;
+	expect(file.suggestedFilename()).toMatch(/-scorm2004\.zip$/);
+	const stream = await file.createReadStream();
+	const chunks: Buffer[] = [];
+	for await (const chunk of stream) chunks.push(chunk as Buffer);
+	const zip = Buffer.concat(chunks);
+	expect(zip.subarray(0, 2).toString()).toBe("PK");
+	expect(zip.includes("imsmanifest.xml")).toBe(true);
+	expect(zip.includes("2004 4th Edition")).toBe(true);
+
+	await page.goto(page.url());
+	await rowAction("Turn off");
+	await expect(done).toContainText("Dispatch turned off");
+	await expect(row.locator("[data-state]")).toHaveText("Off");
+
+	await rowAction("Delete");
+	await page
+		.getByRole("alertdialog", { name: `Delete the dispatch to ${name}?` })
+		.getByRole("button", { name: "Delete", exact: true })
+		.click();
+	await expect(done).toHaveText("Dispatch deleted");
+	await expect(row).toHaveCount(0);
+});

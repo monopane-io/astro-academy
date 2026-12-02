@@ -7,10 +7,10 @@ import DeleteAction from "./DeleteAction.astro";
 import PageHeader from "./PageHeader.astro";
 import Tabs from "./Tabs.astro";
 
-/** The top of the two pages about a course: its lessons and its details. */
+/** The top of the pages about a course: its lessons, its details, and where it is sent. */
 interface Props {
 	course: CourseHead;
-	tab: "lessons" | "details";
+	tab: "lessons" | "details" | "dispatches";
 }
 
 const { course, tab } = Astro.props;
@@ -55,5 +55,6 @@ const { course, tab } = Astro.props;
 	items={[
 		{ href: course.href, label: "Lessons", current: tab === "lessons" },
 		{ href: course.detailsHref, label: "Details", current: tab === "details" },
+		{ href: course.dispatchesHref, label: "Dispatches", current: tab === "dispatches" },
 	]}
 />
