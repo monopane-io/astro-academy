@@ -480,6 +480,83 @@ export async function launchActivity(enrollmentId: string, activityId: string): 
 	return { problem: code === "NO_PACKAGE" ? "no-package" : "unavailable" };
 }
 
+// --- Hands-on labs ------------------------------------------------------------
+//
+// A `lab` activity is work the user does in the real product. In `check` mode
+// each step has a "Check my work" button: Monopane asks the project's own
+// backend whether this user has done it (a signed request; see
+// seed/lab-check-endpoint.mjs) and records the answer. In `embed` mode the
+// lab runs at a lab provider and is shown in a frame; the project's backend
+// reports it done. The SDK this site was written against predates labs, so
+// these call the API through the SDK's own client, by address.
+
+/** Where a user stands on one step of a lab. */
+export interface LabStepStanding {
+	stepId: string;
+	title: string;
+	status: "not_checked" | "passed" | "failed" | "error";
+	/** What the project's check endpoint said. Plain text. */
+	message: string | null;
+	attempts: number;
+	/** In a lab done in order: the step before has not passed yet. */
+	locked: boolean;
+}
+
+/** Every step of a lab with where the user stands on it, or null when it cannot be read. */
+export async function labStanding(
+	enrollmentId: string,
+	activityId: string,
+): Promise<{ steps: LabStepStanding[]; completed: boolean } | null> {
+	const result = await client.get<
+		{ 200: { steps: LabStepStanding[]; completed: boolean } },
+		unknown,
+		false
+	>({
+		security: [{ scheme: "bearer", type: "http" }],
+		url: "/projects/{projectId}/enrollments/{enrollmentId}/activities/{activityId}/checks",
+		path: { projectId: project(), enrollmentId, activityId },
+		query: { limit: 1 },
+	});
+	return result.data ?? null;
+}
+
+/**
+ * What came of pressing "Check my work": the check ran (whatever it found;
+ * the page reads the result back), or why it did not.
+ *
+ * - `wait`: the step was checked too often in the last minute;
+ * - `locked`: the steps are done in order and an earlier one has not passed;
+ * - `unavailable`: the lab cannot be checked now (no check secret yet, or
+ *   Monopane did not answer).
+ */
+export type LabCheckRun =
+	| { ran: true }
+	| { ran: false; problem: "wait" | "locked" | "unavailable"; retryAfter: number | null };
+
+/** Asks Monopane to check one step of a lab for this enrollment. */
+export async function runLabCheck(
+	enrollmentId: string,
+	activityId: string,
+	stepId: string,
+): Promise<LabCheckRun> {
+	const result = await client.post<{ 200: unknown; 201: unknown }, unknown, false>({
+		security: [{ scheme: "bearer", type: "http" }],
+		url: "/projects/{projectId}/enrollments/{enrollmentId}/activities/{activityId}/checks",
+		path: { projectId: project(), enrollmentId, activityId },
+		body: { stepId },
+		headers: { "Content-Type": "application/json" },
+	});
+	const status = result.response?.status ?? 0;
+	if (status === 200 || status === 201) return { ran: true };
+	const code = (result.error as { error?: { code?: unknown } } | undefined)?.error?.code;
+	const retryAfter = Number(result.response?.headers.get("Retry-After"));
+	if (status === 429) {
+		return { ran: false, problem: "wait", retryAfter: retryAfter > 0 ? retryAfter : null };
+	}
+	if (code === "STEP_LOCKED") return { ran: false, problem: "locked", retryAfter: null };
+	return { ran: false, problem: "unavailable", retryAfter: null };
+}
+
 // --- Learning paths -----------------------------------------------------------
 //
 // A path is courses in order that end in a credential. The SDK this site was

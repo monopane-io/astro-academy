@@ -287,7 +287,11 @@ the name: "Purchased"), `LessonOutline` (with
 `LessonOutlineList`), `LessonNav`, `Activity` (with `ActivityHeader`,
 `VideoPlayer`, `Quiz`, `QuizResult`, `ScormPlayer`: a SCORM package played in
 the page, in a frame of Monopane's player that takes the height its content
-asks for), `Certificate`, `CredentialShare` (under
+asks for; `Lab`: hands-on work, its steps on the track, each with what to do,
+its state as a Badge, what the check said as plain text, and "Check my work";
+an embedded lab is a frame with the `sandbox` and `allow` of
+`src/lib/labs.ts`, on a page loaded whole so that only it may frame the lab's
+address), `Certificate`, `CredentialShare` (under
 a valid credential's facts: add it to LinkedIn, download it as a signed Open
 Badge, have the file checked elsewhere; three quiet buttons, since reading the
 page is what the page is for).

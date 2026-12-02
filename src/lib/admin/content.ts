@@ -47,7 +47,7 @@ interface ApiLesson {
 interface ApiActivity {
 	id: string;
 	title: string;
-	type: "reading" | "video" | "external_link" | "quiz" | "scorm";
+	type: "reading" | "video" | "external_link" | "quiz" | "scorm" | "lab";
 	config: Record<string, unknown>;
 	position: number;
 	status: Status;
@@ -589,9 +589,15 @@ export function inSentence(label: string): string {
 	const first = label.split(" ")[0] ?? "";
 	return first.length > 1 && first === first.toUpperCase() ? label : label.toLowerCase();
 }
-const TYPE_LABELS = Object.fromEntries(
-	ACTIVITY_TYPES.map((type) => [type.value, type.label]),
-) as Record<ActivityType, string>;
+/**
+ * A lab (hands-on work checked by the project's own backend, or embedded
+ * from a lab provider) is made through Monopane's API or its connector, not
+ * here: this area shows it, and changes its title, and keeps its steps.
+ */
+const TYPE_LABELS = {
+	...Object.fromEntries(ACTIVITY_TYPES.map((type) => [type.value, type.label])),
+	lab: "Lab",
+} as Record<ActivityType, string>;
 
 /** The top of every page about one lesson. */
 export interface LessonHead {
@@ -1046,7 +1052,9 @@ export function activityPage(context: PageContext): Promise<PageResult<ActivityD
 			const config =
 				activity.type === "quiz"
 					? { ...activity.config, passingThreshold: percentToFraction(form) }
-					: configFromForm(form, activity.type);
+					: activity.type === "lab"
+						? activity.config
+						: configFromForm(form, activity.type);
 			await api.send("PATCH", `${base}/${activityId}`, {
 				title: text(form, "title"),
 				type: activity.type,

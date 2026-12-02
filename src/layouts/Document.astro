@@ -7,6 +7,11 @@ import "../styles/global.css";
  * The page itself: <html>, <head> and <body>, the stylesheet, and the client
  * router that swaps pages in place. Base.astro (the site) and Admin.astro (the
  * admin area) each put their own frame inside it.
+ *
+ * A page that sets `Astro.locals.fullPageLoad` has no client router: the
+ * router then loads it whole when a link leads to it, so the browser applies
+ * its own Content-Security-Policy (a lesson with an embedded lab frames the
+ * lab's address, which no other page may).
  */
 interface Props {
 	title: string;
@@ -18,7 +23,7 @@ interface Props {
 }
 
 const { title, description, image, class: bodyClass = "flex min-h-dvh flex-col" } = Astro.props;
-const { config, brand } = Astro.locals;
+const { config, brand, fullPageLoad } = Astro.locals;
 // The brand's values, set where global.css reads them; nothing when none is set.
 const style = (brand && brandStyle(brand)) || undefined;
 ---
@@ -37,7 +42,7 @@ const style = (brand && brandStyle(brand)) || undefined;
 		{image && <meta property="og:image" content={image} />}
 		<meta name="twitter:card" content={image ? "summary_large_image" : "summary"} />
 		<link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-		<ClientRouter />
+		{!fullPageLoad && <ClientRouter />}
 	</head>
 	<body class={bodyClass}>
 		<a

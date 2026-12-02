@@ -34,7 +34,13 @@ declare namespace App {
 		config: import("./lib/config").Config;
 		/** The academy's brand: its settings, then the project's branding in Monopane. */
 		brand: import("./lib/brand").Brand;
-		/** Addresses this page frames besides video hosts: SCORM players (src/lib/frames.ts). */
+		/** Addresses this page frames besides video hosts: SCORM players, embedded labs (src/lib/frames.ts). */
 		frameOrigins?: string[];
+		/**
+		 * The page is always loaded whole, never swapped in place: what it may
+		 * frame differs from other pages (an embedded lab), and the browser keeps
+		 * the policy of the page it loaded first. src/layouts/Document.astro.
+		 */
+		fullPageLoad?: boolean;
 	}
 }

@@ -295,6 +295,15 @@ Only published content appears: a course, lesson or activity must be published, 
 
 A path is courses taken one after another, with a certificate at the end (`/paths/<slug>`). Each course in it is required or optional, and a path can be taken in order: then a course opens when the required ones before it are completed. Enrolling in a path enrols the user in its required courses as each one opens; when every required course is completed, the path is too, and its certificate is issued and checked like a course's. Paths are listed under the courses on the home page and on My learning. Make them in the admin area, with the connector, or through the API (`/projects/{projectId}/paths`).
 
+### Hands-on labs
+
+A `lab` activity is work the user does in your real product, checked by your product. It comes in two forms:
+
+- **Checked step by step** (`"mode": "check"`). Each step has instructions and a `checkUrl` on your own backend. When the user presses "Check my work", Monopane sends that address a signed request naming the user (`externalId`, your own ID for them) and the step; your backend looks at its own data and answers `{ "passed": true }` or `{ "passed": false, "message": "..." }`. The lesson shows each step's state and your message, without reloading the page. When every step has passed, the activity is done. [`seed/lab-check-endpoint.mjs`](seed/lab-check-endpoint.mjs) is such an endpoint, with the signature check; it says what the request holds. The signing secret is made in the Monopane console (project Settings, Lab checks); without one, checks are refused.
+- **Embedded** (`"mode": "embed"`, an `embedUrl` and an optional `height`): a lab from a lab provider (or your own sandbox), shown in a frame. When the provider tells your backend the user finished, your backend marks the activity completed through Monopane's progress API with the project's key. The frame gets the `sandbox` and `allow` that lab providers' embed codes ask for (`src/lib/labs.ts`, where to add one a provider needs), and only that lesson's page may frame the lab's address: it is always loaded whole, never swapped in place, so the browser applies its own Content-Security-Policy.
+
+Labs are made through the API, an SDK or the connector (`createActivity` with `"type": "lab"`); the admin area shows them and changes their titles.
+
 ## Selling a course
 
 A course can have a price. People then pay before they can start it, on a payment page hosted by Stripe, and the money goes straight to your own Stripe account. Monopane does not hold it and takes no part of it.
@@ -426,7 +435,7 @@ This starter does not use user tokens; it has a server, so it does not need them
 ## Tests
 
 ```sh
-npm test            # unit tests: settings, session cookie, sign-in adapters, quizzes, videos
+npm test            # unit tests: settings, session cookie, sign-in adapters, quizzes, videos, labs
 npm run check       # type check
 npm run build && npm run test:build   # no key in what is built
 npm run test:e2e    # the whole user journey in a browser (single sign-on too, when its sites are running: see tests/e2e/sso.spec.ts)

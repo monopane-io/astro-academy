@@ -23,11 +23,22 @@ import type { Config } from "./config";
 import { BADGE_VERIFIER_URL, badgeFileName, badgeSummary, linkedInUrl } from "./credential";
 import { formatMinutes, formatSeconds } from "./format";
 import {
+	type LabEmbed,
+	STEP_LABELS,
+	type StepStatus,
+	checkProblemText,
+	isEmbeddedLab,
+	labEmbed,
+	labSteps,
+	stepMessage,
+} from "./labs";
+import {
 	type Activity,
 	type Course,
 	type Credential,
 	type Enrollment,
 	type EnrollmentProgress,
+	type LabStepStanding,
 	type Launch,
 	type Lesson,
 	type OutlineSection,
@@ -46,6 +57,7 @@ import {
 	isPaid,
 	issueCredential,
 	issuePathCredential,
+	labStanding,
 	launchActivity,
 	listAllOffers,
 	listEnrollments,
@@ -59,6 +71,7 @@ import {
 	publishedTags,
 	readEnrollment,
 	readOrder,
+	runLabCheck,
 	startCheckout,
 	submitQuiz,
 	verify,
@@ -670,7 +683,43 @@ export interface ScormView extends ActivityBase {
 	problem: string | null;
 }
 
-export type ActivityView = ReadingView | LinkView | VideoView | QuizView | ScormView;
+export interface LabStepView {
+	id: string;
+	title: string;
+	/** Safe HTML made from the step's instructions. */
+	html: string;
+	status: StepStatus;
+	/** The status in words: "Passed", "Not passed yet" ... */
+	label: string;
+	/** What the check said, or why it could not run. Plain text. */
+	message: string | null;
+	/** In a lab done in order: the step before has not passed yet. */
+	locked: boolean;
+	/** Why pressing "Check my work" on it just now checked nothing. */
+	problem: string | null;
+}
+
+export interface LabView extends ActivityBase {
+	type: "lab";
+	description: string | null;
+	/** A lab checked step by step; empty for an embedded one. */
+	steps: LabStepView[];
+	/** "2 of 3 steps passed", or null for an embedded lab. */
+	summary: string | null;
+	/** An embedded lab's frame. */
+	embed: LabEmbed | null;
+	/** Why the lab cannot be shown, in words for the user. */
+	problem: string | null;
+}
+
+export type ActivityView = ReadingView | LinkView | VideoView | QuizView | ScormView | LabView;
+
+/** Pressing "Check my work" checked nothing: on which step, and why. */
+interface CheckRefused {
+	activityId: string;
+	stepId: string;
+	text: string;
+}
 
 export interface LessonPage {
 	/** Where an admin edits this, when one is signed in. Null for everyone else. */
@@ -694,6 +743,8 @@ function activityView(
 	graded: { activityId: string; submission: Submission } | null,
 	given: Map<string, string[]>,
 	launches: Map<string, Launch>,
+	labs: Map<string, { steps: LabStepStanding[]; completed: boolean } | null>,
+	refused: CheckRefused | null,
 ): ActivityView | null {
 	const config = activity.config ?? {};
 	const base = { id: activity.id, title: activity.title, done: isDone(record) };
@@ -770,13 +821,59 @@ function activityView(
 						: "This activity cannot be played right now. Try again in a moment.",
 		};
 	}
+	// `lab` is newer than some versions of the SDK's types.
+	if ((activity.type as string) === "lab") {
+		const description = text(config.description);
+		if (isEmbeddedLab(config)) {
+			const embed = labEmbed(config);
+			return {
+				...base,
+				type: "lab",
+				description,
+				steps: [],
+				summary: null,
+				embed,
+				problem: embed ? null : "This lab cannot be shown right now.",
+			};
+		}
+		const standing = labs.get(activity.id);
+		const byStep = new Map(standing?.steps.map((step) => [step.stepId, step]) ?? []);
+		const steps = labSteps(config).map((step): LabStepView => {
+			const found = byStep.get(step.id);
+			const status = found?.status ?? "not_checked";
+			return {
+				id: step.id,
+				title: step.title,
+				html: renderText(step.instructions),
+				status,
+				label: STEP_LABELS[status],
+				message: stepMessage(found),
+				locked: found?.locked ?? false,
+				problem:
+					refused?.activityId === activity.id && refused.stepId === step.id ? refused.text : null,
+			};
+		});
+		const passed = steps.filter((step) => step.status === "passed").length;
+		return {
+			...base,
+			// Done when Monopane says so: its progress, or every step passed just now.
+			done: base.done || standing?.completed === true,
+			type: "lab",
+			description,
+			steps,
+			summary: `${passed} of ${steps.length} ${steps.length === 1 ? "step" : "steps"} passed`,
+			embed: null,
+			problem: standing ? null : "Your progress in this lab cannot be read right now.",
+		};
+	}
 	// A kind of activity this site does not know yet is left out.
 	return null;
 }
 
 /**
  * GET shows a lesson to an enrolled user. POST marks a reading, link or
- * video as done, or submits a quiz; a quiz's result is shown in the reply.
+ * video as done, submits a quiz, or checks a step of a lab; a quiz's result
+ * is shown in the reply, and so is a check that could not be run.
  */
 export async function lessonPage(context: PageContext): Promise<PageResult<LessonPage>> {
 	const { user } = context.locals;
@@ -798,6 +895,7 @@ export async function lessonPage(context: PageContext): Promise<PageResult<Lesso
 
 	const activities = await listLessonActivities(course.id, lesson.id);
 	let graded: { activityId: string; submission: Submission } | null = null;
+	let refused: CheckRefused | null = null;
 	const given = new Map<string, string[]>();
 
 	if (context.request.method === "POST") {
@@ -815,6 +913,14 @@ export async function lessonPage(context: PageContext): Promise<PageResult<Lesso
 				submission: await submitQuiz(enrollment.id, activity.id, answers),
 			};
 			enrollment = await readEnrollment(enrollment.id);
+		} else if ((activity.type as string) === "lab") {
+			// "Check my work": Monopane asks the project's backend, and the page
+			// shows what it said. Nothing here can mark a lab done.
+			const stepId = form.get("stepId");
+			if (typeof stepId !== "string") return notFound(context);
+			const run = await runLabCheck(enrollment.id, activity.id, stepId);
+			if (run.ran) return respond(context.redirect(`${here}#${activity.id}`, 303));
+			refused = { activityId: activity.id, stepId, text: checkProblemText(run) };
 		} else {
 			// A SCORM package says itself when it is done.
 			if ((activity.type as string) !== "scorm") await completeActivity(enrollment.id, activity.id);
@@ -835,9 +941,32 @@ export async function lessonPage(context: PageContext): Promise<PageResult<Lesso
 				),
 		),
 	);
-	context.locals.frameOrigins = [...launches.values()].flatMap((launch) =>
-		"url" in launch ? [new URL(launch.url).origin] : [],
+	// Where each lab checked step by step stands for this enrollment.
+	const labs = new Map(
+		await Promise.all(
+			activities
+				.filter(
+					(activity) => (activity.type as string) === "lab" && !isEmbeddedLab(activity.config),
+				)
+				.map(
+					async (activity) =>
+						[activity.id, await labStanding(enrollmentId, activity.id).catch(() => null)] as const,
+				),
+		),
 	);
+	// An embedded lab's address may be framed by this page and no other. The
+	// site swaps pages in place and the browser keeps the policy of the page
+	// it loaded first, so this page is always loaded whole (src/layouts/Document.astro).
+	const embeds = activities
+		.filter((activity) => (activity.type as string) === "lab")
+		.flatMap((activity) => labEmbed(activity.config)?.origin ?? []);
+	if (embeds.length > 0) context.locals.fullPageLoad = true;
+	context.locals.frameOrigins = [
+		...[...launches.values()].flatMap((launch) =>
+			"url" in launch ? [new URL(launch.url).origin] : [],
+		),
+		...embeds,
+	];
 
 	const progress = await progressByActivity(enrollment.id);
 	const states = await lessonStates(course.id, sections, progress);
@@ -851,7 +980,9 @@ export async function lessonPage(context: PageContext): Promise<PageResult<Lesso
 		action: here,
 		outline: outline(course, sections, states, lesson.id),
 		activities: activities
-			.map((activity) => activityView(activity, progress.get(activity.id), graded, given, launches))
+			.map((activity) =>
+				activityView(activity, progress.get(activity.id), graded, given, launches, labs, refused),
+			)
 			.filter((view) => view !== null),
 		courseCompleted: enrollment.status === "completed",
 		certificateHref: `${coursePath}/complete`,

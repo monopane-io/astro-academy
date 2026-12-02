@@ -1,0 +1,104 @@
+---
+import { LAB_FRAME_ALLOW, LAB_FRAME_SANDBOX } from "../../lib/labs";
+import type { LabView } from "../../lib/pages";
+import Alert from "../ui/Alert.astro";
+import Badge from "../ui/Badge.astro";
+import Button from "../ui/Button.astro";
+import ActivityHeader from "./ActivityHeader.astro";
+
+/**
+ * A hands-on lab. Checked step by step: each step on the track, with what to
+ * do, where the user stands, what the check said, and "Check my work" (sent
+ * in place, so the page does not reload). Embedded: the lab provider's page
+ * in a frame, which the project's backend reports done.
+ */
+interface Props {
+	lab: LabView;
+	/** Where "Check my work" is sent. */
+	action: string;
+}
+
+const { lab, action } = Astro.props;
+const tones = {
+	not_checked: "neutral",
+	passed: "success",
+	failed: "destructive",
+	error: "neutral",
+} as const;
+const track = { not_checked: "todo", passed: "done", failed: "started", error: "started" } as const;
+---
+
+<ActivityHeader
+	title={lab.title}
+	state={lab.done ? "Done" : "Not done"}
+	tone={lab.done ? "success" : "neutral"}
+	meta={lab.summary}
+/>
+{lab.description && <p class="text-lg">{lab.description}</p>}
+
+{
+	lab.steps.length > 0 && (
+		<ol class="track" data-lab-steps>
+			{lab.steps.map((step) => (
+				<li data-track={track[step.status]} data-lab-step={step.id}>
+					<div class="flex w-full min-w-0 flex-col gap-3 pb-6">
+						<div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+							<h3 class="text-subheading">{step.title}</h3>
+							<Badge variant={tones[step.status]} data-step-state>
+								{step.label}
+							</Badge>
+						</div>
+						<div class="reading" set:html={step.html} />
+						{step.message && (
+							<p
+								class:list={[
+									"whitespace-pre-line text-sm",
+									step.status === "passed" ? "text-success" : "text-muted-foreground",
+								]}
+								data-lab-message
+							>
+								{step.message}
+							</p>
+						)}
+						{step.problem && (
+							<Alert variant="error" role="alert" data-lab-problem>
+								{step.problem}
+							</Alert>
+						)}
+						{step.status !== "passed" && (
+							<form method="post" action={action} class="flex flex-wrap items-center gap-3" data-stay>
+								<input type="hidden" name="activityId" value={lab.id} />
+								<input type="hidden" name="stepId" value={step.id} />
+								<Button variant="secondary" type="submit" disabled={step.locked}>
+									Check my work
+								</Button>
+								{step.locked && (
+									<span class="text-muted-foreground text-sm">Pass the step before this one first.</span>
+								)}
+							</form>
+						)}
+					</div>
+				</li>
+			))}
+		</ol>
+	)
+}
+
+{
+	lab.embed && (
+		<iframe
+			class="w-full rounded-xl border border-border bg-muted"
+			style={`height: ${lab.embed.height}px`}
+			src={lab.embed.url}
+			title={lab.title}
+			sandbox={LAB_FRAME_SANDBOX}
+			allow={LAB_FRAME_ALLOW}
+			allowfullscreen
+			referrerpolicy="strict-origin-when-cross-origin"
+			loading="lazy"
+			data-lab-frame
+		/>
+	)
+}
+
+{lab.problem && <Alert variant="error">{lab.problem}</Alert>}

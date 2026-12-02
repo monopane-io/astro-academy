@@ -3,14 +3,15 @@ import type { ActivityView } from "../../lib/pages";
 import Button from "../ui/Button.astro";
 import TextLink from "../ui/TextLink.astro";
 import ActivityHeader from "./ActivityHeader.astro";
+import Lab from "./Lab.astro";
 import Quiz from "./Quiz.astro";
 import ScormPlayer from "./ScormPlayer.astro";
 import VideoPlayer from "./VideoPlayer.astro";
 
 /**
  * One activity in a lesson, whatever its kind: a reading, a video, a link,
- * a quiz or a SCORM package, with the button that marks it done (a quiz and
- * a package say themselves when they are done).
+ * a quiz, a SCORM package or a lab, with the button that marks it done (a
+ * quiz, a package and a lab say themselves when they are done).
  */
 interface Props {
 	activity: ActivityView;
@@ -85,8 +86,10 @@ const tone = activity.done ? "success" : "neutral";
 		)
 	}
 
+	{activity.type === "lab" && <Lab lab={activity} action={action} />}
+
 	{
-		activity.type !== "quiz" && activity.type !== "scorm" && !activity.done && (
+		activity.type !== "quiz" && activity.type !== "scorm" && activity.type !== "lab" && !activity.done && (
 			<form method="post" action={action} data-stay>
 				<input type="hidden" name="activityId" value={activity.id} />
 				<Button variant="secondary" size="lg" type="submit">
