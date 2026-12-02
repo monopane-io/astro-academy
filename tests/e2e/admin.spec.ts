@@ -597,6 +597,13 @@ test("an admin sends a course to another LMS, downloads its package and turns it
 	await expect(done).toContainText("Dispatch turned off");
 	await expect(row.locator("[data-state]")).toHaveText("Off");
 
+	await rowAction("Replace the package's key");
+	await page
+		.getByRole("alertdialog", { name: `Replace the key of the dispatch to ${name}?` })
+		.getByRole("button", { name: "Replace key", exact: true })
+		.click();
+	await expect(done).toContainText("Package key replaced");
+
 	await rowAction("Delete");
 	await page
 		.getByRole("alertdialog", { name: `Delete the dispatch to ${name}?` })

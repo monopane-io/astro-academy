@@ -7,7 +7,7 @@
  * course keeps playing from Monopane, so a change reaches every LMS at once,
  * and a dispatch turned off shows a short message there instead. Each
  * person that LMS sends becomes a user of this academy. Making, turning off
- * and deleting one, and downloading its package, are for the project's
+ * and deleting one, replacing its package's key, and downloading its package, are for the project's
  * owners and admins; Monopane refuses anyone else and the page says so.
  */
 import type { PageContext, PageResult } from "../pages";
@@ -143,6 +143,14 @@ export function courseDispatchesPage(context: PageContext): Promise<PageResult<D
 					context,
 					dispatchesPath(courseId),
 					enabled ? "Dispatch turned on" : "Dispatch turned off: its packages now show a message",
+				);
+			}
+			if (action === "replace-dispatch-key") {
+				await api.send("POST", `/dispatches/${id}/key`);
+				return go(
+					context,
+					dispatchesPath(courseId),
+					"Package key replaced: packages downloaded before no longer work. Download the package again.",
 				);
 			}
 			if (action === "delete-dispatch") {
