@@ -166,6 +166,10 @@ async function signInAsAdmin(page: import("@playwright/test").Page) {
 
 test("an admin builds a course in the editor, and a user takes it", async ({ page, browser }) => {
 	test.skip(!EMAIL || !PASSWORD, "MONOPANE_ADMIN_EMAIL and MONOPANE_ADMIN_PASSWORD are not set");
+	// The whole life of a course, with a user failing a quiz and the admin
+	// giving the attempt back: longer than the default 30 seconds on a busy
+	// machine.
+	test.setTimeout(120_000);
 	const title = `Onboarding ${Date.now()}`;
 	const slug = title.toLowerCase().replace(/ /g, "-");
 	const done = page.locator("[data-admin-done]");
@@ -289,6 +293,12 @@ test("an admin builds a course in the editor, and a user takes it", async ({ pag
 	await page.getByRole("button", { name: "Add question" }).click();
 	await expect(done).toHaveText("Question added");
 	await expect(page.locator("[data-admin-question]")).toHaveCount(2);
+	// One attempt only: the admin gives it back further down.
+	await page.getByLabel("Attempts allowed").fill("1");
+	await page.getByRole("button", { name: "Save quiz" }).click();
+	await expect(done).toHaveText("Quiz saved");
+	await expect(page.getByLabel("Attempts allowed")).toHaveValue("1");
+	await expect(page.locator("[data-admin-question]")).toHaveCount(2);
 
 	// Edit the reading, and move the link above it.
 	await page.getByRole("link", { name: "Day one" }).click();
@@ -343,16 +353,25 @@ test("an admin builds a course in the editor, and a user takes it", async ({ pag
 	await expect(user.locator("[data-activity=reading]")).toContainText("your first day");
 	await expect(user.locator("[data-activity=reading] strong")).toHaveText("your");
 	const userQuiz = user.locator("[data-activity=quiz]");
-	await userQuiz.getByLabel("Day one").check();
+	// The one attempt, failed: there is no other until the admin gives it back.
+	await expect(userQuiz.locator("[data-quiz-attempts]")).toHaveText("Attempt 1 of 1");
+	await userQuiz.getByLabel("Day two").check();
 	await userQuiz.getByRole("textbox", { name: /A course is made of/ }).fill("Lessons");
 	await userQuiz.getByRole("button", { name: "Submit answers" }).click();
-	await expect(userQuiz.locator("[data-quiz-result=passed]")).toContainText("You scored 100%");
+	await expect(userQuiz.locator("[data-quiz-result=failed]")).toBeVisible();
+	await expect(userQuiz.locator("[data-quiz-blocked=exhausted]")).toHaveText(
+		"You have used your one attempt at this quiz.",
+	);
 	// The answer keys the admin typed never reach the user's page.
 	expect(await user.content()).not.toMatch(/correctAnswer|acceptedAnswers/);
-	// A user is offered nothing of the admin's.
+	// A user is offered nothing of the admin's, and cannot give attempts back.
 	await expect(user.locator("[data-admin-edit]")).toHaveCount(0);
 	expect((await userContext.request.get("/admin/users", { maxRedirects: 0 })).status()).toBe(302);
-	await userContext.close();
+	const reset = await userContext.request.post("/admin/users/anyone", {
+		form: { do: "reset-attempts" },
+		maxRedirects: 0,
+	});
+	expect([302, 403]).toContain(reset.status());
 
 	// --- The admin sees the user and how they are doing -----------------------
 	await page.getByRole("link", { name: "Users", exact: true }).click();
@@ -393,7 +412,28 @@ test("an admin builds a course in the editor, and a user takes it", async ({ pag
 	await expect(heading).toHaveText("Grace Hopper");
 	const enrollment = page.locator(`[data-admin-enrollment="${title}"]`);
 	await expect(enrollment.locator("[data-state]")).toHaveText("In progress");
+	await expect(enrollment).toContainText(/0 of \d+/);
+
+	// --- The admin gives the user their attempt back ---------------------------
+	const attempts = page.locator('[data-admin-quiz-attempts="Check in"]');
+	await expect(attempts.locator("[data-attempts-used]")).toHaveText("1 of 1 used");
+	await expect(attempts).toContainText("None left");
+	await attempts.getByRole("button", { name: "Reset attempts at Check in" }).click();
+	await expect(done).toHaveText("Attempts reset for Check in");
+	await expect(attempts.locator("[data-attempts-used]")).toHaveText("0 of 1 used");
+	await expect(attempts.getByRole("button")).toHaveCount(0);
+	// The user's next try is the first again, with no wait, and passes.
+	await user.reload();
+	await expect(userQuiz.locator("[data-quiz-blocked]")).toHaveCount(0);
+	await expect(userQuiz.locator("[data-quiz-attempts]")).toHaveText("Attempt 1 of 1");
+	await userQuiz.getByLabel("Day one").check();
+	await userQuiz.getByRole("textbox", { name: /A course is made of/ }).fill("Lessons");
+	await userQuiz.getByRole("button", { name: /Submit answers/ }).click();
+	await expect(userQuiz.locator("[data-quiz-result=passed]")).toContainText("You scored 100%");
+	await userContext.close();
+	await page.reload();
 	await expect(enrollment).toContainText(/1 of \d+/);
+	await expect(attempts.locator("[data-attempts-used]")).toHaveText("1 of 1 used");
 	await expect(page.locator("[data-admin-activity-feed]")).toContainText(`Enrolled in ${title}`);
 	// The enrolments table can be narrowed to a state.
 	await page.getByLabel("Status", { exact: true }).selectOption({ label: "Completed" });
@@ -401,8 +441,10 @@ test("an admin builds a course in the editor, and a user takes it", async ({ pag
 	await expect(page.getByText("No course in this state")).toBeVisible();
 	await page.getByRole("link", { name: "Clear", exact: true }).click();
 	await expect(enrollment).toBeVisible();
-	// Reading only: nothing on the page is sent to be changed.
-	await expect(page.locator('main form[method="post"]')).toHaveCount(0);
+	// Reading only, but for giving attempts back: a quiz passed in its one
+	// attempt offers nothing else to change.
+	await expect(page.locator('main form[method="post"]')).toHaveCount(1);
+	await expect(page.locator('main form[method="post"] [name="do"]')).toHaveValue("reset-attempts");
 
 	// --- From the user pages, an admin can go straight to editing --------------
 	await page.goto(`/courses/${slug}`);

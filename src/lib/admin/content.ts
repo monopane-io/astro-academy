@@ -1030,6 +1030,15 @@ const percentToFraction = (form: FormData): number => {
 	return Number.isFinite(percent) && percent >= 0 && percent <= 100 ? percent / 100 : 0.7;
 };
 
+/**
+ * How often a quiz may be taken, and the wait after a fail: left empty (or
+ * 0 minutes), no limit. Anything else the quiz holds is kept as it was.
+ */
+const quizLimits = (form: FormData) => ({
+	maxAttempts: whole(form, "maxAttempts"),
+	cooldownMinutes: whole(form, "cooldownMinutes"),
+});
+
 const newQuestionId = () => `q_${crypto.randomUUID().slice(0, 8)}`;
 const isType = (value: string): value is ActivityType =>
 	ACTIVITY_TYPES.some((type) => type.value === value);
@@ -1054,6 +1063,11 @@ function activityValues(activity: ApiActivity): Record<string, string> {
 		imageUrl: stringOf(config.imageUrl),
 		height: typeof config.height === "number" ? String(config.height) : "",
 		passPercent: String(Math.round(threshold * 100)),
+		maxAttempts: typeof config.maxAttempts === "number" ? String(config.maxAttempts) : "",
+		cooldownMinutes:
+			typeof config.cooldownMinutes === "number" && config.cooldownMinutes > 0
+				? String(config.cooldownMinutes)
+				: "",
 	};
 }
 
@@ -1080,7 +1094,11 @@ export function activityPage(context: PageContext): Promise<PageResult<ActivityD
 				if (type === "quiz") {
 					const question = questionFromForm(form, newQuestionId(), text(form, "kind"));
 					checkQuestion(question);
-					config = { passingThreshold: percentToFraction(form), questions: [question] };
+					config = {
+						passingThreshold: percentToFraction(form),
+						...quizLimits(form),
+						questions: [question],
+					};
 				} else {
 					config = configFromForm(form, type);
 				}
@@ -1146,7 +1164,7 @@ export function activityPage(context: PageContext): Promise<PageResult<ActivityD
 			}
 			const config =
 				activity.type === "quiz"
-					? { ...activity.config, passingThreshold: percentToFraction(form) }
+					? { ...activity.config, passingThreshold: percentToFraction(form), ...quizLimits(form) }
 					: activity.type === "lab"
 						? activity.config
 						: configFromForm(form, activity.type);

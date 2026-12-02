@@ -2,12 +2,14 @@
 import Empty from "../../../components/blocks/Empty.astro";
 import Facts from "../../../components/blocks/Facts.astro";
 import Feed from "../../../components/blocks/Feed.astro";
+import Notice from "../../../components/blocks/Notice.astro";
 import PageHeader from "../../../components/blocks/PageHeader.astro";
 import Section from "../../../components/blocks/Section.astro";
 import Split from "../../../components/blocks/Split.astro";
 import Table from "../../../components/blocks/Table.astro";
 import TableFilters from "../../../components/blocks/TableFilters.astro";
 import Badge from "../../../components/ui/Badge.astro";
+import Button from "../../../components/ui/Button.astro";
 import Progress from "../../../components/ui/Progress.astro";
 import Admin from "../../../layouts/Admin.astro";
 import { ENROLLMENT_STATES, userPage } from "../../../lib/admin/users";
@@ -23,6 +25,7 @@ const facts = [
 ---
 
 <Admin title={user.name} minutesLeft={data.minutesLeft}>
+	<Notice done={data.done} error={data.error} />
 	<PageHeader title={user.name} trail={[{ href: "/admin/users", label: "Users" }]} />
 
 	<Split>
@@ -79,6 +82,56 @@ const facts = [
 			)
 		}
 	</Section>
+
+	{
+		data.quizzes.length > 0 && (
+			<Section
+				title="Quiz attempts"
+				id="attempts"
+				description="Quizzes that limit attempts or make the user wait after a fail. Resetting gives every attempt back: their next try counts as the first, with no wait. Their answers and progress are kept."
+			>
+				<Table
+					label="Quiz attempts"
+					columns={[{ label: "Quiz" }, { label: "Attempts", hide: true }, { label: "", align: "right" }]}
+				>
+					{data.quizzes.map((quiz) => (
+						<tr data-admin-quiz-attempts={quiz.quizTitle}>
+							<td>
+								<span class="font-medium">{quiz.quizTitle}</span>
+								<span class="block text-muted-foreground text-xs">{quiz.courseTitle}</span>
+								{/* On a phone the attempts go under the quiz, leaving room for the button. */}
+								<span class="mt-1 flex flex-wrap items-center gap-2 text-sm md:hidden">
+									<span class="whitespace-nowrap tabular-nums">{quiz.usedLabel}</span>
+									{quiz.usedUp && <Badge variant="destructive">None left</Badge>}
+								</span>
+								{quiz.waitLabel && <span class="block text-muted-foreground text-xs md:hidden">{quiz.waitLabel}</span>}
+							</td>
+							<td class="hidden md:table-cell">
+								<span class="flex flex-wrap items-center gap-2">
+									<span class="whitespace-nowrap tabular-nums" data-attempts-used>{quiz.usedLabel}</span>
+									{quiz.usedUp && <Badge variant="destructive">None left</Badge>}
+								</span>
+								{quiz.waitLabel && <span class="block text-muted-foreground text-xs" data-attempts-wait>{quiz.waitLabel}</span>}
+							</td>
+							<td class="text-right">
+								{quiz.canReset && (
+									<form method="post" action="#attempts">
+										<input type="hidden" name="do" value="reset-attempts" />
+										<input type="hidden" name="enrollment" value={quiz.enrollmentId} />
+										<input type="hidden" name="activity" value={quiz.activityId} />
+										<input type="hidden" name="quiz" value={quiz.quizTitle} />
+										<Button size="sm" variant="secondary" type="submit" aria-label={`Reset attempts at ${quiz.quizTitle}`}>
+											Reset attempts
+										</Button>
+									</form>
+								)}
+							</td>
+						</tr>
+					))}
+				</Table>
+			</Section>
+		)
+	}
 
 	<Section title="Activity" id="activity" description="The latest things this user did.">
 		<Feed items={data.activity} data-admin-activity-feed />

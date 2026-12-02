@@ -201,6 +201,28 @@ const title = making ? `New ${kind}` : values.title || data.typeLabel;
 						max="100"
 						narrow
 					/>
+					<Field
+						label="Attempts allowed"
+						name="maxAttempts"
+						type="number"
+						value={values.maxAttempts}
+						hint="Leave it empty to let users try as often as they like."
+						optional
+						min="1"
+						max="100"
+						narrow
+					/>
+					<Field
+						label="Wait after a failed attempt, in minutes"
+						name="cooldownMinutes"
+						type="number"
+						value={values.cooldownMinutes}
+						hint="Leave it empty for no wait. A pass never makes anyone wait."
+						optional
+						min="1"
+						max="10080"
+						narrow
+					/>
 					{making && (
 						<>
 							<p class="border-border border-t pt-5 text-muted-foreground text-sm">

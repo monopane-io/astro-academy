@@ -1,10 +1,12 @@
 /**
- * Users and how they are doing, for the admin area. Reading only: nothing
- * on these pages can change a user, an enrolment or their progress, and
- * the admin's token could not do it if they tried.
+ * Users and how they are doing, for the admin area. Reading only, but for
+ * one thing: giving a user back their attempts at a quiz that limits them.
+ * Nothing here changes a user, an enrolment or their progress, and the
+ * admin's token could not do it if they tried.
  */
 import type { PageContext, PageResult } from "../pages";
-import { AdminRequestFailed } from "./api";
+import { type AdminApi, AdminRequestFailed } from "./api";
+import { doneMessage, go, handle, text } from "./content";
 import { signedIn } from "./pages";
 
 interface ApiUser {
@@ -31,6 +33,22 @@ interface ApiProgress {
 interface ApiCourse {
 	id: string;
 	title: string;
+}
+interface ApiSubmission {
+	activityId: string;
+	passed: boolean;
+	/** When the quiz's attempts were given back; null while it counts. Older Monopanes leave it out. */
+	attemptsResetAt?: string | null;
+	createdAt: string;
+}
+interface ApiLesson {
+	id: string;
+}
+interface ApiActivity {
+	id: string;
+	title: string;
+	type: string;
+	config: Record<string, unknown>;
 }
 interface Page<T> {
 	data: T[];
@@ -202,6 +220,22 @@ export interface UserEnrollment {
 	progressLabel: string;
 }
 
+/** A quiz that limits attempts, as one user stands with it. */
+export interface QuizAttemptsRow {
+	enrollmentId: string;
+	activityId: string;
+	quizTitle: string;
+	courseTitle: string;
+	/** "1 of 3 used", or "2 used" for a quiz that only makes the user wait. */
+	usedLabel: string;
+	/** Every attempt is used. */
+	usedUp: boolean;
+	/** "Can try again at 2 December 2026, 14:30 UTC" while the user waits after a fail. */
+	waitLabel: string | null;
+	/** Only attempts that count can be given back. */
+	canReset: boolean;
+}
+
 export interface UserData {
 	user: { name: string; email: string | null; reference: string; joinedOn: string };
 	/** The enrolments shown: narrowed to `status`, in `sort` order. */
@@ -217,6 +251,10 @@ export interface UserData {
 	};
 	keep: Record<string, string>;
 	clearHref: string | null;
+	/** The quizzes that limit attempts which the user has taken. */
+	quizzes: QuizAttemptsRow[];
+	done?: string;
+	error?: string;
 	/** What the user has done, newest first. */
 	activity: {
 		text: string;
@@ -233,6 +271,62 @@ type EnrollmentSort = (typeof ENROLLMENT_SORTS)[number];
 
 /** How many lines of a user's activity their page shows. */
 const ACTIVITY_SHOWN = 12;
+
+const positive = (value: unknown): number | null =>
+	typeof value === "number" && value > 0 ? value : null;
+
+/**
+ * The quizzes of a course that limit attempts or make the user wait, among
+ * those the user has submitted, with the attempts that still count. Asks for
+ * the course's activities only when there is a submission to explain.
+ */
+async function quizAttempts(
+	api: AdminApi,
+	enrollment: ApiEnrollment,
+	courseTitle: string,
+): Promise<QuizAttemptsRow[]> {
+	const submitted = await api.all<ApiSubmission>(`/enrollments/${enrollment.id}/submissions`);
+	if (submitted.length === 0) return [];
+	const taken = new Set(submitted.map((submission) => submission.activityId));
+	const lessons = await api.all<ApiLesson>(`/courses/${enrollment.courseId}/lessons`);
+	const activities = (
+		await Promise.all(
+			lessons.map((lesson) =>
+				api.all<ApiActivity>(`/courses/${enrollment.courseId}/lessons/${lesson.id}/activities`),
+			),
+		)
+	).flat();
+	const rows: QuizAttemptsRow[] = [];
+	for (const quiz of activities) {
+		if (quiz.type !== "quiz" || !taken.has(quiz.id)) continue;
+		const max = positive(quiz.config?.maxAttempts);
+		const cooldown = positive(quiz.config?.cooldownMinutes);
+		if (max === null && cooldown === null) continue;
+		const counting = submitted
+			.filter((submission) => submission.activityId === quiz.id && !submission.attemptsResetAt)
+			.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+		const used = counting.length;
+		const last = counting[0];
+		const retryAt =
+			cooldown !== null && last && !last.passed
+				? Date.parse(last.createdAt) + cooldown * 60_000
+				: null;
+		rows.push({
+			enrollmentId: enrollment.id,
+			activityId: quiz.id,
+			quizTitle: quiz.title,
+			courseTitle,
+			usedLabel: max === null ? `${used} used` : `${used} of ${max} used`,
+			usedUp: max !== null && used >= max,
+			waitLabel:
+				retryAt !== null && retryAt > Date.now()
+					? `Can try again at ${dateAndTime(new Date(retryAt).toISOString())}`
+					: null,
+			canReset: used > 0,
+		});
+	}
+	return rows;
+}
 
 const STATUS_LABELS = {
 	active: "In progress",
@@ -252,6 +346,22 @@ export function userPage(context: PageContext): Promise<PageResult<UserData>> {
 			}
 			throw failure;
 		}
+		const here = `/admin/users/${userId}`;
+		// The one change made here: a quiz's attempts given back (`do=reset-attempts`).
+		const result = await handle(context, async (form) => {
+			if (text(form, "do") !== "reset-attempts") {
+				throw new AdminRequestFailed(400, "That cannot be done here.");
+			}
+			const enrollmentId = encodeURIComponent(text(form, "enrollment"));
+			const activityId = encodeURIComponent(text(form, "activity"));
+			await api.send(
+				"POST",
+				`/enrollments/${enrollmentId}/activities/${activityId}/attempts/reset`,
+			);
+			const quiz = text(form, "quiz").slice(0, 100);
+			return go(context, here, quiz ? `Attempts reset for ${quiz}` : "Attempts reset", "attempts");
+		});
+		if (result instanceof Response) return result;
 		const [enrollments, courses] = await Promise.all([
 			api.all<ApiEnrollment>(`/users/${userId}/enrollments`, { include: "progress" }),
 			api.all<ApiCourse>("/courses"),
@@ -265,7 +375,6 @@ export function userPage(context: PageContext): Promise<PageResult<UserData>> {
 		const sort = (ENROLLMENT_SORTS as readonly string[]).includes(askedSort)
 			? (askedSort as EnrollmentSort)
 			: "-enrolled";
-		const here = `/admin/users/${userId}`;
 		const enrollmentsHref = (narrowTo: string, order: EnrollmentSort) => {
 			const params = new URLSearchParams();
 			if (narrowTo) params.set("status", narrowTo);
@@ -284,7 +393,14 @@ export function userPage(context: PageContext): Promise<PageResult<UserData>> {
 				if (enrollment.completedAt) {
 					events.push({ at: enrollment.completedAt, text: `Completed ${course}`, icon: "award" });
 				}
-				const progress = await api.all<ApiProgress>(`/enrollments/${enrollment.id}/progress`);
+				const [progress, quizzes] = await Promise.all([
+					api.all<ApiProgress>(`/enrollments/${enrollment.id}/progress`),
+					quizAttempts(
+						api,
+						enrollment,
+						titles.get(enrollment.courseId) ?? "A course that has been deleted",
+					),
+				]);
 				const done = progress.filter((record) => record.status === "completed").length;
 				for (const record of progress) {
 					if (record.status === "completed" && record.completedAt) {
@@ -309,6 +425,7 @@ export function userPage(context: PageContext): Promise<PageResult<UserData>> {
 						: `${done} done`,
 					apiStatus: enrollment.status,
 					enrolledAt: enrollment.enrolledAt,
+					quizzes,
 				};
 			}),
 		);
@@ -320,7 +437,7 @@ export function userPage(context: PageContext): Promise<PageResult<UserData>> {
 		const shown = rows
 			.filter((row) => !status || row.apiStatus === status)
 			.sort((a, b) => (sort.startsWith("-") ? order(b, a) : order(a, b)))
-			.map(({ apiStatus: _status, enrolledAt: _at, ...row }) => row);
+			.map(({ apiStatus: _status, enrolledAt: _at, quizzes: _quizzes, ...row }) => row);
 		return {
 			user: {
 				name: nameOf(user),
@@ -344,6 +461,14 @@ export function userPage(context: PageContext): Promise<PageResult<UserData>> {
 			},
 			keep: (sort === "-enrolled" ? {} : { sort }) as Record<string, string>,
 			clearHref: status ? enrollmentsHref("", sort) : null,
+			quizzes: rows
+				.flatMap((row) => row.quizzes)
+				.sort(
+					(a, b) =>
+						a.courseTitle.localeCompare(b.courseTitle) || a.quizTitle.localeCompare(b.quizTitle),
+				),
+			done: result.error ? undefined : doneMessage(context),
+			error: result.error,
 			activity: events
 				.sort((a, b) => b.at.localeCompare(a.at))
 				.slice(0, ACTIVITY_SHOWN)
