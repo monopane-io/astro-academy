@@ -106,6 +106,8 @@ test.beforeAll(async ({ request }) => {
 
 test("a course with a price is bought, and the buyer comes back enrolled", async ({ page }) => {
 	test.skip(!canSell, "MONOPANE_SETUP_API_KEY is not set, or the project cannot take payments");
+	// Room for the wait below (45 seconds) and what follows it.
+	test.setTimeout(90_000);
 
 	// Signed out: the catalogue's tile shows the price. The site remembers its
 	// list of courses for half a minute, so a course seconds old may take that

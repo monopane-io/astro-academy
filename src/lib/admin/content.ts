@@ -46,7 +46,7 @@ interface ApiLesson {
 interface ApiActivity {
 	id: string;
 	title: string;
-	type: "reading" | "video" | "external_link" | "quiz";
+	type: "reading" | "video" | "external_link" | "quiz" | "scorm";
 	config: Record<string, unknown>;
 	position: number;
 	status: Status;
@@ -527,7 +527,13 @@ export const ACTIVITY_TYPES: { value: ActivityType; label: string }[] = [
 	{ value: "video", label: "Video" },
 	{ value: "external_link", label: "Link" },
 	{ value: "quiz", label: "Quiz" },
+	{ value: "scorm", label: "SCORM package" },
 ];
+/** A kind's name inside a sentence: "Add reading", but "Add SCORM package". */
+export function inSentence(label: string): string {
+	const first = label.split(" ")[0] ?? "";
+	return first.length > 1 && first === first.toUpperCase() ? label : label.toLowerCase();
+}
 const TYPE_LABELS = Object.fromEntries(
 	ACTIVITY_TYPES.map((type) => [type.value, type.label]),
 ) as Record<ActivityType, string>;
@@ -755,6 +761,57 @@ export interface ActivityData extends AdminPage {
 	/** A quiz's questions. Empty for the other kinds, and for a quiz being made. */
 	questions: EditorQuestion[];
 	addQuestionHref: string | null;
+	/** A SCORM activity's package, once one is uploaded. */
+	package: PackageFacts | null;
+	/** Why a SCORM activity's package cannot be shown or uploaded, when it cannot. */
+	packageProblem: string | null;
+}
+
+/** What Monopane says of a SCORM package (getScormPackage). */
+interface ApiPackage {
+	version: "1.2" | "2004";
+	edition: string | null;
+	title: string | null;
+	launchPath: string;
+	scoCount: number;
+	fileCount: number;
+	size: number;
+	uploadedAt: string;
+}
+
+export interface PackageFacts {
+	items: { name: string; value: string; code?: boolean }[];
+	/** More than one SCO: only the first plays, and the page says so. */
+	scoCount: number;
+}
+
+function megabytes(bytes: number): string {
+	const mb = bytes / 1024 / 1024;
+	return mb >= 10 ? `${Math.round(mb)} MB` : `${Math.max(0.1, Math.round(mb * 10) / 10)} MB`;
+}
+
+/** The facts an admin wants about a package. */
+export function packageFacts(pkg: ApiPackage): PackageFacts {
+	return {
+		scoCount: pkg.scoCount,
+		items: [
+			...(pkg.title ? [{ name: "Title", value: pkg.title }] : []),
+			{
+				name: "SCORM",
+				value:
+					pkg.edition && pkg.edition !== pkg.version
+						? `${pkg.version} (${pkg.edition})`
+						: pkg.version,
+			},
+			{ name: "Starts at", value: pkg.launchPath, code: true },
+			{
+				name: "Parts",
+				value: pkg.scoCount > 1 ? `${pkg.scoCount} SCOs; only the first plays here` : "One SCO",
+			},
+			{ name: "Size", value: `${megabytes(pkg.size)}, ${pkg.fileCount} files` },
+			{ name: "Uploaded", value: new Date(pkg.uploadedAt).toISOString().slice(0, 10) },
+		],
+	};
 }
 
 /** A question as Monopane stores it, from the fields of a form. */
@@ -815,6 +872,7 @@ function configFromForm(form: FormData, type: string): Record<string, unknown> {
 			openInNewTab: form.get("newTab") === "on",
 		};
 	}
+	if (type === "scorm") return { description: optional(form, "description") };
 	throw new AdminRequestFailed(400, "Choose what kind of activity this is.");
 }
 
@@ -875,10 +933,42 @@ export function activityPage(context: PageContext): Promise<PageResult<ActivityD
 					type,
 					config,
 				});
-				// A quiz usually wants more questions: stay with it. Anything else is done.
+				// A quiz usually wants more questions, and a package its zip: stay with
+				// it. Anything else is done.
+				if (activity.type === "scorm") {
+					return go(
+						context,
+						activityPath(courseId, lessonId, activity.id),
+						"SCORM package added as a draft. Upload its zip below.",
+					);
+				}
 				return activity.type === "quiz"
 					? go(context, activityPath(courseId, lessonId, activity.id), "Quiz added as a draft")
 					: go(context, lessonHref, `${TYPE_LABELS[activity.type]} added as a draft`, activity.id);
+			}
+			if (action === "package-address") {
+				// Asked by the page's script, which then sends the zip straight to
+				// Monopane's upload address: it never passes through this site.
+				try {
+					const upload = await api.send<{ uploadUrl: string }>(
+						"POST",
+						`${base}/${activityId}/package`,
+						{ size: Number(text(form, "size")) },
+					);
+					return Response.json({ uploadUrl: upload.uploadUrl });
+				} catch (failure) {
+					if (!(failure instanceof AdminRequestFailed)) throw failure;
+					return Response.json({ error: failure.message }, { status: 400 });
+				}
+			}
+			if (action === "complete-package") {
+				// Monopane checks the zip it was sent, and says why when it refuses it.
+				const pkg = await api.send<ApiPackage>("POST", `${base}/${activityId}/package/complete`);
+				return go(
+					context,
+					activityPath(courseId, lessonId, activityId),
+					`Package uploaded: SCORM ${pkg.version}${pkg.scoCount > 1 ? `, ${pkg.scoCount} SCOs` : ""}`,
+				);
 			}
 			const activity = await readActivity();
 			if (action === "delete-question") {
@@ -935,12 +1025,24 @@ export function activityPage(context: PageContext): Promise<PageResult<ActivityD
 				values: result.typed ?? { newTab: "on", passPercent: "70", kind: "multiple_choice" },
 				questions: [],
 				addQuestionHref: null,
+				package: null,
+				packageProblem: null,
 			};
 		}
 
 		const activity = (await api.all<ApiActivity>(base)).find((item) => item.id === activityId);
 		if (!activity) return context.rewrite("/404");
 		const here = activityPath(courseId, lessonId, activityId);
+		let pkg: PackageFacts | null = null;
+		let packageProblem: string | null = null;
+		if (activity.type === "scorm") {
+			try {
+				pkg = packageFacts(await api.get<ApiPackage>(`${base}/${activityId}/package`));
+			} catch (failure) {
+				if (!(failure instanceof AdminRequestFailed)) throw failure;
+				if (failure.status !== 404) packageProblem = failure.message;
+			}
+		}
 		return {
 			...shared,
 			activityId: activity.id,
@@ -958,6 +1060,8 @@ export function activityPage(context: PageContext): Promise<PageResult<ActivityD
 						}))
 					: [],
 			addQuestionHref: activity.type === "quiz" ? `${here}/questions/new` : null,
+			package: pkg,
+			packageProblem,
 		};
 	});
 }

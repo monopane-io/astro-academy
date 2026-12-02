@@ -34,5 +34,7 @@ declare namespace App {
 		config: import("./lib/config").Config;
 		/** The academy's brand: its settings, then the project's branding in Monopane. */
 		brand: import("./lib/brand").Brand;
+		/** Addresses this page frames besides video hosts: SCORM players (src/lib/frames.ts). */
+		frameOrigins?: string[];
 	}
 }

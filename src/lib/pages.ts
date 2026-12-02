@@ -27,6 +27,7 @@ import {
 	type Credential,
 	type Enrollment,
 	type EnrollmentProgress,
+	type Launch,
 	type Lesson,
 	type OutlineSection,
 	type Path,
@@ -44,6 +45,7 @@ import {
 	isPaid,
 	issueCredential,
 	issuePathCredential,
+	launchActivity,
 	listAllOffers,
 	listEnrollments,
 	listLessonActivities,
@@ -657,7 +659,16 @@ export interface QuizView extends ActivityBase {
 	submitLabel: string;
 }
 
-export type ActivityView = ReadingView | LinkView | VideoView | QuizView;
+export interface ScormView extends ActivityBase {
+	type: "scorm";
+	description: string | null;
+	/** The player's address on the project's content address; null when it cannot play. */
+	player: string | null;
+	/** Why it cannot play, in words for the user. */
+	problem: string | null;
+}
+
+export type ActivityView = ReadingView | LinkView | VideoView | QuizView | ScormView;
 
 export interface LessonPage {
 	/** Where an admin edits this, when one is signed in. Null for everyone else. */
@@ -680,6 +691,7 @@ function activityView(
 	record: Progress | undefined,
 	graded: { activityId: string; submission: Submission } | null,
 	given: Map<string, string[]>,
+	launches: Map<string, Launch>,
 ): ActivityView | null {
 	const config = activity.config ?? {};
 	const base = { id: activity.id, title: activity.title, done: isDone(record) };
@@ -740,6 +752,22 @@ function activityView(
 			submitLabel: failedBefore || submission ? "Submit answers again" : "Submit answers",
 		};
 	}
+	// `scorm` is newer than some versions of the SDK's types.
+	if ((activity.type as string) === "scorm") {
+		const launch = launches.get(activity.id);
+		return {
+			...base,
+			type: "scorm",
+			description: text(config.description),
+			player: launch && "url" in launch ? launch.url : null,
+			problem:
+				launch && "url" in launch
+					? null
+					: launch?.problem === "no-package"
+						? "This activity has no content yet."
+						: "This activity cannot be played right now. Try again in a moment.",
+		};
+	}
 	// A kind of activity this site does not know yet is left out.
 	return null;
 }
@@ -786,10 +814,28 @@ export async function lessonPage(context: PageContext): Promise<PageResult<Lesso
 			};
 			enrollment = await readEnrollment(enrollment.id);
 		} else {
-			await completeActivity(enrollment.id, activity.id);
+			// A SCORM package says itself when it is done.
+			if ((activity.type as string) !== "scorm") await completeActivity(enrollment.id, activity.id);
 			return respond(context.redirect(`${here}#${activity.id}`, 303));
 		}
 	}
+
+	// Each SCORM activity's player, for this enrollment. The page may frame
+	// the address it is on, and nothing else of it (src/lib/frames.ts).
+	const enrollmentId = enrollment.id;
+	const launches = new Map<string, Launch>(
+		await Promise.all(
+			activities
+				.filter((activity) => (activity.type as string) === "scorm")
+				.map(
+					async (activity) =>
+						[activity.id, await launchActivity(enrollmentId, activity.id)] as const,
+				),
+		),
+	);
+	context.locals.frameOrigins = [...launches.values()].flatMap((launch) =>
+		"url" in launch ? [new URL(launch.url).origin] : [],
+	);
 
 	const progress = await progressByActivity(enrollment.id);
 	const states = await lessonStates(course.id, sections, progress);
@@ -803,7 +849,7 @@ export async function lessonPage(context: PageContext): Promise<PageResult<Lesso
 		action: here,
 		outline: outline(course, sections, states, lesson.id),
 		activities: activities
-			.map((activity) => activityView(activity, progress.get(activity.id), graded, given))
+			.map((activity) => activityView(activity, progress.get(activity.id), graded, given, launches))
 			.filter((view) => view !== null),
 		courseCompleted: enrollment.status === "completed",
 		certificateHref: `${coursePath}/complete`,

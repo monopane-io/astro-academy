@@ -1,0 +1,112 @@
+import { expect, test } from "@playwright/test";
+import { scormPackage } from "../support/scorm-package.mjs";
+
+/**
+ * A SCORM activity: an admin uploads a package in the editor, and a user
+ * plays it inside the lesson page, where what it reports completes the
+ * activity. The package plays on the project's content address, in a frame;
+ * the page lets it be framed and nothing else of it.
+ *
+ * It needs Monopane's package storage. Against an API without it, the test
+ * skips itself, unless SCORM_TEST=required (CI, where the API runs with a
+ * bucket of its own: scripts/starter-local-api.sh).
+ */
+
+const EMAIL = process.env.MONOPANE_ADMIN_EMAIL ?? "";
+const PASSWORD = process.env.MONOPANE_ADMIN_PASSWORD ?? "";
+
+test("an admin uploads a SCORM package, and a user plays it in the lesson", async ({
+	page,
+	browser,
+}) => {
+	test.skip(!EMAIL || !PASSWORD, "MONOPANE_ADMIN_EMAIL and MONOPANE_ADMIN_PASSWORD are not set");
+	const title = `Compliance ${Date.now()}`;
+	const slug = title.toLowerCase().replace(/ /g, "-");
+	const done = page.locator("[data-admin-done]");
+	const heading = page.getByRole("heading", { level: 1 });
+
+	await page.goto("/admin");
+	await page.getByLabel("Email").fill(EMAIL);
+	await page.getByLabel("Password").fill(PASSWORD);
+	await page.getByRole("button", { name: "Sign in" }).click();
+	await page.getByRole("button", { name: "Allow" }).click();
+	await expect(page).toHaveURL(/\/admin$/);
+
+	await page.getByRole("link", { name: "Create course" }).first().click();
+	await page.getByLabel("Course title").fill(title);
+	await page.getByLabel("What it covers").fill("A package bought from a library.");
+	await page.getByRole("button", { name: "Create course" }).click();
+	await expect(page).toHaveURL(/\/admin\/courses\/crs_/);
+	const courseUrl = page.url().split("?")[0] ?? "";
+	await page.getByRole("link", { name: "Lessons", exact: true }).click();
+	await page.getByLabel("New lesson").fill("The package");
+	await page.getByRole("button", { name: "Add lesson" }).last().click();
+	await expect(page).toHaveURL(/\/lessons\/lsn_/);
+	const lessonId = page.url().split("?")[0]?.split("/").pop() ?? "";
+
+	// A SCORM activity is made first, then given its package.
+	await page.getByRole("link", { name: "Add SCORM package", exact: true }).click();
+	await expect(heading).toHaveText("New SCORM package");
+	await page.getByLabel("Title").fill("Hello package");
+	await page.getByLabel("A line about it").fill("Bought from a course library.");
+	await page.getByRole("button", { name: "Add SCORM package" }).click();
+	await expect(done).toHaveText("SCORM package added as a draft. Upload its zip below.");
+	await expect(heading).toHaveText("Hello package");
+
+	const unavailable = page.locator("#package [data-admin-error], #package [role=alert]");
+	if (await unavailable.count()) {
+		test.skip(process.env.SCORM_TEST !== "required", "This Monopane has no package storage");
+	}
+	await page.getByLabel("Zip file", { exact: true }).setInputFiles({
+		name: "hello.zip",
+		mimeType: "application/zip",
+		buffer: scormPackage(),
+	});
+	await page.getByRole("button", { name: "Upload package" }).click();
+	await expect(done).toHaveText("Package uploaded: SCORM 1.2");
+	await expect(page.locator("[data-admin-package]")).toContainText("Hello, SCORM");
+	await expect(page.locator("[data-admin-package]")).toContainText("index.html");
+
+	await page.goto(courseUrl);
+	await page.getByRole("button", { name: "Publish everything" }).click();
+	await expect(done).toHaveText("The course and everything in it is published");
+
+	// --- A user plays it ------------------------------------------------------
+	const userContext = await browser.newContext();
+	const user = await userContext.newPage();
+	await user.goto(`/sign-in?next=${encodeURIComponent(`/courses/${slug}`)}`);
+	await user.getByLabel("Your name").fill("Grace Hopper");
+	await user.getByLabel("Email address").fill(`grace-${Date.now()}@example.com`);
+	await user.getByRole("button", { name: "Sign in" }).click();
+	await user.getByRole("button", { name: "Enrol in this course" }).click();
+	await user.getByRole("link", { name: "Start the course" }).click();
+	await expect(user).toHaveURL(new RegExp(`/courses/${slug}/${lessonId}$`));
+
+	const activity = user.locator("[data-activity=scorm]");
+	await expect(activity).toContainText("Bought from a course library.");
+	await expect(activity).toContainText("Not done");
+	// No "Mark as done": the package says when it is done.
+	await expect(activity.getByRole("button", { name: /Mark as/ })).toHaveCount(0);
+	const frame = activity.locator("iframe[data-scorm-player]");
+	const playerUrl = new URL((await frame.getAttribute("src")) ?? "");
+	expect(playerUrl.hostname).toMatch(/^(prj|tnt)-[a-z0-9]+--content\./);
+	// Every page may frame the player's address, and the site itself, and video
+	// hosts: the page above was swapped in, under the policy of the first.
+	for (const path of ["/", `/courses/${slug}/${lessonId}`]) {
+		const policy = (await user.request.get(path)).headers()["content-security-policy"] ?? "";
+		expect(policy).toContain(`frame-src 'self'`);
+		expect(policy).toContain(playerUrl.origin);
+	}
+
+	const sco = user.frameLocator("iframe[data-scorm-player]").frameLocator("#content");
+	await expect(sco.getByRole("heading", { level: 1 })).toHaveText("Hello, Grace Hopper");
+	await sco.getByRole("button", { name: "Finish" }).click();
+	await expect(sco.getByText("Finished: passed with 90.")).toBeVisible();
+	// Saved, and the activity is done.
+	await expect(async () => {
+		await user.reload();
+		await expect(user.locator("[data-activity=scorm]")).toContainText("Done", { timeout: 1000 });
+	}).toPass({ timeout: 15_000 });
+	await expect(user.locator("[data-activity=scorm]")).not.toContainText("Not done");
+	await userContext.close();
+});

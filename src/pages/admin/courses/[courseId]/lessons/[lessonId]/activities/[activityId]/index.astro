@@ -1,12 +1,15 @@
 ---
 import DeleteAction from "../../../../../../../../components/blocks/DeleteAction.astro";
+import Facts from "../../../../../../../../components/blocks/Facts.astro";
 import FormCard from "../../../../../../../../components/blocks/FormCard.astro";
 import ItemList from "../../../../../../../../components/blocks/ItemList.astro";
 import ItemRow from "../../../../../../../../components/blocks/ItemRow.astro";
 import Notice from "../../../../../../../../components/blocks/Notice.astro";
+import PackageUpload from "../../../../../../../../components/blocks/PackageUpload.astro";
 import PageHeader from "../../../../../../../../components/blocks/PageHeader.astro";
 import QuestionFields from "../../../../../../../../components/blocks/QuestionFields.astro";
 import Section from "../../../../../../../../components/blocks/Section.astro";
+import Alert from "../../../../../../../../components/ui/Alert.astro";
 import Badge from "../../../../../../../../components/ui/Badge.astro";
 import Button from "../../../../../../../../components/ui/Button.astro";
 import Checkbox from "../../../../../../../../components/ui/Checkbox.astro";
@@ -14,13 +17,13 @@ import Field from "../../../../../../../../components/ui/Field.astro";
 import Menu from "../../../../../../../../components/ui/Menu.astro";
 import MenuItem from "../../../../../../../../components/ui/MenuItem.astro";
 import Admin from "../../../../../../../../layouts/Admin.astro";
-import { activityPage } from "../../../../../../../../lib/admin/content";
+import { activityPage, inSentence } from "../../../../../../../../lib/admin/content";
 
 const { response, data } = await activityPage(Astro);
 if (response) return response;
 const { course, lesson, values, type } = data;
 const making = data.activityId === null;
-const kind = data.typeLabel.toLowerCase();
+const kind = inSentence(data.typeLabel);
 const title = making ? `New ${kind}` : values.title || data.typeLabel;
 ---
 
@@ -92,6 +95,18 @@ const title = making ? `New ${kind}` : values.title || data.typeLabel;
 			)
 		}
 		{
+			type === "scorm" && (
+				<Field
+					label="A line about it"
+					name="description"
+					value={values.description}
+					optional
+					maxlength="2000"
+					hint="The package itself is uploaded once the activity is made."
+				/>
+			)
+		}
+		{
 			type === "quiz" && (
 				<>
 					<Field
@@ -120,6 +135,18 @@ const title = making ? `New ${kind}` : values.title || data.typeLabel;
 			<Button variant="primary" type="submit">{making ? `Add ${kind}` : `Save ${kind}`}</Button>
 		</Fragment>
 	</FormCard>
+
+	{
+		type === "scorm" && !making && (
+			<Section title="Package" id="package" class="max-w-form">
+				<div class="flex flex-col gap-6">
+					{data.packageProblem && <Alert variant="error">{data.packageProblem}</Alert>}
+					{data.package && <Facts items={data.package.items} data-admin-package />}
+					{!data.packageProblem && <PackageUpload replace={data.package !== null} />}
+				</div>
+			</Section>
+		)
+	}
 
 	{
 		data.addQuestionHref && (

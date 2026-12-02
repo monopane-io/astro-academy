@@ -274,7 +274,8 @@ layer and add it here and on `/design`.
 
 `AdminNav` (with `AdminNavBody`), `PageHeader` (with `Breadcrumbs`), `Tabs`,
 `FormCard`, `DeleteAction`, `Checklist`, `CourseHeader`, `LessonHeader`,
-`PathHeader`, `QuestionFields`.
+`PathHeader`, `QuestionFields`, `PackageUpload` (a SCORM package's zip, sent
+from the browser straight to Monopane, then checked there).
 
 ### Blocks for the user pages
 
@@ -284,7 +285,9 @@ layer and add it here and on `/design`.
 `CourseOutline`, `PathAction`, `PathOutline`, `LearningList`, `LearningRow` (`state` for a word beside
 the name: "Purchased"), `LessonOutline` (with
 `LessonOutlineList`), `LessonNav`, `Activity` (with `ActivityHeader`,
-`VideoPlayer`, `Quiz`, `QuizResult`), `Certificate`.
+`VideoPlayer`, `Quiz`, `QuizResult`, `ScormPlayer`: a SCORM package played in
+the page, in a frame of Monopane's player that takes the height its content
+asks for), `Certificate`.
 
 ### Colours
 

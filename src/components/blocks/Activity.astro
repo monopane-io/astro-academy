@@ -4,11 +4,13 @@ import Button from "../ui/Button.astro";
 import TextLink from "../ui/TextLink.astro";
 import ActivityHeader from "./ActivityHeader.astro";
 import Quiz from "./Quiz.astro";
+import ScormPlayer from "./ScormPlayer.astro";
 import VideoPlayer from "./VideoPlayer.astro";
 
 /**
- * One activity in a lesson, whatever its kind: a reading, a video, a link
- * or a quiz, with the button that marks it done.
+ * One activity in a lesson, whatever its kind: a reading, a video, a link,
+ * a quiz or a SCORM package, with the button that marks it done (a quiz and
+ * a package say themselves when they are done).
  */
 interface Props {
 	activity: ActivityView;
@@ -74,7 +76,17 @@ const tone = activity.done ? "success" : "neutral";
 	}
 
 	{
-		activity.type !== "quiz" && !activity.done && (
+		activity.type === "scorm" && (
+			<>
+				<ActivityHeader title={activity.title} state={activity.done ? "Done" : "Not done"} tone={tone} />
+				{activity.description && <p class="text-lg">{activity.description}</p>}
+				<ScormPlayer title={activity.title} player={activity.player} problem={activity.problem} />
+			</>
+		)
+	}
+
+	{
+		activity.type !== "quiz" && activity.type !== "scorm" && !activity.done && (
 			<form method="post" action={action} data-stay>
 				<input type="hidden" name="activityId" value={activity.id} />
 				<Button variant="secondary" size="lg" type="submit">

@@ -13,7 +13,7 @@ import Button from "../../../../../../components/ui/Button.astro";
 import Menu from "../../../../../../components/ui/Menu.astro";
 import MenuItem from "../../../../../../components/ui/MenuItem.astro";
 import Admin from "../../../../../../layouts/Admin.astro";
-import { lessonPage } from "../../../../../../lib/admin/content";
+import { inSentence, lessonPage } from "../../../../../../lib/admin/content";
 
 const { response, data } = await lessonPage(Astro);
 if (response) return response;
@@ -47,7 +47,7 @@ const { course, lesson } = data;
 				>
 					{data.add.map((kind) => (
 						<Button href={kind.href} size="sm">
-							Add {kind.label.toLowerCase()}
+							Add {inSentence(kind.label)}
 						</Button>
 					))}
 				</Empty>

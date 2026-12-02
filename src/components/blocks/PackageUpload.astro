@@ -1,0 +1,99 @@
+---
+import Button from "../ui/Button.astro";
+import Field from "../ui/Field.astro";
+import FormCard from "./FormCard.astro";
+
+/**
+ * Uploading a SCORM package to an activity. The zip goes from the browser
+ * straight to Monopane's upload address (it can be 500 MB; it never passes
+ * through this site), then the form asks Monopane to check it. Needs script:
+ * without it, the form says so. Its button is secondary: the page's one
+ * primary button saves the activity.
+ */
+interface Props {
+	/** There is a package already: this one replaces it. */
+	replace: boolean;
+}
+
+const { replace } = Astro.props;
+---
+
+<FormCard do="complete-package" data-package-upload>
+	<Field
+		label={replace ? "A new zip file" : "Zip file"}
+		name="package"
+		type="file"
+		accept=".zip,application/zip"
+		required
+		hint="A SCORM 1.2 or 2004 zip with imsmanifest.xml at its top, up to 500 MB. Monopane checks it and says what is wrong if it cannot play it."
+	/>
+	<p class="text-muted-foreground text-sm" role="status" aria-live="polite" hidden data-package-progress></p>
+	<noscript><p class="text-muted-foreground text-sm">Uploading a package needs JavaScript in this browser.</p></noscript>
+	<Fragment slot="actions">
+		<Button variant="secondary" type="submit">{replace ? "Replace package" : "Upload package"}</Button>
+	</Fragment>
+</FormCard>
+
+<script>
+	/** Sends the zip to the upload address, saying how far it has got. */
+	function send(address: string, file: File, progress: (text: string) => void): Promise<void> {
+		return new Promise((resolve, reject) => {
+			const request = new XMLHttpRequest();
+			request.open("PUT", address);
+			request.upload.addEventListener("progress", (event) => {
+				if (event.lengthComputable) {
+					progress(`Uploading… ${Math.floor((event.loaded / event.total) * 100)}%`);
+				}
+			});
+			request.addEventListener("load", () =>
+				request.status >= 200 && request.status < 300
+					? resolve()
+					: reject(new Error(`The upload was refused (${request.status}).`)),
+			);
+			request.addEventListener("error", () => reject(new Error("The upload did not get through.")));
+			request.send(file);
+		});
+	}
+
+	// Before the page's own handling of forms (capture), so the form is sent
+	// only once the zip has arrived.
+	document.addEventListener(
+		"submit",
+		async (event) => {
+			const form = event.target as HTMLFormElement;
+			if (!form.closest("[data-package-upload]") || form.dataset.sent === "yes") return;
+			event.preventDefault();
+			event.stopPropagation();
+			const input = form.querySelector<HTMLInputElement>('input[type="file"]');
+			const status = form.querySelector<HTMLElement>("[data-package-progress]");
+			const button = form.querySelector<HTMLButtonElement>('button[type="submit"]');
+			const say = (text: string) => {
+				if (!status) return;
+				status.textContent = text;
+				status.hidden = false;
+			};
+			const file = input?.files?.[0];
+			if (!input || !file) return;
+			if (button) button.disabled = true;
+			try {
+				say("Getting an upload address…");
+				const body = new FormData();
+				body.set("do", "package-address");
+				body.set("size", String(file.size));
+				const reply = await fetch(location.pathname, { method: "POST", body });
+				const answer = (await reply.json().catch(() => null)) as { uploadUrl?: string; error?: string } | null;
+				if (!reply.ok || !answer?.uploadUrl) throw new Error(answer?.error ?? "The upload could not start.");
+				await send(answer.uploadUrl, file, say);
+				say("Checking the package…");
+				// The zip is with Monopane: the form asks it to check the package.
+				form.dataset.sent = "yes";
+				input.disabled = true;
+				form.requestSubmit();
+			} catch (failure) {
+				say(failure instanceof Error ? failure.message : "The upload did not get through.");
+				if (button) button.disabled = false;
+			}
+		},
+		{ capture: true },
+	);
+</script>

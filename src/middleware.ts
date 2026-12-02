@@ -5,6 +5,7 @@ import { adminCookieNames, openAdminSession } from "./lib/admin/session";
 import { brandFromSettings, mergeBrand } from "./lib/brand";
 import { withPageCaching } from "./lib/caching";
 import { type Config, SetupError, readConfig } from "./lib/config";
+import { contentOrigin, frameSourcePolicy } from "./lib/frames";
 import { checkApiKey, configure, readBranding } from "./lib/monopane";
 import { openSession, sessionCookieName } from "./lib/session";
 
@@ -50,6 +51,18 @@ export const onRequest = defineMiddleware(async (context, next) => {
 		// A signed-out visitor's catalogue, course and path pages may be kept for
 		// a few seconds; anything else is never kept (lib/caching.ts).
 		const response = await next();
+		// What the page may show in a frame: video hosts, and the project's SCORM
+		// players (with the address of any the page launched, should it differ).
+		if ((response.headers.get("Content-Type") ?? "").startsWith("text/html")) {
+			const players = [
+				contentOrigin(config.projectId, config.apiUrl),
+				...(context.locals.frameOrigins ?? []),
+			];
+			response.headers.set(
+				"Content-Security-Policy",
+				frameSourcePolicy(players.filter((origin): origin is string => origin !== null)),
+			);
+		}
 		return withPageCaching(response, {
 			method: context.request.method,
 			pathname: context.url.pathname,

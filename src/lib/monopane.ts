@@ -440,6 +440,29 @@ export async function submitQuiz(
 	return data;
 }
 
+// --- SCORM packages ------------------------------------------------------------
+//
+// A `scorm` activity plays a package an admin uploaded to Monopane. Monopane
+// keeps it and serves it, with a player that saves what it reports, from the
+// project's content address; this site shows that player in a frame. The
+// SDK this site was written against predates it, so it is called through the
+// SDK's own client, by address.
+
+/** A SCORM activity's player for this enrollment, or why there is none. */
+export type Launch = { url: string } | { problem: "no-package" | "unavailable" };
+
+/** Asks Monopane for the player of a SCORM activity, good for one enrollment for 8 hours. */
+export async function launchActivity(enrollmentId: string, activityId: string): Promise<Launch> {
+	const result = await client.post<{ 201: { url: string; expiresAt: string } }, unknown, false>({
+		security: [{ scheme: "bearer", type: "http" }],
+		url: "/projects/{projectId}/enrollments/{enrollmentId}/activities/{activityId}/launch",
+		path: { projectId: project(), enrollmentId, activityId },
+	});
+	if (result.data?.url) return { url: result.data.url };
+	const code = (result.error as { error?: { code?: unknown } } | undefined)?.error?.code;
+	return { problem: code === "NO_PACKAGE" ? "no-package" : "unavailable" };
+}
+
 // --- Learning paths -----------------------------------------------------------
 //
 // A path is courses in order that end in a credential. The SDK this site was
