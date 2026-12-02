@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { formatPrice } from "../../src/lib/format";
-import { type Offer, priceView, saleFor } from "../../src/lib/selling";
+import { type Offer, priceView, saleFor, tilePrice } from "../../src/lib/selling";
 
 const offer = (fields: Partial<Offer> = {}): Offer => ({
 	id: "ofr_1",
@@ -62,5 +62,40 @@ describe("what a visitor is offered", () => {
 		expect(saleFor(true, false, [offer({ purchasable: false })])).toEqual({ prices: [] });
 		// The site's key may not read prices: the list comes back empty.
 		expect(saleFor(true, false, [])).toEqual({ prices: [] });
+	});
+});
+
+describe("a course's tile in the catalogue", () => {
+	it("shows the price of its one offer, with how often for a subscription", () => {
+		expect(tilePrice([offer()])).toBe("$49.00");
+		expect(tilePrice([offer({ amount: 900, interval: "month" })])).toBe("$9.00 a month");
+		expect(tilePrice([offer({ amount: 1900, currency: "eur", interval: "year" })])).toBe(
+			"€19.00 a year",
+		);
+	});
+
+	it("starts from the lowest price paid once when there are several", () => {
+		const offers = [
+			offer({ id: "ofr_1", amount: 4900 }),
+			offer({ id: "ofr_2", amount: 900, interval: "month" }),
+			offer({ id: "ofr_3", amount: 2900 }),
+		];
+		expect(tilePrice(offers)).toBe("From $29.00");
+	});
+
+	it("starts from the lowest subscription when every price is one", () => {
+		const offers = [
+			offer({ id: "ofr_1", amount: 9000, interval: "year" }),
+			offer({ id: "ofr_2", amount: 900, interval: "month" }),
+		];
+		expect(tilePrice(offers)).toBe("From $9.00 a month");
+	});
+
+	it("shows nothing when no price can be bought now", () => {
+		expect(tilePrice([])).toBeNull();
+		expect(tilePrice([offer({ purchasable: false })])).toBeNull();
+		expect(tilePrice([offer({ purchasable: false }), offer({ id: "ofr_2", amount: 2900 })])).toBe(
+			"$29.00",
+		);
 	});
 });

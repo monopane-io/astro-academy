@@ -8,7 +8,8 @@ import Tag from "../ui/Tag.astro";
 /**
  * One course in the catalogue: its cover, name, a line about it, and where
  * the user stands: a ring and "3 of 8 done" while in progress, a badge once
- * completed.
+ * completed. A paid course shows its price to someone who does not have it,
+ * and "Purchased" beside its name to someone who bought it.
  */
 interface Props {
 	course: CourseCard;
@@ -41,11 +42,12 @@ const { course } = Astro.props;
 		)
 	}
 	<div class="flex flex-1 flex-col p-4 sm:p-6">
-		<h3 class="font-medium text-lg">
+		<h3 class="flex flex-wrap items-center gap-x-2 gap-y-1 font-medium text-lg">
 			{/* The whole tile is the link; tags sit above it so they stay clickable. */}
 			<a class="outline-none after:absolute after:inset-0 focus-visible:ring-0 group-hover:text-primary" href={course.href}>
 				{course.title}
 			</a>
+			{course.purchased && <Badge data-course-purchased>Purchased</Badge>}
 		</h3>
 		{course.description && (
 			<p class="mt-2 line-clamp-3 text-muted-foreground text-sm/relaxed">{course.description}</p>
@@ -62,11 +64,16 @@ const { course } = Astro.props;
 			)
 		}
 		{
-			(course.duration || course.enrolled) && (
+			(course.duration || course.enrolled || course.price) && (
 				<div class="mt-auto flex items-center justify-between gap-3 pt-4 text-sm">
 					{course.duration && (
 						<span class="text-muted-foreground" data-course-duration>
 							{course.duration}
+						</span>
+					)}
+					{course.price && (
+						<span class="ml-auto font-medium" data-course-price>
+							{course.price}
 						</span>
 					)}
 					{course.enrolled === "completed" && <Badge variant="success" class="ml-auto">Completed</Badge>}

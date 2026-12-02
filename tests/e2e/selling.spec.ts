@@ -2,7 +2,7 @@ import { type APIRequestContext, type Page, expect, test } from "@playwright/tes
 
 /**
  * Selling a course, against a real Monopane API: a course with a price shows
- * it and a "Buy" button; the buyer pays on the payment page, comes back
+ * it on its tile in the catalogue, and on its page with a "Buy" button; the buyer pays on the payment page, comes back
  * enrolled, and sees it as purchased; an admin then refunds the order, and
  * the buyer no longer has the course. In a learning path, a course with a
  * price the user has not bought is shown as one to buy, with its price, and
@@ -107,7 +107,18 @@ test.beforeAll(async ({ request }) => {
 test("a course with a price is bought, and the buyer comes back enrolled", async ({ page }) => {
 	test.skip(!canSell, "MONOPANE_SETUP_API_KEY is not set, or the project cannot take payments");
 
-	// Signed out: the price, and the button that buys it.
+	// Signed out: the catalogue's tile shows the price. The site remembers its
+	// list of courses for half a minute, so a course seconds old may take that
+	// long to appear.
+	const tile = page.locator("[data-course-tile]").filter({ hasText: TITLE });
+	await expect(async () => {
+		await page.goto("/");
+		await expect(tile).toHaveCount(1, { timeout: 1_000 });
+	}).toPass({ timeout: 45_000 });
+	await expect(tile.locator("[data-course-price]")).toHaveText("$49.00");
+	await expect(tile.locator("[data-course-purchased]")).toHaveCount(0);
+
+	// The course's page: the price, and the button that buys it.
 	await page.goto(COURSE);
 	await expect(page.getByRole("heading", { level: 1 })).toHaveText(TITLE);
 	const prices = page.locator("[data-course-prices]");
@@ -148,6 +159,10 @@ test("a course with a price is bought, and the buyer comes back enrolled", async
 	await page.goto("/my-learning");
 	const row = page.locator("[data-in-progress] li").filter({ hasText: TITLE });
 	await expect(row.locator("[data-state]")).toHaveText("Purchased");
+	// And on its tile in the catalogue, in place of the price.
+	await page.goto("/");
+	await expect(tile.locator("[data-course-purchased]")).toHaveText("Purchased");
+	await expect(tile.locator("[data-course-price]")).toHaveCount(0);
 
 	// Buying it again is not offered, and asking anyway only leads back to the course.
 	await page.goto(COURSE);

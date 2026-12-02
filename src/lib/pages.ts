@@ -44,6 +44,7 @@ import {
 	isPaid,
 	issueCredential,
 	issuePathCredential,
+	listAllOffers,
 	listEnrollments,
 	listLessonActivities,
 	listOffers,
@@ -60,7 +61,7 @@ import {
 } from "./monopane";
 import { type LessonState, isDone, lessonStates, totals } from "./progress";
 import { type Question, answersFromForm, fieldName, passingThreshold, readQuestions } from "./quiz";
-import { type Offer, type PriceView, priceView, saleFor } from "./selling";
+import { type Offer, type PriceView, priceView, saleFor, tilePrice } from "./selling";
 import { openValue, safeNext, safeReturn, sealValue } from "./session";
 import { keepOidcState, readOidcState, signIn, signInUrl, signOut, takeOidcState } from "./sign-in";
 import { renderText } from "./text";
@@ -103,6 +104,10 @@ export interface CourseCard {
 	enrolled: "active" | "completed" | null;
 	/** Activities done and to do, for an enrolled user, when known. */
 	progress: LessonState | null;
+	/** "$49.00", "$9.00 a month" or "From $29.00": a paid course the user does not have. */
+	price: string | null;
+	/** The user bought this course. Shown in place of the price. */
+	purchased: boolean;
 }
 
 export interface OutlineLesson {
@@ -127,9 +132,12 @@ const tagHref = (tag: string) => `/?tag=${encodeURIComponent(tag)}`;
 
 function courseCard(
 	course: Course,
-	enrolled?: Enrollment["status"],
-	progress?: EnrollmentProgress,
+	enrollment?: Pick<Enrollment, "status"> & { progress?: EnrollmentProgress },
+	offers: Offer[] = [],
 ): CourseCard {
+	const enrolled = enrollment?.status;
+	const progress = enrollment?.progress;
+	const has = enrolled === "active" || enrolled === "completed";
 	return {
 		slug: course.slug,
 		title: course.title,
@@ -143,6 +151,9 @@ function courseCard(
 			progress && (enrolled === "active" || enrolled === "completed")
 				? { done: progress.completed, total: progress.total }
 				: null,
+		price: isPaid(course) && !has ? tilePrice(offers) : null,
+		// `source` is newer than some versions of the SDK's types.
+		purchased: has && (enrollment as { source?: string }).source === "purchase",
 	};
 }
 
@@ -229,8 +240,14 @@ export async function homePage(context: PageContext): Promise<PageResult<HomePag
 	const enrolled = new Map(
 		user ? (await listEnrollments(user.userId)).map((e) => [e.courseId, e]) : [],
 	);
+	// Every price at once, and only when some course has one.
+	const offers = courses.some(isPaid) ? await listAllOffers() : [];
 	const cards = courses.map((course) =>
-		courseCard(course, enrolled.get(course.id)?.status, enrolled.get(course.id)?.progress),
+		courseCard(
+			course,
+			enrolled.get(course.id),
+			offers.filter((offer) => offer.courseId === course.id),
+		),
 	);
 	const featured =
 		tag === null
@@ -564,7 +581,7 @@ export async function coursePage(context: PageContext): Promise<PageResult<Cours
 	const next = nextLesson(lessons, states);
 
 	return page({
-		course: courseCard(course, enrollment?.status),
+		course: courseCard(course, enrollment ? { status: enrollment.status } : undefined),
 		editHref: context.locals.admin ? `/admin/courses/${course.id}` : null,
 		outline: outline(course, sections, states),
 		hasLessons: lessons.length > 0,
@@ -854,7 +871,7 @@ export async function myLearningPage(context: PageContext): Promise<PageResult<M
 					states,
 				);
 				return {
-					course: courseCard(course, enrollment.status),
+					course: courseCard(course, { status: enrollment.status }),
 					// `source` is newer than some versions of the SDK's types.
 					purchased: (enrollment as { source?: string }).source === "purchase",
 					progress,

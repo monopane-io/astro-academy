@@ -54,6 +54,7 @@ const tile = (
 	title: string,
 	enrolled: CourseCard["enrolled"],
 	progress: CourseCard["progress"],
+	sale: Pick<CourseCard, "price" | "purchased"> = { price: null, purchased: false },
 ): CourseCard => ({
 	slug: title,
 	title,
@@ -64,6 +65,7 @@ const tile = (
 	duration: "45 min",
 	enrolled,
 	progress,
+	...sale,
 });
 // A course's page as a visitor who does not have it yet finds it.
 const forSale = (prices: NonNullable<CoursePage["sale"]>["prices"] | null): CoursePage => ({
@@ -86,6 +88,9 @@ const tiles = [
 	tile("Not enrolled", null, null),
 	tile("In progress", "active", { done: 3, total: 8 }),
 	tile("Completed", "completed", { done: 8, total: 8 }),
+	tile("With a price", null, null, { price: "$49.00", purchased: false }),
+	tile("With several prices", null, null, { price: "From $29.00", purchased: false }),
+	tile("Bought", "active", { done: 1, total: 8 }, { price: null, purchased: true }),
 ];
 import PathAction from "../components/blocks/PathAction.astro";
 import PathOutline from "../components/blocks/PathOutline.astro";
@@ -354,7 +359,7 @@ const designPath: PathPage = {
 		</Table>
 	</Section>
 
-	<Section title="Course tiles" description="Reference: HyperUI article card. Not enrolled, in progress (a ring and the count), completed.">
+	<Section title="Course tiles" description="Reference: HyperUI article card. Not enrolled, in progress (a ring and the count), completed; a paid course with its price (From ... with several) and one the user bought.">
 		<CourseGrid courses={tiles} />
 	</Section>
 

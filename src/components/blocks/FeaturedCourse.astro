@@ -4,7 +4,10 @@ import { surface } from "../../lib/ui";
 import Badge from "../ui/Badge.astro";
 import Button from "../ui/Button.astro";
 
-/** One course set above the others, large. A course is featured by giving it the topic "Featured". */
+/**
+ * One course set above the others, large. A course is featured by giving it
+ * the topic "Featured". Its price or "Purchased" as on its tile.
+ */
 interface Props {
 	course: CourseCard;
 }
@@ -30,9 +33,13 @@ const { course } = Astro.props;
 		)
 	}
 	<div class="flex flex-col items-start justify-center gap-3 p-6 sm:p-8">
-		<Badge variant="primary">Featured</Badge>
+		<p class="flex flex-wrap gap-2">
+			<Badge variant="primary">Featured</Badge>
+			{course.purchased && <Badge data-course-purchased>Purchased</Badge>}
+		</p>
 		<h2 class="text-title-sm">{course.title}</h2>
 		{course.description && <p class="text-lg text-muted-foreground">{course.description}</p>}
+		{course.price && <p class="font-medium text-lg" data-course-price>{course.price}</p>}
 		<Button variant="primary" size="lg" href={course.href} class="mt-2">
 			See the course
 		</Button>

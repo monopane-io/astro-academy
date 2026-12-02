@@ -54,3 +54,22 @@ export function saleFor(
 	if (!paidFor || hasCourse) return null;
 	return { prices: offers.filter((offer) => offer.purchasable).map(priceView) };
 }
+
+const A = { one_time: "", month: " a month", year: " a year" } as const;
+
+/**
+ * What a course's tile in the catalogue says about its price, from the
+ * course's offers: "$49.00", "$9.00 a month", or with several, "From $29.00"
+ * (the lowest price paid once; the lowest subscription when every price is
+ * one). Null when none can be bought now: the course page then says why.
+ */
+export function tilePrice(offers: Offer[]): string | null {
+	const onSale = offers.filter((offer) => offer.purchasable);
+	if (onSale.length === 0) return null;
+	const once = onSale.filter((offer) => offer.interval === "one_time");
+	const lowest = (once.length > 0 ? once : onSale).reduce((low, offer) =>
+		offer.amount < low.amount ? offer : low,
+	);
+	const price = `${formatPrice(lowest.amount, lowest.currency)}${A[lowest.interval] ?? ""}`;
+	return onSale.length > 1 ? `From ${price}` : price;
+}

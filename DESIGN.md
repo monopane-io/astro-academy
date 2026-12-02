@@ -279,7 +279,8 @@ layer and add it here and on `/design`.
 ### Blocks for the user pages
 
 `SiteHeader`, `SiteFooter`, `Hero`, `PageIntro`, `CoursePath`, `Continue`,
-`FeaturedCourse`, `CourseGrid`, `CourseTile`, `CourseAction`,
+`FeaturedCourse`, `CourseGrid`, `CourseTile` (a paid course shows its price,
+"From ..." with several, or "Purchased" once bought), `CourseAction`,
 `CourseOutline`, `PathAction`, `PathOutline`, `LearningList`, `LearningRow` (`state` for a word beside
 the name: "Purchased"), `LessonOutline` (with
 `LessonOutlineList`), `LessonNav`, `Activity` (with `ActivityHeader`,

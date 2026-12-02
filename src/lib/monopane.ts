@@ -602,6 +602,33 @@ export function listOffers(courseId: string): Promise<Offer[]> {
 	});
 }
 
+/**
+ * Every price on sale in the academy, for the catalogue: one read (of every
+ * page) for all its courses rather than one a course. Empty when the site's
+ * key may not read prices, as for `listOffers`.
+ */
+export function listAllOffers(): Promise<Offer[]> {
+	return cached("offers", async () => {
+		try {
+			return await all(async (cursor) => {
+				const result = await client.get<{ 200: Page<Offer> }, unknown, false>({
+					security: bearer,
+					url: "/projects/{projectId}/offers",
+					path: { projectId: project() },
+					query: { status: "active", limit: 100, ...(cursor ? { cursor } : {}) },
+				});
+				if (result.data) return result.data;
+				if (result.response?.status === 403) throw FORBIDDEN;
+				throw new Error(`Could not read the academy's prices (${result.response?.status}).`);
+			});
+		} catch (error) {
+			if (error === FORBIDDEN) return [];
+			throw error;
+		}
+	});
+}
+const FORBIDDEN = new Error("offers:read");
+
 export type Checkout =
 	/** Send the user to `url` to pay. */
 	| { url: string }
