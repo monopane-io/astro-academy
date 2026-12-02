@@ -75,11 +75,13 @@ function expectHostOnly(cookie: Written, secure: boolean) {
 describe("cookies the site sets", () => {
 	it("are the session cookie and the OpenID Connect state, and nothing else", async () => {
 		const written = await everyCookieWritten(HTTPS);
+		// Signing out also drops the bookmark, which the middleware sets (bookmark.test.ts).
 		expect(written.map((w) => [w.op, w.name])).toEqual([
 			["set", "__Host-site_oidc"],
 			["delete", "__Host-site_oidc"],
 			["set", "__Host-site_session"],
 			["delete", "__Host-site_session"],
+			["delete", "__Host-site_bookmark"],
 		]);
 		// The prefix needs https; on this machine during development it is left off.
 		expect(sessionCookieName(new URL("http://localhost:4321/"))).toBe("site_session");
@@ -112,7 +114,7 @@ describe("the site's source", () => {
 		});
 	}
 
-	it("sets cookies only through the two sign-in modules, whose cookies are tested", () => {
+	it("sets cookies only through the sign-in modules and the bookmark, whose cookies are tested", () => {
 		const root = join(__dirname, "../..");
 		const touching = [...sourceFiles(join(root, "src")), ...sourceFiles(join(root, "public"))]
 			.filter((path) => /\.(ts|js|mjs|astro|vue|tsx|jsx|svelte|html)$/.test(path))
@@ -120,7 +122,11 @@ describe("the site's source", () => {
 				/cookies\.(set|delete)\(|set-cookie|document\.cookie/i.test(readFileSync(path, "utf8")),
 			)
 			.map((path) => relative(root, path).split("\\").join("/"));
-		// The user's (above) and the admin's (admin.test.ts).
-		expect(touching.sort()).toEqual(["src/lib/admin/sign-in.ts", "src/lib/sign-in.ts"]);
+		// The user's (above), the admin's (admin.test.ts) and the bookmark (bookmark.test.ts).
+		expect(touching.sort()).toEqual([
+			"src/lib/admin/sign-in.ts",
+			"src/lib/bookmark.ts",
+			"src/lib/sign-in.ts",
+		]);
 	});
 });

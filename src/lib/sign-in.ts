@@ -1,5 +1,6 @@
 import type { AstroCookieSetOptions, AstroCookies } from "astro";
 import type { AuthAdapter, Identity, User } from "./auth/types";
+import { bookmarkCookieName, bookmarkCookieOptions } from "./bookmark";
 import type { Config } from "./config";
 import { findOrCreateUser } from "./monopane";
 import { SESSION_MAX_AGE, sealSession, sessionCookieName } from "./session";
@@ -80,6 +81,7 @@ export async function signIn(
 
 export function signOut(cookies: AstroCookies, url: URL): void {
 	cookies.delete(sessionCookieName(url), sessionCookieOptions(url));
+	cookies.delete(bookmarkCookieName(url, "user"), bookmarkCookieOptions(url));
 }
 
 /** The sign-in page's address, remembering where the person was going. */

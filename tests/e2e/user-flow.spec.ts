@@ -179,6 +179,12 @@ test("the user flow, from sign-in to a verified credential", async ({ page, brow
 	await page.reload();
 	await expect(reading.locator("[data-state]")).toHaveText("Done");
 	await expect(reading.getByRole("button", { name: "Mark as read" })).toHaveCount(0);
+	// The user's reads carry their bookmark (lib/bookmark.ts), kept in a cookie
+	// that holds nothing else and that scripts cannot read.
+	const bookmark = (await page.context().cookies()).find((c) => c.name.endsWith("site_bookmark"));
+	expect(bookmark?.value).toMatch(/^[0-9a-f]{8}-[0-9a-f]{8}-[0-9a-f]{8}-[0-9a-f]{32}$/);
+	expect(bookmark?.httpOnly).toBe(true);
+	expect(bookmark?.sameSite).toBe("Lax");
 
 	// --- A video -------------------------------------------------------------
 	const video = page.locator("[data-activity=video]");
@@ -452,6 +458,10 @@ test("the user flow, from sign-in to a verified credential", async ({ page, brow
 	// It says so, on the same block as "not found", and offers a way back in.
 	await expect(page).toHaveURL(/\/signed-out$/);
 	await expect(page.locator("[data-signed-out]")).toContainText("You are signed out");
+	// The bookmark went with the session.
+	expect((await page.context().cookies()).map((c) => c.name)).not.toContainEqual(
+		expect.stringMatching(/site_bookmark$/),
+	);
 	await expect(page.getByRole("link", { name: "Sign in again" })).toHaveAttribute(
 		"href",
 		"/sign-in",

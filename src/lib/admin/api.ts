@@ -6,6 +6,7 @@
  * Nothing read here is kept between requests: an admin sees drafts, and a
  * draft must never reach the cache the user pages share.
  */
+import { BOOKMARK_HEADER, bookmarkFor, noteBookmark } from "../bookmark";
 import type { Config } from "../config";
 import type { AdminSession } from "./session";
 
@@ -46,14 +47,19 @@ export function adminApi(config: Config, session: AdminSession): AdminApi {
 	const base = `${config.apiUrl.replace(/\/$/, "")}/projects/${config.projectId}`;
 
 	async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
+		// The admin's own bookmark (lib/bookmark.ts): a read is answered by a
+		// nearby copy of the database that has every change they made.
+		const bookmark = bookmarkFor(method);
 		const response = await fetch(`${base}${path}`, {
 			method,
 			headers: {
 				Authorization: `Bearer ${session.token}`,
+				...(bookmark ? { [BOOKMARK_HEADER]: bookmark } : {}),
 				...(body === undefined ? {} : { "Content-Type": "application/json" }),
 			},
 			body: body === undefined ? undefined : JSON.stringify(body),
 		});
+		noteBookmark(response, bookmark);
 		if (response.status === 401) throw new AdminSignedOut();
 		if (!response.ok) {
 			const reply = (await response.json().catch(() => null)) as {

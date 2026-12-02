@@ -2,6 +2,7 @@ import { defineMiddleware } from "astro:middleware";
 import { env } from "cloudflare:workers";
 import { fromThisSite, isAdminPath, protectAdminReply } from "./lib/admin/pages";
 import { adminCookieNames, openAdminSession } from "./lib/admin/session";
+import { carryBookmark } from "./lib/bookmark";
 import { brandFromSettings, mergeBrand } from "./lib/brand";
 import { withPageCaching } from "./lib/caching";
 import { type Config, SetupError, readConfig } from "./lib/config";
@@ -49,8 +50,18 @@ export const onRequest = defineMiddleware(async (context, next) => {
 	// nothing it answers may be stored or shown inside another page.
 	if (!isAdminPath(context.url.pathname)) {
 		// A signed-out visitor's catalogue, course and path pages may be kept for
-		// a few seconds; anything else is never kept (lib/caching.ts).
-		const response = await next();
+		// a few seconds; anything else is never kept (lib/caching.ts). A signed-in
+		// user's reads carry their bookmark (lib/bookmark.ts).
+		const response = await carryBookmark(
+			{
+				cookies: context.cookies,
+				url: context.url,
+				who: "user",
+				session: sessionCookieName(context.url),
+				signedIn: context.locals.user !== null,
+			},
+			() => next(),
+		);
 		// What the page may show in a frame: video hosts, and the project's SCORM
 		// players (with the address of any the page launched, should it differ).
 		if ((response.headers.get("Content-Type") ?? "").startsWith("text/html")) {
@@ -77,7 +88,17 @@ export const onRequest = defineMiddleware(async (context, next) => {
 			headers: { "Cache-Control": "no-store" },
 		});
 	}
-	const response = await next();
+	// The admin's reads carry the admin's own bookmark, in a cookie of its own.
+	const response = await carryBookmark(
+		{
+			cookies: context.cookies,
+			url: context.url,
+			who: "admin",
+			session: adminCookieNames(context.url).session,
+			signedIn: context.locals.admin !== null,
+		},
+		() => next(),
+	);
 	protectAdminReply(response.headers);
 	return response;
 });

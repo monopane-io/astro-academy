@@ -16,6 +16,7 @@
  * admin can do is decided by Monopane, and ends when the token does.
  */
 import type { AstroCookies } from "astro";
+import { bookmarkCookieName, bookmarkCookieOptions } from "../bookmark";
 import type { Config } from "../config";
 import { safeNext } from "../session";
 import {
@@ -156,6 +157,7 @@ export async function signOutAdmin(
 	session: AdminSession | null,
 ): Promise<void> {
 	cookies.delete(adminCookieNames(url).session, adminCookieOptions(url));
+	cookies.delete(bookmarkCookieName(url, "admin"), bookmarkCookieOptions(url));
 	cookies.set(leftAdminCookie(url), "1", {
 		...adminCookieOptions(url),
 		maxAge: LEFT_ADMIN_MAX_AGE,

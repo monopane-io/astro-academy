@@ -34,6 +34,7 @@ import {
 	verifyCredential,
 } from "@monopane/sdk";
 import type { Identity } from "./auth/types";
+import { BOOKMARK_HEADER, asNobody, bookmarkFor, noteBookmark } from "./bookmark";
 import { type Brand, NO_BRAND, toBrand } from "./brand";
 import { type Config, SetupError } from "./config";
 import type { Offer } from "./selling";
@@ -58,6 +59,19 @@ const CONTENT_CACHE_SECONDS = 30;
 
 /** The brand is read far more often than it changes, but a change should show at once. */
 const BRAND_CACHE_SECONDS = 5;
+
+// A signed-in visitor's reads carry their bookmark, and every answer's is
+// noted for them (lib/bookmark.ts). The bookmark is the request's own, never
+// the client's: one copy of the site serves many people at once.
+client.interceptors.request.use((request) => {
+	const bookmark = bookmarkFor(request.method);
+	if (bookmark) request.headers.set(BOOKMARK_HEADER, bookmark);
+	return request;
+});
+client.interceptors.response.use((response, request) => {
+	noteBookmark(response, request.headers.get(BOOKMARK_HEADER));
+	return response;
+});
 
 let configured: Config | null = null;
 let keyChecked: Promise<void> | null = null;
@@ -98,7 +112,7 @@ function project(): string {
 	return configured.projectId;
 }
 
-/** Remember the answer to a content question for a short while. */
+/** Remember the answer to a content question for a short while, for every visitor. */
 function cached<T>(
 	key: string,
 	load: () => Promise<T>,
@@ -107,7 +121,9 @@ function cached<T>(
 	const scope = `${project()}|${configured?.environment}|${key}`;
 	const hit = cache.get(scope);
 	if (hit && hit.expires > Date.now()) return hit.value as Promise<T>;
-	const value = load();
+	// Kept for every visitor, so read without anyone's bookmark: such a read
+	// may be answered from Monopane's own cache of the site's content.
+	const value = asNobody(load);
 	cache.set(scope, { expires: Date.now() + seconds * 1000, value });
 	// A failed request is not worth remembering.
 	value.catch(() => cache.delete(scope));
@@ -142,7 +158,8 @@ const byPosition = (a: { position: number }, b: { position: number }) => a.posit
  */
 export function checkApiKey(): Promise<void> {
 	if (!keyChecked) {
-		keyChecked = runKeyCheck();
+		// Shared by every request, so made as nobody in particular.
+		keyChecked = asNobody(runKeyCheck);
 		keyChecked.catch(() => {
 			keyChecked = null;
 		});

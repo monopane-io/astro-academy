@@ -359,6 +359,7 @@ src/
   lib/monopane.ts        every call to Monopane, in one file
   lib/auth/              sign-in adapters: demo.ts, magic-link.ts, jwt.ts, oidc.ts, and the interface
   lib/session.ts         the signed session cookie
+  lib/bookmark.ts        the bookmark a signed-in person's reads carry
   lib/quiz.ts            reading a submitted quiz form
   lib/text.ts            turning a reading's text into HTML
   lib/video.ts           working out how to show a video's address
@@ -375,6 +376,18 @@ Things worth knowing before you change it:
 - **Quiz answers never reach the site.** Activities are requested with `answers=omit`, so Monopane leaves the answer keys out. Quizzes are marked by Monopane, which says which questions were right and nothing more.
 - **Course content is cached for 30 seconds** in the Worker's memory, because it is the same for every user. Progress is never cached. Change `CONTENT_CACHE_SECONDS` in `lib/monopane.ts`.
 - **A signed-out visitor's pages may be kept for 10 seconds.** The catalogue, a course and a learning path, shown to someone not signed in, are sent with `Cache-Control: public, max-age=10, s-maxage=10` and `Vary: Cookie`. Every other page, every page for a signed-in user or admin, and any reply that sets a cookie is sent with `private, no-store`, so nobody sees old progress. See `lib/caching.ts`.
+- **A signed-in person's reads are answered near them.** Monopane's database has read-only copies around the world. Every answer of Monopane's carries a bookmark (`X-Bookmark`: how far the database had got), and a read that sends it back is answered by the nearest copy that has got as far, so the page is quicker and still shows every change the person made, whichever copy of the site handled it. The site keeps a signed-in person's bookmark in a cookie and sends it with their reads; the course content it keeps for everyone is read without one. A missing or stale bookmark only makes a page slower. See `lib/bookmark.ts`.
+- **The cookies the site sets**, all `HttpOnly`, `SameSite=Lax`, `Path=/`, and `Secure` with the `__Host-` prefix over https (the prefix is left off on `http://localhost`):
+
+  | Cookie | Holds | Lasts |
+  |--------|-------|-------|
+  | `__Host-site_session` | who the user is, signed with `SESSION_SECRET` | 30 days, or until they sign out |
+  | `__Host-site_oidc` | the state of a sign-in through your identity provider (`AUTH_MODE=oidc`) | 10 minutes |
+  | `__Host-site_bookmark` | the signed-in user's bookmark, nothing else | a day, or until they sign out |
+  | `__Host-admin` | the admin's Monopane token, encrypted | an hour, or until they leave |
+  | `__Host-admin_start` | the state of an admin sign-in | 10 minutes |
+  | `__Host-admin_left` | that the admin chose to leave, so the next sign-in asks for their password | 30 days, or until they sign in again |
+  | `__Host-admin_bookmark` | the admin's bookmark, nothing else | a day, or until they leave |
 - **Links are fetched ahead.** The client router fetches a link's page while the pointer rests on it (Astro's `prefetch`, in `astro.config.mjs`). A signed-out page fetched that way is the one shown on click; a signed-in page is fetched again. Hosted on Monopane, these pages are also kept at the edge for those 10 seconds and served to visitors who carry no cookie. If you put a cache of your own in front of the site, make sure it never serves a stored page to a request that carries the session cookie: not every cache honours `Vary: Cookie`.
 - **A course page makes one request per lesson** the first time it is shown, to count activities. Cloudflare's free plan allows 50 outgoing requests per page view, so a course with more than about 40 lessons needs a paid plan or a change to how progress is counted.
 - **Forms are protected against cross-site requests** by Astro's origin check, which is on by default. Leave it on.
