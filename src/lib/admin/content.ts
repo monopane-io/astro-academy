@@ -26,6 +26,7 @@ interface ApiCourse {
 	imageUrl: string | null;
 	tags: string[];
 	estimatedMinutes: number | null;
+	achievement: ApiAchievement | null;
 	status: Status;
 }
 interface ApiModule {
@@ -58,6 +59,52 @@ interface ApiStats {
 }
 
 const byPosition = (a: { position: number }, b: { position: number }) => a.position - b.position;
+
+// --- A badge ----------------------------------------------------------------
+
+/**
+ * How a course or path reads on the Open Badge of a credential earned for it.
+ * Each part is optional: what is not set comes from the course or path itself.
+ */
+export interface ApiAchievement {
+	description?: string;
+	criteria?: string;
+	imageUrl?: string;
+}
+
+/** The badge form's three fields, each left out when empty; all three empty clears it. */
+export function achievementFromForm(form: FormData): ApiAchievement | null {
+	const achievement: ApiAchievement = {};
+	const description = optional(form, "badgeDescription");
+	const criteria = optional(form, "badgeCriteria");
+	const imageUrl = optional(form, "badgeImageUrl");
+	if (description) achievement.description = description;
+	if (criteria) achievement.criteria = criteria;
+	if (imageUrl) achievement.imageUrl = imageUrl;
+	return Object.keys(achievement).length > 0 ? achievement : null;
+}
+
+/** What the badge form shows for a course or path. */
+export const achievementValues = (achievement: ApiAchievement | null | undefined) => ({
+	badgeDescription: achievement?.description ?? "",
+	badgeCriteria: achievement?.criteria ?? "",
+	badgeImageUrl: achievement?.imageUrl ?? "",
+});
+
+/**
+ * What a page with a details form and a badge form shows: what is stored,
+ * and in the refused form, what was typed in it.
+ */
+export function valuesAfter(
+	stored: Record<string, string>,
+	typed: Record<string, string> | undefined,
+): Record<string, string> {
+	if (!typed) return stored;
+	const badge = Object.fromEntries(
+		Object.entries(stored).filter(([name]) => name.startsWith("badge")),
+	);
+	return typed.do === "save-badge" ? { ...stored, ...typed } : { ...typed, ...badge };
+}
 
 // --- Reading a form ---------------------------------------------------------
 
@@ -438,6 +485,10 @@ export function courseDetailsPage(context: PageContext): Promise<PageResult<Cour
 				await api.send("DELETE", base);
 				return go(context, "/admin/courses", "Course deleted");
 			}
+			if (text(form, "do") === "save-badge") {
+				await api.send("PATCH", base, { achievement: achievementFromForm(form) });
+				return go(context, `${coursePath(courseId)}/details`, "Badge saved", "badge");
+			}
 			await api.send("PATCH", base, {
 				title: text(form, "title"),
 				slug: text(form, "slug"),
@@ -457,14 +508,18 @@ export function courseDetailsPage(context: PageContext): Promise<PageResult<Cour
 		if (course instanceof Response) return course;
 		return {
 			course: courseHead(course),
-			values: result.typed ?? {
-				title: course.title,
-				slug: course.slug,
-				description: course.description ?? "",
-				imageUrl: course.imageUrl ?? "",
-				tags: course.tags.join(", "),
-				estimatedMinutes: course.estimatedMinutes ? String(course.estimatedMinutes) : "",
-			},
+			values: valuesAfter(
+				{
+					title: course.title,
+					slug: course.slug,
+					description: course.description ?? "",
+					imageUrl: course.imageUrl ?? "",
+					tags: course.tags.join(", "),
+					estimatedMinutes: course.estimatedMinutes ? String(course.estimatedMinutes) : "",
+					...achievementValues(course.achievement),
+				},
+				result.typed,
+			),
 			done: doneMessage(context),
 			error: result.error,
 			minutesLeft: minutesLeft(session.expires),

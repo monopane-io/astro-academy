@@ -14,6 +14,9 @@ import type { PageContext, PageResult } from "../pages";
 import { AdminRequestFailed } from "./api";
 import {
 	type AdminPage,
+	type ApiAchievement,
+	achievementFromForm,
+	achievementValues,
 	doneMessage,
 	found,
 	go,
@@ -23,6 +26,7 @@ import {
 	optional,
 	slugFrom,
 	text,
+	valuesAfter,
 } from "./content";
 import { signedIn } from "./pages";
 
@@ -36,6 +40,7 @@ interface ApiPath {
 	imageUrl: string | null;
 	status: Status;
 	sequential: boolean;
+	achievement: ApiAchievement | null;
 	courses: { courseId: string; position: number; required: boolean }[];
 	updatedAt: string;
 }
@@ -265,6 +270,10 @@ export function pathDetailsPage(context: PageContext): Promise<PageResult<PathDe
 				await api.send("DELETE", base);
 				return go(context, pathsPath, "Path deleted");
 			}
+			if (text(form, "do") === "save-badge") {
+				await api.send("PATCH", base, { achievement: achievementFromForm(form) });
+				return go(context, `${pathPath(pathId)}/details`, "Badge saved", "badge");
+			}
 			await api.send("PATCH", base, {
 				title: text(form, "title"),
 				slug: text(form, "slug"),
@@ -280,13 +289,17 @@ export function pathDetailsPage(context: PageContext): Promise<PageResult<PathDe
 		if (path instanceof Response) return path;
 		return {
 			path: pathHead(path),
-			values: result.typed ?? {
-				title: path.title,
-				slug: path.slug,
-				description: path.description ?? "",
-				imageUrl: path.imageUrl ?? "",
-				sequential: path.sequential ? "on" : "",
-			},
+			values: valuesAfter(
+				{
+					title: path.title,
+					slug: path.slug,
+					description: path.description ?? "",
+					imageUrl: path.imageUrl ?? "",
+					sequential: path.sequential ? "on" : "",
+					...achievementValues(path.achievement),
+				},
+				result.typed,
+			),
 			done: doneMessage(context),
 			error: result.error,
 			minutesLeft: minutesLeft(session.expires),

@@ -1,6 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { AdminRequestFailed } from "../../src/lib/admin/api";
-import { moved, questionFromForm, slugFrom } from "../../src/lib/admin/content";
+import {
+	achievementFromForm,
+	achievementValues,
+	moved,
+	questionFromForm,
+	slugFrom,
+	valuesAfter,
+} from "../../src/lib/admin/content";
 
 const form = (fields: Record<string, string>) => {
 	const data = new FormData();
@@ -55,5 +62,60 @@ describe("a quiz question, from the editor's form", () => {
 
 	it("refuses a kind it does not know", () => {
 		expect(() => questionFromForm(form({ text: "x" }), "q1", "essay")).toThrow(AdminRequestFailed);
+	});
+});
+
+describe("a badge, from the editor's form", () => {
+	it("keeps what was filled in and leaves the rest out", () => {
+		expect(
+			achievementFromForm(
+				form({ badgeDescription: " ", badgeCriteria: " Finish it. ", badgeImageUrl: "" }),
+			),
+		).toEqual({ criteria: "Finish it." });
+		expect(
+			achievementFromForm(
+				form({
+					badgeDescription: "A",
+					badgeCriteria: "B",
+					badgeImageUrl: "https://x.example/b.png",
+				}),
+			),
+		).toEqual({ description: "A", criteria: "B", imageUrl: "https://x.example/b.png" });
+	});
+
+	it("clears the setting when every field is empty", () => {
+		expect(achievementFromForm(form({ badgeDescription: "", badgeCriteria: " " }))).toBeNull();
+	});
+
+	it("shows what is set, and nothing for what is not", () => {
+		expect(achievementValues(null)).toEqual({
+			badgeDescription: "",
+			badgeCriteria: "",
+			badgeImageUrl: "",
+		});
+		expect(achievementValues({ criteria: "B" })).toMatchObject({ badgeCriteria: "B" });
+	});
+});
+
+describe("a page with a details form and a badge form", () => {
+	const stored = { title: "Stored", sequential: "on", badgeCriteria: "Stored criteria" };
+
+	it("shows what is stored when nothing was refused", () => {
+		expect(valuesAfter(stored, undefined)).toEqual(stored);
+	});
+
+	it("keeps what was typed in the refused badge form, and the details as stored", () => {
+		expect(valuesAfter(stored, { do: "save-badge", badgeCriteria: "Typed" })).toMatchObject({
+			title: "Stored",
+			sequential: "on",
+			badgeCriteria: "Typed",
+		});
+	});
+
+	it("keeps what was typed in the refused details form, and the badge as stored", () => {
+		const values = valuesAfter(stored, { do: "save-path", title: "Typed" });
+		expect(values).toMatchObject({ title: "Typed", badgeCriteria: "Stored criteria" });
+		// An unticked box is not sent: it stays unticked.
+		expect(values.sequential).toBeUndefined();
 	});
 });

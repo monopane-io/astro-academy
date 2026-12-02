@@ -214,6 +214,25 @@ test("an admin builds a course in the editor, and a user takes it", async ({ pag
 	await expect(page.getByLabel("Title")).toHaveValue(`${title}!`);
 	await expect(page.getByLabel("Cover picture")).toHaveValue("http://example.com/not-https.png");
 
+	// --- Its badge, a form of its own on the same page -------------------------
+	const criteria = page.getByLabel("What a person had to do");
+	await criteria.fill("Finish **every** lesson.");
+	await page.getByRole("button", { name: "Save badge" }).click();
+	await expect(done).toHaveText("Badge saved");
+	await expect(criteria).toHaveValue("Finish **every** lesson.");
+	await expect(page.getByLabel("Title")).toHaveValue(title);
+	// A refused badge keeps what was typed in it, and the details as stored.
+	await page.getByLabel("Badge picture").evaluate((input: HTMLInputElement) => {
+		input.removeAttribute("pattern");
+		input.type = "text";
+		input.value = "http://example.com/badge.png";
+	});
+	await page.getByRole("button", { name: "Save badge" }).click();
+	await expect(page.locator("[data-admin-error]")).toBeVisible();
+	await expect(page.getByLabel("Badge picture")).toHaveValue("http://example.com/badge.png");
+	await expect(criteria).toHaveValue("Finish **every** lesson.");
+	await expect(page.getByLabel("Title")).toHaveValue(title);
+
 	// --- A module and a lesson -------------------------------------------------
 	await page.getByRole("link", { name: "Lessons", exact: true }).click();
 	await expect(heading).toHaveText(title);

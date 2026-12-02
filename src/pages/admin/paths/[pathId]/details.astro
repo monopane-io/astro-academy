@@ -2,6 +2,7 @@
 import FormCard from "../../../../components/blocks/FormCard.astro";
 import Notice from "../../../../components/blocks/Notice.astro";
 import PathHeader from "../../../../components/blocks/PathHeader.astro";
+import Section from "../../../../components/blocks/Section.astro";
 import Button from "../../../../components/ui/Button.astro";
 import Checkbox from "../../../../components/ui/Checkbox.astro";
 import Field from "../../../../components/ui/Field.astro";
@@ -17,33 +18,75 @@ const { path, values } = data;
 	<Notice done={data.done} error={data.error} />
 	<PathHeader path={path} tab="details" />
 
-	<FormCard do="save-path">
-		<Field label="Title" name="title" value={values.title} required maxlength="500" />
-		<Field
-			label="Address"
-			name="slug"
-			value={values.slug}
-			required
-			maxlength="255"
-			pattern="[a-z0-9]([a-z0-9-]*[a-z0-9])?"
-			hint={`The path is at /paths/${values.slug}. Small letters, numbers and hyphens. Changing it breaks links people already have.`}
-		/>
-		<Field label="What it leads to" name="description" as="textarea" value={values.description} maxlength="5000" />
-		<Field
-			label="Cover picture"
-			name="imageUrl"
-			type="url"
-			value={values.imageUrl}
-			pattern="https://.*"
-			maxlength="2000"
-			placeholder="https://"
-			hint="The https address of a picture kept somewhere else. Leave empty for none."
-		/>
-		<Checkbox
-			label="Taken in order: a course opens when the required ones before it are completed"
-			name="sequential"
-			checked={values.sequential === "on"}
-		/>
-		<Button slot="actions" variant="primary" type="submit">Save path</Button>
-	</FormCard>
+	<Section>
+		<FormCard do="save-path">
+			<Field label="Title" name="title" value={values.title} required maxlength="500" />
+			<Field
+				label="Address"
+				name="slug"
+				value={values.slug}
+				required
+				maxlength="255"
+				pattern="[a-z0-9]([a-z0-9-]*[a-z0-9])?"
+				hint={`The path is at /paths/${values.slug}. Small letters, numbers and hyphens. Changing it breaks links people already have.`}
+			/>
+			<Field label="What it leads to" name="description" as="textarea" value={values.description} maxlength="5000" />
+			<Field
+				label="Cover picture"
+				name="imageUrl"
+				type="url"
+				value={values.imageUrl}
+				pattern="https://.*"
+				maxlength="2000"
+				placeholder="https://"
+				hint="The https address of a picture kept somewhere else. Leave empty for none."
+			/>
+			<Checkbox
+				label="Taken in order: a course opens when the required ones before it are completed"
+				name="sequential"
+				checked={values.sequential === "on"}
+			/>
+			<Button slot="actions" variant="primary" type="submit">Save path</Button>
+		</FormCard>
+	</Section>
+
+	<Section
+		title="Badge"
+		id="badge"
+		description="How a credential for this path reads on its Open Badge, the signed copy a person adds to LinkedIn or keeps. Each part is optional: left empty, the badge uses the path's own."
+	>
+		<FormCard do="save-badge" data-badge-form>
+			<Field
+				label="What earning it means"
+				name="badgeDescription"
+				as="textarea"
+				value={values.badgeDescription}
+				maxlength="5000"
+				optional
+				hint="Left empty, the badge uses the path's description."
+			/>
+			<Field
+				label="What a person had to do"
+				name="badgeCriteria"
+				as="textarea"
+				rows={6}
+				value={values.badgeCriteria}
+				maxlength="10000"
+				optional
+				hint="In Markdown. Left empty, the badge says every required course of the path was completed."
+			/>
+			<Field
+				label="Badge picture"
+				name="badgeImageUrl"
+				type="url"
+				value={values.badgeImageUrl}
+				pattern="https://.*"
+				maxlength="2000"
+				placeholder="https://"
+				optional
+				hint="The https address of a picture kept somewhere else. Left empty, the badge uses the cover picture."
+			/>
+			<Button slot="actions" variant="primary" type="submit">Save badge</Button>
+		</FormCard>
+	</Section>
 </Admin>

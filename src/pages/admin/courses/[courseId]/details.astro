@@ -2,6 +2,7 @@
 import CourseHeader from "../../../../components/blocks/CourseHeader.astro";
 import FormCard from "../../../../components/blocks/FormCard.astro";
 import Notice from "../../../../components/blocks/Notice.astro";
+import Section from "../../../../components/blocks/Section.astro";
 import Button from "../../../../components/ui/Button.astro";
 import Field from "../../../../components/ui/Field.astro";
 import Admin from "../../../../layouts/Admin.astro";
@@ -16,43 +17,85 @@ const { course, values } = data;
 	<Notice done={data.done} error={data.error} />
 	<CourseHeader course={course} tab="details" />
 
-	<FormCard do="save-course">
-		<Field label="Title" name="title" value={values.title} required maxlength="500" />
-		<Field
-			label="Address"
-			name="slug"
-			value={values.slug}
-			required
-			maxlength="255"
-			pattern="[a-z0-9]([a-z0-9-]*[a-z0-9])?"
-			hint={`The course is at /courses/${values.slug}. Small letters, numbers and hyphens. Changing it breaks links people already have.`}
-		/>
-		<Field label="What it covers" name="description" as="textarea" value={values.description} maxlength="5000" />
-		<Field
-			label="Topics"
-			name="tags"
-			value={values.tags}
-			hint="Separated by commas. They become the filters on the home page."
-		/>
-		<Field
-			label="How long it takes, in minutes"
-			name="estimatedMinutes"
-			type="number"
-			value={values.estimatedMinutes}
-			min="1"
-			max="100000"
-			narrow
-		/>
-		<Field
-			label="Cover picture"
-			name="imageUrl"
-			type="url"
-			value={values.imageUrl}
-			pattern="https://.*"
-			maxlength="2000"
-			placeholder="https://"
-			hint="The https address of a picture kept somewhere else. Leave empty for none."
-		/>
-		<Button slot="actions" variant="primary" type="submit">Save course</Button>
-	</FormCard>
+	<Section>
+		<FormCard do="save-course">
+			<Field label="Title" name="title" value={values.title} required maxlength="500" />
+			<Field
+				label="Address"
+				name="slug"
+				value={values.slug}
+				required
+				maxlength="255"
+				pattern="[a-z0-9]([a-z0-9-]*[a-z0-9])?"
+				hint={`The course is at /courses/${values.slug}. Small letters, numbers and hyphens. Changing it breaks links people already have.`}
+			/>
+			<Field label="What it covers" name="description" as="textarea" value={values.description} maxlength="5000" />
+			<Field
+				label="Topics"
+				name="tags"
+				value={values.tags}
+				hint="Separated by commas. They become the filters on the home page."
+			/>
+			<Field
+				label="How long it takes, in minutes"
+				name="estimatedMinutes"
+				type="number"
+				value={values.estimatedMinutes}
+				min="1"
+				max="100000"
+				narrow
+			/>
+			<Field
+				label="Cover picture"
+				name="imageUrl"
+				type="url"
+				value={values.imageUrl}
+				pattern="https://.*"
+				maxlength="2000"
+				placeholder="https://"
+				hint="The https address of a picture kept somewhere else. Leave empty for none."
+			/>
+			<Button slot="actions" variant="primary" type="submit">Save course</Button>
+		</FormCard>
+	</Section>
+
+	<Section
+		title="Badge"
+		id="badge"
+		description="How a credential for this course reads on its Open Badge, the signed copy a person adds to LinkedIn or keeps. Each part is optional: left empty, the badge uses the course's own."
+	>
+		<FormCard do="save-badge" data-badge-form>
+			<Field
+				label="What earning it means"
+				name="badgeDescription"
+				as="textarea"
+				value={values.badgeDescription}
+				maxlength="5000"
+				optional
+				hint="Left empty, the badge uses the course's description."
+			/>
+			<Field
+				label="What a person had to do"
+				name="badgeCriteria"
+				as="textarea"
+				rows={6}
+				value={values.badgeCriteria}
+				maxlength="10000"
+				optional
+				hint="In Markdown. Left empty, the badge says the course was completed."
+			/>
+			<Field
+				label="Badge picture"
+				name="badgeImageUrl"
+				type="url"
+				value={values.badgeImageUrl}
+				pattern="https://.*"
+				maxlength="2000"
+				placeholder="https://"
+				optional
+				hint="The https address of a picture kept somewhere else. Left empty, the badge uses the cover picture."
+			/>
+			<Button slot="actions" variant="primary" type="submit">Save badge</Button>
+		</FormCard>
+	</Section>
 </Admin>
