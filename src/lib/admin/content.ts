@@ -56,7 +56,7 @@ interface ApiLesson {
 interface ApiActivity {
 	id: string;
 	title: string;
-	type: "reading" | "video" | "external_link" | "embed" | "quiz" | "scorm" | "lab";
+	type: "reading" | "video" | "external_link" | "embed" | "quiz" | "scorm" | "lab" | "practice";
 	config: Record<string, unknown>;
 	position: number;
 	status: Status;
@@ -609,12 +609,15 @@ export function inSentence(label: string): string {
 }
 /**
  * A lab (hands-on work checked by the project's own backend, or embedded
- * from a lab provider) is made through Monopane's API or its connector, not
- * here: this area shows it, and changes its title, and keeps its steps.
+ * from a lab provider) and a practice task (done on this site and graded by
+ * the project's own backend) are made through Monopane's API or its
+ * connector, not here: this area shows them, changes their titles, and keeps
+ * their settings.
  */
 const TYPE_LABELS = {
 	...Object.fromEntries(ACTIVITY_TYPES.map((type) => [type.value, type.label])),
 	lab: "Lab",
+	practice: "Practice task",
 } as Record<ActivityType, string>;
 
 /** The top of every page about one lesson. */

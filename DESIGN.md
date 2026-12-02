@@ -305,7 +305,13 @@ asks for; `Lab`: hands-on work, its steps on the track, each with what to do,
 its state as a Badge, what the check said as plain text, and "Check my work";
 an embedded lab is a frame with the `sandbox` and `allow` of
 `src/lib/labs.ts`, on a page loaded whole so that only it may frame the lab's
-address), `Certificate`, `CredentialShare` (under
+address; `Practice`: a task done elsewhere on the site and graded by the
+project's backend: "Start the task" before the first attempt, then the latest
+result (an Alert with its headline and score, a verdict per answer as a
+Badge with a tick or a cross beside it, "What you did well", "Consider for
+next time", a level per skill as words, who wrote the feedback, and "Written
+by AI and can be wrong" when a model did) and "Try again"; every piece of it
+is plain text and stays so), `Certificate`, `CredentialShare` (under
 a valid credential's facts: add it to LinkedIn, download it as a signed Open
 Badge, have the file checked elsewhere; three quiet buttons, since reading the
 page is what the page is for).

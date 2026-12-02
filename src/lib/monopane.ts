@@ -557,6 +557,51 @@ export async function runLabCheck(
 	return { ran: false, problem: "unavailable", retryAfter: null };
 }
 
+// --- Practice tasks -----------------------------------------------------------
+//
+// A practice task is graded by the project's own backend, which reports each
+// attempt's result to Monopane. The SDK this site was written against has no
+// function for reading them yet, so this calls the API by address.
+
+/** The result of one attempt at a practice task, as the project's backend reported it. Plain text throughout. */
+export interface AssessmentResult {
+	id: string;
+	attempt: number;
+	passed: boolean;
+	score: number | null;
+	headline: string | null;
+	fields: {
+		id: string;
+		label: string;
+		state: "right" | "wrong" | "blank" | "unclear";
+		given?: string;
+		note?: string;
+	}[];
+	didWell: { text: string; quote?: string }[];
+	revisit: { topic: string; note: string; dimensionId?: string }[];
+	dimensions: { id: string; label: string; level: number; maxLevel: number; rationale?: string }[];
+	generatedBy: "ai" | "human" | "rules" | null;
+	reportedAt: string;
+}
+
+/**
+ * The latest result reported for this enrollment's practice task: null when
+ * there is none yet, undefined when it cannot be read now.
+ */
+export async function latestPracticeResult(
+	enrollmentId: string,
+	activityId: string,
+): Promise<AssessmentResult | null | undefined> {
+	const result = await client.get<{ 200: { data: AssessmentResult[] } }, unknown, false>({
+		security: [{ scheme: "bearer", type: "http" }],
+		url: "/projects/{projectId}/enrollments/{enrollmentId}/activities/{activityId}/assessments",
+		path: { projectId: project(), enrollmentId, activityId },
+		query: { limit: 1 },
+	});
+	if (!result.data) return undefined;
+	return result.data.data[0] ?? null;
+}
+
 // --- Learning paths -----------------------------------------------------------
 //
 // A path is courses in order that end in a credential. The SDK this site was

@@ -56,6 +56,7 @@ import {
 } from "./metadata";
 import {
 	type Activity,
+	type AssessmentResult,
 	type Course,
 	type Credential,
 	type Enrollment,
@@ -81,6 +82,7 @@ import {
 	issueCredential,
 	issuePathCredential,
 	labStanding,
+	latestPracticeResult,
 	launchActivity,
 	listAgentKeys,
 	listAllOffers,
@@ -102,6 +104,7 @@ import {
 	submitQuiz,
 	verify,
 } from "./monopane";
+import { type ResultView, practiceStartHref, resultView } from "./practice";
 import { type LessonState, isDone, lessonStates, totals } from "./progress";
 import { type Question, answersFromForm, fieldName, passingThreshold, readQuestions } from "./quiz";
 import { type Offer, type PriceView, priceView, saleFor, tilePrice } from "./selling";
@@ -786,6 +789,19 @@ export interface LabView extends ActivityBase {
 	problem: string | null;
 }
 
+export interface PracticeView extends ActivityBase {
+	type: "practice";
+	description: string | null;
+	/** Where the task is done, with where to report added; null when the address is not an https one. */
+	startHref: string | null;
+	/** The latest attempt's result, or null before the first. */
+	result: ResultView | null;
+	/** "Attempt 2", or null before the first. */
+	summary: string | null;
+	/** Why the task or its result cannot be shown, in words for the user. */
+	problem: string | null;
+}
+
 export type ActivityView =
 	| ReadingView
 	| LinkView
@@ -793,7 +809,17 @@ export type ActivityView =
 	| VideoView
 	| QuizView
 	| ScormView
-	| LabView;
+	| LabView
+	| PracticeView;
+
+/** The kinds of activity a user marks done themselves, with "Mark as done". */
+const SELF_REPORTED = new Set(["reading", "external_link", "video", "embed"]);
+
+/** A practice task's start link and latest result (undefined: it could not be read). */
+interface PracticeState {
+	startHref: string | null;
+	result: AssessmentResult | null | undefined;
+}
 
 /** Pressing "Check my work" checked nothing: on which step, and why. */
 interface CheckRefused {
@@ -833,6 +859,7 @@ function activityView(
 	launches: Map<string, Launch>,
 	labs: Map<string, { steps: LabStepStanding[]; completed: boolean } | null>,
 	refused: CheckRefused | null,
+	practices: Map<string, PracticeState>,
 ): ActivityView | null {
 	const config = activity.config ?? {};
 	const base = { id: activity.id, title: activity.title, done: isDone(record) };
@@ -968,6 +995,26 @@ function activityView(
 			problem: standing ? null : "Your progress in this lab cannot be read right now.",
 		};
 	}
+	// `practice` is newer than some versions of the SDK's types.
+	if ((activity.type as string) === "practice") {
+		const state = practices.get(activity.id);
+		const result = state?.result ? resultView(state.result) : null;
+		return {
+			...base,
+			// Done when Monopane says so: its progress, or a passed result.
+			done: base.done || result?.passed === true,
+			type: "practice",
+			description: text(config.description),
+			startHref: state?.startHref ?? null,
+			result,
+			summary: result ? `Attempt ${result.attempt}` : null,
+			problem: !state?.startHref
+				? "This task cannot be started right now."
+				: state.result === undefined
+					? "Your results for this task cannot be read right now."
+					: null,
+		};
+	}
 	// A kind of activity this site does not know yet is left out.
 	return null;
 }
@@ -1024,8 +1071,13 @@ export async function lessonPage(context: PageContext): Promise<PageResult<Lesso
 			if (run.ran) return respond(context.redirect(`${here}#${activity.id}`, 303));
 			refused = { activityId: activity.id, stepId, text: checkProblemText(run) };
 		} else {
-			// A SCORM package says itself when it is done.
-			if ((activity.type as string) !== "scorm") await completeActivity(enrollment.id, activity.id);
+			// Only what the user says they have done is marked done here. A SCORM
+			// package says itself when it is done, and a practice task is done
+			// when the project's backend reports a passed result: this site's
+			// key could mark either done, so nothing here may.
+			if (SELF_REPORTED.has(activity.type as string)) {
+				await completeActivity(enrollment.id, activity.id);
+			}
 			return respond(context.redirect(`${here}#${activity.id}`, 303));
 		}
 	}
@@ -1054,6 +1106,24 @@ export async function lessonPage(context: PageContext): Promise<PageResult<Lesso
 					async (activity) =>
 						[activity.id, await labStanding(enrollmentId, activity.id).catch(() => null)] as const,
 				),
+		),
+	);
+	// Each practice task's start link, and its latest result for this enrollment.
+	const practices = new Map<string, PracticeState>(
+		await Promise.all(
+			activities
+				.filter((activity) => (activity.type as string) === "practice")
+				.map(async (activity) => {
+					const state: PracticeState = {
+						startHref: practiceStartHref(activity.config, {
+							enrollmentId,
+							activityId: activity.id,
+							returnUrl: `${context.url.origin}${here}#${activity.id}`,
+						}),
+						result: await latestPracticeResult(enrollmentId, activity.id).catch(() => undefined),
+					};
+					return [activity.id, state] as const;
+				}),
 		),
 	);
 	// An embedded lab's or page's address may be framed by this page and no
@@ -1092,7 +1162,16 @@ export async function lessonPage(context: PageContext): Promise<PageResult<Lesso
 		outline: outline(course, sections, states, lesson.id),
 		activities: activities
 			.map((activity) =>
-				activityView(activity, progress.get(activity.id), graded, given, launches, labs, refused),
+				activityView(
+					activity,
+					progress.get(activity.id),
+					graded,
+					given,
+					launches,
+					labs,
+					refused,
+					practices,
+				),
 			)
 			.filter((view) => view !== null),
 		courseCompleted: enrollment.status === "completed",

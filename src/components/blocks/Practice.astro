@@ -1,0 +1,145 @@
+---
+import type { PracticeView } from "../../lib/pages";
+import { cx, surface } from "../../lib/ui";
+import Alert from "../ui/Alert.astro";
+import Badge from "../ui/Badge.astro";
+import Button from "../ui/Button.astro";
+import Icon from "../ui/Icon.astro";
+import ActivityHeader from "./ActivityHeader.astro";
+
+/**
+ * A practice task: done on the academy's own site and graded there. Before
+ * the first attempt, the link that starts it. After, the latest attempt's
+ * result: a verdict per answer, what went well, what to consider next time,
+ * a level per skill, who wrote the feedback, and the link to try again.
+ * Everything in the result is plain text from the project's backend.
+ */
+interface Props {
+	practice: PracticeView;
+}
+
+const { practice } = Astro.props;
+const result = practice.result;
+const tones = {
+	right: "success",
+	wrong: "destructive",
+	blank: "neutral",
+	unclear: "neutral",
+} as const;
+const icons = { right: "check", wrong: "x", blank: "circle", unclear: "circle" } as const;
+const iconTones = {
+	right: "text-success",
+	wrong: "text-destructive",
+	blank: "text-muted-foreground",
+	unclear: "text-muted-foreground",
+} as const;
+---
+
+<ActivityHeader
+	title={practice.title}
+	state={practice.done ? "Done" : "Not done"}
+	tone={practice.done ? "success" : "neutral"}
+	meta={practice.summary}
+/>
+{practice.description && <p class="text-lg">{practice.description}</p>}
+
+{
+	result && (
+		<div class="flex flex-col gap-6" data-practice-result={result.passed ? "passed" : "failed"}>
+			<Alert variant={result.passed ? "success" : "error"} role="status">
+				<span data-practice-headline>{result.headline}</span>
+				{result.score && <span class="font-medium"> Score: {result.score}.</span>}
+			</Alert>
+
+			{result.fields.length > 0 && (
+				<ul class={cx(surface, "flex flex-col divide-y divide-border")} aria-label="Your answers" data-practice-fields>
+					{result.fields.map((field) => (
+						<li class="flex gap-3 px-6 py-4" data-practice-field={field.id} data-field-state={field.state}>
+							<Icon name={icons[field.state]} class={cx("mt-0.5", iconTones[field.state])} />
+							<div class="flex min-w-0 flex-1 flex-col gap-1">
+								<div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
+									<p class="font-medium">{field.label}</p>
+									<Badge variant={tones[field.state]}>{field.verdict}</Badge>
+								</div>
+								{field.given && (
+									<p class="whitespace-pre-line text-muted-foreground text-sm">Your answer: {field.given}</p>
+								)}
+								{field.note && <p class="whitespace-pre-line text-sm">{field.note}</p>}
+							</div>
+						</li>
+					))}
+				</ul>
+			)}
+
+			{result.didWell.length > 0 && (
+				<div class="flex flex-col gap-3" data-practice-did-well>
+					<h3 class="text-subheading">What you did well</h3>
+					<ul class="flex list-disc flex-col gap-3 pl-5">
+						{result.didWell.map((item) => (
+							<li>
+								<p class="whitespace-pre-line">{item.text}</p>
+								{item.quote && (
+									<blockquote class="mt-2 whitespace-pre-line border-border border-l-2 pl-3 text-muted-foreground text-sm">
+										{item.quote}
+									</blockquote>
+								)}
+							</li>
+						))}
+					</ul>
+				</div>
+			)}
+
+			{result.revisit.length > 0 && (
+				<div class="flex flex-col gap-3" data-practice-revisit>
+					<h3 class="text-subheading">Consider for next time</h3>
+					<ul class="flex list-disc flex-col gap-3 pl-5">
+						{result.revisit.map((item) => (
+							<li>
+								<p class="font-medium">{item.topic}</p>
+								<p class="whitespace-pre-line text-muted-foreground text-sm">{item.note}</p>
+							</li>
+						))}
+					</ul>
+				</div>
+			)}
+
+			{result.levels.length > 0 && (
+				<div class="flex flex-col gap-3" data-practice-levels>
+					<h3 class="text-subheading">Your skills</h3>
+					<dl class="flex flex-col gap-3">
+						{result.levels.map((item) => (
+							<div class="flex flex-col gap-1" data-practice-level={item.id}>
+								<div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
+									<dt class="font-medium">{item.label}</dt>
+									<dd class="text-muted-foreground text-sm">{item.level}</dd>
+								</div>
+								{item.rationale && (
+									<dd class="whitespace-pre-line text-muted-foreground text-sm">{item.rationale}</dd>
+								)}
+							</div>
+						))}
+					</dl>
+				</div>
+			)}
+
+			{result.writtenBy && (
+				<p class="flex items-center gap-2 text-muted-foreground text-sm" data-practice-written-by>
+					<Icon name="info" />
+					{result.writtenBy}
+				</p>
+			)}
+		</div>
+	)
+}
+
+{
+	practice.startHref && (
+		<div>
+			<Button variant="secondary" size="lg" href={practice.startHref} data-practice-start>
+				{result ? "Try again" : "Start the task"}
+			</Button>
+		</div>
+	)
+}
+
+{practice.problem && <Alert variant="error">{practice.problem}</Alert>}
