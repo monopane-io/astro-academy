@@ -4,6 +4,7 @@
  * form, and the answers are posted back to Monopane to be graded.
  */
 import type { SubmissionAnswer } from "@monopane/sdk";
+import { formatMinutes } from "./format";
 
 export type QuestionType = "multiple_choice" | "multi_select" | "fill_in_blank" | "short_answer";
 
@@ -78,4 +79,32 @@ export function answersFromForm(questions: Question[], form: FormData): Submissi
 		}
 		return { questionId: question.id, type: "short_answer", answer: first.slice(0, 2000) };
 	});
+}
+
+/** Whether a quiz serves each attempt questions drawn from a larger set. */
+export function drawsQuestions(config: Record<string, unknown>): boolean {
+	return typeof config.drawCount === "number";
+}
+
+/** "Attempt 2 of 3", for a quiz that limits attempts; null for one that does not. */
+export function attemptsText(attempt: {
+	attemptNumber: number;
+	maxAttempts: number | null;
+}): string | null {
+	if (attempt.maxAttempts === null) return null;
+	return `Attempt ${attempt.attemptNumber} of ${attempt.maxAttempts}`;
+}
+
+/** "You can try again in 30 min.": the wait after a failed attempt, rounded up. */
+export function waitText(retryAt: string, now: Date = new Date()): string {
+	const minutes = Math.max(1, Math.ceil((Date.parse(retryAt) - now.getTime()) / 60_000));
+	return `You can try again in ${formatMinutes(minutes)}.`;
+}
+
+/** "You have used all 3 attempts at this quiz." */
+export function exhaustedText(maxAttempts: number | null): string {
+	if (maxAttempts === 1) return "You have used your one attempt at this quiz.";
+	return maxAttempts === null
+		? "You have no attempts left at this quiz."
+		: `You have used all ${maxAttempts} attempts at this quiz.`;
 }

@@ -285,6 +285,9 @@ test("the user flow, from sign-in to a verified credential", async ({ page, brow
 		await expect(quiz.locator(`[data-question=${kind}]`)).toHaveCount(1);
 	}
 
+	// Explanations come only with a result.
+	await expect(quiz.locator("[data-explanation]")).toHaveCount(0);
+
 	// A wrong attempt.
 	await quiz.getByLabel("Modules").check();
 	await quiz.getByLabel("Webinar").check();
@@ -294,6 +297,16 @@ test("the user flow, from sign-in to a verified credential", async ({ page, brow
 	await expect(quiz.locator("[data-quiz-result=failed]")).toContainText("You scored 0%");
 	await expect(quiz.locator("[data-quiz-result=failed]")).toContainText("You need 75% to pass");
 	await expect(quiz.locator("[data-state]").first()).toHaveText("Not passed yet");
+	// Each question that has one says why the answer is what it is.
+	await expect(quiz.locator("[data-question=multiple_choice] [data-explanation]")).toContainText(
+		"A lesson is a list of activities",
+	);
+	await expect(quiz.locator("[data-question=short_answer] [data-explanation] strong")).toHaveText(
+		"credential",
+	);
+	await expect(quiz.locator("[data-explanation]")).toHaveCount(2);
+	// No limit on this quiz: nothing counts attempts or asks to wait.
+	await expect(quiz.locator("[data-quiz-attempts], [data-quiz-blocked]")).toHaveCount(0);
 	// The attempt is still in the form, ready to be corrected.
 	await expect(quiz.getByLabel("Modules")).toBeChecked();
 	await expect(quiz.getByLabel("Webinar")).toBeChecked();

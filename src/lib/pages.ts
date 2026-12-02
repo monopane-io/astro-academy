@@ -61,6 +61,7 @@ import {
 	type Credential,
 	type Enrollment,
 	type EnrollmentProgress,
+	type GradedSubmission,
 	type LabStepStanding,
 	type Launch,
 	type Lesson,
@@ -69,7 +70,8 @@ import {
 	type Path,
 	type PathEnrollment,
 	type Progress,
-	type Submission,
+	type QuizAttempt,
+	type QuizRefusal,
 	completeActivity,
 	enrol,
 	enrolInPath,
@@ -101,12 +103,23 @@ import {
 	revokeAgentKey,
 	runLabCheck,
 	startCheckout,
+	startQuizAttempt,
 	submitQuiz,
 	verify,
 } from "./monopane";
 import { type ResultView, practiceStartHref, resultView } from "./practice";
 import { type LessonState, isDone, lessonStates, totals } from "./progress";
-import { type Question, answersFromForm, fieldName, passingThreshold, readQuestions } from "./quiz";
+import {
+	type Question,
+	answersFromForm,
+	attemptsText,
+	drawsQuestions,
+	exhaustedText,
+	fieldName,
+	passingThreshold,
+	readQuestions,
+	waitText,
+} from "./quiz";
 import { type Offer, type PriceView, priceView, saleFor, tilePrice } from "./selling";
 import { openValue, safeNext, safeReturn, sealValue } from "./session";
 import { keepOidcState, readOidcState, signIn, signInUrl, signOut, takeOidcState } from "./sign-in";
@@ -735,6 +748,8 @@ export interface QuestionView extends Question {
 	given: string[];
 	/** Whether that answer was right; null when no attempt was just submitted. */
 	correct: boolean | null;
+	/** Why the answer is what it is, as safe HTML: shown once the user has submitted. */
+	explanation: string | null;
 }
 
 export interface QuizView extends ActivityBase {
@@ -743,12 +758,22 @@ export interface QuizView extends ActivityBase {
 	/** "Passed", "Not passed yet" or "Not attempted". */
 	status: "passed" | "failed" | "unattempted";
 	/** Set when this request submitted this quiz. */
-	result: { passed: boolean; score: string; needed: string } | null;
+	result: { passed: boolean; score: string; needed: string; hint: string | null } | null;
 	bestScore: string | null;
 	/** Whether to draw the form: always, except for a quiz passed earlier. */
 	showForm: boolean;
 	canSubmit: boolean;
 	submitLabel: string;
+	/** The attempt the form answers, when Monopane started one. */
+	attemptId: string | null;
+	/** "Attempt 2 of 3", for a quiz that limits attempts. */
+	attempts: string | null;
+	/** Why the quiz cannot be taken now: a wait after a failed attempt, or none left. */
+	blocked: { reason: "cooldown" | "exhausted"; text: string } | null;
+	/** For a quiz that draws its questions: the ones just answered are shown, and the next attempt draws new ones. */
+	retry: boolean;
+	/** The answers sent were for an attempt already answered. Plain text. */
+	notice: string | null;
 }
 
 export interface ScormView extends ActivityBase {
@@ -854,8 +879,10 @@ export interface LessonPage {
 function activityView(
 	activity: Activity,
 	record: Progress | undefined,
-	graded: { activityId: string; submission: Submission } | null,
+	graded: { activityId: string; submission: GradedSubmission } | null,
 	given: Map<string, string[]>,
+	quizzes: Map<string, { attempt: QuizAttempt } | QuizRefusal>,
+	stale: string | null,
 	launches: Map<string, Launch>,
 	labs: Map<string, { steps: LabStepStanding[]; completed: boolean } | null>,
 	refused: CheckRefused | null,
@@ -909,29 +936,73 @@ function activityView(
 	}
 	if (activity.type === "quiz") {
 		const submission = graded?.activityId === activity.id ? graded.submission : null;
-		const correct = new Map(submission?.results.map((r) => [r.questionId, r.correct]) ?? []);
+		const results = new Map(submission?.results.map((r) => [r.questionId, r]) ?? []);
 		const failedBefore = !base.done && (record?.attempts ?? 0) > 0;
+		const pooled = drawsQuestions(config);
+		const state = quizzes.get(activity.id);
+		const attempt = state && "attempt" in state ? state.attempt : null;
+		// Monopane could not be asked for an attempt (or this one is older than
+		// attempts): a quiz that does not draw its questions is answered without.
+		const withoutAttempt =
+			!pooled && (!state || ("problem" in state && state.problem === "unavailable"));
+		// The questions shown: those just answered, else the attempt's, else the quiz's.
+		const all = readQuestions(config);
+		const shown = submission
+			? all.filter((question) => results.has(question.id))
+			: attempt
+				? readQuestions({ questions: attempt.questions })
+				: pooled
+					? []
+					: all;
+		const open = !base.done && (attempt !== null || withoutAttempt);
+		const canSubmit = open && !(pooled && submission);
+		const blocked =
+			base.done || !state || !("problem" in state)
+				? null
+				: state.problem === "cooldown"
+					? { reason: "cooldown" as const, text: waitText(state.retryAt) }
+					: state.problem === "exhausted"
+						? { reason: "exhausted" as const, text: exhaustedText(state.maxAttempts) }
+						: null;
 		return {
 			...base,
 			type: "quiz",
-			questions: readQuestions(config).map((question) => ({
-				...question,
-				field: fieldName(question.id),
-				given: submission ? (given.get(question.id) ?? []) : [],
-				correct: submission ? (correct.get(question.id) ?? false) : null,
-			})),
+			questions: shown.map((question) => {
+				const result = results.get(question.id);
+				return {
+					...question,
+					field: fieldName(question.id),
+					given: submission ? (given.get(question.id) ?? []) : [],
+					correct: submission ? (result?.correct ?? false) : null,
+					explanation: result?.explanation ? renderText(result.explanation) : null,
+				};
+			}),
 			status: base.done ? "passed" : failedBefore ? "failed" : "unattempted",
 			result: submission
 				? {
 						passed: submission.passed,
 						score: percent(submission.score),
 						needed: percent(passingThreshold(config)),
+						hint: !open
+							? null
+							: pooled
+								? "Try again with new questions."
+								: "Change your answers and try again.",
 					}
 				: null,
 			bestScore: record?.bestScore != null ? percent(record.bestScore) : null,
-			showForm: !base.done || submission !== null,
-			canSubmit: !base.done,
+			// Shown with a result, or to be answered; not while the user must wait.
+			showForm: shown.length > 0 && (submission !== null || (!base.done && blocked === null)),
+			canSubmit,
 			submitLabel: failedBefore || submission ? "Submit answers again" : "Submit answers",
+			attemptId: canSubmit && attempt ? attempt.id : null,
+			attempts: canSubmit && attempt ? attemptsText(attempt) : null,
+			blocked,
+			retry: open && pooled && submission !== null,
+			notice:
+				stale === activity.id
+					? "Those answers were for an attempt already sent. Here is the quiz as it is now."
+					: null,
 		};
 	}
 	// `scorm` is newer than some versions of the SDK's types.
@@ -1043,7 +1114,8 @@ export async function lessonPage(context: PageContext): Promise<PageResult<Lesso
 	if (!enrollment) return respond(context.redirect(coursePath));
 
 	const activities = await listLessonActivities(course.id, lesson.id);
-	let graded: { activityId: string; submission: Submission } | null = null;
+	let graded: { activityId: string; submission: GradedSubmission } | null = null;
+	let stale: string | null = null;
 	let refused: CheckRefused | null = null;
 	const given = new Map<string, string[]>();
 
@@ -1057,11 +1129,20 @@ export async function lessonPage(context: PageContext): Promise<PageResult<Lesso
 			for (const answer of answers) {
 				given.set(answer.questionId, "answers" in answer ? answer.answers : [answer.answer]);
 			}
-			graded = {
-				activityId: activity.id,
-				submission: await submitQuiz(enrollment.id, activity.id, answers),
-			};
-			enrollment = await readEnrollment(enrollment.id);
+			const attemptId = form.get("attemptId");
+			const sent = await submitQuiz(
+				enrollment.id,
+				activity.id,
+				answers,
+				typeof attemptId === "string" && attemptId ? attemptId : null,
+			);
+			if ("submission" in sent) {
+				graded = { activityId: activity.id, submission: sent.submission };
+				enrollment = await readEnrollment(enrollment.id);
+			} else if (sent.problem === "stale") {
+				stale = activity.id;
+			}
+			// A wait or no attempt left shows on the quiz as it is drawn below.
 		} else if ((activity.type as string) === "lab") {
 			// "Check my work": Monopane asks the project's backend, and the page
 			// shows what it said. Nothing here can mark a lab done.
@@ -1146,6 +1227,23 @@ export async function lessonPage(context: PageContext): Promise<PageResult<Lesso
 
 	const progress = await progressByActivity(enrollment.id);
 	const states = await lessonStates(course.id, sections, progress);
+	// An attempt at each quiz not passed yet: its questions, or why it cannot
+	// be taken now. Asking again hands back the open attempt.
+	const quizzes = new Map(
+		await Promise.all(
+			activities
+				.filter((activity) => activity.type === "quiz" && !isDone(progress.get(activity.id)))
+				.map(
+					async (activity) =>
+						[
+							activity.id,
+							await startQuizAttempt(enrollmentId, activity.id).catch(
+								(): QuizRefusal => ({ problem: "unavailable" }),
+							),
+						] as const,
+				),
+		),
+	);
 	const link = (item: Lesson | undefined) =>
 		item ? { title: item.title, href: `${coursePath}/${item.id}` } : null;
 
@@ -1167,6 +1265,8 @@ export async function lessonPage(context: PageContext): Promise<PageResult<Lesso
 					progress.get(activity.id),
 					graded,
 					given,
+					quizzes,
+					stale,
 					launches,
 					labs,
 					refused,

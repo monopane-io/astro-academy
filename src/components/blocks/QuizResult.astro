@@ -3,7 +3,13 @@ import Alert from "../ui/Alert.astro";
 
 /** What a quiz attempt came to, shown above the quiz straight after it is sent. */
 interface Props {
-	result: { passed: boolean; score: string; needed: string };
+	result: {
+		passed: boolean;
+		score: string;
+		needed: string;
+		/** What to do next after a fail, when there is something to do now. */
+		hint: string | null;
+	};
 }
 
 const { result } = Astro.props;
@@ -18,6 +24,6 @@ const { result } = Astro.props;
 	{
 		result.passed
 			? ". You passed."
-			: `. You need ${result.needed} to pass. Change your answers and try again.`
+			: `. You need ${result.needed} to pass.${result.hint ? ` ${result.hint}` : ""}`
 	}
 </Alert>

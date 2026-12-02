@@ -1,12 +1,17 @@
 ---
 import type { QuizView } from "../../lib/pages";
 import { checkbox, radio } from "../../lib/ui";
+import Alert from "../ui/Alert.astro";
 import Button from "../ui/Button.astro";
 import Input from "../ui/Input.astro";
 import ActivityHeader from "./ActivityHeader.astro";
 import QuizResult from "./QuizResult.astro";
 
-/** A quiz in a lesson: its questions as a form, and how the last attempt went. */
+/**
+ * A quiz in a lesson: its questions as a form, how the last attempt went
+ * (with each question's explanation), the attempts left, and why it cannot
+ * be taken now when it cannot.
+ */
 interface Props {
 	quiz: QuizView;
 	/** Where the answers are sent. */
@@ -24,7 +29,16 @@ const choice =
 	tone={quiz.status === "failed" ? "destructive" : quiz.done ? "success" : "neutral"}
 />
 
+{quiz.attempts && <p class="text-muted-foreground text-sm" data-quiz-attempts>{quiz.attempts}</p>}
+{quiz.notice && <Alert role="status" data-quiz-notice>{quiz.notice}</Alert>}
 {quiz.result && <QuizResult result={quiz.result} />}
+{
+	quiz.blocked && (
+		<Alert role="status" data-quiz-blocked={quiz.blocked.reason}>
+			{quiz.blocked.text}
+		</Alert>
+	)
+}
 {
 	!quiz.result && quiz.done && quiz.bestScore && (
 		<p class="text-muted-foreground">Your best score: {quiz.bestScore}.</p>
@@ -35,6 +49,7 @@ const choice =
 	quiz.showForm && (
 		<form class="flex flex-col gap-8" method="post" action={`${action}#${quiz.id}`}>
 			<input type="hidden" name="activityId" value={quiz.id} />
+			{quiz.attemptId && <input type="hidden" name="attemptId" value={quiz.attemptId} />}
 			{quiz.questions.map((question) => (
 				<fieldset class="flex min-w-0 flex-col gap-3" data-question={question.type}>
 					<legend class="mb-3 font-medium text-lg">
@@ -98,8 +113,21 @@ const choice =
 							value={question.given[0] ?? ""}
 						/>
 					)}
+					{question.explanation && (
+						<div class="rounded-lg bg-muted px-4 py-3 text-sm" data-explanation>
+							<p class="text-label mb-1">Explanation</p>
+							<div class="reading reading-note" set:html={question.explanation} />
+						</div>
+					)}
 				</fieldset>
 			))}
+			{quiz.retry && (
+				<p>
+					<Button variant="primary" size="lg" href={`${action}#${quiz.id}`}>
+						Try again with new questions
+					</Button>
+				</p>
+			)}
 			{quiz.canSubmit && (
 				<p>
 					<Button variant="primary" size="lg" type="submit">

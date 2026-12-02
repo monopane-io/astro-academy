@@ -443,18 +443,96 @@ export async function completeActivity(enrollmentId: string, activityId: string)
 	});
 }
 
-/** Submit quiz answers. Monopane grades them; the answers never come back. */
+// --- Quiz attempts -------------------------------------------------------------
+//
+// A quiz may limit its attempts, make a user wait after a failed one, and
+// serve each attempt questions drawn from a larger set. Monopane keeps all of
+// it: an attempt is started (or the open one handed back) before the quiz is
+// shown, and the answers name it. The SDK this site was written against
+// predates attempts, so they are called through the SDK's own client.
+
+/** A graded submission, with what newer versions of Monopane add to it. */
+export type GradedSubmission = Omit<Submission, "results"> & {
+	attemptNumber?: number | null;
+	results: { questionId: string; correct: boolean; explanation?: string }[];
+};
+
+/** An attempt at a quiz: the questions it serves (no answers) and how many attempts are left. */
+export interface QuizAttempt {
+	id: string;
+	questions: { id: string; type: string; text: string; options?: string[] }[];
+	attemptNumber: number;
+	maxAttempts: number | null;
+	attemptsLeft: number | null;
+}
+
+/** Why a quiz cannot be answered now. */
+export type QuizRefusal =
+	| { problem: "cooldown"; retryAt: string }
+	| { problem: "exhausted"; maxAttempts: number | null }
+	/** The attempt named was answered already, or the quiz changed under it. */
+	| { problem: "stale" }
+	| { problem: "unavailable" };
+
+function quizRefusal(error: unknown): QuizRefusal {
+	const body = (
+		error as { error?: { code?: unknown; details?: Record<string, unknown> } } | undefined
+	)?.error;
+	if (body?.code === "QUIZ_COOLDOWN" && typeof body.details?.retryAt === "string") {
+		return { problem: "cooldown", retryAt: body.details.retryAt };
+	}
+	if (body?.code === "ATTEMPTS_EXHAUSTED") {
+		const max = body.details?.maxAttempts;
+		return { problem: "exhausted", maxAttempts: typeof max === "number" ? max : null };
+	}
+	if (
+		body?.code === "ATTEMPT_SUBMITTED" ||
+		body?.code === "ATTEMPT_OUTDATED" ||
+		body?.code === "ATTEMPT_REQUIRED"
+	) {
+		return { problem: "stale" };
+	}
+	return { problem: "unavailable" };
+}
+
+/** Starts an attempt at a quiz for an enrollment, or hands back the open one. */
+export async function startQuizAttempt(
+	enrollmentId: string,
+	activityId: string,
+): Promise<{ attempt: QuizAttempt } | QuizRefusal> {
+	const result = await client.post<{ 201: QuizAttempt }, unknown, false>({
+		security: [{ scheme: "bearer", type: "http" }],
+		url: "/projects/{projectId}/enrollments/{enrollmentId}/activities/{activityId}/attempts",
+		path: { projectId: project(), enrollmentId, activityId },
+	});
+	if (result.data?.id) return { attempt: result.data };
+	return quizRefusal(result.error);
+}
+
+/**
+ * Submit quiz answers, for the attempt the page showed. Monopane grades
+ * them; the answers never come back, only which were right and why.
+ */
 export async function submitQuiz(
 	enrollmentId: string,
 	activityId: string,
 	answers: SubmissionAnswer[],
-): Promise<Submission> {
-	const { data } = await createSubmission({
-		throwOnError: true,
+	attemptId: string | null,
+): Promise<{ submission: GradedSubmission } | QuizRefusal> {
+	const result = await createSubmission({
 		path: { projectId: project(), enrollmentId },
-		body: { activityId, answers },
+		// `attemptId` is newer than the SDK's types.
+		body: { activityId, answers, ...(attemptId ? { attemptId } : {}) } as {
+			activityId: string;
+			answers: SubmissionAnswer[];
+		},
 	});
-	return data;
+	if (result.data) return { submission: result.data as GradedSubmission };
+	const refusal = quizRefusal(result.error);
+	if (refusal.problem === "unavailable") {
+		throw new Error(`Could not submit the quiz (${result.response?.status}).`);
+	}
+	return refusal;
 }
 
 // --- SCORM packages ------------------------------------------------------------

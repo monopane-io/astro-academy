@@ -1,5 +1,14 @@
 import { describe, expect, it } from "vitest";
-import { answersFromForm, fieldName, passingThreshold, readQuestions } from "../../src/lib/quiz";
+import {
+	answersFromForm,
+	attemptsText,
+	drawsQuestions,
+	exhaustedText,
+	fieldName,
+	passingThreshold,
+	readQuestions,
+	waitText,
+} from "../../src/lib/quiz";
 
 const config = {
 	passingThreshold: 0.6,
@@ -85,5 +94,30 @@ describe("answersFromForm", () => {
 		expect(answers[1]).toEqual({ questionId: "q2", type: "multi_select", answers: ["x"] });
 		expect((answers[2] as { answer: string }).answer).toHaveLength(500);
 		expect((answers[3] as { answer: string }).answer).toHaveLength(2000);
+	});
+});
+
+describe("attempts and waits", () => {
+	it("counts attempts only for a quiz that limits them", () => {
+		expect(attemptsText({ attemptNumber: 2, maxAttempts: 3 })).toBe("Attempt 2 of 3");
+		expect(attemptsText({ attemptNumber: 5, maxAttempts: null })).toBeNull();
+	});
+
+	it("says how long to wait, rounded up to whole minutes", () => {
+		const now = new Date("2026-12-02T12:00:00Z");
+		expect(waitText("2026-12-02T12:29:30Z", now)).toBe("You can try again in 30 min.");
+		expect(waitText("2026-12-02T13:30:00Z", now)).toBe("You can try again in 1 h 30 min.");
+		expect(waitText("2026-12-02T11:00:00Z", now)).toBe("You can try again in 1 min.");
+	});
+
+	it("says when no attempt is left", () => {
+		expect(exhaustedText(1)).toBe("You have used your one attempt at this quiz.");
+		expect(exhaustedText(3)).toBe("You have used all 3 attempts at this quiz.");
+		expect(exhaustedText(null)).toBe("You have no attempts left at this quiz.");
+	});
+
+	it("knows a quiz that draws its questions", () => {
+		expect(drawsQuestions({ drawCount: 2 })).toBe(true);
+		expect(drawsQuestions(config)).toBe(false);
 	});
 });

@@ -278,6 +278,15 @@
 		@apply mt-5;
 	}
 
+	/* The same, as a note beside something else: a quiz question's explanation. */
+	.reading.reading-note {
+		@apply text-sm leading-6;
+	}
+
+	.reading.reading-note > * + * {
+		@apply mt-2;
+	}
+
 	.reading :is(h2, h3, h4) {
 		@apply mt-8 text-heading-sm;
 	}

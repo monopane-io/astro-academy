@@ -92,7 +92,7 @@ export const courses = [
 									estimatedMinutes: 1,
 									content: [
 										"## How quizzes are marked",
-										"A quiz is marked as soon as you submit it. You see your score and which questions you got right, but not the answers.",
+										"A quiz is marked as soon as you submit it. You see your score, which questions you got right and a word on why, but not the answer keys.",
 										"You pass at 75% or more. If you do not pass, change your answers and submit again; you can try as often as you like.",
 									].join("\n\n"),
 								},
@@ -109,6 +109,8 @@ export const courses = [
 											text: "What is a lesson made of?",
 											options: ["Activities", "Modules", "Courses"],
 											correctAnswer: "Activities",
+											explanation:
+												"A lesson is a list of activities: readings, videos, links and quizzes. Modules group lessons, and a course holds them all.",
 										},
 										{
 											id: "activity-kinds",
@@ -128,6 +130,8 @@ export const courses = [
 											type: "short_answer",
 											text: "In a few words: what do you get when you complete a course?",
 											acceptedPatterns: ["credential"],
+											explanation:
+												"Completing a course issues a **credential** in your name, with a code anyone can check.",
 										},
 									],
 								},

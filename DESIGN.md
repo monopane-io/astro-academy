@@ -292,7 +292,10 @@ the name: "Purchased"), `LessonOutline` (with
 `LessonOutlineList`), `LessonNav`, `Activity` (with `ActivityHeader`,
 `VideoPlayer` (a file plays its caption files as tracks), `VideoTranscript`
 (under a video: its chapters and its transcript, each behind a line that opens
-it; a chapter of a file starts the video there), `Quiz`, `QuizResult`,
+it; a chapter of a file starts the video there), `Quiz`: the questions as a form,
+"Attempt 2 of 3" above them when the quiz limits attempts, each question's
+explanation in a muted box once submitted, and an `Alert` instead of the
+button while the user must wait or has no attempt left; `QuizResult`,
 `LinkCard`: a link presented as a template, its
 picture, its site and a button with the activity's own words ("Make your own
 copy"), where a link with neither is a bare address; `EmbeddedPage`: a page
