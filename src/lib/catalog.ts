@@ -1,0 +1,167 @@
+/**
+ * The academy's catalogue for agents: `/catalog.json` and `/llms.txt`.
+ *
+ * A person's AI agent (or a search tool) reads one of these to find out what
+ * the academy teaches and to recommend a course, without scraping the pages.
+ * Both list published courses and learning paths only, read with the site's
+ * own API key like the catalogue page, and say nothing about anyone: the same
+ * file for every visitor, kept for a few seconds like the catalogue page
+ * (lib/caching.ts).
+ */
+import type { Course } from "@monopane/sdk";
+import type { Path } from "./monopane";
+
+export const CATALOG_VERSION = 1;
+
+export interface CatalogCourse {
+	id: string;
+	slug: string;
+	title: string;
+	description: string | null;
+	url: string;
+	tags: string[];
+	estimatedMinutes: number | null;
+	/** `open`, or `paid`: bought on the course's page before it can be taken. */
+	access: "open" | "paid";
+	imageUrl: string | null;
+	/** How hard, the language and who it is for, when the course says so. */
+	level?: string;
+	language?: string;
+	audience?: string;
+}
+
+export interface CatalogPath {
+	id: string;
+	slug: string;
+	title: string;
+	description: string | null;
+	url: string;
+	/** The path's published courses, in order, by slug. */
+	courses: string[];
+}
+
+export interface Catalog {
+	version: number;
+	name: string;
+	description: string;
+	url: string;
+	/** Where the same catalogue is, as text for a language model. */
+	llms: string;
+	courses: CatalogCourse[];
+	paths: CatalogPath[];
+}
+
+/** A metadata field a course may carry, when the API it was read from has it. */
+function optionalText(course: Course, field: string): string | undefined {
+	const value = (course as unknown as Record<string, unknown>)[field];
+	return typeof value === "string" && value.trim() ? value : undefined;
+}
+
+export function buildCatalog(input: {
+	name: string;
+	description: string;
+	/** The site's own address, such as `https://academy.example.com`. */
+	origin: string;
+	courses: Course[];
+	paths: Path[];
+	/** Whether a course has a price (lib/monopane.ts, isPaid). */
+	isPaid: (course: Course) => boolean;
+}): Catalog {
+	const origin = input.origin.replace(/\/+$/, "");
+	const published = input.courses.filter((course) => course.status === "published");
+	const slugs = new Map(published.map((course) => [course.id, course.slug]));
+	return {
+		version: CATALOG_VERSION,
+		name: input.name,
+		description: input.description,
+		url: `${origin}/`,
+		llms: `${origin}/llms.txt`,
+		courses: published.map((course) => {
+			const entry: CatalogCourse = {
+				id: course.id,
+				slug: course.slug,
+				title: course.title,
+				description: course.description ?? null,
+				url: `${origin}/courses/${course.slug}`,
+				tags: course.tags ?? [],
+				estimatedMinutes: course.estimatedMinutes ?? null,
+				access: input.isPaid(course) ? "paid" : "open",
+				imageUrl: course.imageUrl ?? null,
+			};
+			for (const field of ["level", "language", "audience"] as const) {
+				const value = optionalText(course, field);
+				if (value) entry[field] = value;
+			}
+			return entry;
+		}),
+		paths: input.paths
+			.filter((path) => path.status === "published")
+			.map((path) => ({
+				id: path.id,
+				slug: path.slug,
+				title: path.title,
+				description: path.description ?? null,
+				url: `${origin}/paths/${path.slug}`,
+				courses: [...path.courses]
+					.sort((a, b) => a.position - b.position)
+					.map((entry) => slugs.get(entry.courseId))
+					.filter((slug): slug is string => slug !== undefined),
+			})),
+	};
+}
+
+/** Text on one line, for a Markdown list item. */
+function oneLine(text: string): string {
+	return text.replace(/\s+/g, " ").trim();
+}
+
+/** Square brackets would end a Markdown link's text. */
+function linkText(text: string): string {
+	return oneLine(text).replace(/[[\]]/g, "");
+}
+
+function duration(minutes: number | null): string | null {
+	if (!minutes) return null;
+	if (minutes < 60) return `${minutes} min`;
+	const hours = Math.floor(minutes / 60);
+	const rest = minutes % 60;
+	return rest ? `${hours} h ${rest} min` : `${hours} h`;
+}
+
+/** The catalogue as an llms.txt file (llmstxt.org): a title, a summary and a list per section. */
+export function catalogText(catalog: Catalog): string {
+	const lines = [`# ${oneLine(catalog.name)}`, "", `> ${oneLine(catalog.description)}`, ""];
+	lines.push(
+		`The courses and learning paths published here. The same list as JSON: ${catalog.url}catalog.json`,
+		"",
+		"## Courses",
+		"",
+	);
+	if (catalog.courses.length === 0) lines.push("No course is published yet.");
+	for (const course of catalog.courses) {
+		const facts = [
+			course.level,
+			duration(course.estimatedMinutes),
+			course.language,
+			course.access === "paid" ? "paid" : null,
+			course.tags.length > 0 ? `topics: ${course.tags.join(", ")}` : null,
+		].filter((fact): fact is string => Boolean(fact));
+		const about = [course.description ? oneLine(course.description) : null, facts.join("; ")]
+			.filter(Boolean)
+			.join(" ");
+		lines.push(`- [${linkText(course.title)}](${course.url})${about ? `: ${about}` : ""}`);
+	}
+	if (catalog.paths.length > 0) {
+		lines.push("", "## Learning paths", "");
+		for (const path of catalog.paths) {
+			const about = [
+				path.description ? oneLine(path.description) : null,
+				path.courses.length > 0 ? `Courses, in order: ${path.courses.join(", ")}.` : null,
+			]
+				.filter(Boolean)
+				.join(" ");
+			lines.push(`- [${linkText(path.title)}](${path.url})${about ? `: ${about}` : ""}`);
+		}
+	}
+	return `${lines.join("\n")}\n`;
+}

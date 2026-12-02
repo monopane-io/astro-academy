@@ -19,6 +19,7 @@ import {
 	pendingFor,
 	readPendingList,
 } from "./auth/oidc";
+import { buildCatalog, catalogText } from "./catalog";
 import type { Config } from "./config";
 import { BADGE_VERIFIER_URL, badgeFileName, badgeSummary, linkedInUrl } from "./credential";
 import { formatMinutes, formatSeconds } from "./format";
@@ -1221,6 +1222,41 @@ export async function openBadgeFile(context: PageContext): Promise<Response> {
 			"Content-Type": "text/plain; charset=utf-8",
 			"Content-Disposition": `attachment; filename="${badgeFileName(result?.courseTitle ?? "", code)}"`,
 			"Cache-Control": "no-store",
+		},
+	});
+}
+
+// --- The catalogue for agents ------------------------------------------------
+
+/**
+ * Public: the published courses and learning paths, for a person's AI agent to
+ * recommend from: `/catalog.json`, or `/llms.txt` as text (lib/catalog.ts).
+ * The same for every visitor, so the middleware lets it be kept a few
+ * seconds, as it does the catalogue page.
+ */
+export async function catalogFile(
+	context: PageContext,
+	format: "json" | "text",
+): Promise<Response> {
+	const [courses, paths] = await Promise.all([listPublishedCourses(), listPublishedPaths()]);
+	const catalog = buildCatalog({
+		name: context.locals.config.siteName,
+		description: context.locals.config.tagline,
+		origin: context.url.origin,
+		courses,
+		paths,
+		isPaid,
+	});
+	if (format === "text") {
+		return new Response(catalogText(catalog), {
+			headers: { "Content-Type": "text/plain; charset=utf-8" },
+		});
+	}
+	return new Response(`${JSON.stringify(catalog, null, 2)}\n`, {
+		headers: {
+			"Content-Type": "application/json; charset=utf-8",
+			// Public, the same for everyone: any page or tool may read it.
+			"Access-Control-Allow-Origin": "*",
 		},
 	});
 }

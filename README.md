@@ -357,6 +357,17 @@ When you are signed in as an admin, a course and a lesson on the site itself car
 
 The code is in `src/lib/admin/` (`sign-in.ts`, `session.ts`, `api.ts`, `pages.ts`, `content.ts` for the editor, `paths.ts` for paths, `users.ts`) and `src/pages/admin/`. Every change in the editor is an ordinary form post, so it works without JavaScript. `src/middleware.ts` refuses any form sent to `/admin` from another site and marks every reply from it as private.
 
+## The catalogue for agents
+
+People ask AI agents what to learn. The site answers them in two files that list every published course and learning path, with its address, description, topics, length and whether it is paid, and nothing about anyone:
+
+- `/catalog.json`, for an agent or a tool to read: `{ version, name, description, url, llms, courses: [...], paths: [...] }`. Each course has `id`, `slug`, `title`, `description`, `url`, `tags`, `estimatedMinutes`, `access` (`open` or `paid`) and `imageUrl`, and `level`, `language` and `audience` when the course has them. Each path lists its courses' slugs in order.
+- `/llms.txt`, the same list as text in the [llms.txt](https://llmstxt.org) format, to read straight into a prompt.
+
+Both are built from the same reads as the home page (`lib/catalog.ts`) and kept like it: 10 seconds for a visitor who is not signed in. Monopane's agent skills include `course-guide`, a template for your academy's own skill that recommends one or two courses from `/catalog.json`: copy it, set your address, and publish it for the people who take your courses.
+
+Monopane can also teach a course through a person's own agent: each project has a user connector, an MCP server at `https://api.monopane.io/projects/<projectId>/learn/mcp` that takes a user's own credential (a user token or user key, made by your server). This site does not hand those out yet.
+
 ## How it works
 
 Every request is handled on the server, in a Cloudflare Worker. The Worker calls Monopane with the academy's key; the browser never talks to Monopane and never receives the key.
@@ -365,6 +376,7 @@ Every request is handled on the server, in a Cloudflare Worker. The Worker calls
 src/
   middleware.ts          checks the settings and the key, works out who is signed in
   lib/pages.ts           what each page does: one function per page, no markup
+  lib/catalog.ts         /catalog.json and /llms.txt, the catalogue for agents
   lib/monopane.ts        every call to Monopane, in one file
   lib/auth/              sign-in adapters: demo.ts, magic-link.ts, jwt.ts, oidc.ts, and the interface
   lib/session.ts         the signed session cookie
@@ -384,7 +396,7 @@ Things worth knowing before you change it:
 
 - **Quiz answers never reach the site.** Activities are requested with `answers=omit`, so Monopane leaves the answer keys out. Quizzes are marked by Monopane, which says which questions were right and nothing more.
 - **Course content is cached for 30 seconds** in the Worker's memory, because it is the same for every user. Progress is never cached. Change `CONTENT_CACHE_SECONDS` in `lib/monopane.ts`.
-- **A signed-out visitor's pages may be kept for 10 seconds.** The catalogue, a course and a learning path, shown to someone not signed in, are sent with `Cache-Control: public, max-age=10, s-maxage=10` and `Vary: Cookie`. Every other page, every page for a signed-in user or admin, and any reply that sets a cookie is sent with `private, no-store`, so nobody sees old progress. See `lib/caching.ts`.
+- **A signed-out visitor's pages may be kept for 10 seconds.** The catalogue, a course and a learning path, shown to someone not signed in, and `/catalog.json` and `/llms.txt`, are sent with `Cache-Control: public, max-age=10, s-maxage=10` and `Vary: Cookie`. Every other page, every page for a signed-in user or admin, and any reply that sets a cookie is sent with `private, no-store`, so nobody sees old progress. See `lib/caching.ts`.
 - **A signed-in person's reads are answered near them.** Monopane's database has read-only copies around the world. Every answer of Monopane's carries a bookmark (`X-Bookmark`: how far the database had got), and a read that sends it back is answered by the nearest copy that has got as far, so the page is quicker and still shows every change the person made, whichever copy of the site handled it. The site keeps a signed-in person's bookmark in a cookie and sends it with their reads; the course content it keeps for everyone is read without one. A missing or stale bookmark only makes a page slower. See `lib/bookmark.ts`.
 - **The cookies the site sets**, all `HttpOnly`, `SameSite=Lax`, `Path=/`, and `Secure` with the `__Host-` prefix over https (the prefix is left off on `http://localhost`):
 

@@ -2,8 +2,8 @@
  * How long a browser, or a cache in front of the site, may keep a page.
  *
  * The catalogue, a course and a learning path look the same to everyone who
- * is not signed in, so for them the page is marked as shareable for a short
- * while. That is also what lets a page fetched ahead of time (the client
+ * is not signed in, and so do the catalogue files for agents, so for them the
+ * page is marked as shareable for a short while. That is also what lets a page fetched ahead of time (the client
  * router fetches a link's page when the pointer rests on it) be used when the
  * link is clicked, instead of being fetched again.
  *
@@ -18,8 +18,17 @@ export const PUBLIC_PAGE_SECONDS = 10;
 export const PUBLIC_PAGE = `public, max-age=${PUBLIC_PAGE_SECONDS}, s-maxage=${PUBLIC_PAGE_SECONDS}`;
 export const PRIVATE_PAGE = "private, no-store";
 
-/** The pages that are the same for every visitor who is not signed in. */
-const SHAREABLE = [/^\/$/, /^\/courses\/[^/]+\/?$/, /^\/paths\/[^/]+\/?$/];
+/**
+ * The pages that are the same for every visitor who is not signed in, and the
+ * catalogue for agents (`/catalog.json`, `/llms.txt`; lib/catalog.ts).
+ */
+const SHAREABLE = [
+	/^\/$/,
+	/^\/courses\/[^/]+\/?$/,
+	/^\/paths\/[^/]+\/?$/,
+	/^\/catalog\.json$/,
+	/^\/llms\.txt$/,
+];
 
 export function isShareablePage(pathname: string): boolean {
 	return SHAREABLE.some((pattern) => pattern.test(pathname));
