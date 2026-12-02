@@ -10,6 +10,14 @@
  */
 import { env } from "cloudflare:workers";
 import type { APIContext } from "astro";
+import {
+	AGENT_PAGE,
+	type AgentSetup,
+	DEFAULT_KEY_NAME,
+	agentSetups,
+	connectorUrl,
+	serverName,
+} from "./agent";
 import { getAuthAdapter } from "./auth";
 import { loginRedirect, verifyHandoff } from "./auth/jwt";
 import {
@@ -54,6 +62,7 @@ import {
 	type LabStepStanding,
 	type Launch,
 	type Lesson,
+	MAX_AGENT_KEYS,
 	type OutlineSection,
 	type Path,
 	type PathEnrollment,
@@ -72,6 +81,7 @@ import {
 	issuePathCredential,
 	labStanding,
 	launchActivity,
+	listAgentKeys,
 	listAllOffers,
 	listEnrollments,
 	listLessonActivities,
@@ -79,11 +89,13 @@ import {
 	listPathEnrollments,
 	listPublishedCourses,
 	listPublishedPaths,
+	makeAgentKey,
 	openBadge,
 	progressByActivity,
 	publishedTags,
 	readEnrollment,
 	readOrder,
+	revokeAgentKey,
 	runLabCheck,
 	startCheckout,
 	submitQuiz,
@@ -1155,6 +1167,88 @@ export async function myLearningPage(context: PageContext): Promise<PageResult<M
 	});
 }
 
+// --- Connecting the user's own AI agent ----------------------------------------
+
+export interface AgentPage {
+	/** The connector's address, the same for everyone. */
+	connectorUrl: string;
+	/** The user's active keys, newest first. */
+	keys: { id: string; name: string; meta: string }[];
+	/** True when the user has as many keys as they may, and must revoke one first. */
+	full: boolean;
+	/** The key just made, shown this once, with how to add it to each agent. */
+	created: { name: string; key: string; setups: AgentSetup[] } | null;
+	done: string | null;
+	error: string | null;
+}
+
+const AGENT_DONE: Record<string, string> = { revoked: "The key is revoked." };
+
+/**
+ * `/my-learning/agent`: the signed-in user makes a key for their own AI agent
+ * to use the project's connector for users, sees it once, and revokes it.
+ *
+ * Making a key answers with the page itself, the key in it, rather than a
+ * redirect: the key never goes in an address, where it could reach a log or a
+ * history. The page, like every page a signed-in user sees, is `private,
+ * no-store` (lib/caching.ts), so the key is kept nowhere but where the user
+ * pastes it. Revoking answers with a redirect back here.
+ */
+export async function agentPage(context: PageContext): Promise<PageResult<AgentPage>> {
+	const { user, config } = context.locals;
+	if (!user) return respond(context.redirect(signInUrl(AGENT_PAGE)));
+
+	let created: AgentPage["created"] = null;
+	let error: string | null = null;
+	if (context.request.method === "POST") {
+		// A key is the user's to give away: only a form on this site may ask for one.
+		if (context.request.headers.get("Origin") !== context.url.origin) {
+			return respond(new Response("This form was not sent from this site.", { status: 403 }));
+		}
+		const form = await context.request.formData();
+		const action = String(form.get("do") ?? "");
+		if (action === "revoke") {
+			await revokeAgentKey(user.userId, String(form.get("keyId") ?? ""));
+			return respond(context.redirect(`${AGENT_PAGE}?done=revoked`, 303));
+		}
+		if (action === "create") {
+			const name =
+				String(form.get("name") ?? "")
+					.trim()
+					.slice(0, 100) || DEFAULT_KEY_NAME;
+			const made = await makeAgentKey(user.userId, name);
+			if (made) {
+				created = {
+					name: made.name,
+					key: made.rawKey,
+					setups: agentSetups({
+						name: serverName(config.siteName),
+						url: connectorUrl(config.apiUrl, config.projectId),
+						key: made.rawKey,
+					}),
+				};
+			} else {
+				error = `You have ${MAX_AGENT_KEYS} keys already. Revoke one you no longer use, then make a new one.`;
+			}
+		}
+	}
+
+	const keys = await listAgentKeys(user.userId);
+	const done = AGENT_DONE[context.url.searchParams.get("done") ?? ""] ?? null;
+	return page({
+		connectorUrl: connectorUrl(config.apiUrl, config.projectId),
+		keys: keys.map((key) => ({
+			id: key.id,
+			name: key.name,
+			meta: `Made on ${longDate(key.createdAt)}, starts ${key.prefix}`,
+		})),
+		full: keys.length >= MAX_AGENT_KEYS,
+		created,
+		done: created ? null : done,
+		error,
+	});
+}
+
 // --- Completion and certificates --------------------------------------------
 
 export interface CompletePage {
@@ -1313,6 +1407,10 @@ export async function catalogFile(
 		courses,
 		paths,
 		isPaid,
+		connector: {
+			url: connectorUrl(context.locals.config.apiUrl, context.locals.config.projectId),
+			keys: `${context.url.origin}${AGENT_PAGE}`,
+		},
 	});
 	if (format === "text") {
 		return new Response(catalogText(catalog), {

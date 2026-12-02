@@ -8,7 +8,8 @@ What is in it:
 
 - A catalogue of course tiles with cover images, topics and durations, and a filter by topic
 - Course pages with progress, a lesson player with the curriculum alongside, readings, videos, links and quizzes
-- A "My learning" page, a printable certificate and a public page for checking one, where it can be added to a LinkedIn profile or downloaded as a signed Open Badge
+- A "My learning" page, with "Connect your agent": a key for the user's own AI agent to be taught the courses here
+- A printable certificate and a public page for checking one, where it can be added to a LinkedIn profile or downloaded as a signed Open Badge
 - Sign-in that works on the first deploy (demo mode), and email magic links for real use
 - A demo course, so there is something to click through straight away
 - Every page is rendered on the server. One small script (Astro's client router) swaps pages in place, so links and forms never reload the whole page; without JavaScript they work as ordinary page loads
@@ -361,12 +362,22 @@ The code is in `src/lib/admin/` (`sign-in.ts`, `session.ts`, `api.ts`, `pages.ts
 
 People ask AI agents what to learn. The site answers them in two files that list every published course and learning path, with its address, description, topics, length and whether it is paid, and nothing about anyone:
 
-- `/catalog.json`, for an agent or a tool to read: `{ version, name, description, url, llms, courses: [...], paths: [...] }`. Each course has `id`, `slug`, `title`, `description`, `url`, `tags`, `estimatedMinutes`, `access` (`open` or `paid`) and `imageUrl`, and `level`, `language` and `audience` when the course has them. Each path lists its courses' slugs in order.
+- `/catalog.json`, for an agent or a tool to read: `{ version, name, description, url, llms, courses: [...], paths: [...], connector }`. Each course has `id`, `slug`, `title`, `description`, `url`, `tags`, `estimatedMinutes`, `access` (`open` or `paid`) and `imageUrl`, and `level`, `language` and `audience` when the course has them. Each path lists its courses' slugs in order. `connector` is `{ url, auth: "bearer", keys }`: the user connector's address, and the page where a signed-in person makes its key.
 - `/llms.txt`, the same list as text in the [llms.txt](https://llmstxt.org) format, to read straight into a prompt.
 
 Both are built from the same reads as the home page (`lib/catalog.ts`) and kept like it: 10 seconds for a visitor who is not signed in. Monopane's agent skills include `course-guide`, a template for your academy's own skill that recommends one or two courses from `/catalog.json`: copy it, set your address, and publish it for the people who take your courses.
 
-Monopane can also teach a course through a person's own agent: each project has a user connector, an MCP server at `https://api.monopane.io/projects/<projectId>/learn/mcp` that takes a user's own credential (a user token or user key, made by your server). This site does not hand those out yet.
+## Learning with your own agent
+
+Monopane can also teach a course through a person's own AI agent: each project has a user connector, an MCP server at `https://api.monopane.io/projects/<projectId>/learn/mcp`, that finds the courses, teaches them one activity at a time, takes the quizzes with the person and records their progress. It takes the person's own key, never the site's.
+
+"Connect your agent" (`/my-learning/agent`, linked from My learning) hands that key out:
+
+- **Making a key.** A signed-in user names a key and gets it once, in the reply to the form, with the connector's address and settings to paste into Claude Code, Claude Desktop, Cursor and VS Code. The key acts as that user and nobody else, with the same limits as the user's own pages (published content, their own progress, no enrolling or buying), and lasts until it is revoked. A user may have ten.
+- **Seeing and revoking keys.** The page lists the user's keys by name, never the key itself; "Revoke" ends one at once.
+- **Kept nowhere.** The key is never put in an address, written to a log, or kept by a cache: the page, like every page a signed-in user sees, is `private, no-store`, and a form sent from another site is refused.
+
+The site makes these keys with its own API key and the `users:write` scope it already has (`POST /projects/{projectId}/users/{userId}/api-keys`; listed and revoked under the same address). The code is `agentPage` in `lib/pages.ts`, `lib/agent.ts` (the address and each agent's settings) and the agent functions at the end of `lib/monopane.ts`.
 
 ## How it works
 
@@ -377,6 +388,7 @@ src/
   middleware.ts          checks the settings and the key, works out who is signed in
   lib/pages.ts           what each page does: one function per page, no markup
   lib/catalog.ts         /catalog.json and /llms.txt, the catalogue for agents
+  lib/agent.ts           the user connector's address and each agent's settings
   lib/monopane.ts        every call to Monopane, in one file
   lib/auth/              sign-in adapters: demo.ts, magic-link.ts, jwt.ts, oidc.ts, and the interface
   lib/session.ts         the signed session cookie

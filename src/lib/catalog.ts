@@ -49,6 +49,21 @@ export interface Catalog {
 	llms: string;
 	courses: CatalogCourse[];
 	paths: CatalogPath[];
+	/**
+	 * The academy's connector for its users: an MCP server a person's agent
+	 * uses, with a key the person makes on `keys` once signed in, to be taught
+	 * the courses here (lib/agent.ts).
+	 */
+	connector?: CatalogConnector;
+}
+
+export interface CatalogConnector {
+	/** The MCP server's address (streamable HTTP). */
+	url: string;
+	/** Sent as `Authorization: Bearer <key>`. */
+	auth: "bearer";
+	/** The page where a signed-in person makes the key for it. */
+	keys: string;
 }
 
 /** A metadata field a course may carry, when the API it was read from has it. */
@@ -66,6 +81,8 @@ export function buildCatalog(input: {
 	paths: Path[];
 	/** Whether a course has a price (lib/monopane.ts, isPaid). */
 	isPaid: (course: Course) => boolean;
+	/** The connector for users, and the page that gives out its keys. */
+	connector?: { url: string; keys: string };
 }): Catalog {
 	const origin = input.origin.replace(/\/+$/, "");
 	const published = input.courses.filter((course) => course.status === "published");
@@ -107,6 +124,15 @@ export function buildCatalog(input: {
 					.map((entry) => slugs.get(entry.courseId))
 					.filter((slug): slug is string => slug !== undefined),
 			})),
+		...(input.connector
+			? {
+					connector: {
+						url: input.connector.url,
+						auth: "bearer" as const,
+						keys: input.connector.keys,
+					},
+				}
+			: {}),
 	};
 }
 
@@ -162,6 +188,14 @@ export function catalogText(catalog: Catalog): string {
 				.join(" ");
 			lines.push(`- [${linkText(path.title)}](${path.url})${about ? `: ${about}` : ""}`);
 		}
+	}
+	if (catalog.connector) {
+		lines.push(
+			"",
+			"## Learn with your agent",
+			"",
+			`- [MCP connector](${catalog.connector.url}): an MCP server (streamable HTTP) that finds the courses here, teaches them lesson by lesson, takes the quizzes and records progress. It takes the person's own key, sent as \`Authorization: Bearer <key>\`, which they make once signed in at ${catalog.connector.keys}`,
+		);
 	}
 	return `${lines.join("\n")}\n`;
 }

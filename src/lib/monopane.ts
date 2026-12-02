@@ -863,3 +863,64 @@ export async function openBadge(code: string): Promise<string | null> {
 }
 
 export type { Activity, Course, Credential, Enrollment, Lesson, Module, Progress, Submission };
+
+// --- A user's own agent -------------------------------------------------------
+//
+// Keys a signed-in user gives their own AI agent, to use the project's
+// connector for users (lib/agent.ts). Each acts as that user only, and lasts
+// until it is revoked. The SDK this site was written against has no functions
+// for them yet, so they are called through the SDK's own client.
+
+export interface AgentKey {
+	id: string;
+	name: string;
+	/** The first characters of the key, to tell keys apart. */
+	prefix: string;
+	createdAt: string;
+}
+
+/** A key just made: `rawKey` is the key itself, shown to the user once and kept nowhere. */
+export type NewAgentKey = AgentKey & { rawKey: string };
+
+/** How many keys a user may have at once (Monopane's limit). */
+export const MAX_AGENT_KEYS = 10;
+
+function agentKeyOf(key: AgentKey): AgentKey {
+	return { id: key.id, name: key.name, prefix: key.prefix, createdAt: key.createdAt };
+}
+
+/** The user's active keys, newest first. */
+export async function listAgentKeys(userId: string): Promise<AgentKey[]> {
+	const { data } = await client.get<{ 200: { data: AgentKey[] } }, unknown, true>({
+		security: bearer,
+		url: "/projects/{projectId}/users/{userId}/api-keys",
+		path: { projectId: project(), userId },
+		throwOnError: true,
+	});
+	return data.data.map(agentKeyOf);
+}
+
+/** Makes a key for the user; null when they already have as many as they may. */
+export async function makeAgentKey(userId: string, name: string): Promise<NewAgentKey | null> {
+	const result = await client.post<{ 201: NewAgentKey }, unknown, false>({
+		security: bearer,
+		url: "/projects/{projectId}/users/{userId}/api-keys",
+		path: { projectId: project(), userId },
+		body: { name },
+		headers: { "Content-Type": "application/json" },
+	});
+	if (result.data) return { ...agentKeyOf(result.data), rawKey: result.data.rawKey };
+	if (result.response?.status === 409) return null;
+	throw new Error(`Could not make a key (${result.response?.status}).`);
+}
+
+/** Revokes one of the user's keys. Revoking one already gone is not an error. */
+export async function revokeAgentKey(userId: string, keyId: string): Promise<void> {
+	const result = await client.delete<{ 200: unknown }, unknown, false>({
+		security: bearer,
+		url: "/projects/{projectId}/users/{userId}/api-keys/{keyId}",
+		path: { projectId: project(), userId, keyId },
+	});
+	const status = result.response?.status ?? 0;
+	if (status !== 200 && status !== 404) throw new Error(`Could not revoke the key (${status}).`);
+}

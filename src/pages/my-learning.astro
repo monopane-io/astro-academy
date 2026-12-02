@@ -3,9 +3,11 @@ import LearningList from "../components/blocks/LearningList.astro";
 import LearningRow from "../components/blocks/LearningRow.astro";
 import Message from "../components/blocks/Message.astro";
 import PageIntro from "../components/blocks/PageIntro.astro";
+import Section from "../components/blocks/Section.astro";
 import Button from "../components/ui/Button.astro";
 import ProgressRing from "../components/ui/ProgressRing.astro";
 import Base from "../layouts/Base.astro";
+import { AGENT_PAGE } from "../lib/agent";
 import { myLearningPage } from "../lib/pages";
 
 /** The user's own page: what they are enrolled in, how far along, and their credentials. */
@@ -88,4 +90,14 @@ const { paths, inProgress, completed } = data;
 			</LearningList>
 		)
 	}
+
+	<Section
+		title="Learn with your AI agent"
+		description="Connect Claude, Cursor or another agent to this academy, and it can find courses for you, teach them one lesson at a time and take the quizzes with you."
+		id="agent"
+	>
+		<Button variant="secondary" href={AGENT_PAGE} data-agent-link>
+			Connect your agent
+		</Button>
+	</Section>
 </Base>

@@ -208,6 +208,10 @@ catch one, go back to pass 1.
   only; the control has its own label.
 - A dash used to join two thoughts in a label or a sentence. Write two
   sentences.
+- A secret (a key) shown in an `Alert`, a `Toast` or an address. A secret
+  shown once is a read-only `Field` with `code`, in a `Card`, under a
+  `Section` that says it will not be shown again; what to paste it into is a
+  read-only `textarea` `Field` beside it, its hint saying where it goes.
 
 ## The pieces
 

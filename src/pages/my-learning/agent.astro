@@ -1,0 +1,116 @@
+---
+import Empty from "../../components/blocks/Empty.astro";
+import FormCard from "../../components/blocks/FormCard.astro";
+import ItemList from "../../components/blocks/ItemList.astro";
+import ItemRow from "../../components/blocks/ItemRow.astro";
+import Notice from "../../components/blocks/Notice.astro";
+import PageIntro from "../../components/blocks/PageIntro.astro";
+import Section from "../../components/blocks/Section.astro";
+import Button from "../../components/ui/Button.astro";
+import Card from "../../components/ui/Card.astro";
+import Field from "../../components/ui/Field.astro";
+import FieldGroup from "../../components/ui/FieldGroup.astro";
+import Base from "../../layouts/Base.astro";
+import { DEFAULT_KEY_NAME } from "../../lib/agent";
+import { agentPage } from "../../lib/pages";
+
+/** Connect your own AI agent: make a key for it, see it once, revoke it. */
+const { response, data } = await agentPage(Astro);
+if (response) return response;
+const { connectorUrl, keys, full, created, done, error } = data;
+---
+
+<Base title="Connect your agent">
+	<PageIntro
+		title="Connect your agent"
+		text="Let your own AI agent find courses here and teach you, one lesson at a time. It uses a key that acts as you and nobody else, until you revoke it."
+		back={{ href: "/my-learning", label: "My learning" }}
+	/>
+
+	<Notice done={done ?? undefined} error={error ?? undefined} />
+
+	{
+		created && (
+			<Section
+				title="Your new key"
+				description="Copy it now: it is shown only this once. Anyone who has it can learn here as you, so keep it to yourself."
+				id="new-key"
+			>
+				<Card data-agent-created>
+					<FieldGroup>
+						<Field label={created.name} name="key" value={created.key} code readonly data-agent-key />
+						{created.setups.map((setup, index) => (
+							<Field
+								label={setup.client}
+								name={`setup-${index}`}
+								as="textarea"
+								rows={1}
+								value={setup.text}
+								hint={setup.where}
+								code
+								readonly
+								spellcheck="false"
+								data-agent-setup={setup.client}
+							/>
+						))}
+					</FieldGroup>
+				</Card>
+			</Section>
+		)
+	}
+
+	<Section
+		title="Make a key"
+		description="Name it after the agent you will give it to, so you can tell your keys apart."
+		id="make-key"
+	>
+		<FormCard do="create" data-agent-form>
+			<Field
+				label="Name"
+				name="name"
+				value={DEFAULT_KEY_NAME}
+				maxlength="100"
+				hint={full ? "You have as many keys as you may. Revoke one to make another." : undefined}
+			/>
+			<Button slot="actions" variant="primary" type="submit" disabled={full}>
+				Make a key
+			</Button>
+		</FormCard>
+	</Section>
+
+	<Section title="Your keys" id="keys">
+		{
+			keys.length === 0 ? (
+				<Empty
+					title="No keys yet"
+					description="A key you make shows here until you revoke it."
+					icon="key"
+				/>
+			) : (
+				<ItemList data-agent-keys>
+					{keys.map((key) => (
+						<ItemRow title={key.name} meta={key.meta} data-agent-key-row={key.id}>
+							<form slot="actions" method="post">
+								<input type="hidden" name="do" value="revoke" />
+								<input type="hidden" name="keyId" value={key.id} />
+								<Button variant="secondary" size="sm" type="submit" aria-label={`Revoke ${key.name}`}>
+									Revoke
+								</Button>
+							</form>
+						</ItemRow>
+					))}
+				</ItemList>
+			)
+		}
+	</Section>
+
+	<Section
+		title="The connector"
+		description="An agent that asks for an MCP server's address and a header takes this address, with the header Authorization: Bearer and your key."
+		id="connector"
+	>
+		<Card>
+			<Field label="Address" name="connector" value={connectorUrl} code readonly data-agent-connector />
+		</Card>
+	</Section>
+</Base>
