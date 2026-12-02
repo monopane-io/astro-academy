@@ -305,6 +305,12 @@ A `lab` activity is work the user does in your real product, checked by your pro
 
 Labs are made through the API, an SDK or the connector (`createActivity` with `"type": "lab"`); the admin area shows them and changes their titles.
 
+### Embedded pages and templates
+
+An `embed` activity shows a page you host somewhere else (a game, a simulation, an interactive explainer, a notebook) in a frame in the lesson, `height` pixels high (600 unless you set it), with "Open in a new tab" under it for a browser or network that refuses the frame. The user marks it done, as a link. The frame gets the `sandbox` and `allow` of `src/lib/embeds.ts` (scripts, its own storage, forms and new windows; full screen; it cannot move this page elsewhere) and no referrer, and nothing about the user is put in its address. Like an embedded lab, its lesson is always loaded whole, so only that page may frame the address. Give the address the page ends up at: one that redirects to another host is refused by the browser. The framed site sees the visitor's IP address, as any site they open does; say so in your own privacy notice if it is someone else's site.
+
+An `external_link` with a `buttonLabel` ("Make your own copy", "Open in Claude") or an `imageUrl` (a preview) is shown as a card with the picture and a button instead of the bare address: a template the user opens and copies. Both are set in the admin area too.
+
 ## Selling a course
 
 A course can have a price. People then pay before they can start it, on a payment page hosted by Stripe, and the money goes straight to your own Stripe account. Monopane does not hold it and takes no part of it.

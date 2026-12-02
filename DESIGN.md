@@ -293,6 +293,12 @@ the name: "Purchased"), `LessonOutline` (with
 `VideoPlayer` (a file plays its caption files as tracks), `VideoTranscript`
 (under a video: its chapters and its transcript, each behind a line that opens
 it; a chapter of a file starts the video there), `Quiz`, `QuizResult`,
+`LinkCard`: a link presented as a template, its
+picture, its site and a button with the activity's own words ("Make your own
+copy"), where a link with neither is a bare address; `EmbeddedPage`: a page
+hosted elsewhere (a game, a simulation) in a frame with the `sandbox` and
+`allow` of `src/lib/embeds.ts`, no referrer, and "Open in a new tab" under it,
+on a page loaded whole so that only it may frame that address;
 `ScormPlayer`: a SCORM package played in
 the page, in a frame of Monopane's player that takes the height its content
 asks for; `Lab`: hands-on work, its steps on the track, each with what to do,

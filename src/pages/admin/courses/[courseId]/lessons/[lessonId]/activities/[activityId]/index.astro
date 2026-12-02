@@ -119,6 +119,52 @@ const title = making ? `New ${kind}` : values.title || data.typeLabel;
 					<Field label="Address of the link" name="url" type="url" value={values.url} required placeholder="https://" maxlength="2000" />
 					<Field label="A line about it" name="description" value={values.description} optional maxlength="500" />
 					<Checkbox label="Open in a new tab" name="newTab" checked={values.newTab === "on"} />
+					<Field
+						label="Button text"
+						name="buttonLabel"
+						value={values.buttonLabel}
+						optional
+						maxlength="60"
+						hint="As in Make your own copy. With a button or a picture, the link is shown as a card."
+					/>
+					<Field
+						label="Address of a picture"
+						name="imageUrl"
+						type="url"
+						value={values.imageUrl}
+						optional
+						placeholder="https://"
+						maxlength="2000"
+						hint="A preview of what the link opens, such as a template."
+					/>
+				</>
+			)
+		}
+		{
+			type === "embed" && (
+				<>
+					<Field
+						label="Address of the page"
+						name="url"
+						type="url"
+						value={values.url}
+						required
+						placeholder="https://"
+						maxlength="2000"
+						hint="A game, simulation or interactive page hosted elsewhere, shown in a frame in the lesson."
+					/>
+					<Field label="A line about it" name="description" value={values.description} optional maxlength="2000" />
+					<Field
+						label="Height in pixels"
+						name="height"
+						type="number"
+						value={values.height}
+						optional
+						min="200"
+						max="2000"
+						narrow
+						hint="600 when left empty."
+					/>
 				</>
 			)
 		}

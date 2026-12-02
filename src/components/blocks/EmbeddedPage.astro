@@ -1,0 +1,52 @@
+---
+import { EMBED_FRAME_ALLOW, EMBED_FRAME_SANDBOX, type EmbedFrame } from "../../lib/embeds";
+import Alert from "../ui/Alert.astro";
+import Icon from "../ui/Icon.astro";
+import TextLink from "../ui/TextLink.astro";
+
+/**
+ * A page hosted somewhere else (a game, a simulation, an interactive
+ * explainer), shown in a frame with the `sandbox` and `allow` of
+ * src/lib/embeds.ts, and a link that opens it in a new tab for a browser or
+ * network that refuses the frame. The frame is sent no referrer.
+ */
+interface Props {
+	/** The activity's title: the frame's name for a screen reader. */
+	title: string;
+	frame: EmbedFrame | null;
+}
+
+const { title, frame } = Astro.props;
+---
+
+{
+	frame ? (
+		<div class="flex flex-col gap-3">
+			<iframe
+				class="w-full rounded-xl border border-border bg-muted"
+				style={`height: ${frame.height}px`}
+				src={frame.url}
+				title={title}
+				sandbox={EMBED_FRAME_SANDBOX}
+				allow={EMBED_FRAME_ALLOW}
+				referrerpolicy="no-referrer"
+				loading="lazy"
+				data-embed-frame
+			/>
+			<p class="text-sm">
+				<TextLink
+					class="inline-flex items-center gap-1.5"
+					href={frame.url}
+					target="_blank"
+					rel="noopener noreferrer"
+					data-embed-open
+				>
+					Open in a new tab
+					<Icon name="external" size="sm" />
+				</TextLink>
+			</p>
+		</div>
+	) : (
+		<Alert variant="error">This page cannot be shown right now.</Alert>
+	)
+}

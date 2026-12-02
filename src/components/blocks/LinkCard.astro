@@ -1,0 +1,46 @@
+---
+import type { LinkCard } from "../../lib/embeds";
+import { cx, surface } from "../../lib/ui";
+import Button from "../ui/Button.astro";
+import Icon from "../ui/Icon.astro";
+
+/**
+ * A link presented as a template: a picture of what it opens, the site it is
+ * on, and a button ("Make your own copy"). A link without a button label or
+ * a picture stays a bare address (Activity).
+ */
+interface Props {
+	url: string;
+	card: LinkCard;
+	newTab: boolean;
+}
+
+const { url, card, newTab } = Astro.props;
+const host = new URL(url).host;
+---
+
+<div class={cx("flex w-full flex-col overflow-hidden sm:max-w-md", surface)} data-link-card>
+	{
+		card.imageUrl && (
+			<img
+				class="aspect-video w-full border-border border-b bg-muted object-cover"
+				src={card.imageUrl}
+				alt=""
+				loading="lazy"
+				referrerpolicy="no-referrer"
+			/>
+		)
+	}
+	<div class="flex flex-wrap items-center justify-between gap-3 px-6 py-4">
+		<span class="min-w-0 truncate text-muted-foreground text-sm">{host}</span>
+		<Button
+			href={url}
+			target={newTab ? "_blank" : undefined}
+			rel="noopener noreferrer"
+			data-link-card-button
+		>
+			{card.buttonLabel}
+			{newTab && <Icon name="external" size="sm" />}
+		</Button>
+	</div>
+</div>

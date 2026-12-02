@@ -30,6 +30,7 @@ import {
 import { buildCatalog, catalogText } from "./catalog";
 import type { Config } from "./config";
 import { BADGE_VERIFIER_URL, badgeFileName, badgeSummary, linkedInUrl } from "./credential";
+import { type EmbedFrame, type LinkCard, embedFrame, linkCard } from "./embeds";
 import { formatMinutes, formatSeconds } from "./format";
 import {
 	type LabEmbed,
@@ -699,6 +700,15 @@ export interface LinkView extends ActivityBase {
 	url: string | null;
 	description: string | null;
 	newTab: boolean;
+	/** A link presented as a template: a card with a picture and a button. Null for the bare address. */
+	card: LinkCard | null;
+}
+
+export interface EmbedView extends ActivityBase {
+	type: "embed";
+	description: string | null;
+	/** The page's frame; null when its address cannot be shown. */
+	frame: EmbedFrame | null;
 }
 
 export interface VideoView extends ActivityBase {
@@ -776,7 +786,14 @@ export interface LabView extends ActivityBase {
 	problem: string | null;
 }
 
-export type ActivityView = ReadingView | LinkView | VideoView | QuizView | ScormView | LabView;
+export type ActivityView =
+	| ReadingView
+	| LinkView
+	| EmbedView
+	| VideoView
+	| QuizView
+	| ScormView
+	| LabView;
 
 /** Pressing "Check my work" checked nothing: on which step, and why. */
 interface CheckRefused {
@@ -837,6 +854,16 @@ function activityView(
 			url: url && /^https?:\/\//.test(url) ? url : null,
 			description: text(config.description),
 			newTab: config.openInNewTab !== false,
+			card: linkCard(config),
+		};
+	}
+	// `embed` is newer than some versions of the SDK's types.
+	if ((activity.type as string) === "embed") {
+		return {
+			...base,
+			type: "embed",
+			description: text(config.description),
+			frame: embedFrame(config),
 		};
 	}
 	if (activity.type === "video") {
@@ -1029,12 +1056,16 @@ export async function lessonPage(context: PageContext): Promise<PageResult<Lesso
 				),
 		),
 	);
-	// An embedded lab's address may be framed by this page and no other. The
-	// site swaps pages in place and the browser keeps the policy of the page
-	// it loaded first, so this page is always loaded whole (src/layouts/Document.astro).
-	const embeds = activities
-		.filter((activity) => (activity.type as string) === "lab")
-		.flatMap((activity) => labEmbed(activity.config)?.origin ?? []);
+	// An embedded lab's or page's address may be framed by this page and no
+	// other. The site swaps pages in place and the browser keeps the policy of
+	// the page it loaded first, so this page is always loaded whole
+	// (src/layouts/Document.astro).
+	const embeds = activities.flatMap((activity) => {
+		const type = activity.type as string;
+		if (type === "lab") return labEmbed(activity.config)?.origin ?? [];
+		if (type === "embed") return embedFrame(activity.config)?.origin ?? [];
+		return [];
+	});
 	if (embeds.length > 0) context.locals.fullPageLoad = true;
 	context.locals.frameOrigins = [
 		...[...launches.values()].flatMap((launch) =>

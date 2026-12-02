@@ -56,7 +56,7 @@ interface ApiLesson {
 interface ApiActivity {
 	id: string;
 	title: string;
-	type: "reading" | "video" | "external_link" | "quiz" | "scorm" | "lab";
+	type: "reading" | "video" | "external_link" | "embed" | "quiz" | "scorm" | "lab";
 	config: Record<string, unknown>;
 	position: number;
 	status: Status;
@@ -598,6 +598,7 @@ export const ACTIVITY_TYPES: { value: ActivityType; label: string }[] = [
 	{ value: "reading", label: "Reading" },
 	{ value: "video", label: "Video" },
 	{ value: "external_link", label: "Link" },
+	{ value: "embed", label: "Embedded page" },
 	{ value: "quiz", label: "Quiz" },
 	{ value: "scorm", label: "SCORM package" },
 ];
@@ -1006,6 +1007,15 @@ function configFromForm(form: FormData, type: string): Record<string, unknown> {
 			url: text(form, "url"),
 			description: optional(form, "description"),
 			openInNewTab: form.get("newTab") === "on",
+			buttonLabel: optional(form, "buttonLabel"),
+			imageUrl: optional(form, "imageUrl"),
+		};
+	}
+	if (type === "embed") {
+		return {
+			url: text(form, "url"),
+			height: whole(form, "height"),
+			description: optional(form, "description"),
 		};
 	}
 	if (type === "scorm") return { description: optional(form, "description") };
@@ -1037,6 +1047,9 @@ function activityValues(activity: ApiActivity): Record<string, string> {
 		captions: captionLines(config.captions),
 		chapters: chapterLines(config.chapters),
 		newTab: config.openInNewTab === false ? "" : "on",
+		buttonLabel: stringOf(config.buttonLabel),
+		imageUrl: stringOf(config.imageUrl),
+		height: typeof config.height === "number" ? String(config.height) : "",
 		passPercent: String(Math.round(threshold * 100)),
 	};
 }

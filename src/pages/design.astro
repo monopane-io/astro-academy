@@ -11,6 +11,7 @@ import Empty from "../components/blocks/Empty.astro";
 import Facts from "../components/blocks/Facts.astro";
 import Feed from "../components/blocks/Feed.astro";
 import LearningRow from "../components/blocks/LearningRow.astro";
+import LinkCard from "../components/blocks/LinkCard.astro";
 import Message from "../components/blocks/Message.astro";
 import Objectives from "../components/blocks/Objectives.astro";
 import Pager from "../components/blocks/Pager.astro";
@@ -426,6 +427,10 @@ const designPath: PathPage = {
 			]}
 			transcriptHtml="<p>What is said in the video, so that anyone can read it.</p>"
 		/>
+	</Section>
+
+	<Section title="A link as a template" description="LinkCard (reference: shadcn/ui card): a link with a button label or a picture, inside Activity. EmbeddedPage, a page hosted elsewhere in a frame, is seen on a lesson that has one: this page may not frame other sites.">
+		<LinkCard url="https://example.com/templates/tracker" newTab card={{ buttonLabel: "Make your own copy", imageUrl: null }} />
 	</Section>
 
 	<Section title="Type scale" description="Reference: shadcn/ui's typography sizes, with one larger step for the hero.">

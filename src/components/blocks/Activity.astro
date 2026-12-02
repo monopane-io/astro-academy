@@ -3,15 +3,18 @@ import type { ActivityView } from "../../lib/pages";
 import Button from "../ui/Button.astro";
 import TextLink from "../ui/TextLink.astro";
 import ActivityHeader from "./ActivityHeader.astro";
+import EmbeddedPage from "./EmbeddedPage.astro";
 import Lab from "./Lab.astro";
+import LinkCard from "./LinkCard.astro";
 import Quiz from "./Quiz.astro";
 import ScormPlayer from "./ScormPlayer.astro";
 import VideoPlayer from "./VideoPlayer.astro";
 import VideoTranscript from "./VideoTranscript.astro";
 
 /**
- * One activity in a lesson, whatever its kind: a reading, a video, a link,
- * a quiz, a SCORM package or a lab, with the button that marks it done (a
+ * One activity in a lesson, whatever its kind: a reading, a video, a link
+ * (bare, or as a card with a button), an embedded page, a quiz, a SCORM
+ * package or a lab, with the button that marks it done (a
  * quiz, a package and a lab say themselves when they are done).
  */
 interface Props {
@@ -67,7 +70,10 @@ const tone = activity.done ? "success" : "neutral";
 			<>
 				<ActivityHeader title={activity.title} state={activity.done ? "Done" : "Not done"} tone={tone} />
 				{activity.description && <p class="text-lg">{activity.description}</p>}
-				{activity.url && (
+				{activity.url && activity.card && (
+					<LinkCard url={activity.url} card={activity.card} newTab={activity.newTab} />
+				)}
+				{activity.url && !activity.card && (
 					<p>
 						<TextLink
 							class="break-all"
@@ -79,6 +85,16 @@ const tone = activity.done ? "success" : "neutral";
 						</TextLink>
 					</p>
 				)}
+			</>
+		)
+	}
+
+	{
+		activity.type === "embed" && (
+			<>
+				<ActivityHeader title={activity.title} state={activity.done ? "Done" : "Not done"} tone={tone} />
+				{activity.description && <p class="text-lg">{activity.description}</p>}
+				<EmbeddedPage title={activity.title} frame={activity.frame} />
 			</>
 		)
 	}
