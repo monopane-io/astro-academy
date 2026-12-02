@@ -162,6 +162,17 @@ test.describe("OpenID Connect (AUTH_MODE=oidc)", () => {
 		page.on("request", (request) => {
 			if (request.url().includes("/auth/oidc/callback")) callback = request.url();
 		});
+		const pages: string[] = [];
+		page.on("response", (response) => {
+			const isPage = response.request().resourceType() === "document";
+			if (isPage && response.url().startsWith(OIDC_SITE)) {
+				pages.push(
+					`${response.status()} ${new URL(response.url()).pathname} (${
+						response.headers()["cache-control"] ?? "no cache-control"
+					})`,
+				);
+			}
+		});
 		await page.goto("/");
 		await page.getByRole("link", { name: "Sign in", exact: true }).first().click();
 		await expect(page.getByRole("heading", { name: "Test provider" })).toBeVisible();
@@ -169,7 +180,17 @@ test.describe("OpenID Connect (AUTH_MODE=oidc)", () => {
 		await page.getByLabel("Name").fill("Olive Dee");
 		await page.getByLabel("Email").fill(`${sub}@example.com`);
 		await page.getByRole("button", { name: "Continue" }).click();
-		await expectSignedIn(page, "Olive Dee");
+		try {
+			await expectSignedIn(page, "Olive Dee");
+		} catch (error) {
+			// What came back, so a flaky sign-in can be told from a stale page (#376).
+			const cookies = (await page.context().cookies()).map((cookie) => cookie.name);
+			throw new Error(
+				`Not signed in at ${page.url()} (cookies: ${cookies.join(", ") || "none"}; pages: ${
+					pages.join(" ") || "none"
+				}).\n${error instanceof Error ? error.message : error}`,
+			);
+		}
 		return callback;
 	}
 

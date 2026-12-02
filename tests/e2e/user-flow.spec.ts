@@ -96,6 +96,9 @@ test("a signed-out visitor can browse, and is asked to sign in for a lesson", as
 	// The tile shows the course's topic and how long it takes.
 	const tile = page.locator("[data-course-tile]").filter({ hasText: "A tour of this academy" });
 	await expect(tile.locator("[data-course-duration]")).toHaveText("10 min");
+	// Its level and language, as the course states them (#361).
+	await expect(tile.locator("[data-course-level]")).toHaveText("Beginner");
+	await expect(tile.locator("[data-course-language]")).toHaveText("English");
 	await expect(tile.getByRole("link", { name: "Getting started" })).toBeVisible();
 	// The catalogue can be narrowed to a topic; an unknown topic shows everything.
 	await page
@@ -125,6 +128,11 @@ test("a signed-out visitor can browse, and is asked to sign in for a lesson", as
 	await expect(page.getByText("Quizzes", { exact: true })).toBeVisible();
 	await expect(page.getByText("Unpublished")).toHaveCount(0);
 	await expect(page.locator("[data-demo-notice]")).toBeVisible();
+	// Who it is for and what it teaches.
+	await expect(page.locator("[data-course-audience]")).toHaveText("For anyone new to this academy");
+	await expect(
+		page.getByRole("region", { name: "What you'll learn" }).getByRole("listitem"),
+	).toHaveCount(3);
 
 	// Enrolling needs an account: the visitor is sent to sign in and brought back.
 	await page.getByRole("button", { name: "Enrol in this course" }).click();
@@ -170,6 +178,11 @@ test("the user flow, from sign-in to a verified credential", async ({ page, brow
 	// --- A reading -----------------------------------------------------------
 	await page.getByRole("link", { name: "Start the course" }).click();
 	await expect(page.getByRole("heading", { level: 1 })).toHaveText("Welcome");
+	// What the lesson teaches, and how long it takes (#361).
+	await expect(page.getByRole("region", { name: "In this lesson" })).toContainText(
+		"Tell readings, videos, links and quizzes apart",
+	);
+	await expect(page.locator("[data-lesson-duration]")).toHaveText("About 4 min");
 	const reading = page.locator("[data-activity=reading]").first();
 	await expect(reading.locator("[data-state]")).toHaveText("Not done");
 	await expect(reading).toContainText("This site is an academy");
@@ -194,6 +207,19 @@ test("the user flow, from sign-in to a verified credential", async ({ page, brow
 		"src",
 		"https://www.youtube-nocookie.com/embed/aqz-KE-bpKQ",
 	);
+	// Its transcript is under it, closed until asked for (#361).
+	const transcript = video.getByRole("region", {
+		name: "Transcript of A video, to show how one looks",
+	});
+	await expect(transcript).toBeHidden();
+	await video.locator("summary", { hasText: "Transcript" }).click();
+	await expect(transcript).toContainText("This film has no dialogue");
+	// So are its chapters; a host's player cannot be moved from the page, so they are times only.
+	await video.locator("summary", { hasText: "Chapters" }).click();
+	const chapters = video.getByRole("list", { name: "Chapters of A video, to show how one looks" });
+	await expect(chapters.getByRole("listitem")).toHaveCount(3);
+	await expect(chapters.getByRole("listitem").nth(1)).toContainText("2:00");
+	await expect(chapters.getByRole("listitem").nth(1)).toContainText("The meadow");
 	await video.getByRole("button", { name: "Mark as watched" }).click();
 	await expect(video.locator("[data-state]")).toHaveText("Watched");
 

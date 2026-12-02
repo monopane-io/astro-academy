@@ -1,3 +1,4 @@
+import { clockTime } from "../metadata";
 /**
  * The course editor: what the pages under /admin/courses do.
  *
@@ -27,6 +28,11 @@ interface ApiCourse {
 	tags: string[];
 	estimatedMinutes: number | null;
 	achievement: ApiAchievement | null;
+	/** Newer than some Monopanes: read with a default. */
+	level?: string | null;
+	language?: string | null;
+	audience?: string | null;
+	objectives?: string[];
 	status: Status;
 }
 interface ApiModule {
@@ -41,6 +47,9 @@ interface ApiLesson {
 	moduleId: string | null;
 	title: string;
 	description?: string | null;
+	/** Newer than some Monopanes: read with a default. */
+	objectives?: string[];
+	estimatedMinutes?: number | null;
 	position: number;
 	status: Status;
 }
@@ -499,6 +508,10 @@ export function courseDetailsPage(context: PageContext): Promise<PageResult<Cour
 					.map((tag) => tag.trim())
 					.filter(Boolean),
 				estimatedMinutes: whole(form, "estimatedMinutes") ?? null,
+				level: optional(form, "level") ?? null,
+				language: optional(form, "language") ?? null,
+				audience: optional(form, "audience") ?? null,
+				objectives: lines(form, "objectives"),
 			});
 			return go(context, `${coursePath(courseId)}/details`, "Course saved");
 		});
@@ -516,6 +529,10 @@ export function courseDetailsPage(context: PageContext): Promise<PageResult<Cour
 					imageUrl: course.imageUrl ?? "",
 					tags: course.tags.join(", "),
 					estimatedMinutes: course.estimatedMinutes ? String(course.estimatedMinutes) : "",
+					level: course.level ?? "",
+					language: course.language ?? "",
+					audience: course.audience ?? "",
+					objectives: (course.objectives ?? []).join("\n"),
 					...achievementValues(course.achievement),
 				},
 				result.typed,
@@ -778,6 +795,8 @@ export function lessonDetailsPage(context: PageContext): Promise<PageResult<Less
 				title: text(form, "title"),
 				description: text(form, "description"),
 				moduleId: optional(form, "moduleId") ?? null,
+				objectives: lines(form, "objectives"),
+				estimatedMinutes: whole(form, "estimatedMinutes") ?? null,
 			});
 			return go(context, `${lessonPath(courseId, lessonId)}/details`, "Lesson saved");
 		});
@@ -793,6 +812,8 @@ export function lessonDetailsPage(context: PageContext): Promise<PageResult<Less
 				title: read.lesson.title,
 				description: read.lesson.description ?? "",
 				moduleId: read.lesson.moduleId ?? "",
+				objectives: (read.lesson.objectives ?? []).join("\n"),
+				estimatedMinutes: read.lesson.estimatedMinutes ? String(read.lesson.estimatedMinutes) : "",
 			},
 			done: doneMessage(context),
 			error: result.error,
@@ -914,6 +935,57 @@ function checkQuestion(question: RawQuestion): void {
 	}
 }
 
+/** "1:35" or "1:02:05" as seconds; null when it is not a time. */
+function secondsOf(time: string): number | null {
+	if (!/^\d+(:\d{1,2}){0,2}$/.test(time)) return null;
+	return time.split(":").reduce((total, part) => total * 60 + Number(part), 0);
+}
+
+/** "en https://.../en.vtt" per line: a caption file and its language. */
+export function captionsFromForm(form: FormData): { language: string; url: string }[] {
+	return lines(form, "captions").map((line) => {
+		const [language, url, ...rest] = line.split(/\s+/);
+		if (!url || rest.length > 0 || !url.startsWith("https://")) {
+			throw new AdminRequestFailed(
+				400,
+				`"${line}" is not a caption file. Write its language, a space, then the https address of its .vtt file.`,
+			);
+		}
+		return { language, url };
+	});
+}
+
+/** "1:35 Title" per line: where a chapter starts, and its name. */
+export function chaptersFromForm(form: FormData): { startSeconds: number; title: string }[] {
+	return lines(form, "chapters").map((line) => {
+		const [time = "", ...words] = line.split(/\s+/);
+		const startSeconds = secondsOf(time);
+		if (startSeconds === null || words.length === 0) {
+			throw new AdminRequestFailed(
+				400,
+				`"${line}" is not a chapter. Write where it starts (1:35), a space, then its name.`,
+			);
+		}
+		return { startSeconds, title: words.join(" ") };
+	});
+}
+
+export function captionLines(value: unknown): string {
+	if (!Array.isArray(value)) return "";
+	return value
+		.map((caption) => `${stringOf(caption?.language)} ${stringOf(caption?.url)}`.trim())
+		.filter(Boolean)
+		.join("\n");
+}
+
+export function chapterLines(value: unknown): string {
+	if (!Array.isArray(value)) return "";
+	return value
+		.filter((chapter) => typeof chapter?.startSeconds === "number")
+		.map((chapter) => `${clockTime(chapter.startSeconds)} ${stringOf(chapter.title)}`)
+		.join("\n");
+}
+
 function configFromForm(form: FormData, type: string): Record<string, unknown> {
 	if (type === "reading") {
 		return { content: text(form, "content"), estimatedMinutes: whole(form, "minutes") };
@@ -924,6 +996,9 @@ function configFromForm(form: FormData, type: string): Record<string, unknown> {
 			url: text(form, "url"),
 			description: optional(form, "description"),
 			durationSeconds: minutes ? minutes * 60 : undefined,
+			transcript: optional(form, "transcript") ?? null,
+			captions: captionsFromForm(form),
+			chapters: chaptersFromForm(form),
 		};
 	}
 	if (type === "external_link") {
@@ -956,7 +1031,11 @@ function activityValues(activity: ApiActivity): Record<string, string> {
 		minutes: typeof config.estimatedMinutes === "number" ? String(config.estimatedMinutes) : "",
 		url: stringOf(config.url),
 		description: stringOf(config.description),
-		durationMinutes: seconds ? String(Math.max(1, Math.round(seconds / 60))) : "",
+		// Rounded up, so chapters near the end stay inside the length once saved.
+		durationMinutes: seconds ? String(Math.max(1, Math.ceil(seconds / 60))) : "",
+		transcript: stringOf(config.transcript),
+		captions: captionLines(config.captions),
+		chapters: chapterLines(config.chapters),
 		newTab: config.openInNewTab === false ? "" : "on",
 		passPercent: String(Math.round(threshold * 100)),
 	};

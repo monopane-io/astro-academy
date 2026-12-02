@@ -7,6 +7,7 @@ import Lab from "./Lab.astro";
 import Quiz from "./Quiz.astro";
 import ScormPlayer from "./ScormPlayer.astro";
 import VideoPlayer from "./VideoPlayer.astro";
+import VideoTranscript from "./VideoTranscript.astro";
 
 /**
  * One activity in a lesson, whatever its kind: a reading, a video, a link,
@@ -36,7 +37,13 @@ const tone = activity.done ? "success" : "neutral";
 					meta={activity.duration}
 				/>
 				{activity.description && <p class="text-lg">{activity.description}</p>}
-				<VideoPlayer title={activity.title} player={activity.player} />
+				<VideoPlayer title={activity.title} player={activity.player} captions={activity.captions} />
+				<VideoTranscript
+					title={activity.title}
+					chapters={activity.chapters}
+					transcriptHtml={activity.transcriptHtml}
+					seekable={activity.player?.kind === "file"}
+				/>
 			</>
 		)
 	}

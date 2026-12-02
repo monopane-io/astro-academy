@@ -67,6 +67,13 @@ function fail(what, error) {
 	process.exit(1);
 }
 
+/** Whether any of these fields of an item is not what is wanted. */
+function differs(item, fields) {
+	return Object.entries(fields).some(
+		([name, value]) => JSON.stringify(item[name] ?? null) !== JSON.stringify(value),
+	);
+}
+
 async function ensureStatus(item, draft, update, path) {
 	const wanted = draft ? "draft" : "published";
 	if (item.status === wanted) return;
@@ -87,6 +94,18 @@ async function seedLessons(courseId, moduleId, lessons, existingLessons, startAt
 			created++;
 		}
 		position++;
+		// What the lesson teaches and how long it takes, as the demo describes them.
+		const fields = {
+			objectives: spec.objectives ?? [],
+			estimatedMinutes: spec.estimatedMinutes ?? null,
+		};
+		if (differs(lesson, fields)) {
+			({ data: lesson } = await updateLesson({
+				throwOnError: true,
+				path: { ...path, lessonId: lesson.id },
+				body: fields,
+			}));
+		}
 		await ensureStatus(lesson, spec.draft, updateLesson, { ...path, lessonId: lesson.id });
 
 		const activityPath = { ...path, lessonId: lesson.id };
@@ -138,17 +157,18 @@ async function seedCourse(spec) {
 		}));
 		created++;
 	}
-	// Tags, duration and picture are kept as the demo describes them.
+	// Tags, duration, picture, level, language, audience and objectives are
+	// kept as the demo describes them.
 	const fields = {
 		tags: spec.tags ?? [],
 		estimatedMinutes: spec.estimatedMinutes ?? null,
 		imageUrl: spec.imageUrl ?? null,
+		level: spec.level ?? null,
+		language: spec.language ?? null,
+		audience: spec.audience ?? null,
+		objectives: spec.objectives ?? [],
 	};
-	if (
-		JSON.stringify(course.tags) !== JSON.stringify(fields.tags) ||
-		course.estimatedMinutes !== fields.estimatedMinutes ||
-		course.imageUrl !== fields.imageUrl
-	) {
+	if (differs(course, fields)) {
 		({ data: course } = await updateCourse({
 			throwOnError: true,
 			path: { projectId, courseId: course.id },

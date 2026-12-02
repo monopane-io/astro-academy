@@ -15,10 +15,20 @@ export const courses = [
 			"Ten minutes on how courses, lessons, quizzes and credentials work here. Finish it to earn your first credential.",
 		tags: ["Getting started"],
 		estimatedMinutes: 10,
+		level: "beginner",
+		language: "en",
+		audience: "Anyone new to this academy",
+		objectives: [
+			"Find your way around a course and its lessons",
+			"Take a quiz and see how it is marked",
+			"Earn a credential and check one",
+		],
 		lessons: [
 			{
 				title: "Welcome",
 				description: "What you are looking at, and how to get around.",
+				objectives: ["Tell readings, videos, links and quizzes apart"],
+				estimatedMinutes: 4,
 				activities: [
 					{
 						title: "How a course is put together",
@@ -44,6 +54,13 @@ export const courses = [
 							durationSeconds: 635,
 							description:
 								"Videos live wherever you host them: YouTube, Vimeo, Loom, Wistia or a file of your own. This one is a stand-in. Press Mark as watched when you are done.",
+							chapters: [
+								{ startSeconds: 0, title: "Opening" },
+								{ startSeconds: 120, title: "The meadow" },
+								{ startSeconds: 400, title: "The chase" },
+							],
+							transcript:
+								"This film has no dialogue: it is told in pictures and music.\n\nA transcript is where a video's words go, so that anyone who cannot hear it, or would rather read, can follow it, and so that it can be searched.",
 						},
 					},
 					{

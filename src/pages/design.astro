@@ -12,11 +12,13 @@ import Facts from "../components/blocks/Facts.astro";
 import Feed from "../components/blocks/Feed.astro";
 import LearningRow from "../components/blocks/LearningRow.astro";
 import Message from "../components/blocks/Message.astro";
+import Objectives from "../components/blocks/Objectives.astro";
 import Pager from "../components/blocks/Pager.astro";
 import Section from "../components/blocks/Section.astro";
 import Stats from "../components/blocks/Stats.astro";
 import Table from "../components/blocks/Table.astro";
 import TableFilters from "../components/blocks/TableFilters.astro";
+import VideoTranscript from "../components/blocks/VideoTranscript.astro";
 import Alert from "../components/ui/Alert.astro";
 import Avatar from "../components/ui/Avatar.astro";
 import AvatarLabel from "../components/ui/AvatarLabel.astro";
@@ -64,6 +66,10 @@ const tile = (
 	imageUrl: null,
 	tags: [],
 	duration: "45 min",
+	level: "Beginner",
+	language: null,
+	audience: null,
+	objectives: [],
 	enrolled,
 	progress,
 	...sale,
@@ -407,6 +413,19 @@ const designPath: PathPage = {
 	<Section title="A learning path" description="PathAction (Reference: shadcn/ui card, as CourseAction) and PathOutline (ours: the courses of a path on the track; a locked course is an empty step with a line saying when it opens; a course to buy shows its price and a Buy button that posts to the course page).">
 		<PathAction page={designPath} />
 		<PathOutline steps={designPath.steps} />
+	</Section>
+
+	<Section title="What a lesson teaches, and a video's text" description="Objectives (ours: a quiet heading and a plain list) and VideoTranscript (reference: the WAI-ARIA disclosure pattern; chapters and a transcript, each opened from its line).">
+		<Objectives title="In this lesson" items={["Make an API key", "Call the API from a server"]} />
+		<VideoTranscript
+			title="A video"
+			seekable
+			chapters={[
+				{ seconds: 0, time: "0:00", title: "Opening" },
+				{ seconds: 95, time: "1:35", title: "Setting up" },
+			]}
+			transcriptHtml="<p>What is said in the video, so that anyone can read it.</p>"
+		/>
 	</Section>
 
 	<Section title="Type scale" description="Reference: shadcn/ui's typography sizes, with one larger step for the hero.">

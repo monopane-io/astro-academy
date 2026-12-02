@@ -282,10 +282,14 @@ from the browser straight to Monopane, then checked there).
 `SiteHeader`, `SiteFooter`, `Hero`, `PageIntro`, `CoursePath`, `Continue`,
 `FeaturedCourse`, `CourseGrid`, `CourseTile` (a paid course shows its price,
 "From ..." with several, or "Purchased" once bought), `CourseAction`,
-`CourseOutline`, `PathAction`, `PathOutline`, `LearningList`, `LearningRow` (`state` for a word beside
+`CourseOutline`, `Objectives` (what a course or lesson teaches: a quiet
+heading and a plain list, nothing when there are none), `PathAction`, `PathOutline`, `LearningList`, `LearningRow` (`state` for a word beside
 the name: "Purchased"), `LessonOutline` (with
 `LessonOutlineList`), `LessonNav`, `Activity` (with `ActivityHeader`,
-`VideoPlayer`, `Quiz`, `QuizResult`, `ScormPlayer`: a SCORM package played in
+`VideoPlayer` (a file plays its caption files as tracks), `VideoTranscript`
+(under a video: its chapters and its transcript, each behind a line that opens
+it; a chapter of a file starts the video there), `Quiz`, `QuizResult`,
+`ScormPlayer`: a SCORM package played in
 the page, in a frame of Monopane's player that takes the height its content
 asks for; `Lab`: hands-on work, its steps on the track, each with what to do,
 its state as a Badge, what the check said as plain text, and "Check my work";

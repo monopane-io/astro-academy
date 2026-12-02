@@ -9,6 +9,10 @@ In my Monopane project, create a course with the slug "academy-tour", titled
 "A tour of this academy". Description: "Ten minutes on how courses, lessons,
 quizzes and credentials work here. Finish it to earn your first credential."
 
+Level: beginner. Language: en. Audience: "Anyone new to this academy".
+Objectives: "Find your way around a course and its lessons", "Take a quiz and
+see how it is marked", "Earn a credential and check one".
+
 If a course with that slug already exists, add only what is missing.
 
 Lesson 1, directly under the course (no module): "Welcome"

@@ -34,6 +34,18 @@ import {
 	stepMessage,
 } from "./labs";
 import {
+	type Caption,
+	type Chapter,
+	captionsOf,
+	chaptersOf,
+	courseAudience,
+	courseLanguage,
+	lessonMinutes,
+	levelLabel,
+	objectivesOf,
+	transcriptOf,
+} from "./metadata";
+import {
 	type Activity,
 	type Course,
 	type Credential,
@@ -98,6 +110,22 @@ export type PageResult<T> =
 
 const page = <T>(data: T): PageResult<T> => ({ data });
 const respond = <T>(response: Response): PageResult<T> => ({ response });
+
+/**
+ * Where a visitor goes once signed in. The browser is told to drop what it
+ * kept for this site, so a page it fetched or prefetched as a signed-out
+ * visitor (the catalogue may be kept for a few seconds, lib/caching.ts) is
+ * never shown in place of the signed-in one.
+ */
+function signedInRedirect<T>(context: Pick<APIContext, "redirect">, to: string): PageResult<T> {
+	const response = context.redirect(to, 303);
+	try {
+		response.headers.set("Clear-Site-Data", '"cache"');
+	} catch {
+		// Headers that cannot change: the redirect still works without it.
+	}
+	return respond(response);
+}
 const notFound = async <T>(context: PageContext): Promise<PageResult<T>> =>
 	respond(await context.rewrite("/404"));
 
@@ -118,6 +146,14 @@ export interface CourseCard {
 	tags: { name: string; href: string }[];
 	/** "45 min", or null when the course does not say. */
 	duration: string | null;
+	/** "Beginner", "Intermediate" or "Advanced", or null. */
+	level: string | null;
+	/** The language it is written in, by name ("Brazilian Portuguese"), or null. */
+	language: string | null;
+	/** Who it is for, or null. */
+	audience: string | null;
+	/** What a person will be able to do after it. */
+	objectives: string[];
 	/** The signed-in user's standing in the course, if enrolled. */
 	enrolled: "active" | "completed" | null;
 	/** Activities done and to do, for an enrolled user, when known. */
@@ -164,6 +200,10 @@ function courseCard(
 		imageUrl: course.imageUrl,
 		tags: course.tags.map((name) => ({ name, href: tagHref(name) })),
 		duration: course.estimatedMinutes ? formatMinutes(course.estimatedMinutes) : null,
+		level: levelLabel(course),
+		language: courseLanguage(course),
+		audience: courseAudience(course),
+		objectives: objectivesOf(course),
 		enrolled: enrolled === "active" || enrolled === "completed" ? enrolled : null,
 		progress:
 			progress && (enrolled === "active" || enrolled === "completed")
@@ -173,6 +213,11 @@ function courseCard(
 		// `source` is newer than some versions of the SDK's types.
 		purchased: has && (enrollment as { source?: string }).source === "purchase",
 	};
+}
+
+function lessonDuration(lesson: Lesson): string | null {
+	const minutes = lessonMinutes(lesson);
+	return minutes ? formatMinutes(minutes) : null;
 }
 
 function lessonStatus(state: LessonState | undefined): LessonStatus {
@@ -650,6 +695,12 @@ export interface VideoView extends ActivityBase {
 	player: VideoPlayer | null;
 	duration: string | null;
 	description: string | null;
+	/** What is said in it, as HTML, or null when there is no transcript. */
+	transcriptHtml: string | null;
+	/** Caption files, played as <track>s with a direct file. */
+	captions: Caption[];
+	/** Named points in it, earliest first. */
+	chapters: Chapter[];
 }
 
 export interface QuestionView extends Question {
@@ -726,7 +777,14 @@ export interface LessonPage {
 	/** Where an admin edits this, when one is signed in. Null for everyone else. */
 	editHref: string | null;
 	course: { title: string; href: string };
-	lesson: { title: string; description: string | null };
+	lesson: {
+		title: string;
+		description: string | null;
+		/** What the lesson teaches. */
+		objectives: string[];
+		/** "12 min", or null when the lesson does not say. */
+		duration: string | null;
+	};
 	/** Where this page's forms post to. */
 	action: string;
 	outline: Outline[];
@@ -770,6 +828,7 @@ function activityView(
 		};
 	}
 	if (activity.type === "video") {
+		const transcript = transcriptOf(config);
 		return {
 			...base,
 			type: "video",
@@ -777,6 +836,9 @@ function activityView(
 			duration:
 				typeof config.durationSeconds === "number" ? formatSeconds(config.durationSeconds) : null,
 			description: text(config.description),
+			transcriptHtml: transcript ? renderText(transcript) : null,
+			captions: captionsOf(config),
+			chapters: chaptersOf(config),
 		};
 	}
 	if (activity.type === "quiz") {
@@ -976,7 +1038,12 @@ export async function lessonPage(context: PageContext): Promise<PageResult<Lesso
 
 	return page({
 		course: { title: course.title, href: coursePath },
-		lesson: { title: lesson.title, description: lesson.description ?? null },
+		lesson: {
+			title: lesson.title,
+			description: lesson.description ?? null,
+			objectives: objectivesOf(lesson),
+			duration: lessonDuration(lesson),
+		},
 		editHref: context.locals.admin ? `/admin/courses/${course.id}/lessons/${lesson.id}` : null,
 		action: here,
 		outline: outline(course, sections, states, lesson.id),
@@ -1317,7 +1384,7 @@ export async function signInPage(context: PageContext): Promise<PageResult<SignI
 		});
 		if (result.kind === "signed-in") {
 			await signIn(result.identity, adapter, config, context.cookies, context.url);
-			return respond(context.redirect(next, 303));
+			return signedInRedirect(context, next);
 		}
 		if (result.kind === "link-sent") data.linkSent = true;
 		else data.error = result.message;
@@ -1363,7 +1430,7 @@ export async function jwtHandoffPage(context: PageContext): Promise<PageResult<S
 	if (result.ok) {
 		const adapter = getAuthAdapter(config, env.MAGIC_LINKS);
 		await signIn(result.identity, adapter, config, context.cookies, context.url);
-		return respond(context.redirect(next, 303));
+		return signedInRedirect(context, next);
 	}
 	console.warn(`A sign-in token was refused (${result.reason}).`);
 	return page({
@@ -1392,7 +1459,7 @@ export async function oidcCallbackPage(context: PageContext): Promise<PageResult
 	if (result.ok) {
 		const adapter = getAuthAdapter(config, env.MAGIC_LINKS);
 		await signIn(result.identity, adapter, config, context.cookies, context.url);
-		return respond(context.redirect(result.next, 303));
+		return signedInRedirect(context, result.next);
 	}
 	console.warn(
 		`OpenID Connect sign-in failed (${result.reason}${result.detail ? `: ${result.detail}` : ""}).`,
@@ -1425,7 +1492,7 @@ export async function verifyLinkPage(context: PageContext): Promise<PageResult<V
 		const result = await adapter.finish(token);
 		if (result) {
 			await signIn(result.identity, adapter, config, context.cookies, context.url);
-			return respond(context.redirect(result.next, 303));
+			return signedInRedirect(context, result.next);
 		}
 		return page({ token: "", failed: true });
 	}

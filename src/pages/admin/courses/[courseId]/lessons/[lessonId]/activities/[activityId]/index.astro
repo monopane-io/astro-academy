@@ -82,6 +82,34 @@ const title = making ? `New ${kind}` : values.title || data.typeLabel;
 					/>
 					<Field label="A line about it" name="description" value={values.description} optional maxlength="500" />
 					<Field label="Length in minutes" name="durationMinutes" type="number" value={values.durationMinutes} optional min="1" max="1440" narrow />
+					<Field
+						label="Chapters"
+						name="chapters"
+						as="textarea"
+						rows={4}
+						value={values.chapters}
+						optional
+						hint="One per line: where it starts, then its name, as in 1:35 Setting up. With a video file, each starts the video there."
+					/>
+					<Field
+						label="Transcript"
+						name="transcript"
+						as="textarea"
+						rows={8}
+						value={values.transcript}
+						optional
+						maxlength="100000"
+						hint="What is said in the video, in Markdown. Shown under it."
+					/>
+					<Field
+						label="Captions"
+						name="captions"
+						as="textarea"
+						rows={2}
+						value={values.captions}
+						optional
+						hint="For a video file: one per line, the language then the https address of a .vtt file, as in en https://example.com/en.vtt. Video hosts have their own."
+					/>
 				</>
 			)
 		}

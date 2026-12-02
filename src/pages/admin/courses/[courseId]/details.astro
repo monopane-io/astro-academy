@@ -45,6 +45,40 @@ const { course, values } = data;
 				max="100000"
 				narrow
 			/>
+			<Field label="Level" name="level" as="select" optional>
+				<option value="" selected={values.level === ""}>Not stated</option>
+				<option value="beginner" selected={values.level === "beginner"}>Beginner</option>
+				<option value="intermediate" selected={values.level === "intermediate"}>Intermediate</option>
+				<option value="advanced" selected={values.level === "advanced"}>Advanced</option>
+			</Field>
+			<Field
+				label="Language"
+				name="language"
+				value={values.language}
+				optional
+				maxlength="35"
+				pattern="[A-Za-z]{2,3}(-[A-Za-z0-9]{1,8})*"
+				placeholder="en"
+				narrow
+				hint="The language the course is written in, as a short code: en, fr, pt-BR."
+			/>
+			<Field
+				label="Who it is for"
+				name="audience"
+				value={values.audience}
+				optional
+				maxlength="200"
+				hint="A short phrase, such as Developers new to the API."
+			/>
+			<Field
+				label="What people will learn"
+				name="objectives"
+				as="textarea"
+				rows={4}
+				value={values.objectives}
+				optional
+				hint="One per line, up to 10. Shown on the course's page."
+			/>
 			<Field
 				label="Cover picture"
 				name="imageUrl"

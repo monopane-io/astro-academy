@@ -1,6 +1,7 @@
 ---
 import CourseAction from "../../../components/blocks/CourseAction.astro";
 import CourseOutline from "../../../components/blocks/CourseOutline.astro";
+import Objectives from "../../../components/blocks/Objectives.astro";
 import PageIntro from "../../../components/blocks/PageIntro.astro";
 import Tag from "../../../components/ui/Tag.astro";
 import Base from "../../../layouts/Base.astro";
@@ -9,6 +10,9 @@ import { coursePage } from "../../../lib/pages";
 const { response, data } = await coursePage(Astro);
 if (response) return response;
 const { course } = data;
+// "For developers new to the API": an audience written as a phrase.
+const lowerFirst = (text: string) =>
+	/^[A-Z][a-z]/.test(text) ? text[0].toLowerCase() + text.slice(1) : text;
 ---
 
 <Base title={course.title} description={course.description}>
@@ -20,11 +24,21 @@ const { course } = data;
 		editLabel="Edit this course"
 	>
 		{
-			(course.duration || course.tags.length > 0) && (
+			(course.duration || course.level || course.language || course.tags.length > 0) && (
 				<Fragment slot="meta">
 					{course.duration && (
 						<span class="mr-1 font-medium" data-course-duration>
 							{course.duration}
+						</span>
+					)}
+					{course.level && (
+						<span class="mr-1 font-medium" data-course-level>
+							{course.level}
+						</span>
+					)}
+					{course.language && (
+						<span class="mr-1 text-muted-foreground" data-course-language>
+							{course.language}
 						</span>
 					)}
 					{course.tags.map((tag) => (
@@ -36,12 +50,14 @@ const { course } = data;
 			)
 		}
 	</PageIntro>
+	{course.audience && <p class="mt-4 text-muted-foreground" data-course-audience>For {lowerFirst(course.audience)}</p>}
 	{
 		course.imageUrl && (
 			<img class="mt-8 aspect-[16/9] w-full rounded-xl object-cover" src={course.imageUrl} alt="" />
 		)
 	}
 
+	<Objectives class="mt-8" title="What you'll learn" items={course.objectives} />
 	<CourseAction page={data} />
 	<CourseOutline outline={data.outline} enrolled={data.enrolled} />
 </Base>

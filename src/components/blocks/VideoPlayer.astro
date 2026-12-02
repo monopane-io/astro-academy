@@ -1,15 +1,21 @@
 ---
+import type { Caption } from "../../lib/metadata";
 import type { VideoView } from "../../lib/pages";
 import Alert from "../ui/Alert.astro";
 import TextLink from "../ui/TextLink.astro";
 
-/** A video, played the way its address allows: embedded, as a file, or as a link out. */
+/**
+ * A video, played the way its address allows: embedded, as a file, or as a
+ * link out. A file plays its caption files as <track>s; those are fetched
+ * from another site, so the video is then asked for with CORS (`crossorigin`).
+ */
 interface Props {
 	title: string;
 	player: VideoView["player"];
+	captions?: Caption[];
 }
 
-const { title, player } = Astro.props;
+const { title, player, captions = [] } = Astro.props;
 const frame = "aspect-video w-full rounded-xl bg-muted";
 ---
 
@@ -26,7 +32,21 @@ const frame = "aspect-video w-full rounded-xl bg-muted";
 		/>
 	)
 }
-{player?.kind === "file" && <video class={frame} src={player.src} controls preload="metadata" />}
+{
+	player?.kind === "file" && (
+		<video
+			class={frame}
+			src={player.src}
+			controls
+			preload="metadata"
+			crossorigin={captions.length > 0 ? "anonymous" : undefined}
+		>
+			{captions.map((caption, i) => (
+				<track kind="captions" src={caption.src} srclang={caption.language} label={caption.label} default={i === 0} />
+			))}
+		</video>
+	)
+}
 {
 	player?.kind === "link" && (
 		<p>

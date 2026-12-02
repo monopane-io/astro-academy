@@ -3,11 +3,49 @@ import { AdminRequestFailed } from "../../src/lib/admin/api";
 import {
 	achievementFromForm,
 	achievementValues,
+	captionLines,
+	captionsFromForm,
+	chapterLines,
+	chaptersFromForm,
 	moved,
 	questionFromForm,
 	slugFrom,
 	valuesAfter,
 } from "../../src/lib/admin/content";
+
+describe("a video's chapters and captions, from the editor's form", () => {
+	it("reads one per line, and writes them back the same way", () => {
+		const chapters = chaptersFromForm(
+			form({ chapters: "0:00 Opening\n\n 1:35  Setting up \n1:02:05 Late" }),
+		);
+		expect(chapters).toEqual([
+			{ startSeconds: 0, title: "Opening" },
+			{ startSeconds: 95, title: "Setting up" },
+			{ startSeconds: 3725, title: "Late" },
+		]);
+		expect(chapterLines(chapters)).toBe("0:00 Opening\n1:35 Setting up\n1:02:05 Late");
+
+		const captions = captionsFromForm(
+			form({ captions: "en https://cdn.example.com/en.vtt\npt-BR https://cdn.example.com/pt.vtt" }),
+		);
+		expect(captions).toEqual([
+			{ language: "en", url: "https://cdn.example.com/en.vtt" },
+			{ language: "pt-BR", url: "https://cdn.example.com/pt.vtt" },
+		]);
+		expect(captionLines(captions)).toBe(
+			"en https://cdn.example.com/en.vtt\npt-BR https://cdn.example.com/pt.vtt",
+		);
+		expect(chaptersFromForm(form({ chapters: "" }))).toEqual([]);
+	});
+
+	it("refuses a line it cannot read, saying how to write it", () => {
+		expect(() => chaptersFromForm(form({ chapters: "Opening" }))).toThrow(AdminRequestFailed);
+		expect(() => chaptersFromForm(form({ chapters: "1:35" }))).toThrow(/where it starts/);
+		expect(() => captionsFromForm(form({ captions: "en http://cdn.example.com/en.vtt" }))).toThrow(
+			/https address/,
+		);
+	});
+});
 
 const form = (fields: Record<string, string>) => {
 	const data = new FormData();

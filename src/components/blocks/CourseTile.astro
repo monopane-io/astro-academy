@@ -16,6 +16,12 @@ interface Props {
 }
 
 const { course } = Astro.props;
+// Level, length and language, in that order, each with the attribute the browser test finds it by.
+const facts = [
+	{ text: course.level, attribute: "data-course-level" },
+	{ text: course.duration, attribute: "data-course-duration" },
+	{ text: course.language, attribute: "data-course-language" },
+].filter((fact): fact is { text: string; attribute: string } => fact.text !== null);
 ---
 
 <li
@@ -64,11 +70,16 @@ const { course } = Astro.props;
 			)
 		}
 		{
-			(course.duration || course.enrolled || course.price) && (
+			(course.duration || course.level || course.language || course.enrolled || course.price) && (
 				<div class="mt-auto flex items-center justify-between gap-3 pt-4 text-sm">
-					{course.duration && (
-						<span class="text-muted-foreground" data-course-duration>
-							{course.duration}
+					{(course.duration || course.level || course.language) && (
+						<span class="flex flex-wrap gap-x-1.5 text-muted-foreground" data-course-facts>
+							{facts.map((fact, i) => (
+								<>
+									{i > 0 && <span aria-hidden="true">·</span>}
+									<span {...{ [fact.attribute]: true }}>{fact.text}</span>
+								</>
+							))}
 						</span>
 					)}
 					{course.price && (
