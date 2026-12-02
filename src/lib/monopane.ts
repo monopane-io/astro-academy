@@ -753,4 +753,19 @@ export async function verify(code: string): Promise<CredentialVerification> {
 	return data;
 }
 
+/**
+ * A valid credential as a signed Open Badge: a compact JWS, the text of a
+ * `.jwt` file. Null when there is none (an unknown or revoked code, or a
+ * Monopane that does not sign badges). Needs no API key. The SDK this site
+ * was written against has no function for it yet.
+ */
+export async function openBadge(code: string): Promise<string | null> {
+	const result = await client.get<{ 200: string }, unknown, false>({
+		url: "/credentials/{code}/open-badge",
+		path: { code },
+		parseAs: "text",
+	});
+	return result.response?.status === 200 && typeof result.data === "string" ? result.data : null;
+}
+
 export type { Activity, Course, Credential, Enrollment, Lesson, Module, Progress, Submission };

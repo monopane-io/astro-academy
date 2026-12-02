@@ -11,11 +11,13 @@ import "../styles/global.css";
 interface Props {
 	title: string;
 	description?: string | null;
+	/** A picture for a preview of the page where its link is shared: an https address. */
+	image?: string | null;
 	/** Classes for <body>. */
 	class?: string;
 }
 
-const { title, description, class: bodyClass = "flex min-h-dvh flex-col" } = Astro.props;
+const { title, description, image, class: bodyClass = "flex min-h-dvh flex-col" } = Astro.props;
 const { config, brand } = Astro.locals;
 // The brand's values, set where global.css reads them; nothing when none is set.
 const style = (brand && brandStyle(brand)) || undefined;
@@ -28,6 +30,12 @@ const style = (brand && brandStyle(brand)) || undefined;
 		<meta name="viewport" content="width=device-width, initial-scale=1" />
 		<title>{title === config.siteName ? title : `${title} | ${config.siteName}`}</title>
 		{description && <meta name="description" content={description} />}
+		<meta property="og:type" content="website" />
+		<meta property="og:site_name" content={config.siteName} />
+		<meta property="og:title" content={title} />
+		{description && <meta property="og:description" content={description} />}
+		{image && <meta property="og:image" content={image} />}
+		<meta name="twitter:card" content={image ? "summary_large_image" : "summary"} />
 		<link rel="icon" type="image/svg+xml" href="/favicon.svg" />
 		<ClientRouter />
 	</head>

@@ -18,7 +18,7 @@ type Props = {
 	icon?: boolean;
 	class?: string;
 } & Omit<HTMLAttributes<"button">, "class"> &
-	Pick<HTMLAttributes<"a">, "target" | "rel">;
+	Pick<HTMLAttributes<"a">, "target" | "rel" | "download">;
 
 // While its form is being sent (the page script sets aria-busy), a button
 // shows a turning ring and cannot be pressed again.

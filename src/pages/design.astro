@@ -6,6 +6,7 @@ import Checklist from "../components/blocks/Checklist.astro";
 import CourseAction from "../components/blocks/CourseAction.astro";
 import CourseGrid from "../components/blocks/CourseGrid.astro";
 import CoursePath from "../components/blocks/CoursePath.astro";
+import CredentialShare from "../components/blocks/CredentialShare.astro";
 import Empty from "../components/blocks/Empty.astro";
 import Facts from "../components/blocks/Facts.astro";
 import Feed from "../components/blocks/Feed.astro";
@@ -472,6 +473,13 @@ const designPath: PathPage = {
 			issuedOn="26 November 2026"
 			code="ABCD-1234"
 		/>
+	</Section>
+
+	<Section
+		title="Credential share"
+		description="Ours. Under a valid credential's facts: three quiet buttons, none of them the page's one action."
+	>
+		<CredentialShare linkedInHref="#" downloadHref="#" verifyHref="#" />
 	</Section>
 
 	<Section title="Icons" description="Lucide.">

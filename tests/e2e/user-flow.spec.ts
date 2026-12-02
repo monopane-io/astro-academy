@@ -338,9 +338,72 @@ test("the user flow, from sign-in to a verified credential", async ({ page, brow
 	// The stranger learns the name and nothing else.
 	expect(await verifyPage.content()).not.toContain(email);
 
+	// It can be shared: added to a LinkedIn profile, downloaded as a signed
+	// Open Badge, and checked by a verifier that is not this site.
+	const share = verifyPage.locator("[data-credential-share]");
+	const linkedIn = new URL(
+		(await share.getByRole("link", { name: "Add to LinkedIn" }).getAttribute("href")) ?? "",
+	);
+	expect(linkedIn.origin + linkedIn.pathname).toBe("https://www.linkedin.com/profile/add");
+	const issued = new Date();
+	expect(Object.fromEntries(linkedIn.searchParams)).toEqual({
+		startTask: "CERTIFICATION_NAME",
+		name: "A tour of this academy",
+		organizationName: await valid
+			.locator("dt", { hasText: "Issued by" })
+			.locator("xpath=following-sibling::dd")
+			.innerText(),
+		issueYear: String(issued.getUTCFullYear()),
+		issueMonth: String(issued.getUTCMonth() + 1),
+		certUrl: new URL(`/credentials/${code}`, verifyPage.url()).href,
+		certId: code,
+	});
+	expect(linkedIn.searchParams.get("organizationName")).not.toBe("");
+	await expect(share.getByRole("link", { name: "Verify" })).toHaveAttribute(
+		"href",
+		/^https:\/\/verifybadge\.org\//,
+	);
+	// The download is the signed file itself, from this site: a compact JWS
+	// whose middle part is the credential.
+	const downloadHref = await share.getByRole("link", { name: "Download" }).getAttribute("href");
+	expect(downloadHref).toBe(`/credentials/${code}/open-badge.jwt`);
+	const file = await verifyPage.request.get(downloadHref ?? "");
+	expect(file.status()).toBe(200);
+	expect(file.headers()["content-disposition"]).toBe(
+		`attachment; filename="a-tour-of-this-academy-${code}.jwt"`,
+	);
+	const parts = (await file.text()).split(".");
+	expect(parts).toHaveLength(3);
+	const badge = JSON.parse(Buffer.from(parts[1] ?? "", "base64url").toString("utf8"));
+	expect(badge.type).toEqual(["VerifiableCredential", "OpenBadgeCredential"]);
+	expect(badge.name).toBe("A tour of this academy");
+	expect(badge.credentialSubject.identifier[0].identityHash).toBe("Ada Lovelace");
+	expect(JSON.stringify(badge)).not.toContain(email);
+	// A link to the page previews as the credential.
+	await expect(verifyPage.locator('meta[property="og:title"]')).toHaveAttribute(
+		"content",
+		"A tour of this academy: credential",
+	);
+	await expect(verifyPage.locator('meta[property="og:description"]')).toHaveAttribute(
+		"content",
+		/^Ada Lovelace completed A tour of this academy\. Issued by .+ on \d+ \w+ \d{4}\.$/,
+	);
+	const picture = badge.credentialSubject.achievement.image?.id;
+	if (picture) {
+		await expect(verifyPage.locator('meta[property="og:image"]')).toHaveAttribute(
+			"content",
+			picture,
+		);
+	}
+
 	const unknown = await verifyPage.goto("/credentials/AAAA-BBBB-CCCC-DDDD");
 	expect(unknown?.status()).toBe(404);
 	await expect(verifyPage.locator("[data-credential-invalid]")).toBeVisible();
+	// Nothing to share, and no file, for a code that is not a credential's.
+	await expect(verifyPage.locator("[data-credential-share]")).toHaveCount(0);
+	await expect(verifyPage.getByRole("link", { name: "Add to LinkedIn" })).toHaveCount(0);
+	const noFile = await verifyPage.request.get("/credentials/AAAA-BBBB-CCCC-DDDD/open-badge.jwt");
+	expect(noFile.status()).toBe(404);
 	await stranger.close();
 
 	// --- A learning path, after its first course -----------------------------

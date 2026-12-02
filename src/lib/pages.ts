@@ -20,6 +20,7 @@ import {
 	readPendingList,
 } from "./auth/oidc";
 import type { Config } from "./config";
+import { BADGE_VERIFIER_URL, badgeFileName, badgeSummary, linkedInUrl } from "./credential";
 import { formatMinutes, formatSeconds } from "./format";
 import {
 	type Activity,
@@ -53,6 +54,7 @@ import {
 	listPathEnrollments,
 	listPublishedCourses,
 	listPublishedPaths,
+	openBadge,
 	progressByActivity,
 	publishedTags,
 	readEnrollment,
@@ -1008,28 +1010,87 @@ export interface CredentialPage {
 		userName: string;
 		issuedBy: string;
 		issuedOn: string;
+		/** One line about it, for search results and link previews. */
+		summary: string;
+		/** The badge's picture, for a link preview. */
+		image: string | null;
+		/**
+		 * Sharing it: adding it to a LinkedIn profile, downloading it as a signed
+		 * Open Badge, and where to have that file checked. Null when it cannot be
+		 * had as a signed badge.
+		 */
+		share: { linkedInHref: string; downloadHref: string; verifyHref: string } | null;
 	} | null;
 }
+
+const CREDENTIAL_CODE = /^[A-Z0-9]{4}(-[A-Z0-9]{4}){3}$/;
 
 /** Public: anyone with a credential's code can check it. Not found is a 404. */
 export async function credentialPage(context: PageContext): Promise<PageResult<CredentialPage>> {
 	const code = (context.params.code ?? "").toUpperCase();
-	const wellFormed = /^[A-Z0-9]{4}(-[A-Z0-9]{4}){3}$/.test(code);
-	const result = wellFormed ? await verify(code) : null;
+	const result = CREDENTIAL_CODE.test(code) ? await verify(code) : null;
 	const credential = result?.valid ? result.credential : null;
+	if (!credential || !result) return page({ credential: null });
+
+	const courseTitle = result.courseTitle ?? "";
+	const issuedBy = result.projectName ?? "";
+	const issuedOn = longDate(credential.issuedAt);
+	const pagePath = `/credentials/${credential.code}`;
+	// Monopane says whether the credential can be had as a signed badge. One
+	// that cannot (an older API, a credential outside production) has no link.
+	const signed = (credential as { openBadgeUrl?: string | null }).openBadgeUrl
+		? await openBadge(credential.code)
+		: null;
+	const badge = signed ? badgeSummary(signed) : null;
 	return page({
-		credential:
-			credential && result
+		credential: {
+			code: credential.code,
+			// Older APIs give no kind: every credential was for a course.
+			kind: (credential as { kind?: string }).kind === "path" ? "path" : "course",
+			courseTitle,
+			userName: result.userName ?? "Someone (no name on record)",
+			issuedBy,
+			issuedOn,
+			summary: `${result.userName ?? "Someone"} completed ${courseTitle}. Issued by ${issuedBy} on ${issuedOn}.`,
+			image: badge?.image ?? null,
+			share: signed
 				? {
-						code: credential.code,
-						// Older APIs give no kind: every credential was for a course.
-						kind: (credential as { kind?: string }).kind === "path" ? "path" : "course",
-						courseTitle: result.courseTitle ?? "",
-						userName: result.userName ?? "Someone (no name on record)",
-						issuedBy: result.projectName ?? "",
-						issuedOn: longDate(credential.issuedAt),
+						linkedInHref: linkedInUrl({
+							name: courseTitle,
+							organization: issuedBy,
+							issuedAt: credential.issuedAt,
+							expiresAt: credential.expiresAt,
+							url: new URL(pagePath, context.url).href,
+							code: credential.code,
+						}),
+						downloadHref: `${pagePath}/open-badge.jwt`,
+						verifyHref: BADGE_VERIFIER_URL,
 					}
 				: null,
+		},
+	});
+}
+
+/**
+ * Public: the credential as a signed Open Badge, to save as a file. The file
+ * is Monopane's, unchanged; this site only gives it a name.
+ */
+export async function openBadgeFile(context: PageContext): Promise<Response> {
+	const code = (context.params.code ?? "").toUpperCase();
+	const result = CREDENTIAL_CODE.test(code) ? await verify(code) : null;
+	const signed = result?.valid ? await openBadge(code) : null;
+	if (!signed) {
+		return new Response("No signed credential has this code.\n", {
+			status: 404,
+			headers: { "Content-Type": "text/plain; charset=utf-8" },
+		});
+	}
+	return new Response(signed, {
+		headers: {
+			"Content-Type": "text/plain; charset=utf-8",
+			"Content-Disposition": `attachment; filename="${badgeFileName(result?.courseTitle ?? "", code)}"`,
+			"Cache-Control": "no-store",
+		},
 	});
 }
 

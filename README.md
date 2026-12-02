@@ -8,7 +8,7 @@ What is in it:
 
 - A catalogue of course tiles with cover images, topics and durations, and a filter by topic
 - Course pages with progress, a lesson player with the curriculum alongside, readings, videos, links and quizzes
-- A "My learning" page, a printable certificate and a public page for checking one
+- A "My learning" page, a printable certificate and a public page for checking one, where it can be added to a LinkedIn profile or downloaded as a signed Open Badge
 - Sign-in that works on the first deploy (demo mode), and email magic links for real use
 - A demo course, so there is something to click through straight away
 - Every page is rendered on the server. One small script (Astro's client router) swaps pages in place, so links and forms never reload the whole page; without JavaScript they work as ordinary page loads

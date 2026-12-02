@@ -12,14 +12,16 @@ import Document from "./Document.astro";
 interface Props {
 	title: string;
 	description?: string | null;
+	/** A picture for a preview of the page where its link is shared. */
+	image?: string | null;
 	/** Use the full page width (catalogue, lesson player) instead of a text column. */
 	wide?: boolean;
 }
 
-const { title, description, wide = false } = Astro.props;
+const { title, description, image, wide = false } = Astro.props;
 ---
 
-<Document title={title} description={description}>
+<Document title={title} description={description} image={image}>
 		<DemoNotice />
 		<SiteHeader />
 		<slot name="band" />
