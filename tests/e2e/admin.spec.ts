@@ -612,3 +612,57 @@ test("an admin sends a course to another LMS, downloads its package and turns it
 	await expect(done).toHaveText("Dispatch deleted");
 	await expect(row).toHaveCount(0);
 });
+
+test("an admin sets a dispatch up for LTI 1.3, makes a registration link, and removes it", async ({
+	page,
+}) => {
+	test.skip(!EMAIL || !PASSWORD, "MONOPANE_ADMIN_EMAIL and MONOPANE_ADMIN_PASSWORD are not set");
+	const name = `Northwind ${Date.now()}`;
+	const done = page.locator("[data-admin-done]");
+	const row = page.locator(`[data-admin-dispatch="${name}"]`);
+
+	await signInAsAdmin(page);
+	await page.goto("/admin/courses");
+	await page.locator("[data-admin-course=academy-tour]").getByRole("link").first().click();
+	await page.getByRole("link", { name: "Dispatches", exact: true }).click();
+	await expect(page).toHaveURL(/\/admin\/courses\/crs_[^/]+\/dispatches$/, { timeout: 20_000 });
+	await page.getByLabel("Sent to", { exact: true }).fill(name);
+	await page.getByRole("button", { name: "Make dispatch" }).click();
+	await expect(done).toContainText("Dispatch made");
+
+	await page.getByLabel(`Actions for ${name}`, { exact: true }).click();
+	await page.getByRole("link", { name: "Set up LTI 1.3", exact: true }).click();
+	await expect(page.getByRole("heading", { name: `LTI 1.3 for ${name}` })).toBeVisible();
+	// What their LMS asks for: the tool's addresses on the project's content address.
+	const tool = page.locator("[data-admin-lti-tool]");
+	await expect(tool).toContainText(/--content\.[^ ]*\/lti\/dsp_[a-z0-9]+\/login/);
+	await expect(tool).toContainText(/\/lti\/dsp_[a-z0-9]+\/launch/);
+	await expect(tool).toContainText(/\/lti\/jwks/);
+
+	await page.getByRole("link", { name: "Make a registration link" }).click();
+	await expect(page.locator("[data-admin-lti-link]")).toContainText(/\/lti\/register\//);
+
+	await page.getByLabel("Platform ID (issuer)").fill("https://lms.northwind.example.com");
+	await page.getByLabel("Client ID").fill("client-7");
+	await page.getByLabel(/^Deployment IDs/).fill("1");
+	await page
+		.getByLabel("Authentication request URL")
+		.fill("https://lms.northwind.example.com/auth");
+	await page.getByLabel(/^Access token URL/).fill("https://lms.northwind.example.com/token");
+	await page.getByLabel("Public keyset URL").fill("https://lms.northwind.example.com/certs");
+	await page.getByRole("button", { name: "Save", exact: true }).click();
+	await expect(done).toContainText("LTI 1.3 set up");
+	const registered = page.locator("[data-admin-lti-registered]");
+	await expect(registered).toContainText("Registered with lms.northwind.example.com");
+	await expect(registered).toContainText("client-7");
+
+	// The dispatch says so, and its package is put away.
+	await page.getByRole("link", { name: "Back to dispatches" }).click();
+	await expect(row).toContainText("LTI 1.3");
+	await page.getByLabel(`Actions for ${name}`, { exact: true }).click();
+	await expect(page.getByRole("link", { name: /^Download/ })).toHaveCount(0);
+	await page.getByRole("link", { name: "LTI 1.3 set-up", exact: true }).click();
+	await page.locator("[data-admin-lti-remove]").getByRole("button", { name: "Remove LTI" }).click();
+	await expect(done).toContainText("LTI removed");
+	await expect(page.locator("[data-admin-lti-registered]")).toHaveCount(0);
+});
