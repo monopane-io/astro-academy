@@ -25,7 +25,7 @@ export interface ApiLtiRegistration {
 	jwksUrl: string;
 	method: "manual" | "dynamic";
 	platformName: string | null;
-	/** Launches only through the LMS's storage: a dispatch's own registration only. */
+	/** Launches only through the LMS's storage. */
 	requireStorage?: boolean;
 }
 
@@ -91,6 +91,7 @@ export function registrationValues(r: ApiLtiRegistration | null): Record<string,
 		authLoginUrl: r?.authLoginUrl ?? "",
 		authTokenUrl: r?.authTokenUrl ?? "",
 		jwksUrl: r?.jwksUrl ?? "",
+		requireStorage: r?.requireStorage ? "on" : "",
 	};
 }
 
@@ -105,6 +106,7 @@ export function registrationFrom(form: FormData) {
 		authLoginUrl: text(form, "authLoginUrl"),
 		authTokenUrl: text(form, "authTokenUrl") || null,
 		jwksUrl: text(form, "jwksUrl"),
+		requireStorage: text(form, "requireStorage") === "on",
 	};
 }
 
@@ -228,6 +230,12 @@ export function platformPage(context: PageContext): Promise<PageResult<PlatformD
 							{
 								name: "Grades",
 								value: r.authTokenUrl ? "Sent to their LMS" : "Not sent: no access token URL",
+							},
+							{
+								name: "Launches",
+								value: r.requireStorage
+									? "Only from inside their LMS"
+									: "From their LMS, in a frame or a window",
 							},
 						],
 					}

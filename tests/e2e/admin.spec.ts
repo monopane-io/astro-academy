@@ -730,10 +730,15 @@ test("an admin adds an LMS platform, offers a course on it, and sees who has not
 		await page.getByLabel("Authentication request URL").fill(r.authLoginUrl);
 		await page.getByLabel(/^Access token URL/).fill(r.authTokenUrl);
 		await page.getByLabel("Public keyset URL").fill(r.jwksUrl);
+		// Off by default: the stand-in LMS launches without its storage (spec #397).
+		await expect(page.getByLabel("Only launches from inside their LMS")).not.toBeChecked();
 		await page.getByRole("button", { name: "Register", exact: true }).click();
 		await expect(done).toContainText("Registered");
 		await expect(page.locator("[data-admin-platform-registered]")).toContainText(
 			`Registered with ${new URL(r.issuer).host}`,
+		);
+		await expect(page.locator("[data-admin-platform-registered]")).toContainText(
+			"From their LMS, in a frame or a window",
 		);
 		await page.goto("/admin/platforms");
 		await expect(page.locator(`[data-admin-platform="${platform}"]`)).toContainText("Registered");
