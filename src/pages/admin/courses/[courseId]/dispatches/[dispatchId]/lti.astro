@@ -5,6 +5,7 @@ import FormCard from "../../../../../../components/blocks/FormCard.astro";
 import Notice from "../../../../../../components/blocks/Notice.astro";
 import Section from "../../../../../../components/blocks/Section.astro";
 import Button from "../../../../../../components/ui/Button.astro";
+import Checkbox from "../../../../../../components/ui/Checkbox.astro";
 import Field from "../../../../../../components/ui/Field.astro";
 import TextLink from "../../../../../../components/ui/TextLink.astro";
 import Admin from "../../../../../../layouts/Admin.astro";
@@ -92,6 +93,14 @@ const { course, dispatch, tool, registered, link, values } = data;
 					code
 					placeholder="https://lms.example.com/mod/lti/certs.php"
 				/>
+				<Checkbox
+					label="Only launches from inside their LMS"
+					name="requireStorage"
+					checked={values.requireStorage === "on"}
+				/>
+				<p class="max-w-prose text-sm text-muted-foreground" data-admin-lti-storage-hint>
+					Refuses a launch that does not go through their LMS's storage, so a launch started anywhere else cannot be passed off as one of theirs. Turn it on only if their LMS opens the course inside its own page: one that opens it in a new window is refused.
+				</p>
 				<Button slot="actions" variant="primary" type="submit">{registered ? "Save changes" : "Save"}</Button>
 			</FormCard>
 			{

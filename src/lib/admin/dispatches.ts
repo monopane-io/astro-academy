@@ -257,6 +257,7 @@ interface ApiLtiRegistration {
 	jwksUrl: string;
 	method: "manual" | "dynamic";
 	platformName: string | null;
+	requireStorage?: boolean;
 }
 
 interface ApiDispatchLti {
@@ -301,6 +302,12 @@ function registeredFacts(lti: ApiDispatchLti): DispatchLtiData["registered"] {
 				code: true,
 			},
 			{ name: "Grades", value: grades },
+			{
+				name: "Launches",
+				value: r.requireStorage
+					? "Only from inside their LMS"
+					: "From their LMS, in a frame or a window",
+			},
 		],
 	};
 }
@@ -313,6 +320,7 @@ function storedValues(r: ApiLtiRegistration | null): Record<string, string> {
 		authLoginUrl: r?.authLoginUrl ?? "",
 		authTokenUrl: r?.authTokenUrl ?? "",
 		jwksUrl: r?.jwksUrl ?? "",
+		requireStorage: r?.requireStorage ? "on" : "",
 	};
 }
 
@@ -339,6 +347,7 @@ export function dispatchLtiPage(context: PageContext): Promise<PageResult<Dispat
 				authLoginUrl: text(form, "authLoginUrl"),
 				authTokenUrl: optional(form, "authTokenUrl") ?? null,
 				jwksUrl: text(form, "jwksUrl"),
+				requireStorage: text(form, "requireStorage") === "on",
 			});
 			return go(context, path, "LTI 1.3 set up: launches from their LMS play the course now");
 		});

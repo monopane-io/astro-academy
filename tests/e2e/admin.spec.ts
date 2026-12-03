@@ -650,11 +650,17 @@ test("an admin sets a dispatch up for LTI 1.3, makes a registration link, and re
 		.fill("https://lms.northwind.example.com/auth");
 	await page.getByLabel(/^Access token URL/).fill("https://lms.northwind.example.com/token");
 	await page.getByLabel("Public keyset URL").fill("https://lms.northwind.example.com/certs");
+	const storage = page.getByLabel("Only launches from inside their LMS");
+	await expect(storage).not.toBeChecked();
+	await storage.check();
 	await page.getByRole("button", { name: "Save", exact: true }).click();
 	await expect(done).toContainText("LTI 1.3 set up");
 	const registered = page.locator("[data-admin-lti-registered]");
 	await expect(registered).toContainText("Registered with lms.northwind.example.com");
 	await expect(registered).toContainText("client-7");
+	// Launches must go through their LMS's storage now (spec #396).
+	await expect(registered).toContainText("Only from inside their LMS");
+	await expect(storage).toBeChecked();
 
 	// The dispatch says so, and its package is put away.
 	await page.getByRole("link", { name: "Back to dispatches" }).click();
