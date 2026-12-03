@@ -1,0 +1,72 @@
+---
+import Empty from "../../../components/blocks/Empty.astro";
+import FormCard from "../../../components/blocks/FormCard.astro";
+import ItemList from "../../../components/blocks/ItemList.astro";
+import ItemRow from "../../../components/blocks/ItemRow.astro";
+import Notice from "../../../components/blocks/Notice.astro";
+import PageHeader from "../../../components/blocks/PageHeader.astro";
+import Section from "../../../components/blocks/Section.astro";
+import Badge from "../../../components/ui/Badge.astro";
+import Button from "../../../components/ui/Button.astro";
+import Field from "../../../components/ui/Field.astro";
+import Admin from "../../../layouts/Admin.astro";
+import { platformsPage } from "../../../lib/admin/platforms";
+
+const { response, data } = await platformsPage(Astro);
+if (response) return response;
+const { platforms, values } = data;
+---
+
+<Admin title="LMS platforms" minutesLeft={data.minutesLeft}>
+	<Notice done={data.done} error={data.error} />
+	<PageHeader
+		title="LMS platforms"
+		description="Another LMS registered here once, through LTI 1.3. Its teachers add any course it offers to their own courses from their content selection, and each person is launched and graded there."
+	/>
+
+	<Section title="Registered LMSs" id="platforms">
+		{
+			platforms.length === 0 ? (
+				<Empty
+					icon="send"
+					title="No LMS platforms yet"
+					description="Add one below for a client's or a partner's LMS, then offer courses on it from each course's Dispatches tab."
+				/>
+			) : (
+				<ItemList>
+					{platforms.map((platform) => (
+						<ItemRow
+							title={platform.name}
+							href={platform.href}
+							meta={platform.summary}
+							data-admin-platform={platform.name}
+						>
+							<Badge
+								slot="status"
+								variant={platform.registered ? "success" : "neutral"}
+								data-state={platform.registered ? "registered" : "unregistered"}
+							>
+								{platform.stateLabel}
+							</Badge>
+						</ItemRow>
+					))}
+				</ItemList>
+			)
+		}
+	</Section>
+
+	<Section title="Add an LMS platform" id="new-platform">
+		<FormCard do="add-platform">
+			<Field
+				label="Name"
+				name="name"
+				value={values.name}
+				required
+				maxlength="120"
+				placeholder="Acme's LMS"
+				hint="Whose LMS it is. Only you see this name."
+			/>
+			<Button slot="actions" variant="primary" type="submit">Add platform</Button>
+		</FormCard>
+	</Section>
+</Admin>

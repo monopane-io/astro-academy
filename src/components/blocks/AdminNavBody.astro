@@ -40,6 +40,12 @@ const sections = [
 		icon: "receipt" as const,
 		current: path.startsWith("/admin/orders"),
 	},
+	{
+		href: "/admin/platforms",
+		label: "LMS platforms",
+		icon: "send" as const,
+		current: path.startsWith("/admin/platforms"),
+	},
 ];
 const item =
 	"group/item flex max-h-9 w-full items-center rounded-md p-2 font-semibold text-muted-foreground text-sm transition-colors hover:bg-muted hover:text-foreground aria-[current=page]:bg-muted aria-[current=page]:text-foreground";

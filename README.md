@@ -343,12 +343,13 @@ What to know before you sell:
 
 ## The admin area
 
-`/admin` is for the people who run the academy. It opens on an overview (published courses, enrolments, completions, the newest users, and what is left to set up) and has three parts:
+`/admin` is for the people who run the academy. It opens on an overview (published courses, enrolments, completions, the newest users, and what is left to set up) and has these parts:
 
 - **Courses.** Make a course, write its lessons and activities (readings, videos, links, and quizzes with four kinds of question), group lessons into modules, put things in order, and publish. Everything starts as a draft. A user sees a lesson only when the course, the lesson, its module and the activity are all published; "Publish everything" does all of them at once. What you change shows on the site straight away.
 - **Paths.** Make a learning path, add courses to it, put them in order, mark a course optional, choose whether they are taken in order, and publish it.
 - **Users.** Everyone who has signed in, to search by name, email or reference and to order by name or by when they joined; then the courses each is enrolled in, how far along they are, and what they did lately. For a quiz that limits attempts (set under "Attempts allowed" and "Wait after a failed attempt" in the quiz editor), a user's page shows the attempts they used, and "Reset attempts" gives them all back: their next try is the first again, with no wait. Nothing else there changes a user.
 - **Orders.** What has been bought, newest first, with who bought it, the amount and where it stands. An owner or admin of the project can refund a paid order from its row. See [Selling a course](#selling-a-course).
+- **Dispatches and LMS platforms.** A course's Dispatches tab sends it to another LMS: as a small SCORM package to load there, through LTI 1.3 set up for that one LMS, or offered on one of your LMS platforms. Under LMS platforms, register another LMS once (with a registration link, or by typing in the values it gives you), and its teachers add any course offered on it from their content selection. A dispatch launched through LTI lists the LMS courses it was opened or placed from; for one, "Show people" asks that LMS who is in it and shows who has not opened the course yet. Nothing of that list is kept. These are for the project's owners and admins.
 
 When you are signed in as an admin, a course and a lesson on the site itself carry an "Edit" button that takes you to it in the editor.
 

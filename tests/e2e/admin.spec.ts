@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { serveLtiPlatform } from "../support/lti-platform.mjs";
 
 /**
  * The admin area, against a real Monopane API: someone who runs the project
@@ -671,4 +672,141 @@ test("an admin sets a dispatch up for LTI 1.3, makes a registration link, and re
 	await page.locator("[data-admin-lti-remove]").getByRole("button", { name: "Remove LTI" }).click();
 	await expect(done).toContainText("LTI removed");
 	await expect(page.locator("[data-admin-lti-registered]")).toHaveCount(0);
+});
+
+/**
+ * An LMS registered once for the project (an LMS platform), with a stand-in
+ * LMS on this machine (tests/support/lti-platform.mjs): Monopane calls only
+ * public https addresses, and the API this runs against lets the stand-in's
+ * origin through when started with LTI_LOCAL_PLATFORM naming it. Without
+ * that setting the test skips itself, unless LTI_TEST=required (CI).
+ */
+test("an admin adds an LMS platform, offers a course on it, and sees who has not opened it", async ({
+	page,
+	browser,
+}) => {
+	test.skip(!EMAIL || !PASSWORD, "MONOPANE_ADMIN_EMAIL and MONOPANE_ADMIN_PASSWORD are not set");
+	const LOCAL = process.env.LTI_LOCAL_PLATFORM ?? "";
+	test.skip(
+		!LOCAL && process.env.LTI_TEST !== "required",
+		"Needs LTI_LOCAL_PLATFORM: the stand-in LMS's origin, which the API was started with",
+	);
+	expect(LOCAL, "LTI_TEST=required, but LTI_LOCAL_PLATFORM is not set").toBeTruthy();
+	test.setTimeout(120_000);
+
+	let toolJwks = "";
+	const lms = await serveLtiPlatform({
+		port: Number(new URL(LOCAL).port),
+		toolJwks: () => toolJwks,
+	});
+	try {
+		const platform = `Northwind LMS ${Date.now()}`;
+		const name = `Northwind ${Date.now()}`;
+		const done = page.locator("[data-admin-done]");
+		const row = page.locator(`[data-admin-dispatch="${name}"]`);
+
+		// Added on the LMS platforms page, then registered with what the LMS gave.
+		await signInAsAdmin(page);
+		await page.goto("/admin/platforms");
+		await expect(page.getByRole("heading", { level: 1 })).toHaveText("LMS platforms");
+		await page.getByLabel("Name", { exact: true }).fill(platform);
+		await page.getByRole("button", { name: "Add platform" }).click();
+		await expect(done).toContainText("Platform added");
+		await expect(page.getByRole("heading", { level: 1 })).toHaveText(platform);
+		const tool = page.locator("[data-admin-platform-tool] dd");
+		await expect(tool.nth(0)).toHaveText(/--content\.[^ ]*\/lti\/platforms\/ltp_[a-z0-9]+\/login$/);
+		await expect(tool.nth(1)).toHaveText(/\/lti\/platforms\/ltp_[a-z0-9]+\/launch$/);
+		await expect(tool.nth(2)).toHaveText(/\/lti\/jwks$/);
+		const loginUrl = (await tool.nth(0).textContent())?.trim() ?? "";
+		toolJwks = (await tool.nth(2).textContent())?.trim() ?? "";
+
+		await page.getByRole("link", { name: "Make a registration link" }).click();
+		await expect(page.locator("[data-admin-platform-link]")).toContainText(/\/lti\/register\//);
+
+		const r = lms.registration;
+		await page.getByLabel("Platform ID (issuer)").fill(r.issuer);
+		await page.getByLabel("Client ID").fill(r.clientId);
+		await page.getByLabel(/^Deployment IDs/).fill(r.deploymentIds);
+		await page.getByLabel("Authentication request URL").fill(r.authLoginUrl);
+		await page.getByLabel(/^Access token URL/).fill(r.authTokenUrl);
+		await page.getByLabel("Public keyset URL").fill(r.jwksUrl);
+		await page.getByRole("button", { name: "Register", exact: true }).click();
+		await expect(done).toContainText("Registered");
+		await expect(page.locator("[data-admin-platform-registered]")).toContainText(
+			`Registered with ${new URL(r.issuer).host}`,
+		);
+		await page.goto("/admin/platforms");
+		await expect(page.locator(`[data-admin-platform="${platform}"]`)).toContainText("Registered");
+
+		// A dispatch offered on it: no package to download.
+		await page.goto("/admin/courses");
+		await page.locator("[data-admin-course=academy-tour]").getByRole("link").first().click();
+		await page.getByRole("link", { name: "Dispatches", exact: true }).click();
+		await expect(page).toHaveURL(/\/admin\/courses\/crs_[^/]+\/dispatches$/, { timeout: 20_000 });
+		await page.getByLabel("Sent to", { exact: true }).fill(name);
+		await page
+			.getByLabel("How it reaches their LMS")
+			.selectOption({ label: `Offered by ${platform}` });
+		await page.getByRole("button", { name: "Make dispatch" }).click();
+		await expect(done).toContainText("content selection");
+		await expect(row).toContainText(`offered by ${platform}`);
+		await page.getByLabel(`Actions for ${name}`, { exact: true }).click();
+		await expect(page.getByRole("link", { name: /^Download/ })).toHaveCount(0);
+		await page.getByRole("link", { name: "LTI 1.3 set-up", exact: true }).click();
+		await expect(page.locator("[data-admin-lti-platform]")).toContainText(`Offered by ${platform}`);
+		await expect(page.getByText("Not in an LMS course yet")).toBeVisible();
+		const dispatchId = /\/dispatches\/(dsp_[a-z0-9]+)\/lti/.exec(page.url())?.[1] ?? "";
+		expect(dispatchId).not.toBe("");
+
+		// Ada opens the course from an LMS course there.
+		const student = await browser.newContext();
+		const lmsPage = await student.newPage();
+		const target = `${new URL(loginUrl).origin}/lti/${dispatchId}/launch`;
+		await lmsPage.goto(
+			`${lms.origin}/course?${new URLSearchParams({ login: loginUrl, target, sub: "2" })}`,
+		);
+		await expect(lmsPage).toHaveURL(new RegExp(`/lti/${dispatchId}/play`), { timeout: 20_000 });
+		await student.close();
+
+		// The LMS course is listed, and its people read from the LMS: one of three opened it.
+		await page.goto(page.url());
+		const lmsCourse = page.locator('[data-admin-lms-course="Onboarding"]');
+		await expect(lmsCourse).toBeVisible();
+		await lmsCourse.getByRole("link", { name: "Show people" }).click();
+		const people = page.locator("[data-admin-lms-members]");
+		await expect(people).toContainText("1 of 3 people have opened the course.");
+		await expect(people.locator('[data-admin-lms-member="Ada Lovelace"] [data-state]')).toHaveText(
+			"Once",
+		);
+		await expect(people.locator('[data-admin-lms-member="Grace Hopper"] [data-state]')).toHaveText(
+			"Not yet",
+		);
+		await expect(people.locator('[data-admin-lms-member="Tess Teacher"]')).toContainText(
+			"Instructor",
+		);
+		expect(lms.seen).toContain("POST /token");
+		expect(lms.seen).toContain("GET /memberships");
+
+		// Taken off the platform, its package plays again.
+		await page.getByRole("button", { name: `Take it off ${platform}` }).click();
+		await expect(done).toContainText("Taken off the platform");
+		await expect(page.locator("[data-admin-lti-platform]")).toHaveCount(0);
+		await page.getByRole("link", { name: "Back to dispatches" }).click();
+		await page.getByLabel(`Actions for ${name}`, { exact: true }).click();
+		await expect(page.getByRole("link", { name: "Download SCORM 1.2", exact: true })).toBeVisible();
+
+		// The platform is deleted.
+		await page.goto("/admin/platforms");
+		await page.locator(`[data-admin-platform="${platform}"]`).getByRole("link").click();
+		await page.getByLabel(`Actions for ${platform}`, { exact: true }).click();
+		await page.getByRole("button", { name: "Delete platform", exact: true }).click();
+		await page
+			.getByRole("alertdialog", { name: `Delete ${platform}?` })
+			.getByRole("button", { name: "Delete", exact: true })
+			.click();
+		await expect(done).toContainText("Platform deleted");
+		await expect(page.locator(`[data-admin-platform="${platform}"]`)).toHaveCount(0);
+	} finally {
+		await new Promise((resolve) => lms.server.close(resolve));
+	}
 });

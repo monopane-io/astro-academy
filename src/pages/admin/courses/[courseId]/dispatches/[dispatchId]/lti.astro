@@ -1,9 +1,14 @@
 ---
 import CourseHeader from "../../../../../../components/blocks/CourseHeader.astro";
+import Empty from "../../../../../../components/blocks/Empty.astro";
 import Facts from "../../../../../../components/blocks/Facts.astro";
 import FormCard from "../../../../../../components/blocks/FormCard.astro";
+import ItemList from "../../../../../../components/blocks/ItemList.astro";
+import ItemRow from "../../../../../../components/blocks/ItemRow.astro";
 import Notice from "../../../../../../components/blocks/Notice.astro";
 import Section from "../../../../../../components/blocks/Section.astro";
+import Table from "../../../../../../components/blocks/Table.astro";
+import Badge from "../../../../../../components/ui/Badge.astro";
 import Button from "../../../../../../components/ui/Button.astro";
 import Checkbox from "../../../../../../components/ui/Checkbox.astro";
 import Field from "../../../../../../components/ui/Field.astro";
@@ -13,106 +18,230 @@ import { dispatchLtiPage } from "../../../../../../lib/admin/dispatches";
 
 const { response, data } = await dispatchLtiPage(Astro);
 if (response) return response;
-const { course, dispatch, tool, registered, link, values } = data;
+const { course, dispatch, platform, offerOn, tool, registered, link, lmsCourses, members, values } =
+	data;
 ---
 
 <Admin title={`LTI 1.3 for ${dispatch.name}`} minutesLeft={data.minutesLeft}>
 	<Notice done={data.done} error={data.error} />
 	<CourseHeader course={course} tab="dispatches" />
 
-	<Section
-		title={`LTI 1.3 for ${dispatch.name}`}
-		id="lti"
-		description="Their LMS adds this course as an LTI 1.3 tool. It then signs who each person is at every launch, and receives each person's grade. While it is set up, the dispatch's package does not play."
-	>
-		<div class="grid gap-6">
-			{registered && <Facts title={registered.title} items={registered.items} data-admin-lti-registered />}
-			<Facts title="What their LMS asks for" items={tool} stacked data-admin-lti-tool />
-			<p class="max-w-prose text-sm text-muted-foreground">
-				Turn on sharing of the person's name and email, and grades (Assignment and Grade Services).{" "}
-				<TextLink href={data.dispatchesHref}>Back to dispatches</TextLink>
-			</p>
-		</div>
-	</Section>
-
-	<Section
-		title="Register by URL"
-		id="register"
-		description="If their LMS registers tools from a URL (dynamic registration, as many do), give it a registration link instead of typing the values below. A link works once, within seven days."
-	>
-		{
-			link ? (
-				<Facts
-					items={[{ name: "Registration URL", value: link.url }, { name: "Works until", value: link.until }]}
-					stacked
-					data-admin-lti-link
-				/>
-			) : (
-				<div>
-					<Button variant="secondary" href={data.linkHref}>Make a registration link</Button>
-				</div>
-			)
-		}
-	</Section>
-
-	<Section title="Or type in what their LMS gives you" id="values">
-		<div class="grid gap-6">
-			<FormCard do="save-lti">
-				<Field label="Platform ID (issuer)" name="issuer" value={values.issuer} required placeholder="https://lms.example.com" code />
-				<Field label="Client ID" name="clientId" value={values.clientId} required code />
-				<Field
-					label="Deployment IDs"
-					name="deploymentIds"
-					value={values.deploymentIds}
-					optional
-					code
-					hint="Separated by spaces. Left empty, any deployment of this client may launch it."
-				/>
-				<Field
-					label="Authentication request URL"
-					name="authLoginUrl"
-					value={values.authLoginUrl}
-					required
-					code
-					placeholder="https://lms.example.com/mod/lti/auth.php"
-				/>
-				<Field
-					label="Access token URL"
-					name="authTokenUrl"
-					value={values.authTokenUrl}
-					optional
-					code
-					placeholder="https://lms.example.com/mod/lti/token.php"
-					hint="Without it, no grades are sent."
-				/>
-				<Field
-					label="Public keyset URL"
-					name="jwksUrl"
-					value={values.jwksUrl}
-					required
-					code
-					placeholder="https://lms.example.com/mod/lti/certs.php"
-				/>
-				<Checkbox
-					label="Only launches from inside their LMS"
-					name="requireStorage"
-					checked={values.requireStorage === "on"}
-				/>
-				<p class="max-w-prose text-sm text-muted-foreground" data-admin-lti-storage-hint>
-					Refuses a launch that does not go through their LMS's storage, so a launch started anywhere else cannot be passed off as one of theirs. Turn it on only if their LMS opens the course inside its own page: one that opens it in a new window is refused.
-				</p>
-				<Button slot="actions" variant="primary" type="submit">{registered ? "Save changes" : "Save"}</Button>
-			</FormCard>
-			{
-				registered && (
-					<FormCard do="remove-lti" data-admin-lti-remove>
-						<p class="text-sm text-muted-foreground">
-							Removing it stops launches from their LMS, and the dispatch's package plays again. Its users stay users of this academy.
+	{
+		platform ? (
+			<Section
+				title={`LTI 1.3 for ${dispatch.name}`}
+				id="lti"
+				description="An LMS platform offers this course: its teachers add it to their own courses from their content selection, and it launches only from there. Their LMS signs who each person is, and receives each person's grade."
+			>
+				<div class="grid gap-6">
+					<Facts
+						title={`Offered by ${platform.name}`}
+						items={[{ name: "Grades", value: platform.grades }]}
+						data-admin-lti-platform
+					/>
+					<p class="max-w-prose text-muted-foreground text-sm">
+						<TextLink href={platform.href}>{platform.name}'s set-up</TextLink>
+						{" · "}
+						<TextLink href={data.dispatchesHref}>Back to dispatches</TextLink>
+					</p>
+					<FormCard do="take-off-platform" data-admin-lti-take-off>
+						<p class="text-muted-foreground text-sm">
+							Taking it off {platform.name} stops launches from there, and the dispatch's package plays again. Its users stay users of this academy.
 						</p>
-						<Button slot="actions" variant="destructive" type="submit">Remove LTI</Button>
+						<Button slot="actions" variant="secondary" type="submit">Take it off {platform.name}</Button>
 					</FormCard>
+				</div>
+			</Section>
+		) : (
+			<Section
+				title={`LTI 1.3 for ${dispatch.name}`}
+				id="lti"
+				description="Their LMS adds this course as an LTI 1.3 tool. It then signs who each person is at every launch, and receives each person's grade. While it is set up, the dispatch's package does not play."
+			>
+				<div class="grid gap-6">
+					{registered && <Facts title={registered.title} items={registered.items} data-admin-lti-registered />}
+					<Facts title="What their LMS asks for" items={tool} stacked data-admin-lti-tool />
+					<p class="max-w-prose text-muted-foreground text-sm">
+						Turn on sharing of the person's name and email, grades (Assignment and Grade Services) and, to see who has not started, the list of members (Names and Role Provisioning).{" "}
+						<TextLink href={data.dispatchesHref}>Back to dispatches</TextLink>
+					</p>
+				</div>
+			</Section>
+		)
+	}
+
+	{
+		offerOn.length > 0 && (
+			<Section
+				title="Or offer it on an LMS platform"
+				id="offer"
+				description="If their LMS is registered with this academy already, its teachers can add the course from their content selection. Nothing to set up there."
+			>
+				<FormCard do="offer-on-platform" data-admin-lti-offer>
+					<Field label="LMS platform" name="ltiPlatformId" as="select" required>
+						{offerOn.map((option) => (
+							<option value={option.id}>{option.name}</option>
+						))}
+					</Field>
+					<Button slot="actions" variant="primary" type="submit">Offer it there</Button>
+				</FormCard>
+			</Section>
+		)
+	}
+
+	<Section
+		title="People in their LMS courses"
+		id="people"
+		description="The LMS courses it was launched or placed from. Who is in one, and who has not opened the course yet, is read from their LMS when you ask, and not kept here."
+	>
+		<div class="grid gap-6">
+			{
+				lmsCourses.length === 0 ? (
+					<Empty
+						icon="users"
+						title="Not in an LMS course yet"
+						description="Once the course is placed in an LMS course, or someone opens it there, you can see who is in that course and who has not opened it yet."
+					/>
+				) : (
+					<ItemList>
+						{lmsCourses.map((lmsCourse) => (
+							<ItemRow title={lmsCourse.title} meta={lmsCourse.meta} data-admin-lms-course={lmsCourse.title}>
+								<div slot="actions">
+									{lmsCourse.membersHref ? (
+										<Button
+											variant={lmsCourse.shown ? "primary" : "secondary"}
+											size="sm"
+											href={lmsCourse.membersHref}
+											aria-current={lmsCourse.shown ? "true" : undefined}
+										>
+											Show people
+										</Button>
+									) : (
+										<span class="text-muted-foreground text-sm">Their LMS does not share this</span>
+									)}
+								</div>
+							</ItemRow>
+						))}
+					</ItemList>
+				)
+			}
+			{
+				members && (
+					<Table
+						label={`People in ${members.course}`}
+						title={`People in ${members.course}`}
+						description={members.summary}
+						columns={[{ label: "Name" }, { label: "Role", hide: true }, { label: "Opened" }, { label: "Last opened", align: "right", hide: true }]}
+						data-admin-lms-members
+					>
+						{members.rows.map((member) => (
+							<tr data-admin-lms-member={member.name}>
+								<td class="font-medium">
+									{member.name}
+									{member.email && <span class="block font-normal text-muted-foreground text-sm">{member.email}</span>}
+								</td>
+								<td class="hidden text-muted-foreground md:table-cell">{member.roles}</td>
+								<td>
+									<Badge variant={member.opened ? "success" : "neutral"} data-state={member.opened ? "opened" : "not-yet"}>
+										{member.openedLabel}
+									</Badge>
+								</td>
+								<td class="hidden whitespace-nowrap text-right text-muted-foreground md:table-cell">
+									{member.lastOpened ?? "Never"}
+								</td>
+							</tr>
+						))}
+						{members.rows.length === 0 && (
+							<Empty slot="empty" bare icon="users" title="Nobody in it" description="Their LMS lists nobody in this course." />
+						)}
+					</Table>
 				)
 			}
 		</div>
 	</Section>
+
+	{
+		!platform && (
+			<Section
+				title="Register by URL"
+				id="register"
+				description="If their LMS registers tools from a URL (dynamic registration, as many do), give it a registration link instead of typing the values below. A link works once, within seven days."
+			>
+				{link ? (
+					<Facts
+						items={[{ name: "Registration URL", value: link.url }, { name: "Works until", value: link.until }]}
+						stacked
+						data-admin-lti-link
+					/>
+				) : (
+					<div>
+						<Button variant="secondary" href={data.linkHref}>Make a registration link</Button>
+					</div>
+				)}
+			</Section>
+		)
+	}
+
+	{
+		!platform && (
+			<Section title="Or type in what their LMS gives you" id="values">
+				<div class="grid gap-6">
+					<FormCard do="save-lti">
+						<Field label="Platform ID (issuer)" name="issuer" value={values.issuer} required placeholder="https://lms.example.com" code />
+						<Field label="Client ID" name="clientId" value={values.clientId} required code />
+						<Field
+							label="Deployment IDs"
+							name="deploymentIds"
+							value={values.deploymentIds}
+							optional
+							code
+							hint="Separated by spaces. Left empty, any deployment of this client may launch it."
+						/>
+						<Field
+							label="Authentication request URL"
+							name="authLoginUrl"
+							value={values.authLoginUrl}
+							required
+							code
+							placeholder="https://lms.example.com/mod/lti/auth.php"
+						/>
+						<Field
+							label="Access token URL"
+							name="authTokenUrl"
+							value={values.authTokenUrl}
+							optional
+							code
+							placeholder="https://lms.example.com/mod/lti/token.php"
+							hint="Without it, no grades are sent and the people in their courses cannot be read."
+						/>
+						<Field
+							label="Public keyset URL"
+							name="jwksUrl"
+							value={values.jwksUrl}
+							required
+							code
+							placeholder="https://lms.example.com/mod/lti/certs.php"
+						/>
+						<Checkbox
+							label="Only launches from inside their LMS"
+							name="requireStorage"
+							checked={values.requireStorage === "on"}
+						/>
+						<p class="max-w-prose text-sm text-muted-foreground" data-admin-lti-storage-hint>
+							Refuses a launch that does not go through their LMS's storage, so a launch started anywhere else cannot be passed off as one of theirs. Turn it on only if their LMS opens the course inside its own page: one that opens it in a new window is refused.
+						</p>
+						<Button slot="actions" variant="primary" type="submit">{registered ? "Save changes" : "Save"}</Button>
+					</FormCard>
+					{registered && (
+						<FormCard do="remove-lti" data-admin-lti-remove>
+							<p class="text-muted-foreground text-sm">
+								Removing it stops launches from their LMS, and the dispatch's package plays again. Its users stay users of this academy.
+							</p>
+							<Button slot="actions" variant="destructive" type="submit">Remove LTI</Button>
+						</FormCard>
+					)}
+				</div>
+			</Section>
+		)
+	}
 </Admin>

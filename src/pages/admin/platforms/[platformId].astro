@@ -1,0 +1,139 @@
+---
+import DeleteAction from "../../../components/blocks/DeleteAction.astro";
+import Facts from "../../../components/blocks/Facts.astro";
+import FormCard from "../../../components/blocks/FormCard.astro";
+import Notice from "../../../components/blocks/Notice.astro";
+import PageHeader from "../../../components/blocks/PageHeader.astro";
+import Section from "../../../components/blocks/Section.astro";
+import Badge from "../../../components/ui/Badge.astro";
+import Button from "../../../components/ui/Button.astro";
+import Field from "../../../components/ui/Field.astro";
+import Menu from "../../../components/ui/Menu.astro";
+import Admin from "../../../layouts/Admin.astro";
+import { platformPage } from "../../../lib/admin/platforms";
+
+const { response, data } = await platformPage(Astro);
+if (response) return response;
+const { platform, tool, registered, link, values } = data;
+---
+
+<Admin title={platform.name} minutesLeft={data.minutesLeft}>
+	<Notice done={data.done} error={data.error} />
+	<PageHeader
+		title={platform.name}
+		trail={[{ href: data.platformsHref, label: "LMS platforms" }]}
+		description={data.offers}
+	>
+		<Badge
+			slot="status"
+			variant={registered ? "success" : "neutral"}
+			data-state={registered ? "registered" : "unregistered"}
+		>
+			{registered ? "Registered" : "Not registered"}
+		</Badge>
+		<Menu slot="actions" label={`Actions for ${platform.name}`}>
+			<DeleteAction part="item" do="delete-platform" label="Delete platform" />
+		</Menu>
+		<DeleteAction
+			slot="actions"
+			part="dialog"
+			do="delete-platform"
+			name={platform.name}
+			consequence="Every launch from their LMS is refused from then on. The courses it offered keep their dispatches, whose packages play again; their users stay users of this academy."
+		/>
+	</PageHeader>
+
+	<Section
+		title="Add it to their LMS"
+		id="tool"
+		description="Their LMS adds this academy as an LTI 1.3 tool, once. Until it is registered here, nothing launches."
+	>
+		<div class="grid gap-6">
+			{registered && <Facts title={registered.title} items={registered.items} data-admin-platform-registered />}
+			<Facts title="What their LMS asks for" items={tool} stacked data-admin-platform-tool />
+			<p class="max-w-prose text-muted-foreground text-sm">
+				Turn on Deep Linking (content selection), sharing of the person's name and email, grades (Assignment and Grade Services) and the list of members (Names and Role Provisioning).
+			</p>
+		</div>
+	</Section>
+
+	<Section
+		title="Register by URL"
+		id="register"
+		description="If their LMS registers tools from a URL (dynamic registration, as many do), give it a registration link instead of typing the values below. A link works once, within seven days."
+	>
+		{
+			link ? (
+				<Facts
+					items={[{ name: "Registration URL", value: link.url }, { name: "Works until", value: link.until }]}
+					stacked
+					data-admin-platform-link
+				/>
+			) : (
+				<div>
+					<Button variant="secondary" href={data.linkHref}>Make a registration link</Button>
+				</div>
+			)
+		}
+	</Section>
+
+	<Section title="Or type in what their LMS gives you" id="values">
+		<div class="grid gap-6">
+			<FormCard do="register-platform">
+				<Field label="Platform ID (issuer)" name="issuer" value={values.issuer} required placeholder="https://lms.example.com" code />
+				<Field label="Client ID" name="clientId" value={values.clientId} required code />
+				<Field
+					label="Deployment IDs"
+					name="deploymentIds"
+					value={values.deploymentIds}
+					optional
+					code
+					hint="Separated by spaces. Left empty, any deployment of this client may launch."
+				/>
+				<Field
+					label="Authentication request URL"
+					name="authLoginUrl"
+					value={values.authLoginUrl}
+					required
+					code
+					placeholder="https://lms.example.com/mod/lti/auth.php"
+				/>
+				<Field
+					label="Access token URL"
+					name="authTokenUrl"
+					value={values.authTokenUrl}
+					optional
+					code
+					placeholder="https://lms.example.com/mod/lti/token.php"
+					hint="Without it, no grades are sent and the people in their courses cannot be read."
+				/>
+				<Field
+					label="Public keyset URL"
+					name="jwksUrl"
+					value={values.jwksUrl}
+					required
+					code
+					placeholder="https://lms.example.com/mod/lti/certs.php"
+				/>
+				<Button slot="actions" variant="primary" type="submit">{registered ? "Save changes" : "Register"}</Button>
+			</FormCard>
+			{
+				registered && (
+					<FormCard do="unregister-platform" data-admin-platform-unregister>
+						<p class="text-muted-foreground text-sm">
+							Removing the registration stops every launch from their LMS until it is registered again. The courses it offers stay on it.
+						</p>
+						<Button slot="actions" variant="secondary" type="submit">Remove registration</Button>
+					</FormCard>
+				)
+			}
+		</div>
+	</Section>
+
+	<Section title="Name" id="name">
+		<FormCard do="rename-platform">
+			<Field label="Name" name="name" value={values.name} required maxlength="120" hint="Whose LMS it is. Only you see this name." />
+			<Button slot="actions" variant="secondary" type="submit">Rename</Button>
+		</FormCard>
+	</Section>
+</Admin>
