@@ -1,4 +1,5 @@
 ---
+import Acknowledgement from "../components/blocks/Acknowledgement.astro";
 import Banner from "../components/blocks/Banner.astro";
 import Breadcrumbs from "../components/blocks/Breadcrumbs.astro";
 import Certificate from "../components/blocks/Certificate.astro";
@@ -461,6 +462,11 @@ const designPath: PathPage = {
 					<Button slot="action" variant="primary">Continue</Button>
 				</LearningRow>
 			</ul>
+			<ul class="max-w-form">
+				<LearningRow title="Security awareness" href="#" meta="Overdue since 1 December 2026" state="Overdue" tone="destructive">
+					<Button slot="action" variant="primary">Continue</Button>
+				</LearningRow>
+			</ul>
 			<Message title="Page not found" text="There is nothing at this address.">
 				<Button variant="primary">See all courses</Button>
 			</Message>
@@ -486,6 +492,25 @@ const designPath: PathPage = {
 					<Button slot="action" variant="primary">Continue</Button>
 				</LearningRow>
 			</ul>
+		</div>
+	</Section>
+
+	<Section title="An acknowledgement" description="Ours: a statement the user confirms, as Practice sets a quote apart, with the activity's one button.">
+		<div class="flex max-w-prose flex-col gap-4">
+			<Acknowledgement
+				action="#"
+				ack={{
+					id: "act_design",
+					type: "acknowledgement",
+					title: "Data protection policy",
+					done: false,
+					html: "<p>Read the policy before you confirm it.</p>",
+					statement: "I have read and understood the data protection policy, version 3.",
+					confirmLabel: "I confirm",
+					confirmed: null,
+					notice: null,
+				}}
+			/>
 		</div>
 	</Section>
 

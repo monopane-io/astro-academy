@@ -1,0 +1,687 @@
+/**
+ * Required training, for the admin area: what the pages under /admin/training
+ * do. A course or path is assigned to people with a due date (once, or every
+ * few months), by hand or by a rule that keeps a group assigned as people
+ * join and leave; the report says, for each, who is on time, late, overdue,
+ * excused or expired, now or as of a past date, and downloads as CSV.
+ *
+ * Every call is made with the signed-in admin's token, so Monopane decides
+ * what this person may do: anyone who edits courses assigns; only an owner
+ * or admin excuses someone. As elsewhere in the admin area, every change is
+ * a form post with a `do` field, answered with a redirect.
+ */
+import type { PageContext, PageResult } from "../pages";
+import { AdminRequestFailed } from "./api";
+import {
+	type AdminPage,
+	doneMessage,
+	found,
+	go,
+	handle,
+	minutesLeft,
+	optional,
+	text,
+} from "./content";
+import { signedIn } from "./pages";
+
+type State = "assigned" | "completed" | "overdue" | "excused" | "expired" | "withdrawn";
+
+interface ApiAssignment {
+	id: string;
+	userId: string;
+	courseId: string | null;
+	pathId: string | null;
+	title: string | null;
+	ruleId: string | null;
+	kind: "initial" | "renewal" | "recompletion";
+	cycle: number;
+	state: State;
+	dueAt: string;
+	dueChanges: { dueAt: string; changedAt: string }[];
+	completedAt: string | null;
+	completedOnTime: boolean | null;
+	contentVersion: string | null;
+	recurrenceMonths: number | null;
+	validUntil: string | null;
+	excusedAt: string | null;
+	excusedReason: string | null;
+	createdAt: string;
+}
+interface ApiRule {
+	id: string;
+	name: string | null;
+	audience: { kind: "all" } | { kind: "metadata"; key: string; value: string | number | boolean };
+	courseId: string | null;
+	pathId: string | null;
+	title: string | null;
+	dueAt: string | null;
+	dueDays: number | null;
+	recurrenceMonths: number | null;
+}
+interface ApiSummary {
+	courseId: string | null;
+	pathId: string | null;
+	title: string | null;
+	group: string | null;
+	total: number;
+	assigned: number;
+	completedOnTime: number;
+	completedLate: number;
+	overdue: number;
+	excused: number;
+	expired: number;
+	olderVersion: number;
+}
+interface ApiReport {
+	asOf: string;
+	summary: ApiSummary[];
+}
+interface ApiUser {
+	id: string;
+	externalId: string;
+	displayName: string | null;
+	email: string | null;
+}
+interface Named {
+	id: string;
+	title: string;
+	status: string;
+}
+interface Page<T> {
+	data: T[];
+	nextCursor: string | null;
+	hasMore: boolean;
+}
+
+const trainingPath = "/admin/training";
+const assignmentsPath = `${trainingPath}/assignments`;
+const rulesPath = `${trainingPath}/rules`;
+
+const longDate = (iso: string) =>
+	new Date(iso).toLocaleDateString("en-GB", { dateStyle: "long", timeZone: "UTC" });
+
+/** The states, as the pages name them. */
+export const TRAINING_STATES: { value: State; label: string }[] = [
+	{ value: "assigned", label: "To do" },
+	{ value: "overdue", label: "Overdue" },
+	{ value: "completed", label: "Completed" },
+	{ value: "excused", label: "Excused" },
+	{ value: "expired", label: "Expired" },
+];
+const STATE_LABEL: Record<string, string> = {
+	...Object.fromEntries(TRAINING_STATES.map((state) => [state.value, state.label])),
+	withdrawn: "Withdrawn",
+};
+
+/** The colour of a state's badge: what needs doing now is red, what is done green. */
+export function stateTone(state: string): "neutral" | "success" | "destructive" {
+	if (state === "completed" || state === "excused") return "success";
+	if (state === "overdue" || state === "expired") return "destructive";
+	return "neutral";
+}
+
+/** The three tabs of the training pages. */
+export function trainingTabs(current: "report" | "assignments" | "rules") {
+	return [
+		{ href: trainingPath, label: "Report", current: current === "report" },
+		{ href: assignmentsPath, label: "Assignments", current: current === "assignments" },
+		{ href: rulesPath, label: "Rules", current: current === "rules" },
+	];
+}
+
+const nameOf = (user: ApiUser | null | undefined) =>
+	user ? (user.displayName ?? user.email ?? user.externalId) : "Someone no longer a user";
+
+/** Who a rule reaches, in words. */
+function audienceText(audience: ApiRule["audience"]): string {
+	return audience.kind === "all"
+		? "Everyone"
+		: `Everyone whose ${audience.key} is ${String(audience.value)}`;
+}
+
+/** "Every 12 months", or "Once". */
+const recurrenceText = (months: number | null) =>
+	months ? `Every ${months} ${months === 1 ? "month" : "months"}` : "Once";
+
+/** What can be assigned: the published courses and paths, by title. */
+async function assignable(api: Parameters<Parameters<typeof signedIn>[1]>[0]) {
+	const [courses, paths] = await Promise.all([
+		api.all<Named>("/courses"),
+		api.all<Named>("/paths"),
+	]);
+	const published = (items: Named[]) =>
+		items
+			.filter((item) => item.status === "published")
+			.sort((a, b) => a.title.localeCompare(b.title));
+	return [
+		...published(courses).map((course) => ({ value: `course:${course.id}`, label: course.title })),
+		...published(paths).map((path) => ({
+			value: `path:${path.id}`,
+			label: `${path.title} (path)`,
+		})),
+	];
+}
+
+/** `course:crs_...` or `path:pth_...` as the API's fields. */
+function targetOf(value: string): { courseId: string } | { pathId: string } {
+	const [kind, id] = value.split(":");
+	if (!id || (kind !== "course" && kind !== "path")) {
+		throw new AdminRequestFailed(400, "Choose a course or a path.");
+	}
+	return kind === "course" ? { courseId: id } : { pathId: id };
+}
+
+/** A whole number from a form field, or undefined when it is empty. */
+function whole(form: FormData, name: string, label: string): number | undefined {
+	const value = text(form, name);
+	if (!value) return undefined;
+	const number = Number(value);
+	if (!Number.isInteger(number) || number < 0) {
+		throw new AdminRequestFailed(400, `${label} must be a whole number.`);
+	}
+	return number;
+}
+
+/** Who to assign to, from the form: everyone, a group, or people named one per line. */
+async function audienceFromForm(
+	api: Parameters<Parameters<typeof signedIn>[1]>[0],
+	form: FormData,
+): Promise<{ audience: ApiRule["audience"] } | { userIds: string[]; unknown: string[] }> {
+	const who = text(form, "who");
+	if (who === "all") return { audience: { kind: "all" } };
+	if (who === "group") {
+		const key = text(form, "groupKey");
+		const value = text(form, "groupValue");
+		if (!key || !value) throw new AdminRequestFailed(400, "Name the group: a field and its value.");
+		return { audience: { kind: "metadata", key, value } };
+	}
+	const named = text(form, "people")
+		.split(/[\r\n,]+/)
+		.map((line) => line.trim())
+		.filter(Boolean);
+	if (named.length === 0) throw new AdminRequestFailed(400, "Name at least one person.");
+	if (named.length > 200) throw new AdminRequestFailed(400, "Name at most 200 people at once.");
+	const userIds: string[] = [];
+	const unknown: string[] = [];
+	for (const name of named) {
+		const page = await api.get<Page<ApiUser>>("/users", { q: name, limit: 5 });
+		// The person whose address or reference it is; else the one person the
+		// search finds (a reference that holds the address, as demo:<email>).
+		const exact = page.data.find(
+			(user) => user.email?.toLowerCase() === name.toLowerCase() || user.externalId === name,
+		);
+		const only = page.data.length === 1 ? page.data[0] : undefined;
+		const found = exact ?? only;
+		if (found) userIds.push(found.id);
+		else unknown.push(name);
+	}
+	return { userIds, unknown };
+}
+
+// --- The report ----------------------------------------------------------------
+
+export interface ReportRow {
+	title: string;
+	group: string | null;
+	total: number;
+	assigned: number;
+	onTime: number;
+	late: number;
+	overdue: number;
+	excused: number;
+	expired: number;
+	olderVersion: number;
+	/** The assignments behind the row. */
+	href: string;
+}
+
+export interface ReportData extends AdminPage {
+	asOf: string;
+	/** The date asked for, as the field holds it; empty for now. */
+	asOfValue: string;
+	group: string;
+	totals: { label: string; value: number; hint?: string }[];
+	rows: ReportRow[];
+	csvHref: string;
+}
+
+export function reportPage(context: PageContext): Promise<PageResult<ReportData>> {
+	return signedIn(context, async (api, session) => {
+		const asked = context.url.searchParams;
+		const asOfValue = /^\d{4}-\d{2}-\d{2}$/.test(asked.get("asOf") ?? "")
+			? (asked.get("asOf") as string)
+			: "";
+		const group = (asked.get("group") ?? "").trim().slice(0, 100);
+		// A date is the report at the end of that day, or now for today.
+		const end = asOfValue ? new Date(`${asOfValue}T23:59:59Z`) : null;
+		const asOf = end && end.getTime() < Date.now() ? end.toISOString() : undefined;
+		let error: string | undefined;
+		let report: ApiReport = { asOf: new Date().toISOString(), summary: [] };
+		try {
+			report = await api.get<ApiReport>("/compliance", {
+				asOf,
+				group: group || undefined,
+				limit: 1,
+			});
+		} catch (failure) {
+			if (!(failure instanceof AdminRequestFailed)) throw failure;
+			error = failure.message;
+		}
+		const sum = (key: keyof ApiSummary) =>
+			report.summary.reduce((total, row) => total + Number(row[key] ?? 0), 0);
+		const query = new URLSearchParams();
+		if (asOf) query.set("asOf", asOf);
+		if (group) query.set("group", group);
+		return {
+			asOf: longDate(report.asOf),
+			asOfValue,
+			group,
+			totals: [
+				{ label: "Assigned", value: sum("total") },
+				{
+					label: "Completed",
+					value: sum("completedOnTime") + sum("completedLate"),
+					hint: `${sum("completedLate")} late`,
+				},
+				{
+					label: "Overdue",
+					value: sum("overdue") + sum("expired"),
+					hint: `${sum("expired")} expired`,
+				},
+				{ label: "Excused", value: sum("excused") },
+			],
+			rows: report.summary.map((row) => ({
+				title: row.title ?? "A course that was deleted",
+				group: group ? (row.group ?? "Not set") : null,
+				total: row.total,
+				assigned: row.assigned,
+				onTime: row.completedOnTime,
+				late: row.completedLate,
+				overdue: row.overdue,
+				excused: row.excused,
+				expired: row.expired,
+				olderVersion: row.olderVersion,
+				href: `${assignmentsPath}?target=${row.courseId ? `course:${row.courseId}` : `path:${row.pathId}`}`,
+			})),
+			csvHref: `${trainingPath}/report.csv${query.size > 0 ? `?${query}` : ""}`,
+			done: doneMessage(context),
+			error,
+			minutesLeft: minutesLeft(session.expires),
+		};
+	});
+}
+
+/** The report's rows as CSV, from Monopane as it made them, handed on as a download. */
+export async function reportCsv(context: PageContext): Promise<Response> {
+	const result = await signedIn(context, async (api) => {
+		const asked = context.url.searchParams;
+		const asOf = asked.get("asOf") ?? undefined;
+		const group = asked.get("group") ?? undefined;
+		const query = new URLSearchParams();
+		if (asOf) query.set("asOf", asOf);
+		if (group) query.set("group", group);
+		const file = await api.download("/compliance", Object.fromEntries(query), "text/csv");
+		return new Response(file.body, {
+			headers: {
+				"Content-Type": file.headers.get("Content-Type") ?? "text/csv; charset=utf-8",
+				"Content-Disposition":
+					file.headers.get("Content-Disposition") ?? 'attachment; filename="training.csv"',
+			},
+		});
+	});
+	return result.response ?? new Response("Not found", { status: 404 });
+}
+
+// --- Assignments ------------------------------------------------------------------
+
+export interface AssignmentRow {
+	id: string;
+	person: string;
+	title: string;
+	state: State;
+	stateLabel: string;
+	tone: "neutral" | "success" | "destructive";
+	/** "Due 31 December 2026", "Completed on ...". */
+	when: string;
+	kind: string | null;
+	href: string;
+}
+
+export interface AssignmentsData extends AdminPage {
+	rows: AssignmentRow[];
+	state: string;
+	target: string;
+	targets: { value: string; label: string }[];
+	clearHref: string | null;
+	moreHref: string | null;
+	firstHref: string | null;
+	summary: string;
+}
+
+const PAGE_SIZE = 50;
+const KIND: Record<string, string> = { renewal: "Renewal", recompletion: "Required again" };
+
+function whenText(a: ApiAssignment): string {
+	if (a.completedAt) {
+		return `Completed on ${longDate(a.completedAt)}${a.completedOnTime === false ? ", late" : ""}`;
+	}
+	if (a.excusedAt) return `Excused on ${longDate(a.excusedAt)}`;
+	return `Due ${longDate(a.dueAt)}`;
+}
+
+function assignmentsHref(state: string, target: string, after?: string): string {
+	const params = new URLSearchParams();
+	if (state) params.set("state", state);
+	if (target) params.set("target", target);
+	if (after) params.set("after", after);
+	const query = params.toString();
+	return query ? `${assignmentsPath}?${query}` : assignmentsPath;
+}
+
+/** Reads the people a page names, each once. */
+async function people(
+	api: Parameters<Parameters<typeof signedIn>[1]>[0],
+	ids: string[],
+): Promise<Map<string, ApiUser | null>> {
+	const found = new Map<string, ApiUser | null>();
+	await Promise.all(
+		[...new Set(ids)].map(async (userId) => {
+			try {
+				found.set(userId, await api.get<ApiUser>(`/users/${userId}`));
+			} catch (failure) {
+				if (!(failure instanceof AdminRequestFailed)) throw failure;
+				found.set(userId, null);
+			}
+		}),
+	);
+	return found;
+}
+
+export function assignmentsPage(context: PageContext): Promise<PageResult<AssignmentsData>> {
+	return signedIn(context, async (api, session) => {
+		const asked = context.url.searchParams;
+		const state = TRAINING_STATES.some((s) => s.value === asked.get("state"))
+			? (asked.get("state") as string)
+			: "";
+		const targets = await assignable(api);
+		const target = targets.some((t) => t.value === asked.get("target"))
+			? (asked.get("target") as string)
+			: "";
+		const cursor = asked.get("after") ?? undefined;
+		const filter = target ? targetOf(target) : {};
+		const page = await api.get<Page<ApiAssignment>>("/assignments", {
+			limit: PAGE_SIZE,
+			cursor,
+			state: state || undefined,
+			...filter,
+		});
+		const users = await people(
+			api,
+			page.data.map((a) => a.userId),
+		);
+		const shown = page.data.length;
+		return {
+			rows: page.data.map((a) => ({
+				id: a.id,
+				person: nameOf(users.get(a.userId)),
+				title: a.title ?? "A course that was deleted",
+				state: a.state,
+				stateLabel: STATE_LABEL[a.state] ?? a.state,
+				tone: stateTone(a.state),
+				when: whenText(a),
+				kind: KIND[a.kind] ?? null,
+				href: `${assignmentsPath}/${a.id}`,
+			})),
+			state,
+			target,
+			targets,
+			clearHref: state || target ? assignmentsPath : null,
+			moreHref:
+				page.hasMore && page.nextCursor ? assignmentsHref(state, target, page.nextCursor) : null,
+			firstHref: cursor ? assignmentsHref(state, target) : null,
+			summary: cursor
+				? `${shown} more`
+				: page.hasMore
+					? `The newest ${shown}`
+					: `${shown} ${state || target ? "found" : "in all"}`,
+			done: doneMessage(context),
+			minutesLeft: minutesLeft(session.expires),
+		};
+	});
+}
+
+// --- One assignment ---------------------------------------------------------------
+
+export interface AssignmentData extends AdminPage {
+	id: string;
+	person: string;
+	personHref: string | null;
+	title: string;
+	state: State;
+	stateLabel: string;
+	tone: "neutral" | "success" | "destructive";
+	facts: { name: string; value: string; code?: boolean }[];
+	/** Open: it can get a new due date, and be excused. */
+	open: boolean;
+	/** Can be withdrawn: not withdrawn already. */
+	current: boolean;
+	dueValue: string;
+	values: Record<string, string>;
+}
+
+export function assignmentPage(context: PageContext): Promise<PageResult<AssignmentData>> {
+	return signedIn(context, async (api, session) => {
+		const id = context.params.assignmentId ?? "";
+		const base = `/assignments/${encodeURIComponent(id)}`;
+		const here = `${assignmentsPath}/${id}`;
+		const result = await handle(context, async (form) => {
+			const action = text(form, "do");
+			if (action === "change-due") {
+				const due = text(form, "dueAt");
+				if (!/^\d{4}-\d{2}-\d{2}$/.test(due)) throw new AdminRequestFailed(400, "Choose a date.");
+				await api.send("PATCH", base, { dueAt: due });
+				return go(context, here, "Due date changed");
+			}
+			if (action === "excuse") {
+				const reason = text(form, "reason");
+				if (!reason) throw new AdminRequestFailed(400, "Say why: an excusal takes a reason.");
+				await api.send("PATCH", base, { excused: true, excusedReason: reason });
+				return go(context, here, "Excused");
+			}
+			if (action === "withdraw" && text(form, "confirm") === "yes") {
+				await api.send("DELETE", base);
+				return go(context, assignmentsPath, "Assignment withdrawn");
+			}
+			throw new AdminRequestFailed(400, "Nothing to do.");
+		});
+		if (result instanceof Response) return result;
+		const assignment = await found(context, api.get<ApiAssignment>(base));
+		if (assignment instanceof Response) return assignment;
+		const user = (await people(api, [assignment.userId])).get(assignment.userId);
+		const facts = [
+			{ name: "Person", value: nameOf(user) },
+			{ name: "Due", value: longDate(assignment.dueAt) },
+			...assignment.dueChanges.map((change) => ({
+				name: "Was due",
+				value: `${longDate(change.dueAt)}, changed on ${longDate(change.changedAt)}`,
+			})),
+			{ name: "Assigned on", value: longDate(assignment.createdAt) },
+			{ name: "Repeats", value: recurrenceText(assignment.recurrenceMonths) },
+			...(assignment.kind !== "initial"
+				? [{ name: "Cycle", value: `${KIND[assignment.kind]}, number ${assignment.cycle}` }]
+				: []),
+			...(assignment.completedAt
+				? [
+						{
+							name: "Completed on",
+							value: `${longDate(assignment.completedAt)}${assignment.completedOnTime ? ", on time" : ", late"}`,
+						},
+					]
+				: []),
+			...(assignment.contentVersion
+				? [{ name: "Version", value: assignment.contentVersion.slice(0, 12), code: true }]
+				: []),
+			...(assignment.validUntil
+				? [{ name: "Holds until", value: longDate(assignment.validUntil) }]
+				: []),
+			...(assignment.excusedAt
+				? [
+						{ name: "Excused on", value: longDate(assignment.excusedAt) },
+						{ name: "Why", value: assignment.excusedReason ?? "" },
+					]
+				: []),
+		];
+		const open =
+			!assignment.completedAt && !assignment.excusedAt && assignment.state !== "withdrawn";
+		return {
+			id: assignment.id,
+			person: nameOf(user),
+			personHref: user ? `/admin/users/${user.id}` : null,
+			title: assignment.title ?? "A course that was deleted",
+			state: assignment.state,
+			stateLabel: STATE_LABEL[assignment.state] ?? assignment.state,
+			tone: stateTone(assignment.state),
+			facts,
+			open,
+			current: assignment.state !== "withdrawn",
+			dueValue: assignment.dueAt.slice(0, 10),
+			values: result.typed ?? {},
+			done: doneMessage(context),
+			error: result.error,
+			minutesLeft: minutesLeft(session.expires),
+		};
+	});
+}
+
+// --- Assigning --------------------------------------------------------------------
+
+export interface AssignData extends AdminPage {
+	targets: { value: string; label: string }[];
+	values: Record<string, string>;
+}
+
+export function assignPage(context: PageContext): Promise<PageResult<AssignData>> {
+	return signedIn(context, async (api, session) => {
+		const result = await handle(context, async (form) => {
+			const target = targetOf(text(form, "target"));
+			const due = text(form, "dueAt");
+			if (!/^\d{4}-\d{2}-\d{2}$/.test(due)) throw new AdminRequestFailed(400, "Choose a due date.");
+			const who = await audienceFromForm(api, form);
+			if ("unknown" in who && who.userIds.length === 0) {
+				throw new AdminRequestFailed(
+					400,
+					`No user has the address or reference ${who.unknown.join(", ")}.`,
+				);
+			}
+			const recurrenceMonths = whole(form, "recurrenceMonths", "Repeat every");
+			const made = await api.send<{ created: number; data: unknown[] }>("POST", "/assignments", {
+				...target,
+				...("audience" in who ? { audience: who.audience } : { userIds: who.userIds }),
+				dueAt: due,
+				...(recurrenceMonths ? { recurrenceMonths } : {}),
+			});
+			const missed =
+				"unknown" in who && who.unknown.length > 0 ? ` Not found: ${who.unknown.join(", ")}.` : "";
+			const count = made.created;
+			return go(
+				context,
+				assignmentsPath,
+				`${count} ${count === 1 ? "person" : "people"} assigned; ${made.data.length - count} had it already.${missed}`,
+			);
+		});
+		if (result instanceof Response) return result;
+		return {
+			targets: await assignable(api),
+			values: result.typed ?? {
+				who: "people",
+				target: context.url.searchParams.get("target") ?? "",
+			},
+			error: result.error,
+			minutesLeft: minutesLeft(session.expires),
+		};
+	});
+}
+
+// --- Rules ---------------------------------------------------------------------------
+
+export interface RuleRow {
+	id: string;
+	name: string;
+	title: string;
+	who: string;
+	due: string;
+	repeats: string;
+	href: string;
+}
+
+export interface RulesData extends AdminPage {
+	rules: RuleRow[];
+}
+
+export function rulesPage(context: PageContext): Promise<PageResult<RulesData>> {
+	return signedIn(context, async (api, session) => {
+		const result = await handle(context, async (form) => {
+			const id = text(form, "rule");
+			if (text(form, "do") === "delete-rule" && text(form, "confirm") === "yes" && id) {
+				await api.send("DELETE", `/assignment-rules/${encodeURIComponent(id)}`);
+				return go(context, rulesPath, "Rule deleted. Its open assignments were withdrawn.");
+			}
+			throw new AdminRequestFailed(400, "Nothing to do.");
+		});
+		if (result instanceof Response) return result;
+		const rules = await api.all<ApiRule>("/assignment-rules");
+		return {
+			rules: rules.map((rule) => ({
+				id: rule.id,
+				name: rule.name ?? audienceText(rule.audience),
+				title: rule.title ?? "A course that was deleted",
+				who: audienceText(rule.audience),
+				due: rule.dueAt
+					? `By ${longDate(rule.dueAt)}`
+					: `Within ${rule.dueDays} ${rule.dueDays === 1 ? "day" : "days"}`,
+				repeats: recurrenceText(rule.recurrenceMonths),
+				href: `${assignmentsPath}?target=${rule.courseId ? `course:${rule.courseId}` : `path:${rule.pathId}`}`,
+			})),
+			done: doneMessage(context),
+			error: result.error,
+			minutesLeft: minutesLeft(session.expires),
+		};
+	});
+}
+
+export interface NewRuleData extends AdminPage {
+	targets: { value: string; label: string }[];
+	values: Record<string, string>;
+}
+
+export function newRulePage(context: PageContext): Promise<PageResult<NewRuleData>> {
+	return signedIn(context, async (api, session) => {
+		const result = await handle(context, async (form) => {
+			const target = targetOf(text(form, "target"));
+			const dueDays = whole(form, "dueDays", "Due within");
+			if (dueDays === undefined)
+				throw new AdminRequestFailed(400, "Say within how many days it is due.");
+			const who =
+				text(form, "who") === "group"
+					? await audienceFromForm(api, form)
+					: { audience: { kind: "all" as const } };
+			if (!("audience" in who)) throw new AdminRequestFailed(400, "Choose who the rule reaches.");
+			const recurrenceMonths = whole(form, "recurrenceMonths", "Repeat every");
+			await api.send("POST", "/assignment-rules", {
+				name: optional(form, "name"),
+				audience: who.audience,
+				...target,
+				dueDays,
+				...(recurrenceMonths ? { recurrenceMonths } : {}),
+			});
+			return go(context, rulesPath, "Rule made. Everyone it reaches is assigned.");
+		});
+		if (result instanceof Response) return result;
+		return {
+			targets: await assignable(api),
+			values: result.typed ?? { who: "all", dueDays: "30" },
+			error: result.error,
+			minutesLeft: minutesLeft(session.expires),
+		};
+	});
+}

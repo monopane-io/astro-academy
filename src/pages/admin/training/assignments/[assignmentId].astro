@@ -1,0 +1,77 @@
+---
+import DeleteAction from "../../../../components/blocks/DeleteAction.astro";
+import Facts from "../../../../components/blocks/Facts.astro";
+import FormCard from "../../../../components/blocks/FormCard.astro";
+import Notice from "../../../../components/blocks/Notice.astro";
+import PageHeader from "../../../../components/blocks/PageHeader.astro";
+import Section from "../../../../components/blocks/Section.astro";
+import Split from "../../../../components/blocks/Split.astro";
+import Badge from "../../../../components/ui/Badge.astro";
+import Button from "../../../../components/ui/Button.astro";
+import Field from "../../../../components/ui/Field.astro";
+import Menu from "../../../../components/ui/Menu.astro";
+import Admin from "../../../../layouts/Admin.astro";
+import { assignmentPage } from "../../../../lib/admin/training";
+
+/** One person's assignment: its facts, a new due date, an excusal, withdrawing it. */
+const { response, data } = await assignmentPage(Astro);
+if (response) return response;
+const title = `${data.person}: ${data.title}`;
+---
+
+<Admin title={title} minutesLeft={data.minutesLeft}>
+	<Notice done={data.done} error={data.error} />
+	<PageHeader
+		title={data.title}
+		trail={[
+			{ href: "/admin/training", label: "Training" },
+			{ href: "/admin/training/assignments", label: "Assignments" },
+		]}
+		description={`Required of ${data.person}.`}
+	>
+		<Badge slot="status" variant={data.tone} data-state={data.state}>{data.stateLabel}</Badge>
+		{
+			data.current && (
+				<Menu slot="actions" label="Actions for this assignment">
+					<DeleteAction part="item" do="withdraw" label="Withdraw" />
+				</Menu>
+			)
+		}
+	</PageHeader>
+
+	<Split>
+		<Facts slot="aside" title="About" stacked items={data.facts} data-assignment-facts />
+		{
+			data.open ? (
+				<>
+					<Section title="Due date" description="The old one is kept in the record.">
+						<FormCard do="change-due" stay>
+							<Field label="Due by the end of" name="dueAt" type="date" value={data.values.dueAt ?? data.dueValue} required />
+							<Button slot="actions" type="submit">Change due date</Button>
+						</FormCard>
+					</Section>
+					<Section title="Excuse" description="For someone who does not need to take it: on leave, or trained elsewhere. Only owners and admins excuse.">
+						<FormCard do="excuse" stay>
+							<Field label="Why" name="reason" as="textarea" rows={2} value={data.values.reason} required maxlength="500" />
+							<Button slot="actions" type="submit" data-excuse>Excuse</Button>
+						</FormCard>
+					</Section>
+				</>
+			) : (
+				<Section title="Record" description="What this assignment records is kept as it is: a completion or an excusal is never changed." />
+			)
+		}
+	</Split>
+
+	{
+		data.current && (
+			<DeleteAction
+				part="dialog"
+				do="withdraw"
+				question="Withdraw this assignment?"
+				confirm="Withdraw"
+				consequence={`${data.person} no longer has to take ${data.title}. The record stays. If it enrolled them and they had not finished, the enrollment is dropped, with their progress kept.`}
+			/>
+		)
+	}
+</Admin>

@@ -1,0 +1,87 @@
+---
+import Empty from "../../../components/blocks/Empty.astro";
+import Notice from "../../../components/blocks/Notice.astro";
+import PageHeader from "../../../components/blocks/PageHeader.astro";
+import Stats from "../../../components/blocks/Stats.astro";
+import Table from "../../../components/blocks/Table.astro";
+import TableFilters from "../../../components/blocks/TableFilters.astro";
+import Tabs from "../../../components/blocks/Tabs.astro";
+import Button from "../../../components/ui/Button.astro";
+import Admin from "../../../layouts/Admin.astro";
+import { reportPage, trainingTabs } from "../../../lib/admin/training";
+
+/** The report: where each required course and path stands, now or on a past date. */
+const { response, data } = await reportPage(Astro);
+if (response) return response;
+const grouped = data.group !== "";
+---
+
+<Admin title="Training" minutesLeft={data.minutesLeft}>
+	<Notice done={data.done} error={data.error} />
+	<PageHeader
+		title="Training"
+		description={`The courses and paths people must take, and where each person stands, as of ${data.asOf}.`}
+	>
+		<Button slot="actions" variant="secondary" href={data.csvHref} data-training-csv>Download CSV</Button>
+		<Button slot="actions" variant="primary" href="/admin/training/assign">Assign training</Button>
+	</PageHeader>
+	<Tabs label="Training" items={trainingTabs("report")} />
+
+	<Stats items={data.totals} data-training-totals />
+
+	<Table
+		label="Training report"
+		columns={[
+			{ label: grouped ? "Course and group" : "Course" },
+			{ label: "Assigned", align: "right" },
+			{ label: "On time", align: "right" },
+			{ label: "Late", align: "right", hide: true },
+			{ label: "Overdue", align: "right" },
+			{ label: "Excused", align: "right", hide: true },
+			{ label: "Expired", align: "right", hide: true },
+		]}
+	>
+		<TableFilters
+			slot="toolbar"
+			inputs={[
+				{ name: "asOf", label: "As of", value: data.asOfValue, type: "date" },
+				{ name: "group", label: "Group by a field of the users", value: data.group, type: "text", placeholder: "Group by, e.g. department" },
+			]}
+			clearHref={data.asOfValue || grouped ? "/admin/training" : null}
+		/>
+		{
+			data.rows.map((row) => (
+				<tr data-training-row={row.title}>
+					<td>
+						<a class="font-medium hover:text-primary" href={row.href}>
+							{row.title}
+						</a>
+						{row.group && <span class="block text-muted-foreground text-sm">{row.group}</span>}
+						{row.olderVersion > 0 && (
+							<span class="block text-muted-foreground text-xs">
+								{row.olderVersion} completed an older version
+							</span>
+						)}
+					</td>
+					<td class="text-right tabular-nums">{row.total}</td>
+					<td class="text-right tabular-nums" data-on-time>{row.onTime}</td>
+					<td class="hidden text-right tabular-nums md:table-cell">{row.late}</td>
+					<td class="text-right tabular-nums" data-overdue>{row.overdue}</td>
+					<td class="hidden text-right tabular-nums md:table-cell" data-excused>{row.excused}</td>
+					<td class="hidden text-right tabular-nums md:table-cell">{row.expired}</td>
+				</tr>
+			))
+		}
+		{
+			data.rows.length === 0 && (
+				<Empty
+					slot="empty"
+					bare
+					icon="clipboard"
+					title="Nothing is assigned yet"
+					description="Assign a course or a path to people, with a date it is due by, and where each of them stands shows here."
+				/>
+			)
+		}
+	</Table>
+</Admin>

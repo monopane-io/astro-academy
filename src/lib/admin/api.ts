@@ -34,8 +34,15 @@ export interface AdminApi {
 	send<T>(method: "POST" | "PUT" | "PATCH" | "DELETE", path: string, body?: unknown): Promise<T>;
 	/** Read a list to its end, following `nextCursor`. */
 	all<T>(path: string, query?: Record<string, string | number | undefined>): Promise<T[]>;
-	/** A file Monopane makes (a dispatch's package), as its reply, to hand on to the browser. */
-	download(path: string, query?: Record<string, string | number | undefined>): Promise<Response>;
+	/**
+	 * A file Monopane makes (a dispatch's package, a report as CSV), as its
+	 * reply, to hand on to the browser. `accept` asks for a type.
+	 */
+	download(
+		path: string,
+		query?: Record<string, string | number | undefined>,
+		accept?: string,
+	): Promise<Response>;
 }
 
 interface Page<T> {
@@ -54,7 +61,12 @@ export function adminApi(config: Config, session: AdminSession): AdminApi {
 	}
 
 	/** Monopane's reply to a request, once it is known to be a success. */
-	async function call(method: string, path: string, body?: unknown): Promise<Response> {
+	async function call(
+		method: string,
+		path: string,
+		body?: unknown,
+		accept?: string,
+	): Promise<Response> {
 		// The admin's own bookmark (lib/bookmark.ts): a read is answered by a
 		// nearby copy of the database that has every change they made.
 		const bookmark = bookmarkFor(method);
@@ -63,6 +75,7 @@ export function adminApi(config: Config, session: AdminSession): AdminApi {
 			headers: {
 				Authorization: `Bearer ${session.token}`,
 				...(bookmark ? { [BOOKMARK_HEADER]: bookmark } : {}),
+				...(accept ? { Accept: accept } : {}),
 				...(body === undefined ? {} : { "Content-Type": "application/json" }),
 			},
 			body: body === undefined ? undefined : JSON.stringify(body),
@@ -94,7 +107,7 @@ export function adminApi(config: Config, session: AdminSession): AdminApi {
 	return {
 		get: (path, query) => request("GET", withQuery(path, query)),
 		send: (method, path, body) => request(method, path, body),
-		download: (path, query) => call("GET", withQuery(path, query)),
+		download: (path, query, accept) => call("GET", withQuery(path, query), undefined, accept),
 		async all<T>(path: string, query?: Record<string, string | number | undefined>) {
 			const items: T[] = [];
 			let cursor: string | undefined;

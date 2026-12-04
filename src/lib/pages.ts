@@ -66,6 +66,7 @@ import {
 import {
 	type Activity,
 	type AssessmentResult,
+	type Assignment,
 	type Course,
 	type Credential,
 	type Enrollment,
@@ -81,6 +82,8 @@ import {
 	type Progress,
 	type QuizAttempt,
 	type QuizRefusal,
+	acknowledge,
+	acknowledgedAt,
 	completeActivity,
 	enrol,
 	enrolInPath,
@@ -100,6 +103,7 @@ import {
 	listAllOffers,
 	listEnrollments,
 	listLessonActivities,
+	listMyAssignments,
 	listOffers,
 	listPathEnrollments,
 	listPublishedCourses,
@@ -866,6 +870,20 @@ export interface PracticeView extends ActivityBase {
 	problem: string | null;
 }
 
+export interface AcknowledgementView extends ActivityBase {
+	type: "acknowledgement";
+	/** What to read before confirming, as safe HTML; null when there is none. */
+	html: string | null;
+	/** The statement, as plain text: sent back exactly as shown. */
+	statement: string;
+	/** The button's words. */
+	confirmLabel: string;
+	/** "Confirmed on 4 December 2026", once confirmed. */
+	confirmed: string | null;
+	/** The statement changed between showing it and confirming it. Plain text. */
+	notice: string | null;
+}
+
 export type ActivityView =
 	| ReadingView
 	| LinkView
@@ -874,7 +892,8 @@ export type ActivityView =
 	| QuizView
 	| ScormView
 	| LabView
-	| PracticeView;
+	| PracticeView
+	| AcknowledgementView;
 
 /** The kinds of activity a user marks done themselves, with "Mark as done". */
 const SELF_REPORTED = new Set(["reading", "external_link", "video", "embed"]);
@@ -926,6 +945,10 @@ function activityView(
 	labs: Map<string, { steps: LabStepStanding[]; completed: boolean } | null>,
 	refused: CheckRefused | null,
 	practices: Map<string, PracticeState>,
+	acknowledgements: { confirmed: Map<string, string | null>; changed: string | null } = {
+		confirmed: new Map(),
+		changed: null,
+	},
 ): ActivityView | null {
 	const config = activity.config ?? {};
 	const base = { id: activity.id, title: activity.title, done: isDone(record) };
@@ -1125,6 +1148,27 @@ function activityView(
 					: null,
 		};
 	}
+	// `acknowledgement` is newer than the SDK's types (required training).
+	if ((activity.type as string) === "acknowledgement") {
+		const description = text(config.description);
+		const confirmedAt = acknowledgements.confirmed.get(activity.id) ?? null;
+		return {
+			...base,
+			type: "acknowledgement",
+			html: description ? renderText(description) : null,
+			statement: text(config.statement) ?? "",
+			confirmLabel: text(config.confirmLabel) ?? "I confirm",
+			confirmed: base.done
+				? confirmedAt
+					? `Confirmed on ${longDate(confirmedAt)}`
+					: "Confirmed"
+				: null,
+			notice:
+				acknowledgements.changed === activity.id
+					? "The statement changed while you were reading it. Read it again, then confirm."
+					: null,
+		};
+	}
 	// A kind of activity this site does not know yet is left out.
 	return null;
 }
@@ -1156,6 +1200,7 @@ export async function lessonPage(context: PageContext): Promise<PageResult<Lesso
 	let graded: { activityId: string; submission: GradedSubmission } | null = null;
 	let stale: string | null = null;
 	let refused: CheckRefused | null = null;
+	let changedStatement: string | null = null;
 	const given = new Map<string, string[]>();
 
 	if (context.request.method === "POST") {
@@ -1190,6 +1235,15 @@ export async function lessonPage(context: PageContext): Promise<PageResult<Lesso
 			const run = await runLabCheck(enrollment.id, activity.id, stepId);
 			if (run.ran) return respond(context.redirect(`${here}#${activity.id}`, 303));
 			refused = { activityId: activity.id, stepId, text: checkProblemText(run) };
+		} else if ((activity.type as string) === "acknowledgement") {
+			// The statement as the page showed it: Monopane records it if it is
+			// still the activity's, and says so if it changed meanwhile.
+			const statement = form.get("statement");
+			if (typeof statement !== "string") return notFound(context);
+			if ((await acknowledge(enrollment.id, activity.id, statement)) === "done") {
+				return respond(context.redirect(`${here}#${activity.id}`, 303));
+			}
+			changedStatement = activity.id;
 		} else {
 			// Only what the user says they have done is marked done here. A SCORM
 			// package says itself when it is done, and a practice task is done
@@ -1283,6 +1337,23 @@ export async function lessonPage(context: PageContext): Promise<PageResult<Lesso
 				),
 		),
 	);
+	// When each acknowledgement confirmed already was confirmed.
+	const confirmed = new Map(
+		await Promise.all(
+			activities
+				.filter(
+					(activity) =>
+						(activity.type as string) === "acknowledgement" && isDone(progress.get(activity.id)),
+				)
+				.map(
+					async (activity) =>
+						[
+							activity.id,
+							await acknowledgedAt(enrollmentId, activity.id).catch(() => null),
+						] as const,
+				),
+		),
+	);
 	const link = (item: Lesson | undefined) =>
 		item ? { title: item.title, href: `${coursePath}/${item.id}` } : null;
 
@@ -1310,6 +1381,7 @@ export async function lessonPage(context: PageContext): Promise<PageResult<Lesso
 					labs,
 					refused,
 					practices,
+					{ confirmed, changed: changedStatement },
 				),
 			)
 			.filter((view) => view !== null),
@@ -1344,7 +1416,24 @@ export interface LearningPathItem {
 	certificateHref: string;
 }
 
+/** One course or path the academy requires of the user, still to do. */
+export interface TrainingItem {
+	title: string;
+	href: string;
+	/** "Due 31 December 2026", "Overdue since 1 March 2026", "Expired on ...". */
+	due: string;
+	state: "assigned" | "overdue" | "expired";
+	/** The state in a word, for its badge. */
+	stateLabel: string;
+	/** "Renewal" for training that recurs, "Required again" after it changed. */
+	kind: string | null;
+	/** "Start" or "Continue", and where it goes. */
+	action: { label: string; href: string };
+}
+
 export interface MyLearningPage {
+	/** The academy's required training still to do, overdue first, then soonest due. */
+	training: TrainingItem[];
 	/** The learning paths the user is enrolled in. */
 	paths: LearningPathItem[];
 	inProgress: LearningItem[];
@@ -1356,11 +1445,12 @@ export async function myLearningPage(context: PageContext): Promise<PageResult<M
 	if (!user) return respond(context.redirect(signInUrl("/my-learning")));
 
 	const withPaths = context.locals.settings.features.paths;
-	const [enrollments, courses, pathEnrollments, paths] = await Promise.all([
+	const [enrollments, courses, pathEnrollments, paths, assignments] = await Promise.all([
 		listEnrollments(user.userId),
 		listPublishedCourses(),
 		withPaths ? listPathEnrollments(user.userId) : Promise.resolve([]),
 		withPaths ? listPublishedPaths() : Promise.resolve([]),
+		listMyAssignments(user.userId).catch((): Assignment[] => []),
 	]);
 	// A course that has since been unpublished drops off the list; its progress is kept in Monopane.
 	const items = (
@@ -1410,10 +1500,64 @@ export async function myLearningPage(context: PageContext): Promise<PageResult<M
 		];
 	});
 
+	const training = trainingItems(assignments, courses, paths, items);
+	// A required course is listed once, under required training.
+	const required = new Set(training.map((item) => item.href));
 	return page({
+		training,
 		paths: pathItems,
-		inProgress: items.filter((item) => item.course.enrolled !== "completed"),
+		inProgress: items.filter(
+			(item) => item.course.enrolled !== "completed" && !required.has(item.course.href),
+		),
 		completed: items.filter((item) => item.course.enrolled === "completed"),
+	});
+}
+
+const TRAINING_STATES = { assigned: "To do", overdue: "Overdue", expired: "Expired" } as const;
+const TRAINING_KINDS = { renewal: "Renewal", recompletion: "Required again" } as const;
+
+/**
+ * Required training still to do: what is overdue or expired first, then the
+ * soonest due. A course or path that is not published (or not shown to this
+ * user) is left out, as on the rest of the page.
+ */
+function trainingItems(
+	assignments: Assignment[],
+	courses: Course[],
+	paths: Path[],
+	items: LearningItem[],
+): TrainingItem[] {
+	const open = assignments.filter(
+		(a): a is Assignment & { state: TrainingItem["state"] } =>
+			a.state === "assigned" || a.state === "overdue" || a.state === "expired",
+	);
+	const late = (a: Assignment) => (a.state === "assigned" ? 1 : 0);
+	open.sort((a, b) => late(a) - late(b) || a.dueAt.localeCompare(b.dueAt));
+	return open.flatMap((assignment): TrainingItem[] => {
+		const course = courses.find((c) => c.id === assignment.courseId);
+		const path = paths.find((p) => p.id === assignment.pathId);
+		if (!course && !path) return [];
+		const href = course ? `/courses/${course.slug}` : pathHref(path as Path);
+		const taking = course ? items.find((item) => item.course.slug === course.slug) : undefined;
+		const due = longDate(assignment.dueAt);
+		return [
+			{
+				title: course?.title ?? path?.title ?? assignment.title ?? "",
+				href,
+				due:
+					assignment.state === "overdue"
+						? `Overdue since ${due}`
+						: assignment.state === "expired"
+							? `Expired on ${due}`
+							: `Due ${due}`,
+				state: assignment.state,
+				stateLabel: TRAINING_STATES[assignment.state],
+				kind: assignment.kind === "initial" ? null : (TRAINING_KINDS[assignment.kind] ?? null),
+				action: taking?.started
+					? { label: "Continue", href: taking.nextHref ?? href }
+					: { label: "Start", href: taking?.nextHref ?? href },
+			},
+		];
 	});
 }
 

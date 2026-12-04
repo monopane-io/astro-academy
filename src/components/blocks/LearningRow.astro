@@ -11,17 +11,20 @@ interface Props {
 	meta?: string | null;
 	/** A state to show beside the name: "Purchased". */
 	state?: string | null;
+	/** What the state means: `destructive` for one that needs doing now ("Overdue"). */
+	tone?: "neutral" | "destructive";
+	[attribute: string]: unknown;
 }
 
-const { title, href, meta, state } = Astro.props;
+const { title, href, meta, state, tone = "neutral", ...rest } = Astro.props;
 ---
 
-<li class={`flex flex-wrap items-center gap-4 p-4 sm:p-5 ${surface}`}>
+<li class={`flex flex-wrap items-center gap-4 p-4 sm:p-5 ${surface}`} {...rest}>
 	<slot name="lead" />
 	<div class="min-w-48 flex-1">
 		<h3 class="flex flex-wrap items-center gap-x-2 gap-y-1 text-subheading">
 			<a class="hover:text-primary" href={href}>{title}</a>
-			{state && <Badge data-state>{state}</Badge>}
+			{state && <Badge variant={tone} data-state>{state}</Badge>}
 		</h3>
 		{meta && <p class="mt-1 text-muted-foreground text-sm">{meta}</p>}
 	</div>

@@ -22,13 +22,22 @@ interface Props {
 		anyLabel: string;
 		options: { value: string; label: string }[];
 	}[];
+	/** Other fields of the same form: a date ("As of"), a word ("Group by"). */
+	inputs?: {
+		name: string;
+		/** Read out as the field's name. */
+		label: string;
+		value: string;
+		type: "date" | "text";
+		placeholder?: string;
+	}[];
 	keep?: Record<string, string>;
 	/** The list with no search and no filter; shown when one is in use. */
 	clearHref?: string | null;
 	[attribute: string]: unknown;
 }
 
-const { search, filters = [], keep = {}, clearHref, ...rest } = Astro.props;
+const { search, filters = [], inputs = [], keep = {}, clearHref, ...rest } = Astro.props;
 ---
 
 <form class="flex w-full flex-wrap items-center gap-2" method="get" role="search" {...rest}>
@@ -59,6 +68,26 @@ const { search, filters = [], keep = {}, clearHref, ...rest } = Astro.props;
 				))}
 			</Input>
 		))
+	}
+	{
+		inputs.map((input) =>
+			input.type === "date" ? (
+				<label class="flex items-center gap-2 text-muted-foreground text-sm">
+					{input.label}
+					<Input class="w-auto" type="date" name={input.name} value={input.value} data-table-input={input.name} />
+				</label>
+			) : (
+				<Input
+					class="w-auto"
+					type={input.type}
+					name={input.name}
+					value={input.value}
+					placeholder={input.placeholder}
+					aria-label={input.label}
+					data-table-input={input.name}
+				/>
+			),
+		)
 	}
 	<Button type="submit">{search ? "Search" : "Apply"}</Button>
 	{clearHref && <Button href={clearHref} variant="ghost">Clear</Button>}

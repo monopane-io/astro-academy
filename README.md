@@ -86,7 +86,7 @@ npm run setup
 npm run seed
 ```
 
-`npm run setup` creates the academy's own API key, limited to the [nine scopes](#the-academys-api-key) the site uses, and generates the secret that signs the sign-in cookie. It adds both to `.dev.vars` and writes `.prod.vars` for step 5.
+`npm run setup` creates the academy's own API key, limited to the [ten scopes](#the-academys-api-key) the site uses, and generates the secret that signs the sign-in cookie. It adds both to `.dev.vars` and writes `.prod.vars` for step 5.
 
 `npm run seed` creates the demo courses, "A tour of this academy" and "Taking a path", and a learning path of the two, "Academy basics". Both commands are safe to run again.
 
@@ -299,14 +299,15 @@ The site needs a key with these seven scopes, and checks for them when it starts
 
 If the key lacks one, the site names it: "MONOPANE_API_KEY is missing the scope progress:write."
 
-Two more are used only for [selling a course](#selling-a-course), and `npm run setup` includes them:
+Three more are used only for [selling a course](#selling-a-course) and for required training, and `npm run setup` includes them:
 
 | Scope | Used for |
 |---|---|
 | `offers:read` | A course's price |
 | `orders:read` | Confirming a payment when the buyer comes back from paying |
+| `assignments:read` | The training a user is required to take, first on their "My learning" page |
 
-A key without them still runs the site. A course with a price then says it is not on sale yet.
+A key without them still runs the site. A course with a price then says it is not on sale yet, and "My learning" shows no required training.
 
 ## Adding your own courses
 
@@ -377,13 +378,14 @@ What to know before you sell:
 - **Courses.** Make a course, write its lessons and activities (readings, videos, links, and quizzes with four kinds of question), group lessons into modules, put things in order, and publish. Everything starts as a draft. A user sees a lesson only when the course, the lesson, its module and the activity are all published; "Publish everything" does all of them at once. What you change shows on the site straight away.
 - **Paths.** Make a learning path, add courses to it, put them in order, mark a course optional, choose whether they are taken in order, and publish it.
 - **Users.** Everyone who has signed in, to search by name, email or reference and to order by name or by when they joined; then the courses each is enrolled in, how far along they are, and what they did lately. For a quiz that limits attempts (set under "Attempts allowed" and "Wait after a failed attempt" in the quiz editor), a user's page shows the attempts they used, and "Reset attempts" gives them all back: their next try is the first again, with no wait. Nothing else there changes a user.
+- **Training.** Required training: a course or path that people must take by a date, once or every few months. "Assign training" assigns it to people named by email or reference, to a group (everyone whose field in their user data, such as `department`, has a value) or to everyone. A rule keeps it assigned to a group as people join; someone who leaves keeps what they completed and loses what is open. The report says, per course and path (and per group), how many are on time, late, overdue, excused or expired, as of today or a past date, and downloads as CSV. An assignment's page changes its due date, excuses the person (owners and admins only, with a reason) or withdraws it. Users see what is due, and what is overdue, first on their "My learning" page; Monopane emails them reminders (the project's settings in the console turn them off). An "acknowledgement" activity is a statement a user confirms, kept with the time and the statement as it was shown.
 - **Orders.** What has been bought, newest first, with who bought it, the amount and where it stands. An owner or admin of the project can refund a paid order from its row. See [Selling a course](#selling-a-course).
 - **Dispatches and LMS platforms.** A course's Dispatches tab sends it to another LMS: as a small SCORM package to load there, through LTI 1.3 set up for that one LMS, or offered on one of your LMS platforms. Under LMS platforms, register another LMS once (with a registration link, or by typing in the values it gives you), and its teachers add any course offered on it from their content selection. A dispatch launched through LTI lists the LMS courses it was opened or placed from; for one, "Show people" asks that LMS who is in it and shows who has not opened the course yet. Nothing of that list is kept. These are for the project's owners and admins.
 
 When you are signed in as an admin, a course and a lesson on the site itself carry an "Edit" button that takes you to it in the editor.
 
 - **Signing in.** Go to `/admin` and you are sent to Monopane to sign in with your Monopane account, then back. Anyone who can open the project in Monopane can sign in; nobody else can. There are no admin accounts or passwords on the site.
-- **What the site holds.** Monopane hands the site a token that acts for you: it can edit this project's courses, see its users and give them back their quiz attempts, in one environment, for an hour, and nothing else. The site keeps it in an encrypted cookie that scripts cannot read, and uses it only on the server. The site's own API key still cannot change a course.
+- **What the site holds.** Monopane hands the site a token that acts for you: it can edit this project's courses, see its users, give them back their quiz attempts and assign their training, in one environment, for an hour, and nothing else. The site keeps it in an encrypted cookie that scripts cannot read, and uses it only on the server. The site's own API key still cannot change a course.
 - **Where it works.** Monopane only sends you back to addresses it knows belong to the project: its `monopane.dev` address and its verified domains when Monopane hosts the site. For a copy you host yourself, or for `http://localhost:4321` on your own machine, add the address first:
 
   ```bash
@@ -395,7 +397,7 @@ When you are signed in as an admin, a course and a lesson on the site itself car
   This replaces the list, so send every address you want kept. Preview deployments cannot be used for admin sign-in.
 - **Leaving.** "Leave admin" ends the token at Monopane and removes the cookie. Otherwise it ends by itself after an hour and you are asked to sign in again.
 
-The code is in `src/lib/admin/` (`sign-in.ts`, `session.ts`, `api.ts`, `pages.ts`, `content.ts` for the editor, `paths.ts` for paths, `users.ts`) and `src/pages/admin/`. Every change in the editor is an ordinary form post, so it works without JavaScript. `src/middleware.ts` refuses any form sent to `/admin` from another site and marks every reply from it as private.
+The code is in `src/lib/admin/` (`sign-in.ts`, `session.ts`, `api.ts`, `pages.ts`, `content.ts` for the editor, `paths.ts` for paths, `users.ts`, `training.ts` for required training) and `src/pages/admin/`. Every change in the editor is an ordinary form post, so it works without JavaScript. `src/middleware.ts` refuses any form sent to `/admin` from another site and marks every reply from it as private.
 
 ## The catalogue for agents
 

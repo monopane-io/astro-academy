@@ -1,0 +1,42 @@
+---
+import type { AcknowledgementView } from "../../lib/pages";
+import Alert from "../ui/Alert.astro";
+import Button from "../ui/Button.astro";
+import ActivityHeader from "./ActivityHeader.astro";
+
+/**
+ * A statement the user confirms ("I have read the data protection policy,
+ * version 3"): what to read first, the statement set apart, and the button
+ * that confirms it. The statement is sent back exactly as shown, so what is
+ * recorded is what the person saw. Once confirmed, it says when.
+ */
+interface Props {
+	ack: AcknowledgementView;
+	/** Where the confirmation is sent. */
+	action: string;
+}
+
+const { ack, action } = Astro.props;
+---
+
+<ActivityHeader
+	title={ack.title}
+	state={ack.confirmed ?? "Not confirmed"}
+	tone={ack.done ? "success" : "neutral"}
+/>
+{ack.html && <div class="reading" set:html={ack.html} />}
+{ack.notice && <Alert variant="error">{ack.notice}</Alert>}
+<blockquote class="whitespace-pre-line rounded-lg bg-muted px-5 py-4 text-lg" data-statement>
+	{ack.statement}
+</blockquote>
+{
+	!ack.done && (
+		<form method="post" action={action} data-stay>
+			<input type="hidden" name="activityId" value={ack.id} />
+			<input type="hidden" name="statement" value={ack.statement} />
+			<Button variant="secondary" size="lg" type="submit" data-acknowledge>
+				{ack.confirmLabel}
+			</Button>
+		</form>
+	)
+}

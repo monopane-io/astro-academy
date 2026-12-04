@@ -2,6 +2,7 @@
 import type { ActivityView } from "../../lib/pages";
 import Button from "../ui/Button.astro";
 import TextLink from "../ui/TextLink.astro";
+import Acknowledgement from "./Acknowledgement.astro";
 import ActivityHeader from "./ActivityHeader.astro";
 import EmbeddedPage from "./EmbeddedPage.astro";
 import Lab from "./Lab.astro";
@@ -15,9 +16,10 @@ import VideoTranscript from "./VideoTranscript.astro";
 /**
  * One activity in a lesson, whatever its kind: a reading, a video, a link
  * (bare, or as a card with a button), an embedded page, a quiz, a SCORM
- * package, a lab or a practice task, with the button that marks it done (a
- * quiz, a package, a lab and a practice task say themselves when they are
- * done).
+ * package, a lab, a practice task or an acknowledgement, with the button that
+ * marks it done (a quiz, a package, a lab and a practice task say themselves
+ * when they are done; an acknowledgement is done when its statement is
+ * confirmed).
  */
 interface Props {
 	activity: ActivityView;
@@ -114,6 +116,8 @@ const tone = activity.done ? "success" : "neutral";
 	{activity.type === "lab" && <Lab lab={activity} action={action} />}
 
 	{activity.type === "practice" && <Practice practice={activity} />}
+
+	{activity.type === "acknowledgement" && <Acknowledgement ack={activity} action={action} />}
 
 	{
 		(activity.type === "reading" ||

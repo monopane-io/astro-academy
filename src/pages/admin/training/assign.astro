@@ -1,0 +1,64 @@
+---
+import FormCard from "../../../components/blocks/FormCard.astro";
+import Notice from "../../../components/blocks/Notice.astro";
+import PageHeader from "../../../components/blocks/PageHeader.astro";
+import Button from "../../../components/ui/Button.astro";
+import Field from "../../../components/ui/Field.astro";
+import RadioGroup from "../../../components/ui/RadioGroup.astro";
+import Admin from "../../../layouts/Admin.astro";
+import { assignPage } from "../../../lib/admin/training";
+
+/** Assigning a course or path to people, once, with a due date. */
+const { response, data } = await assignPage(Astro);
+if (response) return response;
+const { values } = data;
+---
+
+<Admin title="Assign training" minutesLeft={data.minutesLeft}>
+	<Notice error={data.error} />
+	<PageHeader
+		title="Assign training"
+		trail={[{ href: "/admin/training", label: "Training" }]}
+		description="Someone not enrolled yet is enrolled, past a course's price. Someone who has it already keeps what they have."
+	/>
+	<FormCard do="assign">
+		<Field label="Course or path" name="target" as="select" required>
+			{
+				data.targets.map((target) => (
+					<option value={target.value} selected={values.target === target.value}>
+						{target.label}
+					</option>
+				))
+			}
+		</Field>
+		<RadioGroup
+			label="Who"
+			name="who"
+			value={values.who ?? "people"}
+			options={[
+				{ value: "people", label: "These people", hint: "Named one per line below." },
+				{ value: "group", label: "A group", hint: "Everyone with a field set to a value, such as department: Finance." },
+				{ value: "all", label: "Everyone", hint: "Every user of the academy now. To include people who join later, make a rule." },
+			]}
+		/>
+		<Field label="Email addresses or references" name="people" as="textarea" rows={4} value={values.people} optional />
+		<Field label="Group field" name="groupKey" value={values.groupKey} optional narrow hint="The name of the field in your users' data: department." />
+		<Field label="Group value" name="groupValue" value={values.groupValue} optional narrow hint="Finance" />
+		<Field label="Due by the end of" name="dueAt" type="date" value={values.dueAt} required />
+		<Field
+			label="Repeat every (months)"
+			name="recurrenceMonths"
+			type="number"
+			min="1"
+			max="120"
+			value={values.recurrenceMonths}
+			optional
+			narrow
+			hint="For training taken again, such as every 12 months. A completion holds that long; the renewal opens 30 days before."
+		/>
+		<Fragment slot="actions">
+			<Button href="/admin/training" variant="ghost">Cancel</Button>
+			<Button variant="primary" type="submit">Assign</Button>
+		</Fragment>
+	</FormCard>
+</Admin>

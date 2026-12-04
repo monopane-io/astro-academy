@@ -1,0 +1,77 @@
+---
+import DeleteAction from "../../../../components/blocks/DeleteAction.astro";
+import Empty from "../../../../components/blocks/Empty.astro";
+import Notice from "../../../../components/blocks/Notice.astro";
+import PageHeader from "../../../../components/blocks/PageHeader.astro";
+import Table from "../../../../components/blocks/Table.astro";
+import Tabs from "../../../../components/blocks/Tabs.astro";
+import Button from "../../../../components/ui/Button.astro";
+import Menu from "../../../../components/ui/Menu.astro";
+import Admin from "../../../../layouts/Admin.astro";
+import { rulesPage, trainingTabs } from "../../../../lib/admin/training";
+
+/** The rules that keep a course or path assigned to a group, as people join and leave. */
+const { response, data } = await rulesPage(Astro);
+if (response) return response;
+---
+
+<Admin title="Rules" minutesLeft={data.minutesLeft}>
+	<Notice done={data.done} error={data.error} />
+	<PageHeader title="Training" description="A rule assigns a course or path to everyone in a group, and to each person who joins it. Someone who leaves keeps what they completed.">
+		<Button slot="actions" variant="primary" href="/admin/training/rules/new">New rule</Button>
+	</PageHeader>
+	<Tabs label="Training" items={trainingTabs("rules")} />
+
+	{
+		data.rules.length === 0 ? (
+			<Empty
+				icon="clipboard"
+				title="No rules yet"
+				description="Make a rule to keep a course assigned to everyone, or to a group, as people join."
+			>
+				<Button variant="primary" href="/admin/training/rules/new">New rule</Button>
+			</Empty>
+		) : (
+			<Table
+				label="Rules"
+				columns={[
+					{ label: "Rule" },
+					{ label: "Course", hide: true },
+					{ label: "Due" },
+					{ label: "Repeats", hide: true },
+					{ label: "" },
+				]}
+			>
+				{data.rules.map((rule) => (
+					<tr data-admin-rule={rule.name}>
+						<td>
+							<a class="font-medium hover:text-primary" href={rule.href}>{rule.name}</a>
+							<span class="block text-muted-foreground text-sm">{rule.who}</span>
+						</td>
+						<td class="hidden md:table-cell">{rule.title}</td>
+						<td class="whitespace-nowrap">{rule.due}</td>
+						<td class="hidden md:table-cell">{rule.repeats}</td>
+						<td class="text-right">
+							<Menu label={`Actions for the rule ${rule.name}`}>
+								<DeleteAction part="item" do="delete-rule" of={rule.id} label="Delete rule" />
+							</Menu>
+						</td>
+					</tr>
+				))}
+			</Table>
+		)
+	}
+
+	{
+		data.rules.map((rule) => (
+			<DeleteAction
+				part="dialog"
+				do="delete-rule"
+				of={rule.id}
+				fields={{ rule: rule.id }}
+				name={`the rule ${rule.name}`}
+				consequence="Its open assignments are withdrawn. What people completed stays in the record."
+			/>
+		))
+	}
+</Admin>

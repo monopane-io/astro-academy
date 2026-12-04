@@ -1,0 +1,78 @@
+---
+import Empty from "../../../../components/blocks/Empty.astro";
+import Notice from "../../../../components/blocks/Notice.astro";
+import PageHeader from "../../../../components/blocks/PageHeader.astro";
+import Pager from "../../../../components/blocks/Pager.astro";
+import Table from "../../../../components/blocks/Table.astro";
+import TableFilters from "../../../../components/blocks/TableFilters.astro";
+import Tabs from "../../../../components/blocks/Tabs.astro";
+import Badge from "../../../../components/ui/Badge.astro";
+import Button from "../../../../components/ui/Button.astro";
+import Admin from "../../../../layouts/Admin.astro";
+import { TRAINING_STATES, assignmentsPage, trainingTabs } from "../../../../lib/admin/training";
+
+/** Every person's assignment, newest first, by course and state. */
+const { response, data } = await assignmentsPage(Astro);
+if (response) return response;
+---
+
+<Admin title="Assignments" minutesLeft={data.minutesLeft}>
+	<Notice done={data.done} />
+	<PageHeader title="Training" description="Who must take what, by when. Open one to change its due date, excuse the person or withdraw it.">
+		<Button slot="actions" variant="primary" href="/admin/training/assign">Assign training</Button>
+	</PageHeader>
+	<Tabs label="Training" items={trainingTabs("assignments")} />
+
+	<Table
+		label="Assignments"
+		columns={[
+			{ label: "Person" },
+			{ label: "Course", hide: true },
+			{ label: "Status" },
+			{ label: "When", align: "right", hide: true },
+		]}
+	>
+		<TableFilters
+			slot="toolbar"
+			filters={[
+				{ name: "target", label: "Course", value: data.target, anyLabel: "All courses and paths", options: data.targets },
+				{ name: "state", label: "Status", value: data.state, anyLabel: "Any status", options: TRAINING_STATES },
+			]}
+			clearHref={data.clearHref}
+		/>
+		{
+			data.rows.map((row) => (
+				<tr data-admin-assignment={row.title} data-assignment-person={row.person}>
+					<td>
+						<a class="font-medium hover:text-primary" href={row.href}>
+							{row.person}
+						</a>
+						<span class="block text-muted-foreground text-sm md:hidden">{row.title}</span>
+					</td>
+					<td class="hidden md:table-cell">
+						{row.title}
+						{row.kind && <span class="block text-muted-foreground text-xs">{row.kind}</span>}
+					</td>
+					<td>
+						<Badge variant={row.tone} data-state={row.state}>
+							{row.stateLabel}
+						</Badge>
+					</td>
+					<td class="hidden whitespace-nowrap text-right text-muted-foreground text-sm md:table-cell">{row.when}</td>
+				</tr>
+			))
+		}
+		{
+			data.rows.length === 0 && (
+				<Empty
+					slot="empty"
+					bare
+					icon="clipboard"
+					title={data.clearHref ? "No assignment matches" : "Nothing is assigned yet"}
+					description={data.clearHref ? "Clear the filters to see every assignment." : "Assign a course or a path to people, with a date it is due by."}
+				/>
+			)
+		}
+		<Pager slot="footer" summary={data.summary} firstHref={data.firstHref} firstLabel="Back to the start" nextHref={data.moreHref} nextLabel="More" />
+	</Table>
+</Admin>

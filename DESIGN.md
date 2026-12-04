@@ -264,8 +264,9 @@ layer and add it here and on `/design`.
 - `Table`, `Pager`: rows to compare. Columns can sort (`sortHref`, `sorted`)
   and hide on a narrow screen; `toolbar`, `footer` and `empty` slots.
 - `TableFilters`: the table's toolbar. A search box and filters, each a
-  choice from a list, sent as one form that works without script; "Clear"
-  goes back to the whole list. Filtering keeps the table's order (`keep`).
+  choice from a list, and plain fields (`inputs`: a date such as "As of", a
+  word), sent as one form that works without script; "Clear" goes back to
+  the whole list. Filtering keeps the table's order (`keep`).
 - `Empty`: nothing here yet, and the action that makes the first.
 - `Message`: a page that says one thing.
 - `Notice`: the result of the last change, from `done` or `error`.
@@ -288,7 +289,8 @@ from the browser straight to Monopane, then checked there).
 "From ..." with several, or "Purchased" once bought), `CourseAction`,
 `CourseOutline`, `Objectives` (what a course or lesson teaches: a quiet
 heading and a plain list, nothing when there are none), `PathAction`, `PathOutline`, `LearningList`, `LearningRow` (`state` for a word beside
-the name: "Purchased"), `LessonOutline` (with
+the name: "Purchased"; `tone="destructive"` when it needs doing now:
+"Overdue"), `LessonOutline` (with
 `LessonOutlineList`), `LessonNav`, `Activity` (with `ActivityHeader`,
 `VideoPlayer` (a file plays its caption files as tracks), `VideoTranscript`
 (under a video: its chapters and its transcript, each behind a line that opens
@@ -314,7 +316,11 @@ result (an Alert with its headline and score, a verdict per answer as a
 Badge with a tick or a cross beside it, "What you did well", "Consider for
 next time", a level per skill as words, who wrote the feedback, and "Written
 by AI and can be wrong" when a model did) and "Try again"; every piece of it
-is plain text and stays so), `Certificate`, `CredentialShare` (under
+is plain text and stays so; `Acknowledgement`: a statement the user
+confirms, set apart in a quiet box under what to read first, with one
+secondary button in the activity's own words ("I confirm"); the statement is
+sent back exactly as shown, and once confirmed the header says when),
+`Certificate`, `CredentialShare` (under
 a valid credential's facts: add it to LinkedIn, download it as a signed Open
 Badge, have the file checked elsewhere; three quiet buttons, since reading the
 page is what the page is for).

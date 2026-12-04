@@ -10,15 +10,18 @@ import Base from "../layouts/Base.astro";
 import { AGENT_PAGE } from "../lib/agent";
 import { myLearningPage } from "../lib/pages";
 
-/** The user's own page: what they are enrolled in, how far along, and their credentials. */
+/**
+ * The user's own page: the training the academy requires of them first, then
+ * what they are enrolled in, how far along, and their credentials.
+ */
 const { response, data } = await myLearningPage(Astro);
 if (response) return response;
-const { paths, inProgress, completed } = data;
+const { training, paths, inProgress, completed } = data;
 ---
 
 <Base title="My learning">
 	{
-		paths.length + inProgress.length + completed.length === 0 ? (
+		training.length + paths.length + inProgress.length + completed.length === 0 ? (
 			<Message title="My learning" text="You are not enrolled in anything yet.">
 				<Button variant="primary" size="lg" href="/">
 					Browse courses
@@ -26,6 +29,27 @@ const { paths, inProgress, completed } = data;
 			</Message>
 		) : (
 			<PageIntro title="My learning" />
+		)
+	}
+
+	{
+		training.length > 0 && (
+			<LearningList title="Required training" data-training>
+				{training.map((item) => (
+					<LearningRow
+						title={item.title}
+						href={item.href}
+						meta={item.kind ? `${item.kind}. ${item.due}` : item.due}
+						state={item.stateLabel}
+						tone={item.state === "assigned" ? "neutral" : "destructive"}
+						data-training-state={item.state}
+					>
+						<Button slot="action" variant="primary" size="lg" href={item.action.href}>
+							{item.action.label}
+						</Button>
+					</LearningRow>
+				))}
+			</LearningList>
 		)
 	}
 

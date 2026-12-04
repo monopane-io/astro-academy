@@ -1,0 +1,66 @@
+---
+import FormCard from "../../../../components/blocks/FormCard.astro";
+import Notice from "../../../../components/blocks/Notice.astro";
+import PageHeader from "../../../../components/blocks/PageHeader.astro";
+import Button from "../../../../components/ui/Button.astro";
+import Field from "../../../../components/ui/Field.astro";
+import RadioGroup from "../../../../components/ui/RadioGroup.astro";
+import Admin from "../../../../layouts/Admin.astro";
+import { newRulePage } from "../../../../lib/admin/training";
+
+/** A rule: a course or path kept assigned to everyone, or to a group. */
+const { response, data } = await newRulePage(Astro);
+if (response) return response;
+const { values } = data;
+---
+
+<Admin title="New rule" minutesLeft={data.minutesLeft}>
+	<Notice error={data.error} />
+	<PageHeader
+		title="New rule"
+		trail={[
+			{ href: "/admin/training", label: "Training" },
+			{ href: "/admin/training/rules", label: "Rules" },
+		]}
+		description="Everyone it reaches is assigned at once, and each person who joins later."
+	/>
+	<FormCard do="create-rule">
+		<Field label="Rule name" name="name" value={values.name} optional maxlength="200" hint="Security awareness for everyone" />
+		<Field label="Course or path" name="target" as="select" required>
+			{
+				data.targets.map((target) => (
+					<option value={target.value} selected={values.target === target.value}>
+						{target.label}
+					</option>
+				))
+			}
+		</Field>
+		<RadioGroup
+			label="Who"
+			name="who"
+			value={values.who ?? "all"}
+			options={[
+				{ value: "all", label: "Everyone", hint: "Every user of the academy, and each new one." },
+				{ value: "group", label: "A group", hint: "Everyone with a field set to a value, such as department: Finance." },
+			]}
+		/>
+		<Field label="Group field" name="groupKey" value={values.groupKey} optional narrow hint="The name of the field in your users' data: department." />
+		<Field label="Group value" name="groupValue" value={values.groupValue} optional narrow hint="Finance" />
+		<Field label="Due within (days)" name="dueDays" type="number" min="0" max="3650" value={values.dueDays} required narrow hint="Counted from the day each person is assigned." />
+		<Field
+			label="Repeat every (months)"
+			name="recurrenceMonths"
+			type="number"
+			min="1"
+			max="120"
+			value={values.recurrenceMonths}
+			optional
+			narrow
+			hint="For training taken again, such as every 12 months."
+		/>
+		<Fragment slot="actions">
+			<Button href="/admin/training/rules" variant="ghost">Cancel</Button>
+			<Button variant="primary" type="submit">Make rule</Button>
+		</Fragment>
+	</FormCard>
+</Admin>

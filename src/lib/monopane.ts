@@ -1115,3 +1115,71 @@ export async function revokeAgentKey(userId: string, keyId: string): Promise<voi
 	const status = result.response?.status ?? 0;
 	if (status !== 200 && status !== 404) throw new Error(`Could not revoke the key (${status}).`);
 }
+
+// --- Required training ------------------------------------------------------
+//
+// A course or path the academy requires of a user, with a due date (and, for
+// training that recurs, a renewal), and a statement the user confirms. Newer
+// than the SDK this site is on, so called through the SDK's own client.
+// Reading a user's required training takes the key's `assignments:read`
+// scope; a key without it shows no required training, and nothing breaks.
+
+/** One of a user's required courses or paths, as Monopane reports it. */
+export interface Assignment {
+	id: string;
+	courseId: string | null;
+	pathId: string | null;
+	title: string | null;
+	kind: "initial" | "renewal" | "recompletion";
+	state: "assigned" | "completed" | "overdue" | "excused" | "expired" | "withdrawn";
+	dueAt: string;
+	completedAt: string | null;
+	validUntil: string | null;
+}
+
+/** The user's current required training; empty when the key may not read it. */
+export async function listMyAssignments(userId: string): Promise<Assignment[]> {
+	const result = await client.get<{ 200: { data: Assignment[] } }, unknown, false>({
+		security: bearer,
+		url: "/projects/{projectId}/users/{userId}/assignments",
+		path: { projectId: project(), userId },
+		query: { limit: 100 },
+	});
+	return result.data?.data ?? [];
+}
+
+/**
+ * Records that the user confirmed an acknowledgement's statement, exactly as
+ * the page showed it. `changed`: the statement is not the one shown any more.
+ */
+export async function acknowledge(
+	enrollmentId: string,
+	activityId: string,
+	statement: string,
+): Promise<"done" | "changed"> {
+	const result = await client.post<{ 201: unknown }, unknown, false>({
+		security: bearer,
+		url: "/projects/{projectId}/enrollments/{enrollmentId}/acknowledgements",
+		path: { projectId: project(), enrollmentId },
+		body: { activityId, statement },
+		headers: { "Content-Type": "application/json" },
+	});
+	const status = result.response?.status ?? 0;
+	if (status === 201) return "done";
+	if (status === 409) return "changed";
+	throw new Error(`Could not record the acknowledgement (${status}).`);
+}
+
+/** When the user last confirmed an acknowledgement; null when never, or when it cannot be read. */
+export async function acknowledgedAt(
+	enrollmentId: string,
+	activityId: string,
+): Promise<string | null> {
+	const result = await client.get<{ 200: { data: { acknowledgedAt: string }[] } }, unknown, false>({
+		security: bearer,
+		url: "/projects/{projectId}/enrollments/{enrollmentId}/acknowledgements",
+		path: { projectId: project(), enrollmentId },
+		query: { activityId, limit: 1 },
+	});
+	return result.data?.data[0]?.acknowledgedAt ?? null;
+}
