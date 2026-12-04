@@ -22,6 +22,8 @@ export const RELEASE_NOTES: readonly ReleaseNote[] = [
 	{
 		date: "2026-12-04",
 		changes: [
+			"Readings, video transcripts and quiz explanations are now written as they will look, with buttons for headings, bold, links, lists, pictures and videos. Markdown still works for those who prefer it.",
+			"Each quiz question can have an explanation, shown under it once the quiz is sent.",
 			"Your academy now stays up to date by itself: each new version goes to your preview address first, then live, and goes back on its own if anything does not work.",
 			"What changed in each version is listed here, on the Overview.",
 			"Required training: assign courses to people, set rules for who must take them, and see who has finished, under Training.",

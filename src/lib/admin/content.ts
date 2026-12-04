@@ -904,7 +904,9 @@ export function packageFacts(pkg: ApiPackage): PackageFacts {
 
 /** A question as Monopane stores it, from the fields of a form. */
 export function questionFromForm(form: FormData, id: string, kind: string): RawQuestion {
-	const base = { id, text: text(form, "text") };
+	// Shown under the question once the quiz is sent; left empty, there is none.
+	const explanation = optional(form, "explanation");
+	const base = { id, text: text(form, "text"), ...(explanation ? { explanation } : {}) };
 	const answers = lines(form, "answers");
 	if (kind === "multiple_choice") {
 		return {
@@ -1271,6 +1273,7 @@ function questionValues(question: RawQuestion): Record<string, string> {
 		text: question.text,
 		options: stringList(question.options).join("\n"),
 		answers: answers.join("\n"),
+		explanation: stringOf(question.explanation),
 	};
 }
 

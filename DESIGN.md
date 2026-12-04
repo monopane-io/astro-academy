@@ -242,7 +242,9 @@ layer and add it here and on `/design`.
   topic to filter by; `current` for the one in use).
 - **Forms:** `Field` (label, hint, error and the control together; use it for
   every control), `FieldGroup`, `Input` (bare; needs an `aria-label`),
-  `Checkbox`, `RadioGroup`, `Toggle`.
+  `Checkbox`, `RadioGroup`, `Toggle`, `TextEditor` (through
+  `<Field as="textarea" rich>`: the admin area's visual editor over a text
+  box of Markdown, for a text the pages show as Markdown; see below).
 - **Showing things:** `Card` (`title`, `description`, an `actions` slot, a
   `footer` slot; `flush` when what it holds brings its own edges), `Badge`
   (a state), `Avatar` and `AvatarLabel`, `Icon`, `Logo` (the brand's logo,
@@ -338,6 +340,19 @@ value; write the name once and both themes follow.
 
 `max-w-page` (the catalogue and the lesson player), `max-w-prose` (a column
 of text), `max-w-form` (a form's fields).
+
+### Writing without Markdown
+
+The admin area writes readings, transcripts and quiz explanations in
+`TextEditor`: a toolbar named "Formatting" over an editable copy of the
+text, styled with `reading reading-editor` so it looks as the lesson will.
+It stores Markdown in the text box under it, and offers only what
+`src/lib/markdown.ts` reads and the pages show; a new kind of formatting goes
+there first, then into the toolbar. Every button has a name (a glyph or icon
+alone is not one) and `aria-pressed` where it is on or off; the toolbar is one
+stop for Tab, with the arrow keys along it. Without JavaScript, or with
+"Markdown" pressed, the box is what shows. To turn it off, delete the
+`<script>` that imports `text-editor` in `src/layouts/Admin.astro`.
 
 ## Everyone can use it
 

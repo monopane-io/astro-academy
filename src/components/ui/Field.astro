@@ -1,6 +1,7 @@
 ---
 import { cx, fieldId } from "../../lib/ui";
 import Input from "./Input.astro";
+import TextEditor from "./TextEditor.astro";
 
 /**
  * One thing to fill in: its label, the control, a line of help, and what is
@@ -8,7 +9,9 @@ import Input from "./Input.astro";
  * labels, spacing and errors look and read the same everywhere.
  *
  * Give it the control's `name` and the kind of control; or put a control of
- * your own in the slot and give it `id={fieldId(name)}`.
+ * your own in the slot and give it `id={fieldId(name)}`. A longer text that
+ * the pages show as Markdown takes `rich`: the visual editor over the box
+ * (TextEditor).
  */
 interface Props {
 	label: string;
@@ -25,6 +28,8 @@ interface Props {
 	rows?: number;
 	/** Text set in a fixed-width face: a reading's source. */
 	code?: boolean;
+	/** A textarea of Markdown, with the visual editor over it. */
+	rich?: boolean;
 	/** A short field: a number, a percentage. */
 	narrow?: boolean;
 	class?: string;
@@ -44,6 +49,7 @@ const {
 	optional = false,
 	rows = 3,
 	code = false,
+	rich = false,
 	narrow = false,
 	class: extra,
 	...rest
@@ -62,7 +68,7 @@ const control = {
 ---
 
 <div class={cx("flex w-full flex-col gap-3", error && "text-destructive", extra)} data-invalid={error ? "" : undefined}>
-	<label class="flex w-fit gap-1 font-medium text-sm leading-snug" for={id}>
+	<label class="flex w-fit gap-1 font-medium text-sm leading-snug" for={id} id={`${id}-label`}>
 		{label}
 		{optional && <span class="font-normal text-muted-foreground"> (optional)</span>}
 	</label>
@@ -72,8 +78,13 @@ const control = {
 		)
 	}
 	{
-		as === "textarea" && (
+		as === "textarea" && !rich && (
 			<Input as="textarea" value={value} rows={rows} code={code} {...control} />
+		)
+	}
+	{
+		as === "textarea" && rich && (
+			<TextEditor value={value} rows={rows} code={code} describedBy={describedBy} {...control} />
 		)
 	}
 	{

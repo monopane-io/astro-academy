@@ -62,3 +62,14 @@ const answersLabel = {
 			: undefined
 	}
 />
+<Field
+	label="Explanation"
+	name="explanation"
+	as="textarea"
+	rows={3}
+	rich
+	value={values.explanation}
+	optional
+	maxlength="2000"
+	hint="Why the answer is right. Shown under the question once the quiz is sent."
+/>

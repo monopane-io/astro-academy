@@ -1,11 +1,19 @@
+import { type Block, type Line, parseMarkdown } from "./markdown";
+import { videoPlayer } from "./video";
+
 /**
  * Turns the text of a reading into HTML. It understands a small, safe subset
- * of Markdown: headings, paragraphs, bulleted and numbered lists, **bold**,
- * *italic*, `code`, [links](https://...), a callout (lines starting with
- * "> ") and a block of code between lines of three backticks. Everything else is shown as
- * written. All text is escaped, so content can never inject markup or script.
+ * of Markdown, the one src/lib/markdown.ts describes: headings, paragraphs,
+ * bulleted and numbered lists, **bold**, *italic*, `code`,
+ * [links](https://...), pictures by address, a callout (lines starting with
+ * "> "), a block of code between lines of three backticks, and a video's
+ * address alone on a line. Everything else is shown as written. All text is
+ * escaped, so content can never inject markup or script.
  *
- * Want full Markdown? Replace this function with a library of your choice.
+ * The admin area's visual editor reads and writes the same subset, so what
+ * it saves is shown here as it was written. Want full Markdown? Replace this
+ * function with a library of your choice, and turn the editor off (see the
+ * README), since it would no longer offer everything the pages show.
  */
 
 function escapeHtml(value: string): string {
@@ -17,60 +25,61 @@ function escapeHtml(value: string): string {
 		.replace(/'/g, "&#39;");
 }
 
-function inline(value: string): string {
-	return escapeHtml(value)
-		.replace(/`([^`]+)`/g, "<code>$1</code>")
-		.replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>")
-		.replace(/\*([^*]+)\*/g, "<em>$1</em>")
-		.replace(
-			/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g,
-			'<a href="$2" rel="noopener noreferrer">$1</a>',
-		);
+function inline(line: Line): string {
+	return line
+		.map((piece) => {
+			switch (piece.type) {
+				case "text":
+					return escapeHtml(piece.text);
+				case "code":
+					return `<code>${escapeHtml(piece.text)}</code>`;
+				case "strong":
+					return `<strong>${inline(piece.children)}</strong>`;
+				case "em":
+					return `<em>${inline(piece.children)}</em>`;
+				case "link":
+					return `<a href="${escapeHtml(piece.href)}" rel="noopener noreferrer">${inline(piece.children)}</a>`;
+				case "image":
+					return `<img src="${escapeHtml(piece.src)}" alt="${escapeHtml(piece.alt)}" loading="lazy" referrerpolicy="no-referrer">`;
+			}
+		})
+		.join("");
+}
+
+/** A video's address as its player: the host's frame, or the browser's own. */
+function video(url: string): string {
+	const player = videoPlayer(url);
+	if (player?.kind === "embed") {
+		return `<iframe src="${escapeHtml(player.src)}" title="${escapeHtml(`${player.host} video`)}" loading="lazy" referrerpolicy="strict-origin-when-cross-origin" allow="fullscreen; picture-in-picture; encrypted-media" allowfullscreen></iframe>`;
+	}
+	if (player?.kind === "file") {
+		return `<video src="${escapeHtml(player.src)}" controls preload="metadata"></video>`;
+	}
+	return `<p>${escapeHtml(url)}</p>`;
+}
+
+function block(piece: Block): string {
+	switch (piece.type) {
+		case "paragraph":
+			return `<p>${piece.lines.map(inline).join("<br>")}</p>`;
+		case "heading": {
+			// Readings sit under the page's h1 and the activity's h2.
+			const level = Math.min(piece.level + 2, 5);
+			return `<h${level}>${inline(piece.content)}</h${level}>`;
+		}
+		case "list": {
+			const tag = piece.ordered ? "ol" : "ul";
+			return `<${tag}>${piece.items.map((item) => `<li>${inline(item)}</li>`).join("")}</${tag}>`;
+		}
+		case "quote":
+			return `<blockquote><p>${piece.lines.map(inline).join("<br>")}</p></blockquote>`;
+		case "code":
+			return `<pre><code>${escapeHtml(piece.text)}</code></pre>`;
+		case "video":
+			return video(piece.url);
+	}
 }
 
 export function renderText(source: string): string {
-	// Blocks of code are lifted out first: blank lines inside one belong to it.
-	const code: string[] = [];
-	const text = source
-		.replace(/\r\n?/g, "\n")
-		.replace(/^```[^\n]*\n([\s\S]*?)\n```[ \t]*$/gm, (_all, body: string) => {
-			code.push(`<pre><code>${escapeHtml(body)}</code></pre>`);
-			return `\n\n\uE000${code.length - 1}\uE000\n\n`;
-		});
-	const blocks = text.split(/\n{2,}/);
-	const html: string[] = [];
-	for (const block of blocks) {
-		const lifted = /^\uE000(\d+)\uE000$/.exec(block.trim());
-		if (lifted) {
-			html.push(code[Number(lifted[1])] ?? "");
-			continue;
-		}
-		const lines = block.split("\n").filter((line) => line.trim() !== "");
-		if (lines.length === 0) continue;
-
-		const heading = lines.length === 1 ? /^(#{1,3})\s+(.*)$/.exec(lines[0] ?? "") : null;
-		if (heading) {
-			// Readings sit under the page's h1 and the activity's h2.
-			const level = Math.min((heading[1] ?? "#").length + 2, 5);
-			html.push(`<h${level}>${inline(heading[2] ?? "")}</h${level}>`);
-			continue;
-		}
-		if (lines.every((line) => /^\s*[-*]\s+/.test(line))) {
-			const items = lines.map((line) => `<li>${inline(line.replace(/^\s*[-*]\s+/, ""))}</li>`);
-			html.push(`<ul>${items.join("")}</ul>`);
-			continue;
-		}
-		if (lines.every((line) => /^\s*\d+[.)]\s+/.test(line))) {
-			const items = lines.map((line) => `<li>${inline(line.replace(/^\s*\d+[.)]\s+/, ""))}</li>`);
-			html.push(`<ol>${items.join("")}</ol>`);
-			continue;
-		}
-		if (lines.every((line) => /^\s*>/.test(line))) {
-			const said = lines.map((line) => inline(line.replace(/^\s*>\s?/, "")));
-			html.push(`<blockquote><p>${said.join("<br>")}</p></blockquote>`);
-			continue;
-		}
-		html.push(`<p>${lines.map(inline).join("<br>")}</p>`);
-	}
-	return html.join("\n");
+	return parseMarkdown(source).map(block).join("\n");
 }

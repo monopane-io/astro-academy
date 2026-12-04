@@ -27,4 +27,10 @@ const resend = resendNotice(Astro.url);
 		{resend && <Notice error={resend} />}
 		<slot />
 	</main>
+	<script>
+		// The visual editor over every <Field as="textarea" rich>. Delete this
+		// line to turn it off: the text boxes then take Markdown, as without
+		// JavaScript.
+		import "../lib/admin/text-editor";
+	</script>
 </Document>

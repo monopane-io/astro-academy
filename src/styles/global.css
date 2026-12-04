@@ -287,8 +287,58 @@
 		@apply mt-2;
 	}
 
-	.reading :is(h2, h3, h4) {
+	.reading :is(h2, h3, h4, h5) {
 		@apply mt-8 text-heading-sm;
+	}
+
+	/* A picture and a video put in the text. */
+	.reading img {
+		@apply inline-block h-auto max-w-full rounded-lg;
+	}
+
+	.reading :is(iframe, video) {
+		@apply aspect-video w-full rounded-xl bg-muted;
+	}
+
+	/*
+	 * The same, being written in the admin area's visual editor: a size to
+	 * work in, and a video as a box with its address, since the player is the
+	 * pages' to show.
+	 */
+	.reading.reading-editor {
+		@apply text-base leading-7;
+	}
+
+	.reading.reading-editor > * + * {
+		@apply mt-3;
+	}
+
+	.reading.reading-editor :is(h2, h3, h4) {
+		@apply mt-5;
+	}
+
+	.reading.reading-editor > :first-child {
+		@apply mt-0;
+	}
+
+	.reading.reading-editor h2 {
+		@apply text-heading-sm;
+	}
+
+	.reading.reading-editor :is(h3, h4) {
+		@apply font-semibold text-base;
+	}
+
+	.reading.reading-editor figure[data-video] {
+		@apply flex flex-col gap-0.5 rounded-lg border border-border bg-muted px-4 py-3 text-sm;
+	}
+
+	.reading.reading-editor figure[data-video] span {
+		@apply break-all text-muted-foreground;
+	}
+
+	.reading.reading-editor figure[data-video] [data-video-name] {
+		@apply font-medium text-foreground;
 	}
 
 	.reading a {

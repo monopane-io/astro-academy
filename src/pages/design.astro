@@ -229,6 +229,14 @@ const designPath: PathPage = {
 			<Field label="Title" name="title" value="A tour of this academy" hint="Shown at the top of the course." />
 			<Field label="Address" name="slug" value="not valid!" error="Small letters, numbers and hyphens only." />
 			<Field label="Notes" name="notes" as="textarea" optional />
+			<Field
+				label="Text (TextEditor)"
+				name="reading"
+				as="textarea"
+				rich
+				value={"## A heading\n\nA paragraph with **bold**, *italic*, `code` and [a link](https://example.com).\n\n- One\n- Two\n\n> A callout."}
+				hint="The visual editor over a text box of Markdown, in the admin area."
+			/>
 			<Field label="Kind of question" name="kind" as="select">
 				<option>One right answer</option>
 				<option>Several right answers</option>
@@ -575,4 +583,7 @@ const designPath: PathPage = {
 			}
 		</div>
 	</Section>
+	<script>
+		import "../lib/admin/text-editor";
+	</script>
 </Document>

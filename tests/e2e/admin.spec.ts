@@ -266,7 +266,9 @@ test("an admin builds a course in the editor, and a user takes it", async ({ pag
 	await page.getByRole("link", { name: "Add reading", exact: true }).click();
 	await expect(heading).toHaveText("New reading");
 	await page.getByLabel("Title").fill("Welcome aboard");
-	await page.getByLabel("Text").fill("# Hello\n\nThis is **your** first day.");
+	// Written in Markdown: the visual editor's own test is text-editor.spec.ts.
+	await page.getByRole("button", { name: "Markdown" }).click();
+	await page.locator("textarea[name=content]").fill("# Hello\n\nThis is **your** first day.");
 	await page.getByRole("button", { name: "Add reading" }).click();
 	await expect(done).toHaveText("Reading added as a draft");
 	await expect(page).toHaveURL(new RegExp(`${lessonId}\\?done=`));
@@ -315,7 +317,10 @@ test("an admin builds a course in the editor, and a user takes it", async ({ pag
 	await page.getByRole("link", { name: "Day one" }).click();
 	await expect(page.locator("[data-admin-activity]")).toHaveCount(3);
 	await page.getByRole("link", { name: "Welcome aboard" }).click();
-	await expect(page.getByLabel("Text")).toHaveValue("# Hello\n\nThis is **your** first day.");
+	// The browser remembers the choice of Markdown.
+	await expect(page.locator("textarea[name=content]")).toHaveValue(
+		"# Hello\n\nThis is **your** first day.",
+	);
 	await page.getByLabel("Title").fill("Welcome");
 	await page.getByRole("button", { name: "Save reading" }).click();
 	await expect(done).toHaveText("Reading saved");
