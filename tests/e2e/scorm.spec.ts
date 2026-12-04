@@ -38,7 +38,13 @@ test("an admin uploads a SCORM package, and a user plays it in the lesson", asyn
 	await page.getByRole("button", { name: "Create course" }).click();
 	await expect(page).toHaveURL(/\/admin\/courses\/crs_/);
 	const courseUrl = page.url().split("?")[0] ?? "";
-	await page.getByRole("link", { name: "Lessons", exact: true }).click();
+	// A new course opens on its Lessons tab. Not clicked again: the router
+	// would fetch the same page and swap it in after the lesson's name was
+	// typed, and "Add lesson" would then send nothing.
+	await expect(page.getByRole("link", { name: "Lessons", exact: true })).toHaveAttribute(
+		"aria-current",
+		"page",
+	);
 	await page.getByLabel("New lesson").fill("The package");
 	await page.getByRole("button", { name: "Add lesson" }).last().click();
 	await expect(page).toHaveURL(/\/lessons\/lsn_/);
