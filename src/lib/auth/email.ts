@@ -52,6 +52,7 @@ export function monopaneSender(options: {
 						to: message.to,
 						link: message.link,
 						siteName: message.siteName,
+						...(message.purpose === "invitation" ? { purpose: "invitation" } : {}),
 					}),
 				},
 			);

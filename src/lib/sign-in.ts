@@ -2,8 +2,14 @@ import type { AstroCookieSetOptions, AstroCookies } from "astro";
 import type { AuthAdapter, Identity, User } from "./auth/types";
 import { bookmarkCookieName, bookmarkCookieOptions } from "./bookmark";
 import type { Config } from "./config";
-import { findOrCreateUser } from "./monopane";
-import { SESSION_MAX_AGE, sealSession, sessionCookieName } from "./session";
+import { findOrCreateUser, userStanding } from "./monopane";
+import {
+	SESSION_CHECK_EVERY,
+	SESSION_MAX_AGE,
+	readSession,
+	sealSession,
+	sessionCookieName,
+} from "./session";
 
 /**
  * The attributes of the user's session cookie (the admin's are in
@@ -103,16 +109,33 @@ export function takeSsoState(cookies: AstroCookies, url: URL): string | undefine
 	return sealed;
 }
 
-/** Set the session cookie for a user Monopane has already made or found. */
+/**
+ * The person's access to the academy has ended: whoever runs it deactivated
+ * them. They are not signed in; the page says so (SIGNED_OUT_PATH, `ended`).
+ */
+export class AccessEnded extends Error {
+	constructor() {
+		super("This user is deactivated");
+		this.name = "AccessEnded";
+	}
+}
+
+/**
+ * Set the session cookie for a user Monopane has already made or found. A
+ * session kept again after a check keeps its end: give `exp` (seconds).
+ */
 export async function keepSession(
 	user: User,
 	config: Config,
 	cookies: AstroCookies,
 	url: URL,
+	exp?: number,
 ): Promise<void> {
-	cookies.set(sessionCookieName(url), await sealSession(user, config.sessionSecret), {
+	const now = Date.now();
+	const maxAge = exp ? Math.max(1, exp - Math.floor(now / 1000)) : SESSION_MAX_AGE;
+	cookies.set(sessionCookieName(url), await sealSession(user, config.sessionSecret, now, maxAge), {
 		...sessionCookieOptions(url),
-		maxAge: SESSION_MAX_AGE,
+		maxAge,
 	});
 }
 
@@ -128,9 +151,56 @@ export async function signIn(
 	url: URL,
 ): Promise<User> {
 	const record = await findOrCreateUser(identity, { emailVerified: adapter.forProduction });
+	// Deactivated in the admin area: they stay signed out.
+	if ((record as { deactivatedAt?: string | null }).deactivatedAt) throw new AccessEnded();
 	const user: User = { ...identity, userId: record.id };
 	await keepSession(user, config, cookies, url);
 	return user;
+}
+
+/**
+ * Who is signed in, from the session cookie. Every few minutes
+ * (SESSION_CHECK_EVERY) the user is checked with Monopane: someone
+ * deactivated in the admin area (`ended`) or deleted is signed out; anyone
+ * else's session is kept again, with its end unchanged. When Monopane cannot
+ * be asked, the session stands until the next request.
+ */
+export async function currentUser(
+	cookies: AstroCookies,
+	url: URL,
+	config: Config,
+): Promise<{ user: User | null; ended: boolean }> {
+	const session = await readSession(
+		cookies.get(sessionCookieName(url))?.value,
+		config.sessionSecret,
+	);
+	if (!session) return { user: null, ended: false };
+	if (Math.floor(Date.now() / 1000) - session.checked < SESSION_CHECK_EVERY) {
+		return { user: session.user, ended: false };
+	}
+	let standing: Awaited<ReturnType<typeof userStanding>>;
+	try {
+		standing = await userStanding(session.user.userId);
+	} catch (error) {
+		console.warn("A signed-in user could not be checked:", error);
+		return { user: session.user, ended: false };
+	}
+	if (standing !== "active") {
+		signOut(cookies, url);
+		return { user: null, ended: standing === "deactivated" };
+	}
+	await keepSession(session.user, config, cookies, url, session.exp);
+	return { user: session.user, ended: false };
+}
+
+/**
+ * The reply that sends someone signed out on the way (deactivated while
+ * signed in) to `location`, carrying the cookies that sign them out.
+ */
+export function signedOutReply(cookies: AstroCookies, location: string): Response {
+	const headers = new Headers({ Location: location, "Cache-Control": "no-store" });
+	for (const cookie of cookies.headers()) headers.append("Set-Cookie", cookie);
+	return new Response(null, { status: 303, headers });
 }
 
 export function signOut(cookies: AstroCookies, url: URL): void {

@@ -8,8 +8,10 @@ import { withPageCaching } from "./lib/caching";
 import { type Config, SetupError, readConfig } from "./lib/config";
 import { contentOrigin, frameSourcePolicy } from "./lib/frames";
 import { checkApiKey, configure, readBranding, readTemplateSettings } from "./lib/monopane";
-import { openSession, sessionCookieName } from "./lib/session";
+import { ACCESS_ENDED, SIGNED_OUT_PATH } from "./lib/pages";
+import { sessionCookieName } from "./lib/session";
 import { brandOf, codeSettings, templateSettings } from "./lib/settings";
+import { currentUser, signedOutReply } from "./lib/sign-in";
 
 /**
  * Runs before every page. It reads the settings, checks once that the API key
@@ -50,10 +52,17 @@ export const onRequest = defineMiddleware(async (context, next) => {
 		...(brand.name ? { siteName: brand.name } : {}),
 		...(config.template ? { tagline: context.locals.settings.text ?? "" } : {}),
 	};
-	context.locals.user = await openSession(
-		context.cookies.get(sessionCookieName(context.url))?.value,
-		config.sessionSecret,
-	);
+	const signedIn = await currentUser(context.cookies, context.url, config);
+	context.locals.user = signedIn.user;
+	// Deactivated while signed in: the next page says their access has ended.
+	if (
+		signedIn.ended &&
+		context.request.method === "GET" &&
+		!isAdminPath(context.url.pathname) &&
+		context.url.pathname !== SIGNED_OUT_PATH
+	) {
+		return signedOutReply(context.cookies, `${SIGNED_OUT_PATH}?${ACCESS_ENDED}`);
+	}
 	context.locals.admin = await openAdminSession(
 		context.cookies.get(adminCookieNames(context.url).session)?.value,
 		config.sessionSecret,

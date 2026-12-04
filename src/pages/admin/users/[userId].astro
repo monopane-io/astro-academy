@@ -1,4 +1,5 @@
 ---
+import DeleteAction from "../../../components/blocks/DeleteAction.astro";
 import Empty from "../../../components/blocks/Empty.astro";
 import Facts from "../../../components/blocks/Facts.astro";
 import Feed from "../../../components/blocks/Feed.astro";
@@ -10,6 +11,9 @@ import Table from "../../../components/blocks/Table.astro";
 import TableFilters from "../../../components/blocks/TableFilters.astro";
 import Badge from "../../../components/ui/Badge.astro";
 import Button from "../../../components/ui/Button.astro";
+import Field from "../../../components/ui/Field.astro";
+import Menu from "../../../components/ui/Menu.astro";
+import MenuItem from "../../../components/ui/MenuItem.astro";
 import Progress from "../../../components/ui/Progress.astro";
 import Admin from "../../../layouts/Admin.astro";
 import { ENROLLMENT_STATES, userPage } from "../../../lib/admin/users";
@@ -21,20 +25,82 @@ const facts = [
 	{ name: "Email", value: user.email ?? "Not given" },
 	{ name: "Joined on", value: user.joinedOn },
 	{ name: "Reference", value: user.reference },
+	...(user.deactivated ? [{ name: "Access", value: user.deactivated }] : []),
 ];
 ---
 
 <Admin title={user.name} minutesLeft={data.minutesLeft}>
 	<Notice done={data.done} error={data.error} />
-	<PageHeader title={user.name} trail={[{ href: "/admin/users", label: "Users" }]} />
+	<PageHeader title={user.name} trail={[{ href: "/admin/users", label: "People" }]}>
+		{
+			user.deactivated && (
+				<Fragment slot="status">
+					<Badge variant="neutral" data-person-state>Deactivated</Badge>
+				</Fragment>
+			)
+		}
+		{
+			data.canChange && (
+				<Fragment slot="actions">
+					{data.canInvite && !user.deactivated && (
+						<form method="post">
+							<input type="hidden" name="do" value="invite" />
+							<Button type="submit" variant="secondary">Send an invitation</Button>
+						</form>
+					)}
+					{user.deactivated ? (
+						<form method="post">
+							<input type="hidden" name="do" value="reactivate" />
+							<Button type="submit" variant="primary">Let them sign in again</Button>
+						</form>
+					) : (
+						<Menu label={`More actions for ${user.name}`}>
+							<DeleteAction
+								part="item"
+								do="deactivate"
+								label="End their access"
+							/>
+						</Menu>
+					)}
+				</Fragment>
+			)
+		}
+	</PageHeader>
+	{
+		data.canChange && !user.deactivated && (
+			<DeleteAction
+				part="dialog"
+				do="deactivate"
+				question={`End ${user.name}'s access?`}
+				consequence="They are signed out within a few minutes and cannot sign in again. Their progress and certificates are kept, and you can let them back in at any time."
+				confirm="End access"
+				undoable
+			/>
+		)
+	}
 
 	<Split>
 		<Facts slot="aside" title="About" stacked items={facts} data-admin-user-facts />
 
 	<Section title="Courses" id="courses">
 		{
+			data.canChange && data.targets.length > 0 && (
+				<form method="post" action="#courses" class="mb-6 flex flex-wrap items-end gap-3" data-enrol-form>
+					<input type="hidden" name="do" value="enrol" />
+					<Field label="Enrol in" name="target" as="select" class="sm:w-auto" required>
+						<option value="">Choose a course or path</option>
+						{data.targets.map((target) => <option value={target.value}>{target.label}</option>)}
+					</Field>
+					<Button type="submit" variant="secondary">Enrol</Button>
+				</form>
+			)
+		}
+		{
 			data.enrollmentCount === 0 ? (
-				<Empty title="Not enrolled in anything yet" />
+				<Empty
+					title="Not enrolled in anything yet"
+					description={data.canChange ? "Choose a course or path above to enrol them." : undefined}
+				/>
 			) : (
 				<Table
 					label="Courses"
@@ -43,6 +109,7 @@ const facts = [
 						{ label: "Status" },
 						{ label: "Progress", hide: true },
 						{ label: "Enrolled", align: "right", hide: true, sortHref: data.sort.enrolled.href, sorted: data.sort.enrolled.sorted },
+						...(data.canChange ? [{ label: "", align: "right" as const }] : []),
 					]}
 				>
 					<TableFilters
@@ -73,6 +140,25 @@ const facts = [
 								{enrollment.enrolledOn}
 								{enrollment.completedOn && <span class="block text-xs">Completed {enrollment.completedOn}</span>}
 							</td>
+							{data.canChange && (
+								<td class="text-right">
+									<Menu label={`Actions for ${enrollment.courseTitle}`}>
+										{enrollment.restorable && (
+											<MenuItem fields={{ do: "restore", enrollment: enrollment.id, course: enrollment.courseTitle }}>
+												Enrol again
+											</MenuItem>
+										)}
+										{enrollment.droppable && (
+											<DeleteAction
+												part="item"
+												do="drop"
+												of={enrollment.id}
+												label="Drop from course"
+											/>
+										)}
+									</Menu>
+								</td>
+							)}
 						</tr>
 					))}
 					{data.enrollments.length === 0 && (
@@ -81,7 +167,48 @@ const facts = [
 				</Table>
 			)
 		}
+		{
+			data.canChange &&
+				data.enrollments
+					.filter((enrollment) => enrollment.droppable)
+					.map((enrollment) => (
+						<DeleteAction
+							part="dialog"
+							do="drop"
+							of={enrollment.id}
+							action="#courses"
+							fields={{ enrollment: enrollment.id, course: enrollment.courseTitle }}
+							question={`Drop ${user.name} from ${enrollment.courseTitle}?`}
+							consequence="The course leaves their learning. Their progress is kept, and enrolling them again brings it back."
+							confirm="Drop"
+							undoable
+						/>
+					))
+		}
 	</Section>
+
+	{
+		data.paths.length > 0 && (
+			<Section title="Paths" id="paths">
+				<Table label="Paths" columns={[{ label: "Path" }, { label: "Status" }, { label: "Enrolled", align: "right", hide: true }]}>
+					{data.paths.map((path) => (
+						<tr data-admin-path-enrollment={path.title}>
+							<td>
+								<a class="font-medium hover:text-primary" href={path.href}>{path.title}</a>
+							</td>
+							<td>
+								<Badge variant={path.completed ? "success" : "neutral"}>{path.status}</Badge>
+							</td>
+							<td class="hidden whitespace-nowrap text-right text-muted-foreground md:table-cell">
+								{path.enrolledOn}
+								{path.completedOn && <span class="block text-xs">Completed {path.completedOn}</span>}
+							</td>
+						</tr>
+					))}
+				</Table>
+			</Section>
+		)
+	}
 
 	{
 		data.quizzes.length > 0 && (
@@ -133,7 +260,7 @@ const facts = [
 		)
 	}
 
-	<Section title="Activity" id="activity" description="The latest things this user did.">
+	<Section title="Activity" id="activity" description="The latest things this person did.">
 		<Feed items={data.activity} data-admin-activity-feed />
 	</Section>
 	</Split>

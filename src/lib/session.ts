@@ -41,15 +41,25 @@ async function key(secret: string): Promise<CryptoKey> {
 	);
 }
 
-/** Turn a user into a signed cookie value that expires `maxAge` seconds from `now`. */
+/**
+ * How often a signed-in user is checked with Monopane, in seconds: someone
+ * deactivated in the admin area, or deleted, is signed out within this long.
+ */
+export const SESSION_CHECK_EVERY = 5 * 60;
+
+/**
+ * Turn a user into a signed cookie value that expires `maxAge` seconds from
+ * `now`, checked with Monopane at `now`.
+ */
 export async function sealSession(
 	user: User,
 	secret: string,
 	now = Date.now(),
 	maxAge = SESSION_MAX_AGE,
 ): Promise<string> {
+	const seconds = Math.floor(now / 1000);
 	const payload = toBase64Url(
-		encoder.encode(JSON.stringify({ user, exp: Math.floor(now / 1000) + maxAge })),
+		encoder.encode(JSON.stringify({ user, exp: seconds + maxAge, checked: seconds })),
 	);
 	const signature = await crypto.subtle.sign("HMAC", await key(secret), encoder.encode(payload));
 	return `${payload}.${toBase64Url(new Uint8Array(signature))}`;
@@ -61,6 +71,19 @@ export async function openSession(
 	secret: string,
 	now = Date.now(),
 ): Promise<User | null> {
+	return (await readSession(value, secret, now))?.user ?? null;
+}
+
+/**
+ * The session in a cookie value: its user, when it ends and when it was last
+ * checked with Monopane (seconds; 0 for a cookie made before the checks), or
+ * null if it is missing, altered or expired.
+ */
+export async function readSession(
+	value: string | undefined,
+	secret: string,
+	now = Date.now(),
+): Promise<{ user: User; exp: number; checked: number } | null> {
 	if (!value) return null;
 	const [payload, signature, ...rest] = value.split(".");
 	if (!payload || !signature || rest.length > 0) return null;
@@ -77,6 +100,7 @@ export async function openSession(
 			// version of this site; reading it keeps those people signed in.
 			user?: Partial<User> & { learnerId?: unknown };
 			exp?: number;
+			checked?: number;
 		};
 		if (typeof data.exp !== "number" || data.exp * 1000 <= now) return null;
 		const user = data.user;
@@ -90,7 +114,11 @@ export async function openSession(
 		) {
 			return null;
 		}
-		return { id: user.id, name: user.name, email: user.email, userId };
+		return {
+			user: { id: user.id, name: user.name, email: user.email, userId },
+			exp: data.exp,
+			checked: typeof data.checked === "number" ? data.checked : 0,
+		};
 	} catch {
 		return null;
 	}

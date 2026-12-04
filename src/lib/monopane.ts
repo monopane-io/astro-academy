@@ -332,6 +332,22 @@ export async function findOrCreateUser(
 	return data as User;
 }
 
+/**
+ * Whether a signed-in user may stay signed in: `active`, `deactivated` (by
+ * whoever runs the academy), or `gone` (deleted). Read through the SDK's own
+ * client, since `deactivatedAt` is newer than the SDK this site is on.
+ */
+export async function userStanding(userId: string): Promise<"active" | "deactivated" | "gone"> {
+	const { data, response } = await client.get({
+		security: [{ scheme: "bearer", type: "http" }],
+		url: "/projects/{projectId}/users/{userId}",
+		path: { projectId: project(), userId },
+	});
+	if (response?.status === 404) return "gone";
+	if (!data) throw new Error(`Monopane answered ${response?.status} for a user.`);
+	return (data as { deactivatedAt?: string | null }).deactivatedAt ? "deactivated" : "active";
+}
+
 // --- Single sign-on through a client company's identity provider ------------
 //
 // Newer than the SDK this site is on, so called through the SDK's own client,

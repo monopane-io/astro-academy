@@ -120,7 +120,13 @@ Where things go, every time:
 - Deleting is the last line of a menu, in red, and asks once more in a
   `Dialog` that names what will go with it (`DeleteAction`). Anything else
   that cannot be taken back, such as a refund, asks the same way, with its
-  own question and its own word on the button.
+  own question and its own word on the button. So does what can be undone
+  but should never happen by a slip (dropping someone from a course, ending
+  their access): `undoable`, and the dialog says how to undo it instead of
+  "This cannot be undone".
+- Someone who may only look (a viewer) sees the same page without the
+  buttons that change anything: the page asks Monopane what the person may
+  do (`permissionsOf` in `src/lib/admin/people.ts`) and leaves them out.
 - A course's price sits in `CourseAction`, beside the button that buys it.
   A price is never a badge. With more than one price, the first has the
   page's one primary button.
@@ -275,14 +281,22 @@ layer and add it here and on `/design`.
 - `Facts`: names and values. `Feed`: what happened, newest first.
 - `Split`: two thirds and one third. `Stats`: a row of numbers.
 - `Banner`: one line across the top of the site. `DemoNotice` is the one for
-  demo sign-in.
+  demo sign-in; `PreviewBanner` the one over a preview as a learner in the
+  admin area (what it is, that nothing is saved, the way back).
 
 ### Blocks for the admin area
 
 `AdminNav` (with `AdminNavBody`), `PageHeader` (with `Breadcrumbs`), `Tabs`,
-`FormCard`, `DeleteAction`, `Checklist`, `CourseHeader`, `LessonHeader`,
-`PathHeader`, `QuestionFields`, `PackageUpload` (a SCORM package's zip, sent
-from the browser straight to Monopane, then checked there).
+`FormCard` (`upload` when it sends a file, as the list of people does),
+`DeleteAction`, `Checklist`, `CourseHeader` (with "Preview as a learner"),
+`LessonHeader`, `PathHeader`, `QuestionFields`, `PackageUpload` (a SCORM
+package's zip, sent from the browser straight to Monopane, then checked
+there), `PreviewBanner`.
+
+A preview as a learner (`/admin/courses/<id>/preview`) is drawn with the user
+pages' own layouts and blocks, so it looks exactly as a learner's page does;
+`Activity`, `Quiz`, `Lab` and `Acknowledgement` take `preview`, which shows
+the buttons a learner would press, turned off.
 
 ### Blocks for the user pages
 

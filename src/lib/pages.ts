@@ -35,7 +35,7 @@ import {
 	connectionIdOf,
 	readSsoPending,
 } from "./auth/single-sign-on";
-import { normaliseEmail } from "./auth/types";
+import { type AuthAdapter, type Identity, normaliseEmail } from "./auth/types";
 import { buildCatalog, catalogText } from "./catalog";
 import type { Config } from "./config";
 import { BADGE_VERIFIER_URL, badgeFileName, badgeSummary, linkedInUrl } from "./credential";
@@ -138,6 +138,7 @@ import {
 import { type Offer, type PriceView, priceView, saleFor, tilePrice } from "./selling";
 import { openValue, safeNext, safeReturn, sealValue } from "./session";
 import {
+	AccessEnded,
 	isPrefetch,
 	keepOidcState,
 	keepSession,
@@ -182,6 +183,31 @@ function signedInRedirect<T>(context: Pick<APIContext, "redirect">, to: string):
 	}
 	return respond(response);
 }
+/** In the signed-out page's address when the person's access has ended (deactivated). */
+export const ACCESS_ENDED = "ended";
+
+/**
+ * Sign a person in through this site's own sign-in and go on to `next`; for
+ * someone deactivated in the admin area, the page that says their access
+ * has ended, and nobody is signed in.
+ */
+async function signInAndGo<T>(
+	context: PageContext,
+	identity: Identity,
+	adapter: AuthAdapter,
+	next: string,
+): Promise<PageResult<T>> {
+	try {
+		await signIn(identity, adapter, context.locals.config, context.cookies, context.url);
+	} catch (error) {
+		if (error instanceof AccessEnded) {
+			return respond(context.redirect(`${SIGNED_OUT_PATH}?${ACCESS_ENDED}`, 303));
+		}
+		throw error;
+	}
+	return signedInRedirect(context, next);
+}
+
 const notFound = async <T>(context: PageContext): Promise<PageResult<T>> =>
 	respond(await context.rewrite("/404"));
 
@@ -240,7 +266,7 @@ export interface Outline {
 
 const tagHref = (tag: string) => `/?tag=${encodeURIComponent(tag)}`;
 
-function courseCard(
+export function courseCard(
 	course: Course,
 	enrollment?: Pick<Enrollment, "status"> & { progress?: EnrollmentProgress },
 	offers: Offer[] = [],
@@ -271,7 +297,7 @@ function courseCard(
 	};
 }
 
-function lessonDuration(lesson: Lesson): string | null {
+export function lessonDuration(lesson: Lesson): string | null {
 	const minutes = lessonMinutes(lesson);
 	return minutes ? formatMinutes(minutes) : null;
 }
@@ -289,11 +315,16 @@ function lessonStatusLabel(state: LessonState | undefined): string {
 	return `${state.done} of ${state.total} done`;
 }
 
-function outline(
+/**
+ * A course's lessons as its pages show them. `hrefOf` is where a lesson
+ * opens: its page on the site, or its preview in the admin area.
+ */
+export function outline(
 	course: Course,
 	sections: OutlineSection[],
 	states: Map<string, LessonState>,
 	currentLessonId?: string,
+	hrefOf: (lessonId: string) => string = (lessonId) => `/courses/${course.slug}/${lessonId}`,
 ): Outline[] {
 	return sections.map((section) => ({
 		moduleTitle: section.module?.title ?? null,
@@ -302,7 +333,7 @@ function outline(
 			id: lesson.id,
 			title: lesson.title,
 			description: lesson.description ?? null,
-			href: `/courses/${course.slug}/${lesson.id}`,
+			href: hrefOf(lesson.id),
 			status: lessonStatus(states.get(lesson.id)),
 			statusLabel: lessonStatusLabel(states.get(lesson.id)),
 			current: lesson.id === currentLessonId,
@@ -934,7 +965,13 @@ export interface LessonPage {
 	following: { title: string; href: string } | null;
 }
 
-function activityView(
+/**
+ * One activity as a lesson shows it, for this user's standing in it. In a
+ * `preview` (the admin area's, #463) nobody is enrolled: a quiz shows every
+ * question it may draw, and what plays or starts only for someone enrolled
+ * (a SCORM package, a practice task) says so.
+ */
+export function activityView(
 	activity: Activity,
 	record: Progress | undefined,
 	graded: { activityId: string; submission: GradedSubmission } | null,
@@ -949,6 +986,7 @@ function activityView(
 		confirmed: new Map(),
 		changed: null,
 	},
+	preview = false,
 ): ActivityView | null {
 	const config = activity.config ?? {};
 	const base = { id: activity.id, title: activity.title, done: isDone(record) };
@@ -1000,7 +1038,7 @@ function activityView(
 		const submission = graded?.activityId === activity.id ? graded.submission : null;
 		const results = new Map(submission?.results.map((r) => [r.questionId, r]) ?? []);
 		const failedBefore = !base.done && (record?.attempts ?? 0) > 0;
-		const pooled = drawsQuestions(config);
+		const pooled = drawsQuestions(config) && !preview;
 		const state = quizzes.get(activity.id);
 		const attempt = state && "attempt" in state ? state.attempt : null;
 		// Monopane could not be asked for an attempt (or this one is older than
@@ -1064,7 +1102,9 @@ function activityView(
 			notice:
 				stale === activity.id
 					? "Those answers were for an attempt already sent. Here is the quiz as it is now."
-					: null,
+					: preview && drawsQuestions(config)
+						? "Each attempt draws its questions from these. The preview shows them all."
+						: null,
 		};
 	}
 	// `scorm` is newer than some versions of the SDK's types.
@@ -1078,9 +1118,11 @@ function activityView(
 			problem:
 				launch && "url" in launch
 					? null
-					: launch?.problem === "no-package"
-						? "This activity has no content yet."
-						: "This activity cannot be played right now. Try again in a moment.",
+					: preview
+						? "A SCORM package plays only for someone enrolled in the course."
+						: launch?.problem === "no-package"
+							? "This activity has no content yet."
+							: "This activity cannot be played right now. Try again in a moment.",
 		};
 	}
 	// `lab` is newer than some versions of the SDK's types.
@@ -1125,7 +1167,7 @@ function activityView(
 			steps,
 			summary: `${passed} of ${steps.length} ${steps.length === 1 ? "step" : "steps"} passed`,
 			embed: null,
-			problem: standing ? null : "Your progress in this lab cannot be read right now.",
+			problem: standing || preview ? null : "Your progress in this lab cannot be read right now.",
 		};
 	}
 	// `practice` is newer than some versions of the SDK's types.
@@ -1141,11 +1183,13 @@ function activityView(
 			startHref: state?.startHref ?? null,
 			result,
 			summary: result ? `Attempt ${result.attempt}` : null,
-			problem: !state?.startHref
-				? "This task cannot be started right now."
-				: state.result === undefined
-					? "Your results for this task cannot be read right now."
-					: null,
+			problem: preview
+				? "A practice task starts only for someone enrolled in the course."
+				: !state?.startHref
+					? "This task cannot be started right now."
+					: state.result === undefined
+						? "Your results for this task cannot be read right now."
+						: null,
 		};
 	}
 	// `acknowledgement` is newer than the SDK's types (required training).
@@ -1921,8 +1965,7 @@ export async function signInPage(context: PageContext): Promise<PageResult<SignI
 			next,
 		});
 		if (result.kind === "signed-in") {
-			await signIn(result.identity, adapter, config, context.cookies, context.url);
-			return signedInRedirect(context, next);
+			return signInAndGo(context, result.identity, adapter, next);
 		}
 		if (result.kind === "link-sent") data.linkSent = true;
 		else data.error = result.message;
@@ -1984,6 +2027,10 @@ export async function ssoCallbackPage(context: PageContext): Promise<PageResult<
 			redirectUri: `${context.url.origin}${SSO_CALLBACK_PATH}`,
 		});
 	} catch (error) {
+		// Deactivated in the admin area: their company still knows them, the academy does not.
+		if ((error as { error?: { code?: unknown } })?.error?.code === "USER_DEACTIVATED") {
+			return respond(context.redirect(`${SIGNED_OUT_PATH}?${ACCESS_ENDED}`, 303));
+		}
 		console.warn("A single sign-on code was refused:", error);
 		return failed(false);
 	}
@@ -2040,8 +2087,7 @@ export async function jwtHandoffPage(context: PageContext): Promise<PageResult<S
 	});
 	if (result.ok) {
 		const adapter = getAuthAdapter(config, env.MAGIC_LINKS);
-		await signIn(result.identity, adapter, config, context.cookies, context.url);
-		return signedInRedirect(context, next);
+		return signInAndGo(context, result.identity, adapter, next);
 	}
 	console.warn(`A sign-in token was refused (${result.reason}).`);
 	return page({
@@ -2069,8 +2115,7 @@ export async function oidcCallbackPage(context: PageContext): Promise<PageResult
 	const result = await oidcClient(config).finish(context.url, pending);
 	if (result.ok) {
 		const adapter = getAuthAdapter(config, env.MAGIC_LINKS);
-		await signIn(result.identity, adapter, config, context.cookies, context.url);
-		return signedInRedirect(context, result.next);
+		return signInAndGo(context, result.identity, adapter, result.next);
 	}
 	console.warn(
 		`OpenID Connect sign-in failed (${result.reason}${result.detail ? `: ${result.detail}` : ""}).`,
@@ -2102,8 +2147,7 @@ export async function verifyLinkPage(context: PageContext): Promise<PageResult<V
 		token = String(form.get("token") ?? "");
 		const result = await adapter.finish(token);
 		if (result) {
-			await signIn(result.identity, adapter, config, context.cookies, context.url);
-			return signedInRedirect(context, result.next);
+			return signInAndGo(context, result.identity, adapter, result.next);
 		}
 		return page({ token: "", failed: true });
 	}

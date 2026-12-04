@@ -1,0 +1,37 @@
+---
+import Activity from "../../../../../components/blocks/Activity.astro";
+import LessonNav from "../../../../../components/blocks/LessonNav.astro";
+import LessonOutline from "../../../../../components/blocks/LessonOutline.astro";
+import Objectives from "../../../../../components/blocks/Objectives.astro";
+import PageIntro from "../../../../../components/blocks/PageIntro.astro";
+import PreviewBanner from "../../../../../components/blocks/PreviewBanner.astro";
+import Alert from "../../../../../components/ui/Alert.astro";
+import Lesson from "../../../../../layouts/Lesson.astro";
+import { lessonPreviewPage } from "../../../../../lib/admin/preview";
+
+/** A lesson as a learner sees it, drafts included: every button shown, none recording anything. */
+const { response, data } = await lessonPreviewPage(Astro);
+if (response) return response;
+const { course, lesson } = data;
+---
+
+<Lesson title={`Preview: ${lesson.title}`} description={lesson.description}>
+	<PreviewBanner slot="band" editHref={data.editHref} hasDrafts={data.hasDrafts} />
+	<LessonOutline slot="contents" course={course} outline={data.outline} />
+
+	<PageIntro compact title={lesson.title} text={lesson.description}>
+		{
+			lesson.duration && (
+				<span slot="meta" class="text-muted-foreground">
+					About {lesson.duration}
+				</span>
+			)
+		}
+	</PageIntro>
+	<Objectives class="mt-8" title="In this lesson" items={lesson.objectives} />
+
+	{data.activities.length === 0 && <Alert variant="info" class="mt-8">This lesson has nothing in it yet.</Alert>}
+	{data.activities.map((activity) => <Activity activity={activity} action={data.action} preview />)}
+
+	<LessonNav previous={data.previous} following={data.following} courseHref={course.href} />
+</Lesson>

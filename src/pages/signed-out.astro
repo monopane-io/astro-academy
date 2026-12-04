@@ -2,16 +2,34 @@
 import Message from "../components/blocks/Message.astro";
 import Button from "../components/ui/Button.astro";
 import Base from "../layouts/Base.astro";
+import { ACCESS_ENDED } from "../lib/pages";
+
+// Signed out by whoever runs the academy, who deactivated them, rather than by themselves.
+const ended = Astro.url.searchParams.has(ACCESS_ENDED);
+const { config } = Astro.locals;
 ---
 
-<Base title="Signed out">
-	<Message
-		icon="log-out"
-		title="You are signed out"
-		text="Your progress is saved. Sign in again with the same address to carry on where you left off."
-		data-signed-out
-	>
-		<Button variant="primary" size="lg" href="/">See all courses</Button>
-		<Button size="lg" href="/sign-in" data-astro-prefetch="false">Sign in again</Button>
-	</Message>
+<Base title={ended ? "Your access has ended" : "Signed out"}>
+	{
+		ended ? (
+			<Message
+				icon="log-out"
+				title="Your access has ended"
+				text={`Whoever runs ${config.siteName} has ended your access, so you are signed out. Your progress is kept. If you think this is a mistake, ask them to let you back in.`}
+				data-signed-out="ended"
+			>
+				<Button variant="primary" size="lg" href="/">See all courses</Button>
+			</Message>
+		) : (
+			<Message
+				icon="log-out"
+				title="You are signed out"
+				text="Your progress is saved. Sign in again with the same address to carry on where you left off."
+				data-signed-out
+			>
+				<Button variant="primary" size="lg" href="/">See all courses</Button>
+				<Button size="lg" href="/sign-in" data-astro-prefetch="false">Sign in again</Button>
+			</Message>
+		)
+	}
 </Base>

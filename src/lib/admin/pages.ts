@@ -287,7 +287,7 @@ export function overviewPage(context: PageContext): Promise<PageResult<OverviewD
 			},
 			{
 				label: "Have someone sign in",
-				hint: "Send people the address of the academy. They appear under Users.",
+				hint: "Add people under People, or send them the address of the academy.",
 				done: totals.totalUsers > 0,
 				href: "/",
 			},
@@ -300,7 +300,7 @@ export function overviewPage(context: PageContext): Promise<PageResult<OverviewD
 		return {
 			stats: [
 				{
-					label: "Users",
+					label: "People",
 					value: totals.totalUsers,
 					hint: `${totals.activeUsers} active this week`,
 				},

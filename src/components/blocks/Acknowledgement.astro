@@ -14,9 +14,11 @@ interface Props {
 	ack: AcknowledgementView;
 	/** Where the confirmation is sent. */
 	action: string;
+	/** A preview in the admin area: the button is shown, and sends nothing. */
+	preview?: boolean;
 }
 
-const { ack, action } = Astro.props;
+const { ack, action, preview = false } = Astro.props;
 ---
 
 <ActivityHeader
@@ -34,7 +36,7 @@ const { ack, action } = Astro.props;
 		<form method="post" action={action} data-stay>
 			<input type="hidden" name="activityId" value={ack.id} />
 			<input type="hidden" name="statement" value={ack.statement} />
-			<Button variant="secondary" size="lg" type="submit" data-acknowledge>
+			<Button variant="secondary" size="lg" type="submit" disabled={preview} data-acknowledge>
 				{ack.confirmLabel}
 			</Button>
 		</form>

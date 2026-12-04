@@ -79,6 +79,11 @@ export interface EmailMessage {
 	link: string;
 	/** The site's name, as in `subject`. */
 	siteName: string;
+	/**
+	 * A link the person asked for (the default), or an invitation from the
+	 * admin area to someone added there: the email says which.
+	 */
+	purpose?: "sign_in" | "invitation";
 }
 
 /** Sends one email. resendSender() in email.ts is the documented one. */
@@ -87,6 +92,19 @@ export interface EmailSender {
 }
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+/**
+ * The reference (Monopane's `externalId`) this site's own sign-in gives the
+ * person with this address: the same user whether they were added in the
+ * admin area first or sign in first. Null where people sign in elsewhere
+ * (`jwt`, `oidc`, a company's single sign-on), whose references cannot be
+ * known before they sign in.
+ */
+export function referenceForEmail(mode: AuthMode, email: string): string | null {
+	if (mode === "magic-link") return `email:${email}`;
+	if (mode === "demo") return `demo:${email}`;
+	return null;
+}
 
 export function normaliseEmail(value: string): string | null {
 	const email = value.trim().toLowerCase();

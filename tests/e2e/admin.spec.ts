@@ -16,6 +16,12 @@ import { serveLtiPlatform } from "../support/lti-platform.mjs";
 
 const EMAIL = process.env.MONOPANE_ADMIN_EMAIL ?? "";
 const PASSWORD = process.env.MONOPANE_ADMIN_PASSWORD ?? "";
+// Someone with the viewer role (#420): sees the admin area, changes nothing.
+const VIEWER_EMAIL = process.env.MONOPANE_VIEWER_EMAIL ?? "";
+const VIEWER_PASSWORD = process.env.MONOPANE_VIEWER_PASSWORD ?? "";
+// The API itself, to hold the admin area's numbers to Monopane's.
+const PROJECT = process.env.MONOPANE_PROJECT_ID ?? "";
+const KEY = process.env.MONOPANE_SETUP_API_KEY ?? "";
 const API_URL = process.env.MONOPANE_API_URL ?? "https://api.monopane.io";
 const DRAFT = "/courses/unpublished-course";
 
@@ -92,7 +98,7 @@ test("an admin signs in with Monopane and sees every course, drafts included", a
 	await expect(page).toHaveURL(/\/admin$/);
 	await expect(page.getByRole("heading", { level: 1 })).toHaveText("Overview");
 	await expect(page.locator("[data-stat='Published courses'] dd").first()).toHaveText(/^\d+$/);
-	await expect(page.locator("[data-stat='Users']")).toContainText("active this week");
+	await expect(page.locator("[data-stat='People']")).toContainText("active this week");
 	await page.getByRole("link", { name: "Courses", exact: true }).first().click();
 	await expect(page).toHaveURL(/\/admin\/courses$/);
 	await expect(page.getByRole("heading", { level: 1 })).toHaveText("Courses");
@@ -166,10 +172,13 @@ test("an admin signs in with Monopane and sees every course, drafts included", a
 });
 
 /** Sign in at Monopane from /admin and land back in the admin area. */
-async function signInAsAdmin(page: import("@playwright/test").Page) {
+async function signInAsAdmin(
+	page: import("@playwright/test").Page,
+	as: { email: string; password: string } = { email: EMAIL, password: PASSWORD },
+) {
 	await page.goto("/admin");
-	await page.getByLabel("Email").fill(EMAIL);
-	await page.getByLabel("Password").fill(PASSWORD);
+	await page.getByLabel("Email").fill(as.email);
+	await page.getByLabel("Password").fill(as.password);
 	await page.getByRole("button", { name: "Sign in" }).click();
 	await page.getByRole("button", { name: "Allow" }).click();
 	await expect(page).toHaveURL(/\/admin$/);
@@ -343,10 +352,12 @@ test("an admin builds a course in the editor, and a user takes it", async ({ pag
 	await expect(done).toHaveText("The course and everything in it is published");
 	await expect(page.locator("[data-course-state]")).toHaveText("Published");
 	await expect(page.locator("[data-admin-lesson='Day one'] [data-state]")).toHaveText("Published");
-	await expect(page.getByRole("link", { name: "View as a user" })).toHaveAttribute(
+	await page.getByLabel(/^More actions for /).click();
+	await expect(page.getByRole("link", { name: "View on the site" })).toHaveAttribute(
 		"href",
 		`/courses/${slug}`,
 	);
+	await page.keyboard.press("Escape");
 
 	// --- A user takes it ------------------------------------------------------
 	// Publishing made the site forget what it remembered about courses, so the
@@ -390,20 +401,20 @@ test("an admin builds a course in the editor, and a user takes it", async ({ pag
 	expect([302, 403]).toContain(reset.status());
 
 	// --- The admin sees the user and how they are doing -----------------------
-	await page.getByRole("link", { name: "Users", exact: true }).click();
-	await expect(heading).toHaveText("Users");
+	await page.getByRole("link", { name: "People", exact: true }).click();
+	await expect(heading).toHaveText("People");
 	// Search finds the user by part of their name; a search for nobody says so.
-	await page.getByLabel("Search users").fill("no such person");
+	await page.getByLabel("Search people").fill("no such person");
 	await page.getByRole("button", { name: "Search", exact: true }).click();
 	await expect(page.getByText('Nobody matches "no such person"')).toBeVisible();
-	await page.getByLabel("Search users").fill("hopper");
+	await page.getByLabel("Search people").fill("hopper");
 	await page.getByRole("button", { name: "Search", exact: true }).click();
 	await expect(page).toHaveURL(/\/admin\/users\?q=hopper/);
 	await expect(page.locator("[data-admin-user]").first()).toContainText("Grace Hopper");
 	// A heading orders the list, and keeps the search.
-	await page.getByRole("link", { name: "User", exact: true }).click();
+	await page.getByRole("link", { name: "Person", exact: true }).click();
 	await expect(page).toHaveURL(/q=hopper&sort=displayName/);
-	await expect(page.getByRole("columnheader", { name: "User" })).toHaveAttribute(
+	await expect(page.getByRole("columnheader", { name: "Person" })).toHaveAttribute(
 		"aria-sort",
 		"ascending",
 	);
@@ -415,7 +426,7 @@ test("an admin builds a course in the editor, and a user takes it", async ({ pag
 	);
 	// Filters narrow the list to a course and an enrolment state, and keep the order.
 	await page.getByLabel("Course", { exact: true }).selectOption({ label: title });
-	await page.getByLabel("Search users").fill("");
+	await page.getByLabel("Search people").fill("");
 	await page.getByRole("button", { name: "Search", exact: true }).click();
 	await expect(page).toHaveURL(/course=crs_/);
 	await expect(page.locator("[data-admin-user]").first()).toContainText("Grace Hopper");
@@ -457,10 +468,10 @@ test("an admin builds a course in the editor, and a user takes it", async ({ pag
 	await expect(page.getByText("No course in this state")).toBeVisible();
 	await page.getByRole("link", { name: "Clear", exact: true }).click();
 	await expect(enrollment).toBeVisible();
-	// Reading only, but for giving attempts back: a quiz passed in its one
-	// attempt offers nothing else to change.
-	await expect(page.locator('main form[method="post"]')).toHaveCount(1);
-	await expect(page.locator('main form[method="post"] [name="do"]')).toHaveValue("reset-attempts");
+	// Someone who runs the academy can enrol them in more, and end their
+	// access (the test of #463 below does both).
+	await expect(page.locator("[data-enrol-form]")).toBeVisible();
+	await expect(page.getByLabel("More actions for Grace Hopper", { exact: true })).toBeVisible();
 
 	// --- From the user pages, an admin can go straight to editing --------------
 	await page.goto(`/courses/${slug}`);
@@ -829,4 +840,298 @@ test("an admin adds an LMS platform, offers a course on it, and sees who has not
 	} finally {
 		await new Promise((resolve) => lms.server.close(resolve));
 	}
+});
+
+/** Monopane's own answer to a GET with the project's key: what the admin area's numbers must match. */
+async function fromApi<T>(
+	request: import("@playwright/test").APIRequestContext,
+	path: string,
+): Promise<T> {
+	const response = await request.get(`${API_URL}/projects/${PROJECT}${path}`, {
+		headers: { Authorization: `Bearer ${KEY}` },
+	});
+	expect(response.ok(), `GET ${path}`).toBe(true);
+	return (await response.json()) as T;
+}
+
+/** Make something with the project's key, as a test's own setup. */
+async function toApi<T>(
+	request: import("@playwright/test").APIRequestContext,
+	path: string,
+	data: unknown,
+): Promise<T> {
+	const response = await request.post(`${API_URL}/projects/${PROJECT}${path}`, {
+		headers: { Authorization: `Bearer ${KEY}` },
+		data,
+	});
+	expect(response.ok(), `POST ${path}: ${await response.text()}`).toBe(true);
+	return (await response.json()) as T;
+}
+
+test("an admin adds people, uploads a list, enrols and drops them, and ends access (#463)", async ({
+	page,
+	browser,
+}) => {
+	test.skip(!EMAIL || !PASSWORD, "MONOPANE_ADMIN_EMAIL and MONOPANE_ADMIN_PASSWORD are not set");
+	test.setTimeout(120_000);
+	const stamp = Date.now();
+	const ada = `ada.${stamp}@example.com`;
+	const grace = `grace.${stamp}@example.com`;
+	const TOUR = "A tour of this academy";
+	const done = page.locator("[data-admin-done]");
+	const heading = page.getByRole("heading", { level: 1 });
+	await signInAsAdmin(page);
+
+	// --- One person, added before they ever sign in, enrolled ------------------
+	await page.getByRole("link", { name: "People", exact: true }).click();
+	await page.getByRole("link", { name: "Add a person" }).first().click();
+	await expect(heading).toHaveText("Add a person");
+	await page.getByLabel("Name").fill("Ada Lovelace");
+	await page.getByLabel("Email address").fill(ada);
+	await page.getByLabel("Enrol in").selectOption({ label: TOUR });
+	// Demo sign-in sends nobody an email, so there is no invitation to send.
+	await expect(page.getByLabel("Email them an invitation to sign in")).toHaveCount(0);
+	await page.getByRole("button", { name: "Add person" }).click();
+	await expect(heading).toHaveText("Ada Lovelace");
+	await expect(done).toHaveText("Ada Lovelace added, enrolled.");
+	const tour = page.locator(`[data-admin-enrollment="${TOUR}"]`);
+	await expect(tour.locator("[data-state]")).toHaveText("In progress");
+	const personUrl = page.url().split("?")[0] as string;
+
+	// --- Dropping asks first, keeps their progress, and can be undone ---------
+	await page.getByLabel(`Actions for ${TOUR}`, { exact: true }).click();
+	await page.getByRole("button", { name: "Drop from course", exact: true }).click();
+	const drop = page.getByRole("alertdialog", { name: `Drop Ada Lovelace from ${TOUR}?` });
+	await expect(drop).toContainText("Their progress is kept");
+	await expect(drop).not.toContainText("cannot be undone");
+	await drop.getByRole("button", { name: "Cancel" }).click();
+	await expect(tour.locator("[data-state]")).toHaveText("In progress");
+	await page.getByLabel(`Actions for ${TOUR}`, { exact: true }).click();
+	await page.getByRole("button", { name: "Drop from course", exact: true }).click();
+	await drop.getByRole("button", { name: "Drop", exact: true }).click();
+	await expect(done).toHaveText(`Dropped from ${TOUR}`);
+	await expect(tour.locator("[data-state]")).toHaveText("Dropped");
+	await page.getByLabel(`Actions for ${TOUR}`, { exact: true }).click();
+	await page.getByRole("button", { name: "Enrol again", exact: true }).click();
+	await expect(done).toHaveText(`Enrolled again in ${TOUR}`);
+	await expect(tour.locator("[data-state]")).toHaveText("In progress");
+	// And a path, from the same form.
+	await page.getByLabel("Enrol in").selectOption({ label: "Academy basics (path)" });
+	await page.getByRole("button", { name: "Enrol", exact: true }).click();
+	await expect(done).toHaveText("Enrolled");
+	await expect(page.locator('[data-admin-path-enrollment="Academy basics"]')).toBeVisible();
+
+	// --- They sign in for the first time and find what they were given --------
+	const signInAs = async (email: string) => {
+		const context = await browser.newContext();
+		const user = await context.newPage();
+		await user.goto("/sign-in?next=%2Fmy-learning");
+		await user.getByLabel("Your name").fill("Ada Lovelace");
+		await user.getByLabel("Email address").fill(email);
+		await user.getByRole("button", { name: "Sign in" }).click();
+		return { context, user };
+	};
+	const first = await signInAs(ada);
+	await expect(first.user).toHaveURL(/\/my-learning$/);
+	await expect(first.user.getByText(TOUR).first()).toBeVisible();
+	await first.context.close();
+
+	// --- Ending their access asks first; they cannot sign in again ------------
+	await page.getByLabel("More actions for Ada Lovelace", { exact: true }).click();
+	await page.getByRole("button", { name: "End their access", exact: true }).click();
+	const end = page.getByRole("alertdialog", { name: "End Ada Lovelace's access?" });
+	await expect(end).toContainText("Their progress and certificates are kept");
+	await end.getByRole("button", { name: "End access", exact: true }).click();
+	await expect(done).toHaveText("Ada Lovelace can no longer sign in");
+	await expect(page.locator("[data-person-state]")).toHaveText("Deactivated");
+	const refused = await signInAs(ada);
+	await expect(refused.user).toHaveURL(/\/signed-out\?ended$/);
+	await expect(refused.user.getByRole("heading", { level: 1 })).toHaveText("Your access has ended");
+	await refused.context.close();
+	await page.getByRole("button", { name: "Let them sign in again" }).click();
+	await expect(done).toHaveText("Ada Lovelace can sign in again");
+	await expect(page.locator("[data-person-state]")).toHaveCount(0);
+
+	// --- A list from a spreadsheet: a bad file adds nobody, and says where -----
+	await page.goto("/admin/users/import");
+	const file = (text: string) => ({
+		name: "people.csv",
+		mimeType: "text/csv",
+		buffer: Buffer.from(text),
+	});
+	await page
+		.getByLabel("CSV file")
+		.setInputFiles(file(`name,email\nGrace Hopper,${grace}\nNobody,\nCy,not-an-address\n`));
+	await page.getByRole("button", { name: "Upload", exact: true }).click();
+	const problems = page.locator("[data-import-problems]");
+	await expect(problems).toContainText("Nobody was added");
+	await expect(problems.locator("[data-import-problem='3']")).toHaveText(
+		"Line 3: No email address.",
+	);
+	await expect(problems.locator("[data-import-problem='4']")).toContainText("Line 4:");
+	const none = await fromApi<{ data: unknown[] }>(
+		page.request,
+		`/users?q=${encodeURIComponent(grace)}`,
+	);
+	expect(none.data).toHaveLength(0);
+	// A good one: Grace is added, Ada is found, and both are enrolled.
+	await page
+		.getByLabel("CSV file")
+		.setInputFiles(file(`Email,Name\n${grace},Grace Hopper\n${ada},Ada Lovelace\n`));
+	await page.getByLabel("Enrol everyone in").selectOption({ label: "Taking a path" });
+	await page.getByRole("button", { name: "Upload", exact: true }).click();
+	await expect(page.locator("[data-import-outcome]")).toHaveAttribute(
+		"data-import-outcome",
+		"1 added, 1 here already, 0 not added",
+	);
+	await expect(page.locator("[data-import-outcome]")).toContainText("Enrolled in Taking a path");
+	await page.goto(personUrl);
+	await expect(page.locator('[data-admin-enrollment="Taking a path"] [data-state]')).toHaveText(
+		"In progress",
+	);
+
+	// --- Reports: Monopane's numbers, and every enrolment as a spreadsheet -----
+	await page.getByRole("link", { name: "Reports", exact: true }).click();
+	await expect(heading).toHaveText("Reports");
+	const row = page.locator(`[data-report-course="${TOUR}"]`);
+	const courseHref = (await row.getByRole("link", { name: TOUR }).getAttribute("href")) ?? "";
+	const courseId = courseHref.split("/").pop();
+	const stats = await fromApi<{
+		totalEnrollments: number;
+		completedEnrollments: number;
+		completionRate: number;
+	}>(page.request, `/courses/${courseId}/stats`);
+	await expect(row.locator("[data-enrolled]")).toHaveText(String(stats.totalEnrollments));
+	await expect(row.locator("[data-completed]")).toHaveText(String(stats.completedEnrollments));
+	await expect(row.locator("[data-rate]")).toHaveText(`${Math.round(stats.completionRate * 100)}%`);
+	await expect(page.locator('[data-report-path="Academy basics"]')).toBeVisible();
+	const downloading = page.waitForEvent("download");
+	await page.locator("[data-completions-csv]").click();
+	const download = await downloading;
+	expect(download.suggestedFilename()).toMatch(/^completions-\d{4}-\d{2}-\d{2}\.csv$/);
+	const csv = (await (
+		await import("node:fs/promises")
+	).readFile((await download.path()) as string, "utf8")) as string;
+	expect(csv.split("\r\n")[0]).toBe(
+		"title,kind,displayName,email,status,enrolledAt,completedAt,externalId,userId,courseId,pathId,enrollmentId",
+	);
+	expect(csv).toContain(`${TOUR},course,Ada Lovelace,${ada},active`);
+
+	// --- A draft, previewed as a learner: shown, and nothing recorded ----------
+	const draft = await toApi<{ id: string }>(page.request, "/courses", {
+		title: `Draft ${stamp}`,
+		slug: `draft-${stamp}`,
+	});
+	const lesson = await toApi<{ id: string }>(page.request, `/courses/${draft.id}/lessons`, {
+		title: "First steps",
+	});
+	const activities = `/courses/${draft.id}/lessons/${lesson.id}/activities`;
+	await toApi(page.request, activities, {
+		title: "Read this first",
+		type: "reading",
+		config: { content: "Everything here is still a draft." },
+	});
+	await toApi(page.request, activities, {
+		title: "A first check",
+		type: "quiz",
+		config: {
+			passingThreshold: 1,
+			questions: [
+				{
+					id: "q1",
+					type: "multiple_choice",
+					text: "Is this a preview?",
+					options: ["Yes", "No"],
+					correctAnswer: "Yes",
+				},
+			],
+		},
+	});
+	const before = await fromApi<{ totalUsers: number; totalEnrollments: number }>(
+		page.request,
+		"/stats",
+	);
+	await page.goto(`/admin/courses/${draft.id}`);
+	await page.getByRole("link", { name: "Preview as a learner" }).click();
+	await expect(page.locator("[data-preview-banner]")).toContainText(
+		"Preview as a learner, drafts included. Nothing you do here is saved.",
+	);
+	await expect(heading).toHaveText(`Draft ${stamp}`);
+	await page.locator("[data-preview-start]").click();
+	await expect(page).toHaveURL(new RegExp(`/admin/courses/${draft.id}/preview/${lesson.id}$`));
+	await expect(heading).toHaveText("First steps");
+	await expect(page.getByText("Everything here is still a draft.")).toBeVisible();
+	await expect(page.getByText("Is this a preview?")).toBeVisible();
+	// The buttons a learner would press are there, and do nothing here.
+	const buttons = page.locator("main section[data-activity] button[type=submit]");
+	await expect(buttons).toHaveCount(2);
+	await expect(buttons.nth(0)).toBeDisabled();
+	await expect(buttons.nth(1)).toBeDisabled();
+	// The page is the admin area's: never stored, never framed.
+	const reply = await page.request.get(page.url());
+	expect(reply.headers()["cache-control"]).toBe("private, no-store");
+	// A form sent to it anyway changes nothing.
+	await page.request.post(page.url(), {
+		form: { activityId: "act_anything" },
+		headers: { Origin: new URL(page.url()).origin },
+	});
+	const after = await fromApi<{ totalUsers: number; totalEnrollments: number }>(
+		page.request,
+		"/stats",
+	);
+	expect(after).toMatchObject({
+		totalUsers: before.totalUsers,
+		totalEnrollments: before.totalEnrollments,
+	});
+	const draftStats = await fromApi<{ totalEnrollments: number }>(
+		page.request,
+		`/courses/${draft.id}/stats`,
+	);
+	expect(draftStats.totalEnrollments).toBe(0);
+	await page.getByRole("link", { name: "Back to the editor" }).click();
+	await expect(page).toHaveURL(/\/admin\/courses\/crs_[^/]+\/lessons\/lsn_/);
+});
+
+test("a viewer sees people and reports, and changes nothing (#463)", async ({ page }) => {
+	test.skip(
+		!VIEWER_EMAIL || !VIEWER_PASSWORD,
+		"MONOPANE_VIEWER_EMAIL and MONOPANE_VIEWER_PASSWORD are not set",
+	);
+	await signInAsAdmin(page, { email: VIEWER_EMAIL, password: VIEWER_PASSWORD });
+
+	// The people, and no button that adds or changes one.
+	await page.getByRole("link", { name: "People", exact: true }).click();
+	await expect(page.getByRole("heading", { level: 1 })).toHaveText("People");
+	await expect(page.getByRole("link", { name: "Add a person" })).toHaveCount(0);
+	await expect(page.getByRole("link", { name: "Upload a list" })).toHaveCount(0);
+	await page.locator("[data-admin-user]").first().getByRole("link").click();
+	await expect(page.locator("[data-admin-user-facts]")).toBeVisible();
+	await expect(page.locator("[data-enrol-form]")).toHaveCount(0);
+	await expect(page.getByLabel(/^More actions for /)).toHaveCount(0);
+	await expect(page.getByLabel(/^Actions for /)).toHaveCount(0);
+	const person = page.url().split("?")[0] as string;
+	const userId = person.split("/").pop();
+
+	// A change sent anyway is refused by Monopane, and nothing changes.
+	await page.request.post(person, {
+		form: { do: "deactivate", confirm: "yes" },
+		headers: { Origin: new URL(person).origin },
+	});
+	if (KEY && PROJECT) {
+		const user = await fromApi<{ deactivatedAt: string | null }>(page.request, `/users/${userId}`);
+		expect(user.deactivatedAt).toBeNull();
+	}
+	await page.goto("/admin/users/new");
+	await expect(page.getByText("Your role in this project lets you see people")).toBeVisible();
+	await expect(page.getByRole("button", { name: "Add person" })).toHaveCount(0);
+
+	// The reports are for anyone who may look.
+	await page.getByRole("link", { name: "Reports", exact: true }).click();
+	await expect(page.getByRole("heading", { level: 1 })).toHaveText("Reports");
+	await expect(page.locator("[data-report-totals]")).toBeVisible();
+	// And so is a preview, which records nothing whoever looks.
+	await page.goto("/admin/courses");
+	await page.locator("[data-admin-course=academy-tour]").getByRole("link").first().click();
+	await page.getByRole("link", { name: "Preview as a learner" }).click();
+	await expect(page.locator("[data-preview-banner]")).toContainText("Preview as a learner");
 });

@@ -225,6 +225,8 @@ export interface CourseHead {
 	dispatchesHref: string;
 	/** The course as users see it; null while it is a draft. */
 	viewHref: string | null;
+	/** The course as a learner would see it, drafts included, with nothing recorded. */
+	previewHref: string;
 }
 
 const coursePath = (courseId: string) => `/admin/courses/${courseId}`;
@@ -242,6 +244,7 @@ export function courseHead(course: ApiCourse): CourseHead {
 		detailsHref: `${coursePath(course.id)}/details`,
 		dispatchesHref: `${coursePath(course.id)}/dispatches`,
 		viewHref: course.status === "published" ? `/courses/${course.slug}` : null,
+		previewHref: `${coursePath(course.id)}/preview`,
 	};
 }
 

@@ -1,10 +1,13 @@
 ---
 import Empty from "../../../components/blocks/Empty.astro";
+import Notice from "../../../components/blocks/Notice.astro";
 import PageHeader from "../../../components/blocks/PageHeader.astro";
 import Pager from "../../../components/blocks/Pager.astro";
 import Table from "../../../components/blocks/Table.astro";
 import TableFilters from "../../../components/blocks/TableFilters.astro";
 import Avatar from "../../../components/ui/Avatar.astro";
+import Badge from "../../../components/ui/Badge.astro";
+import Button from "../../../components/ui/Button.astro";
 import Admin from "../../../layouts/Admin.astro";
 import { ENROLLMENT_STATES, usersPage } from "../../../lib/admin/users";
 
@@ -12,23 +15,33 @@ const { response, data } = await usersPage(Astro);
 if (response) return response;
 ---
 
-<Admin title="Users" minutesLeft={data.minutesLeft}>
+<Admin title="People" minutesLeft={data.minutesLeft}>
+	<Notice done={data.done} />
 	<PageHeader
-		title="Users"
-		description="Everyone who has signed in to the academy. You can see how each is doing; nothing here changes a user."
-	/>
+		title="People"
+		description="Everyone who can sign in to the academy, and how each is doing. Open someone to enrol them, drop a course or end their access."
+	>
+		{
+			data.canAdd && (
+				<Fragment slot="actions">
+					<Button href="/admin/users/import" variant="secondary">Upload a list</Button>
+					<Button href="/admin/users/new" variant="primary">Add a person</Button>
+				</Fragment>
+			)
+		}
+	</PageHeader>
 
 	<Table
-		label="Users"
+		label="People"
 		columns={[
-			{ label: "User", sortHref: data.sort.name.href, sorted: data.sort.name.sorted },
+			{ label: "Person", sortHref: data.sort.name.href, sorted: data.sort.name.sorted },
 			{ label: "Email", hide: true },
 			{ label: "Joined", align: "right", sortHref: data.sort.joined.href, sorted: data.sort.joined.sorted },
 		]}
 	>
 		<TableFilters
 			slot="toolbar"
-			search={{ name: "q", value: data.search, label: "Search users", placeholder: "Name, email or reference" }}
+			search={{ name: "q", value: data.search, label: "Search people", placeholder: "Name, email or reference" }}
 			filters={[
 				{ name: "course", label: "Course", value: data.course, anyLabel: "Any course", options: data.courses },
 				{ name: "status", label: "Enrolment", value: data.status, anyLabel: "Any enrolment", options: ENROLLMENT_STATES },
@@ -42,7 +55,14 @@ if (response) return response;
 					<td>
 						<a class="flex items-center gap-3 font-medium hover:text-primary" href={user.href}>
 							<Avatar name={user.name} size="sm" />
-							{user.name}
+							<span class="min-w-0">
+								{user.name}
+								{user.deactivated && (
+									<Badge class="ml-2 align-middle" variant="neutral" data-deactivated>
+										Deactivated
+									</Badge>
+								)}
+							</span>
 						</a>
 					</td>
 					<td class="hidden text-muted-foreground md:table-cell">{user.email ?? "Not given"}</td>
@@ -61,14 +81,23 @@ if (response) return response;
 							? `Nobody matches "${data.search}"`
 							: data.narrowed
 								? "Nobody matches these filters"
-								: "Nobody has signed in yet"
+								: "Nobody is here yet"
 					}
 					description={
 						data.narrowed
 							? "Try part of a name, an email address or a reference, or clear the filters."
-							: "People appear here the first time they sign in to the academy."
+							: data.canAdd
+								? "Add the people who will take your courses, one at a time or as a list from a spreadsheet. People also appear here the first time they sign in."
+								: (data.addedLater ?? "People appear here the first time they sign in to the academy.")
 					}
-				/>
+				>
+					{!data.narrowed && data.canAdd && (
+						<>
+							<Button href="/admin/users/new" variant="primary">Add a person</Button>
+							<Button href="/admin/users/import" variant="secondary">Upload a list</Button>
+						</>
+					)}
+				</Empty>
 			)
 		}
 		<Pager

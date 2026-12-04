@@ -3,6 +3,7 @@ import type { CourseHead } from "../../lib/admin/content";
 import Badge from "../ui/Badge.astro";
 import Button from "../ui/Button.astro";
 import Menu from "../ui/Menu.astro";
+import MenuItem from "../ui/MenuItem.astro";
 import DeleteAction from "./DeleteAction.astro";
 import PageHeader from "./PageHeader.astro";
 import Tabs from "./Tabs.astro";
@@ -23,15 +24,12 @@ const { course, tab } = Astro.props;
 		</Badge>
 	</Fragment>
 	<Fragment slot="actions">
-		{
-			course.viewHref && (
-				<Button href={course.viewHref} variant="ghost">
-					View as a user
-				</Button>
-			)
-		}
+		<Button href={course.previewHref} variant="ghost" data-preview-course>
+			Preview as a learner
+		</Button>
 		<slot name="actions" />
 		<Menu label={`More actions for ${course.title}`}>
+			{course.viewHref && <MenuItem href={course.viewHref}>View on the site</MenuItem>}
 			<slot name="menu" />
 			<DeleteAction part="item"
 				do="delete-course"

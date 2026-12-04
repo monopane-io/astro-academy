@@ -1,0 +1,51 @@
+---
+import CourseOutline from "../../../../../components/blocks/CourseOutline.astro";
+import Objectives from "../../../../../components/blocks/Objectives.astro";
+import PageIntro from "../../../../../components/blocks/PageIntro.astro";
+import PreviewBanner from "../../../../../components/blocks/PreviewBanner.astro";
+import Button from "../../../../../components/ui/Button.astro";
+import Tag from "../../../../../components/ui/Tag.astro";
+import Base from "../../../../../layouts/Base.astro";
+import { coursePreviewPage } from "../../../../../lib/admin/preview";
+
+/** A course as a learner sees it, drafts included, with nothing recorded. */
+const { response, data } = await coursePreviewPage(Astro);
+if (response) return response;
+const { course } = data;
+---
+
+<Base title={`Preview: ${course.title}`} description={course.description}>
+	<PreviewBanner slot="band" editHref={data.editHref} hasDrafts={data.hasDrafts} />
+	<PageIntro title={course.title} text={course.description}>
+		{
+			(course.duration || course.level || course.language || course.tags.length > 0) && (
+				<Fragment slot="meta">
+					{course.duration && <span class="mr-1 font-medium">{course.duration}</span>}
+					{course.level && <span class="mr-1 font-medium">{course.level}</span>}
+					{course.language && <span class="mr-1 text-muted-foreground">{course.language}</span>}
+					{course.tags.map((tag) => (
+						<Tag size="sm" href={tag.href}>{tag.name}</Tag>
+					))}
+				</Fragment>
+			)
+		}
+	</PageIntro>
+	{
+		course.imageUrl && (
+			<img class="mt-8 aspect-[16/9] w-full rounded-xl object-cover" src={course.imageUrl} alt="" />
+		)
+	}
+	<Objectives class="mt-8" title="What you'll learn" items={course.objectives} />
+	<div class="mt-8">
+		{
+			data.startHref ? (
+				<Button variant="primary" size="lg" href={data.startHref} data-preview-start>
+					Start
+				</Button>
+			) : (
+				<p class="text-muted-foreground">This course has no lessons yet.</p>
+			)
+		}
+	</div>
+	<CourseOutline outline={data.outline} enrolled />
+</Base>

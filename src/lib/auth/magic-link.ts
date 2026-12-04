@@ -7,10 +7,17 @@ import {
 	type TokenStore,
 	normaliseEmail,
 	normaliseName,
+	referenceForEmail,
 } from "./types";
 
 /** How long a link works, in seconds. */
 export const MAGIC_LINK_TTL = 15 * 60;
+
+/**
+ * How long a link sent with an invitation works, in seconds: someone added
+ * from the admin area may read their email days later.
+ */
+export const INVITATION_TTL = 7 * 24 * 60 * 60;
 
 export interface MagicLinkOptions {
 	store: TokenStore;
@@ -42,6 +49,27 @@ async function storageKey(token: string): Promise<string> {
 }
 
 /**
+ * Keep a sign-in for `email` and return the link that finishes it, once,
+ * within `ttl` seconds. Only the token's hash is stored.
+ */
+export async function makeSignInLink(
+	store: TokenStore,
+	person: { email: string; name: string; next: string; origin: string },
+	ttl: number,
+	options: { now?: () => number; randomToken?: () => string } = {},
+): Promise<string> {
+	const token = (options.randomToken ?? defaultToken)();
+	const pending: Pending = {
+		email: person.email,
+		name: person.name,
+		next: safeNext(person.next),
+		expires: (options.now ?? Date.now)() + ttl * 1000,
+	};
+	await store.put(await storageKey(token), JSON.stringify(pending), { expirationTtl: ttl });
+	return `${person.origin}/auth/verify?token=${token}`;
+}
+
+/**
  * Email magic link: the user enters an address and gets a link that signs
  * in that address, once, within 15 minutes. Open to anyone with an email
  * address; there are no passwords and no list of allowed people.
@@ -61,18 +89,12 @@ export function createMagicLinkAdapter(options: MagicLinkOptions): AuthAdapter {
 			const email = normaliseEmail(form.email);
 			if (!email) return { kind: "invalid", message: "Enter a valid email address." };
 
-			const token = randomToken();
-			const pending: Pending = {
-				email,
-				name: normaliseName(form.name, email),
-				next: safeNext(form.next),
-				expires: now() + MAGIC_LINK_TTL * 1000,
-			};
-			await options.store.put(await storageKey(token), JSON.stringify(pending), {
-				expirationTtl: MAGIC_LINK_TTL,
-			});
-
-			const link = `${form.origin}/auth/verify?token=${token}`;
+			const link = await makeSignInLink(
+				options.store,
+				{ email, name: normaliseName(form.name, email), next: form.next, origin: form.origin },
+				MAGIC_LINK_TTL,
+				{ now, randomToken },
+			);
 			try {
 				await options.sender.send({
 					to: email,
@@ -111,7 +133,11 @@ export function createMagicLinkAdapter(options: MagicLinkOptions): AuthAdapter {
 			}
 			if (typeof pending.expires !== "number" || pending.expires <= now()) return null;
 			return {
-				identity: { id: `email:${pending.email}`, name: pending.name, email: pending.email },
+				identity: {
+					id: referenceForEmail("magic-link", pending.email) ?? pending.email,
+					name: pending.name,
+					email: pending.email,
+				},
 				next: safeNext(pending.next),
 			};
 		},

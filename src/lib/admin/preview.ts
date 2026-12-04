@@ -1,0 +1,177 @@
+/**
+ * Preview as a learner, for the admin area: a course and its lessons drawn
+ * by the very blocks a learner's pages use, from the admin's own token, so
+ * drafts show too (archived parts do not). Nobody is enrolled: no user,
+ * enrolment, progress, quiz attempt or anything else is made or recorded.
+ * The buttons a learner would press are shown, turned off, and the page
+ * answers a form sent to it by drawing itself again, sending nothing.
+ */
+import type { Activity, Course, Lesson, Module } from "@monopane/sdk";
+import { objectivesOf } from "../metadata";
+import type { OutlineSection } from "../monopane";
+import {
+	type ActivityView,
+	type CourseCard,
+	type Outline,
+	type PageContext,
+	type PageResult,
+	activityView,
+	courseCard,
+	lessonDuration,
+	outline,
+} from "../pages";
+import type { AdminApi } from "./api";
+import { found } from "./content";
+import { signedIn } from "./pages";
+
+const byPosition = (a: { position: number }, b: { position: number }) => a.position - b.position;
+const shown = (item: { status?: string }) => item.status !== "archived";
+
+/** Where each part of a course's preview is. */
+const previewPath = (courseId: string) => `/admin/courses/${courseId}/preview`;
+
+/**
+ * A course's lessons in order, as a learner's outline has them, drafts
+ * included: lessons outside a module first, then each module with its own.
+ */
+async function previewOutline(api: AdminApi, courseId: string): Promise<OutlineSection[]> {
+	const [modules, lessons] = await Promise.all([
+		api.all<Module>(`/courses/${courseId}/modules`),
+		api.all<Lesson>(`/courses/${courseId}/lessons`),
+	]);
+	const liveModules = modules.filter(shown).sort(byPosition);
+	const liveLessons = lessons.filter(shown).sort(byPosition);
+	const moduleIds = new Set(liveModules.map((module) => module.id));
+	const sections: OutlineSection[] = [];
+	const loose = liveLessons.filter((lesson) => !lesson.moduleId || !moduleIds.has(lesson.moduleId));
+	if (loose.length > 0) sections.push({ module: null, lessons: loose });
+	for (const module of liveModules) {
+		const inModule = liveLessons.filter((lesson) => lesson.moduleId === module.id);
+		if (inModule.length > 0) sections.push({ module, lessons: inModule });
+	}
+	return sections;
+}
+
+/** What every preview page carries. */
+interface PreviewFrame {
+	/** The course in the editor, to go back to. */
+	editHref: string;
+	/** Drafts are shown: the course, or some of what is in it, is not published. */
+	hasDrafts: boolean;
+}
+
+export interface CoursePreview extends PreviewFrame {
+	course: CourseCard;
+	outline: Outline[];
+	/** The first lesson's preview; null with none. */
+	startHref: string | null;
+}
+
+export function coursePreviewPage(context: PageContext): Promise<PageResult<CoursePreview>> {
+	return signedIn(context, async (api) => {
+		const courseId = context.params.courseId ?? "";
+		const course = await found(
+			context,
+			api.get<Course>(`/courses/${encodeURIComponent(courseId)}`),
+		);
+		if (course instanceof Response) return course;
+		const sections = await previewOutline(api, course.id);
+		const lessons = sections.flatMap((section) => section.lessons);
+		const here = previewPath(course.id);
+		return {
+			course: courseCard(course),
+			outline: outline(course, sections, new Map(), undefined, (lessonId) => `${here}/${lessonId}`),
+			startHref: lessons[0] ? `${here}/${lessons[0].id}` : null,
+			editHref: `/admin/courses/${course.id}`,
+			hasDrafts:
+				course.status !== "published" ||
+				sections.some(
+					(section) =>
+						(section.module && section.module.status !== "published") ||
+						section.lessons.some((lesson) => lesson.status !== "published"),
+				),
+		};
+	});
+}
+
+export interface LessonPreview extends PreviewFrame {
+	course: { title: string; href: string };
+	lesson: {
+		title: string;
+		description: string | null;
+		objectives: string[];
+		duration: string | null;
+		draft: boolean;
+	};
+	action: string;
+	outline: Outline[];
+	activities: ActivityView[];
+	previous: { title: string; href: string } | null;
+	following: { title: string; href: string } | null;
+}
+
+export function lessonPreviewPage(context: PageContext): Promise<PageResult<LessonPreview>> {
+	return signedIn(context, async (api) => {
+		const courseId = context.params.courseId ?? "";
+		const course = await found(
+			context,
+			api.get<Course>(`/courses/${encodeURIComponent(courseId)}`),
+		);
+		if (course instanceof Response) return course;
+		const sections = await previewOutline(api, course.id);
+		const lessons = sections.flatMap((section) => section.lessons);
+		const index = lessons.findIndex((item) => item.id === context.params.lessonId);
+		const lesson = lessons[index];
+		if (!lesson) return context.rewrite("/404");
+		const here = previewPath(course.id);
+		// As a learner's page asks for them: without quiz answer keys.
+		const activities = (
+			await api.all<Activity>(`/courses/${course.id}/lessons/${lesson.id}/activities`, {
+				answers: "omit",
+			})
+		)
+			.filter(shown)
+			.sort(byPosition);
+		const link = (item: Lesson | undefined) =>
+			item ? { title: item.title, href: `${here}/${item.id}` } : null;
+		return {
+			course: { title: course.title, href: here },
+			lesson: {
+				title: lesson.title,
+				description: lesson.description ?? null,
+				objectives: objectivesOf(lesson),
+				duration: lessonDuration(lesson),
+				draft: lesson.status !== "published",
+			},
+			// A form sent here (a button can be enabled in the browser's tools)
+			// draws the page again and sends nothing.
+			action: `${here}/${lesson.id}`,
+			outline: outline(course, sections, new Map(), lesson.id, (lessonId) => `${here}/${lessonId}`),
+			activities: activities
+				.map((activity) =>
+					activityView(
+						activity,
+						undefined,
+						null,
+						new Map(),
+						new Map(),
+						null,
+						new Map(),
+						new Map(),
+						null,
+						new Map(),
+						undefined,
+						true,
+					),
+				)
+				.filter((view): view is ActivityView => view !== null),
+			previous: link(lessons[index - 1]),
+			following: link(lessons[index + 1]),
+			editHref: `/admin/courses/${course.id}/lessons/${lesson.id}`,
+			hasDrafts:
+				course.status !== "published" ||
+				lesson.status !== "published" ||
+				activities.some((activity) => activity.status !== "published"),
+		};
+	});
+}

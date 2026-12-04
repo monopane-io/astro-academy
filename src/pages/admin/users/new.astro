@@ -1,0 +1,62 @@
+---
+import Empty from "../../../components/blocks/Empty.astro";
+import FormCard from "../../../components/blocks/FormCard.astro";
+import Notice from "../../../components/blocks/Notice.astro";
+import PageHeader from "../../../components/blocks/PageHeader.astro";
+import Button from "../../../components/ui/Button.astro";
+import Checkbox from "../../../components/ui/Checkbox.astro";
+import Field from "../../../components/ui/Field.astro";
+import Admin from "../../../layouts/Admin.astro";
+import { newPersonPage } from "../../../lib/admin/people";
+
+/** Adding one person, before they ever sign in: enrolled, and invited by email if wanted. */
+const { response, data } = await newPersonPage(Astro);
+if (response) return response;
+const { values } = data;
+---
+
+<Admin title="Add a person" minutesLeft={data.minutesLeft}>
+	<Notice error={data.error} />
+	<PageHeader
+		title="Add a person"
+		trail={[{ href: "/admin/users", label: "People" }]}
+		description="Someone who will take your courses. When they sign in with this email address, they find what you enrolled them in."
+	/>
+	{
+		data.canAdd ? (
+			<FormCard do="add-person" data-add-person>
+				<Field label="Name" name="name" value={values.name} optional autocomplete="off" />
+				<Field label="Email address" name="email" type="email" value={values.email} required autocomplete="off" />
+				<Field
+					label="Enrol in"
+					name="target"
+					as="select"
+					optional
+					hint="A course or path to start them on. You can enrol them in more from their page."
+				>
+					<option value="">Nothing yet</option>
+					{data.targets.map((target) => (
+						<option value={target.value} selected={values.target === target.value}>
+							{target.label}
+						</option>
+					))}
+				</Field>
+				{data.canInvite && (
+					<Checkbox
+						label="Email them an invitation to sign in"
+						name="invite"
+						checked={values.invite === "on"}
+					/>
+				)}
+				<Fragment slot="actions">
+					<Button href="/admin/users" variant="ghost">Cancel</Button>
+					<Button variant="primary" type="submit">Add person</Button>
+				</Fragment>
+			</FormCard>
+		) : (
+			<Empty icon="users" title="You cannot add people here" description={data.whyNot}>
+				<Button href="/admin/users">Back to people</Button>
+			</Empty>
+		)
+	}
+</Admin>

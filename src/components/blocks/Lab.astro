@@ -16,9 +16,11 @@ interface Props {
 	lab: LabView;
 	/** Where "Check my work" is sent. */
 	action: string;
+	/** A preview in the admin area: the buttons are shown, and check nothing. */
+	preview?: boolean;
 }
 
-const { lab, action } = Astro.props;
+const { lab, action, preview = false } = Astro.props;
 const tones = {
 	not_checked: "neutral",
 	passed: "success",
@@ -69,7 +71,7 @@ const track = { not_checked: "todo", passed: "done", failed: "started", error: "
 							<form method="post" action={action} class="flex flex-wrap items-center gap-3" data-stay>
 								<input type="hidden" name="activityId" value={lab.id} />
 								<input type="hidden" name="stepId" value={step.id} />
-								<Button variant="secondary" type="submit" disabled={step.locked}>
+								<Button variant="secondary" type="submit" disabled={step.locked || preview}>
 									Check my work
 								</Button>
 								{step.locked && (

@@ -25,14 +25,16 @@ interface Props {
 	activity: ActivityView;
 	/** Where "done" and quiz answers are sent. */
 	action: string;
+	/** A preview in the admin area: every button is shown, and none sends anything. */
+	preview?: boolean;
 }
 
-const { activity, action } = Astro.props;
+const { activity, action, preview = false } = Astro.props;
 const tone = activity.done ? "success" : "neutral";
 ---
 
 <section class="mt-10 flex flex-col gap-4 border-border border-t pt-10" id={activity.id} data-activity={activity.type}>
-	{activity.type === "quiz" && <Quiz quiz={activity} action={action} />}
+	{activity.type === "quiz" && <Quiz quiz={activity} action={action} preview={preview} />}
 
 	{
 		activity.type === "video" && (
@@ -113,11 +115,11 @@ const tone = activity.done ? "success" : "neutral";
 		)
 	}
 
-	{activity.type === "lab" && <Lab lab={activity} action={action} />}
+	{activity.type === "lab" && <Lab lab={activity} action={action} preview={preview} />}
 
 	{activity.type === "practice" && <Practice practice={activity} />}
 
-	{activity.type === "acknowledgement" && <Acknowledgement ack={activity} action={action} />}
+	{activity.type === "acknowledgement" && <Acknowledgement ack={activity} action={action} preview={preview} />}
 
 	{
 		(activity.type === "reading" ||
@@ -127,7 +129,7 @@ const tone = activity.done ? "success" : "neutral";
 			!activity.done && (
 			<form method="post" action={action} data-stay>
 				<input type="hidden" name="activityId" value={activity.id} />
-				<Button variant="secondary" size="lg" type="submit">
+				<Button variant="secondary" size="lg" type="submit" disabled={preview}>
 					{activity.type === "video"
 						? "Mark as watched"
 						: activity.type === "reading"

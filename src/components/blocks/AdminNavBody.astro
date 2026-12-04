@@ -36,9 +36,15 @@ const sections = [
 	},
 	{
 		href: "/admin/users",
-		label: "Users",
+		label: "People",
 		icon: "users" as const,
 		current: path.startsWith("/admin/users"),
+	},
+	{
+		href: "/admin/reports",
+		label: "Reports",
+		icon: "chart" as const,
+		current: path.startsWith("/admin/reports"),
 	},
 	{
 		href: "/admin/orders",

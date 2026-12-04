@@ -1,0 +1,116 @@
+---
+import Empty from "../../../components/blocks/Empty.astro";
+import Facts from "../../../components/blocks/Facts.astro";
+import FormCard from "../../../components/blocks/FormCard.astro";
+import Notice from "../../../components/blocks/Notice.astro";
+import PageHeader from "../../../components/blocks/PageHeader.astro";
+import Section from "../../../components/blocks/Section.astro";
+import Alert from "../../../components/ui/Alert.astro";
+import Button from "../../../components/ui/Button.astro";
+import Field from "../../../components/ui/Field.astro";
+import Admin from "../../../layouts/Admin.astro";
+import { importPage } from "../../../lib/admin/people";
+
+/**
+ * Adding a list of people from a spreadsheet saved as CSV. Every line is
+ * checked first: a file with a problem adds nobody, and says which lines to
+ * fix. Once a good file is sent, the page says what happened to every line.
+ */
+const { response, data } = await importPage(Astro);
+if (response) return response;
+const { outcome } = data;
+const lineText = (problem: { line: number | null; text: string }) =>
+	problem.line === null ? problem.text : `Line ${problem.line}: ${problem.text}`;
+---
+
+<Admin title="Upload a list of people" minutesLeft={data.minutesLeft}>
+	<Notice error={data.error} />
+	<PageHeader
+		title="Upload a list of people"
+		trail={[{ href: "/admin/users", label: "People" }]}
+		description="Add many people at once from a spreadsheet. Save it as CSV with a first line that names the columns: email, and name if you have names."
+	/>
+
+	{
+		data.problems.length > 0 && (
+			<Alert variant="error" class="mb-6" role="alert" data-import-problems>
+				<span class="block font-medium">Nobody was added: fix these lines and upload the file again.</span>
+				{data.problems.map((problem) => (
+					<span class="mt-1 block" data-import-problem={problem.line ?? ""}>{lineText(problem)}</span>
+				))}
+			</Alert>
+		)
+	}
+
+	{
+		outcome && (
+			<Section title="What happened" id="outcome">
+				<Facts
+					items={[
+						{ name: "Added", value: String(outcome.added) },
+						{ name: "Here already", value: String(outcome.already) },
+						{ name: "Not added", value: String(outcome.refused.length) },
+						...(outcome.enrolledIn
+							? [{ name: `Enrolled in ${outcome.enrolledIn}`, value: String(outcome.enrolled) }]
+							: []),
+					]}
+					data-import-outcome={`${outcome.added} added, ${outcome.already} here already, ${outcome.refused.length} not added`}
+				/>
+				{(outcome.refused.length > 0 || outcome.notEnrolled.length > 0) && (
+					<Alert variant="error" class="mt-4" data-import-refused>
+						<span class="block font-medium">Some lines were not done. Everyone else was.</span>
+						{[...outcome.refused, ...outcome.notEnrolled].map((problem) => (
+							<span class="mt-1 block">{lineText(problem)}</span>
+						))}
+					</Alert>
+				)}
+				<p class="mt-4">
+					<Button href="/admin/users" variant="primary">See everyone</Button>
+				</p>
+			</Section>
+		)
+	}
+
+	{
+		data.canAdd ? (
+			<FormCard do="upload-people" upload data-upload-people>
+				<Field
+					label="CSV file"
+					name="file"
+					type="file"
+					accept=".csv,text/csv"
+					required
+					hint={`Up to ${data.most} people a file. Other columns are left alone. Someone already here is not added twice.`}
+				/>
+				<Field
+					label="Enrol everyone in"
+					name="target"
+					as="select"
+					optional
+					hint="A course or path for everyone in the file, those here already included."
+				>
+					<option value="">Nothing yet</option>
+					{data.targets.map((target) => (
+						<option value={target.value} selected={data.target === target.value}>
+							{target.label}
+						</option>
+					))}
+				</Field>
+				<Fragment slot="actions">
+					<Button href="/admin/users" variant="ghost">Cancel</Button>
+					<Button variant="primary" type="submit">Upload</Button>
+				</Fragment>
+			</FormCard>
+		) : (
+			<Empty icon="users" title="You cannot add people here" description={data.whyNot}>
+				<Button href="/admin/users">Back to people</Button>
+			</Empty>
+		)
+	}
+
+	<Section title="An example" id="example" description="The first line names the columns; each line after it is one person.">
+		<pre class="overflow-x-auto rounded-lg bg-muted p-4 font-mono text-sm"><code>name,email
+Ada Lovelace,ada@example.com
+Grace Hopper,grace@example.com</code></pre>
+	</Section>
+</Admin>

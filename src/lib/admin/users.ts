@@ -1,20 +1,39 @@
 /**
- * Users and how they are doing, for the admin area. Reading only, but for
- * one thing: giving a user back their attempts at a quiz that limits them.
- * Nothing here changes a user, an enrolment or their progress, and the
- * admin's token could not do it if they tried.
+ * The people who use the academy, and how each is doing, for the admin area:
+ * the list with its search, filters and order, and one person's page. What
+ * changes a person (adding, enrolling, dropping, deactivating, inviting) is
+ * in people.ts; a person's page also gives back their attempts at a quiz
+ * that limits them. A button that changes something shows only to someone
+ * Monopane lets change it (not a viewer).
  */
 import type { PageContext, PageResult } from "../pages";
 import { type AdminApi, AdminRequestFailed } from "./api";
 import { doneMessage, go, handle, text } from "./content";
 import { signedIn } from "./pages";
+import {
+	addedWhenTheySignIn,
+	canAddAhead,
+	canInvite,
+	enrollable,
+	permissionsOf,
+	personAction,
+} from "./people";
 
 interface ApiUser {
 	id: string;
 	externalId: string;
 	displayName: string | null;
 	email: string | null;
+	/** When they were deactivated; null while active. Older Monopanes leave it out. */
+	deactivatedAt?: string | null;
 	createdAt: string;
+}
+interface ApiPathEnrollment {
+	id: string;
+	pathId: string;
+	status: "active" | "completed" | "dropped";
+	enrolledAt: string;
+	completedAt: string | null;
 }
 interface ApiEnrollment {
 	id: string;
@@ -71,6 +90,8 @@ export interface UserRow {
 	email: string | null;
 	joinedOn: string;
 	href: string;
+	/** They can no longer sign in. */
+	deactivated: boolean;
 }
 
 export interface UsersData {
@@ -99,6 +120,11 @@ export interface UsersData {
 	};
 	/** A line under the table: "The newest 50", "12 found". */
 	summary: string;
+	/** People can be added and uploaded here by this person. */
+	canAdd: boolean;
+	/** Why people are added when they first sign in, where they cannot be added here. */
+	addedLater: string | null;
+	done?: string;
 	minutesLeft: number;
 }
 
@@ -148,6 +174,7 @@ export function usersPage(context: PageContext): Promise<PageResult<UsersData>> 
 			: "";
 		const narrowing = { search, course, status };
 		const narrowed = Boolean(search || course || status);
+		const may = await permissionsOf(api);
 		const page = await api.get<Page<ApiUser>>("/users", {
 			limit: PAGE_SIZE,
 			cursor,
@@ -164,6 +191,7 @@ export function usersPage(context: PageContext): Promise<PageResult<UsersData>> 
 				email: user.email,
 				joinedOn: longDate(user.createdAt),
 				href: `/admin/users/${user.id}`,
+				deactivated: Boolean(user.deactivatedAt),
 			})),
 			moreHref:
 				page.hasMore && page.nextCursor ? usersHref(narrowing, sort, page.nextCursor) : null,
@@ -199,12 +227,21 @@ export function usersPage(context: PageContext): Promise<PageResult<UsersData>> 
 					: page.hasMore
 						? `The first ${shown}`
 						: `${shown} in all`,
+			canAdd: may.has("project.users.write") && canAddAhead(context),
+			addedLater: canAddAhead(context) ? null : addedWhenTheySignIn(context),
+			done: doneMessage(context),
 			minutesLeft: minutesLeft(session.expires),
 		};
 	});
 }
 
 export interface UserEnrollment {
+	/** The enrolment, for dropping it or bringing it back. */
+	id: string;
+	/** In progress or completed: it can be dropped. */
+	droppable: boolean;
+	/** Dropped: it can be brought back. */
+	restorable: boolean;
 	courseTitle: string;
 	/** The course in the editor. */
 	courseHref: string;
@@ -236,8 +273,33 @@ export interface QuizAttemptsRow {
 	canReset: boolean;
 }
 
+/** A learning path the person is enrolled in. */
+export interface UserPath {
+	title: string;
+	href: string;
+	status: "In progress" | "Completed" | "Dropped";
+	completed: boolean;
+	enrolledOn: string;
+	completedOn: string | null;
+}
+
 export interface UserData {
-	user: { name: string; email: string | null; reference: string; joinedOn: string };
+	user: {
+		id: string;
+		name: string;
+		email: string | null;
+		reference: string;
+		joinedOn: string;
+		/** "Deactivated on 4 December 2026"; null while they can sign in. */
+		deactivated: string | null;
+	};
+	/** This person may enrol, drop, deactivate and invite. */
+	canChange: boolean;
+	/** An invitation can be emailed to them. */
+	canInvite: boolean;
+	/** What they can be enrolled in. */
+	targets: { value: string; label: string }[];
+	paths: UserPath[];
 	/** The enrolments shown: narrowed to `status`, in `sort` order. */
 	enrollments: UserEnrollment[];
 	/** All the user's enrolments, before the filter. */
@@ -347,8 +409,10 @@ export function userPage(context: PageContext): Promise<PageResult<UserData>> {
 			throw failure;
 		}
 		const here = `/admin/users/${userId}`;
-		// The one change made here: a quiz's attempts given back (`do=reset-attempts`).
+		// A quiz's attempts given back (`do=reset-attempts`); the rest is people.ts.
 		const result = await handle(context, async (form) => {
+			const changed = await personAction(context, api, user, form);
+			if (changed) return changed;
 			if (text(form, "do") !== "reset-attempts") {
 				throw new AdminRequestFailed(400, "That cannot be done here.");
 			}
@@ -362,10 +426,15 @@ export function userPage(context: PageContext): Promise<PageResult<UserData>> {
 			return go(context, here, quiz ? `Attempts reset for ${quiz}` : "Attempts reset", "attempts");
 		});
 		if (result instanceof Response) return result;
-		const [enrollments, courses] = await Promise.all([
+		const [enrollments, courses, pathEnrollments, paths, may] = await Promise.all([
 			api.all<ApiEnrollment>(`/users/${userId}/enrollments`, { include: "progress" }),
 			api.all<ApiCourse>("/courses"),
+			api.all<ApiPathEnrollment>(`/users/${userId}/path-enrollments`),
+			api.all<ApiCourse>("/paths"),
+			permissionsOf(api),
 		]);
+		const canChange = may.has("project.users.write") && may.has("project.enrollments.write");
+		const pathTitles = new Map(paths.map((path) => [path.id, path.title]));
 		const asked = context.url.searchParams;
 		const askedStatus = asked.get("status") ?? "";
 		const status = ENROLLMENT_STATES.some((known) => known.value === askedStatus)
@@ -412,6 +481,9 @@ export function userPage(context: PageContext): Promise<PageResult<UserData>> {
 					}
 				}
 				return {
+					id: enrollment.id,
+					droppable: enrollment.status !== "dropped",
+					restorable: enrollment.status === "dropped",
 					courseTitle: titles.get(enrollment.courseId) ?? "A course that has been deleted",
 					courseHref: `/admin/courses/${enrollment.courseId}`,
 					status: STATUS_LABELS[enrollment.status] ?? "In progress",
@@ -440,11 +512,26 @@ export function userPage(context: PageContext): Promise<PageResult<UserData>> {
 			.map(({ apiStatus: _status, enrolledAt: _at, quizzes: _quizzes, ...row }) => row);
 		return {
 			user: {
+				id: user.id,
 				name: nameOf(user),
 				email: user.email,
 				reference: user.externalId,
 				joinedOn: longDate(user.createdAt),
+				deactivated: user.deactivatedAt ? `Deactivated on ${longDate(user.deactivatedAt)}` : null,
 			},
+			canChange,
+			canInvite: canChange && canInvite(context) && Boolean(user.email),
+			targets: canChange ? await enrollable(api) : [],
+			paths: pathEnrollments
+				.map((enrollment) => ({
+					title: pathTitles.get(enrollment.pathId) ?? "A path that has been deleted",
+					href: `/admin/paths/${enrollment.pathId}`,
+					status: STATUS_LABELS[enrollment.status] ?? "In progress",
+					completed: enrollment.status === "completed",
+					enrolledOn: longDate(enrollment.enrolledAt),
+					completedOn: enrollment.completedAt ? longDate(enrollment.completedAt) : null,
+				}))
+				.sort((a, b) => a.title.localeCompare(b.title)),
 			enrollments: shown,
 			enrollmentCount: rows.length,
 			status,

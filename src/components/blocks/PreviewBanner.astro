@@ -1,0 +1,21 @@
+---
+import Banner from "./Banner.astro";
+
+/**
+ * Across the top of a preview in the admin area (preview as a learner): what
+ * this is, that nothing is recorded, and the way back to the editor.
+ */
+interface Props {
+	/** The page in the editor to go back to. */
+	editHref: string;
+	/** Some of what is shown is a draft, which learners do not see yet. */
+	hasDrafts: boolean;
+}
+
+const { editHref, hasDrafts } = Astro.props;
+---
+
+<Banner variant="info" data-preview-banner>
+	Preview as a learner{hasDrafts ? ", drafts included" : ""}. Nothing you do here is saved.
+	<a class="ml-1 underline underline-offset-4" href={editHref}>Back to the editor</a>
+</Banner>

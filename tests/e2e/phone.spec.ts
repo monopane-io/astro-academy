@@ -125,10 +125,10 @@ test("an admin's navigation on a phone is the same drawer", async ({ page }) => 
 	await expect(drawer(page).getByRole("button", { name: "Leave admin" })).toBeVisible();
 
 	// Going to another part closes it.
-	await drawer(page).getByRole("link", { name: "Users" }).click();
+	await drawer(page).getByRole("link", { name: "People" }).click();
 	await expect(page).toHaveURL(/\/admin\/users$/);
 	await expect(drawer(page)).toBeHidden();
-	await expect(page.getByRole("heading", { level: 1 })).toHaveText("Users");
+	await expect(page.getByRole("heading", { level: 1 })).toHaveText("People");
 
 	await openMenu(page);
 	await page.keyboard.press("Escape");

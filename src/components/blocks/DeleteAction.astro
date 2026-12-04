@@ -7,7 +7,9 @@ import MenuItem from "../ui/MenuItem.astro";
  * Deleting something for good: the last line of a menu of actions, in red,
  * which asks once more in a dialog before anything is sent. The same piece
  * asks before anything else that cannot be taken back (a refund): give it
- * the `question` and the word for the button.
+ * the `question` and the word for the button. And before something that can
+ * be undone but should not happen by a slip (dropping someone from a course,
+ * ending their access): `undoable`, and the dialog does not say it is final.
  *
  * It has two parts, placed separately: `part="item"` inside the <Menu>, and
  * `part="dialog"` outside it (a menu hides what is in it when it closes).
@@ -34,6 +36,8 @@ interface Props {
 	confirm?: string;
 	/** Shown, but cannot be chosen: something must be done first. */
 	disabled?: boolean;
+	/** It can be undone: the dialog leaves out "This cannot be undone." */
+	undoable?: boolean;
 }
 
 const {
@@ -48,6 +52,7 @@ const {
 	question,
 	confirm = "Delete",
 	disabled = false,
+	undoable = false,
 } = Astro.props;
 const dialog = `confirm-${task}${of ? `-${of}` : ""}`.replace(/[^a-zA-Z0-9_-]/g, "-");
 ---
@@ -63,7 +68,7 @@ const dialog = `confirm-${task}${of ? `-${of}` : ""}`.replace(/[^a-zA-Z0-9_-]/g,
 {
 	part === "dialog" && (
 		<Dialog id={dialog} title={question ?? `Delete ${name}?`} alert>
-			{consequence} This cannot be undone.
+			{consequence}{undoable ? "" : " This cannot be undone."}
 			<Fragment slot="actions">
 				<form method="dialog">
 					<Button type="submit" class="w-full">
