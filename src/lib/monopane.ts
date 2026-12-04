@@ -33,6 +33,7 @@ import {
 	updateProgress,
 	verifyCredential,
 } from "@monopane/sdk";
+import type { SsoStartInput } from "./auth/single-sign-on";
 import type { Identity } from "./auth/types";
 import { BOOKMARK_HEADER, asNobody, bookmarkFor, noteBookmark } from "./bookmark";
 import { type Brand, NO_BRAND, toBrand } from "./brand";
@@ -328,6 +329,42 @@ export async function findOrCreateUser(
 		throwOnError: true,
 	});
 	return data as User;
+}
+
+// --- Single sign-on through a client company's identity provider ------------
+//
+// Newer than the SDK this site is on, so called through the SDK's own client,
+// with the same key and environment (auth/single-sign-on.ts says how it goes).
+
+/** Where to send the person to sign in through their company, or null when none serves them. */
+export async function startSingleSignOn(input: SsoStartInput): Promise<string | null> {
+	const { data } = await client.post({
+		security: [{ scheme: "bearer", type: "http" }],
+		url: "/projects/{projectId}/sso/start",
+		path: { projectId: project() },
+		headers: { "Content-Type": "application/json" },
+		body: input,
+		throwOnError: true,
+	});
+	return (data as { url: string | null }).url;
+}
+
+/** The user a code Monopane sent back stands for; throws when it is not good. */
+export async function finishSingleSignOn(input: {
+	code: string;
+	codeVerifier: string;
+	redirectUri: string;
+}): Promise<User> {
+	const { data } = await client.post({
+		security: [{ scheme: "bearer", type: "http" }],
+		url: "/projects/{projectId}/sso/token",
+		path: { projectId: project() },
+		headers: { "Content-Type": "application/json" },
+		// The site keeps its own session: the user token is not used, so it is short.
+		body: { ...input, expiresIn: 60 },
+		throwOnError: true,
+	});
+	return (data as { user: User }).user;
 }
 
 // --- Enrollment and progress ------------------------------------------------

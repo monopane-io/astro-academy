@@ -145,6 +145,17 @@ People who signed in during demo mode do not carry over: a demo identity is neve
 
 Sign-in is open to anyone with an email address. If the academy is for a known list of people, put [Cloudflare Access](https://developers.cloudflare.com/cloudflare-one/policies/access/) in front of it or write your own adapter (below). The sign-in form has no rate limit of its own; add a [rate limiting rule](https://developers.cloudflare.com/waf/rate-limiting-rules/) for `/sign-in` if you see abuse.
 
+### People of a client company, through its identity provider
+
+When companies buy training for their staff, those people can sign in with their work account (Okta, Microsoft Entra ID, Google Workspace, any SAML 2.0 or OpenID Connect provider) instead of by email. Monopane runs this for the project: in the console's project settings, Single sign-on, add one connection per company, with the email domains it serves, and give the company's IT administrator Monopane's side of it (for SAML, the entity ID and ACS URL, or the metadata address; for OpenID Connect, the redirect URI). Nothing changes in the site's settings.
+
+With `AUTH_MODE=magic-link`, the sign-in form then asks Monopane first. When an active connection serves the address typed, the person goes to their company's provider, signs in there, and comes back to `/auth/sso/callback` signed in; nobody else notices a change, and they get their email link as before. The people of a connected domain never get an email link: their company decides who may sign in, so someone it removes cannot come back by email.
+
+- The site's address plus `/auth/sso/callback` must be one of the project's addresses in its environment: its address on Monopane, an active domain, or a sign-in address added in the project's settings (as for the [admin area](#the-admin-area)). Where it is not, people of a connected company see "Signing in is not available right now"; everyone else signs in by email as before.
+- A link of your own can send people straight to one company's provider: `/sign-in?connection=ssc_...` (the connection's ID, from the console).
+- Monopane makes the user at the first sign-in and finds them by who they are at their company (`externalId` `sso:<connection>:<their ID there>`), never by email address; their name and address come from the provider each time. Someone who signed in by email before is a different user.
+- The site never sees the provider's answer. It keeps a state and a PKCE verifier in a cookie for the ten minutes a sign-in may take, and exchanges the one-use code Monopane sends back, with them, for the user.
+
 ## Signing users in with your own product
 
 If the people who take your courses already have an account with your product, they can arrive at the academy signed in, with no second account. Two modes do this, chosen by `AUTH_MODE`; in both, the academy keeps your ID for the person as the user's `externalId` in Monopane.
@@ -220,7 +231,7 @@ npx wrangler secret put OIDC_CLIENT_SECRET
 - Sign-out ends the academy's session only, not the one with your product or provider.
 - The [admin area](#the-admin-area) is not affected: admins sign in with Monopane.
 - If Monopane hosts the site, set these in the project's environment variables. `SSO_JWT_SECRET` and `OIDC_CLIENT_SECRET` can only be stored as secrets, and a deployment that needs one and lacks it fails, naming it. Previews keep demo sign-in unless you set `AUTH_MODE` for previews too.
-- SAML is not built in. A broker that speaks OpenID Connect (WorkOS, Auth0, Okta) covers it.
+- SAML is not built into these two modes, which are your own product's single provider. A broker that speaks OpenID Connect (WorkOS, Auth0, Okta) covers it; for each client company's own provider, see [People of a client company](#people-of-a-client-company-through-its-identity-provider), which Monopane runs over SAML or OpenID Connect.
 
 ## Settings
 
@@ -400,7 +411,8 @@ src/
   lib/catalog.ts         /catalog.json and /llms.txt, the catalogue for agents
   lib/agent.ts           the user connector's address and each agent's settings
   lib/monopane.ts        every call to Monopane, in one file
-  lib/auth/              sign-in adapters: demo.ts, magic-link.ts, jwt.ts, oidc.ts, and the interface
+  lib/auth/              sign-in adapters: demo.ts, magic-link.ts, jwt.ts, oidc.ts, and the interface;
+                         single-sign-on.ts sends a client company's people to its identity provider
   lib/session.ts         the signed session cookie
   lib/bookmark.ts        the bookmark a signed-in person's reads carry
   lib/quiz.ts            reading a submitted quiz form
@@ -426,6 +438,7 @@ Things worth knowing before you change it:
   |--------|-------|-------|
   | `__Host-site_session` | who the user is, signed with `SESSION_SECRET` | 30 days, or until they sign out |
   | `__Host-site_oidc` | the state of a sign-in through your identity provider (`AUTH_MODE=oidc`) | 10 minutes |
+  | `__Host-site_sso` | the state and verifier of a sign-in through a client company's identity provider | 10 minutes |
   | `__Host-site_bookmark` | the signed-in user's bookmark, nothing else | a day, or until they sign out |
   | `__Host-admin` | the admin's Monopane token, encrypted | an hour, or until they leave |
   | `__Host-admin_start` | the state of an admin sign-in | 10 minutes |
@@ -472,7 +485,7 @@ This starter does not use user tokens; it has a server, so it does not need them
 npm test            # unit tests: settings, session cookie, sign-in adapters, quizzes, videos, labs
 npm run check       # type check
 npm run build && npm run test:build   # no key in what is built
-npm run test:e2e    # the whole user journey in a browser (single sign-on too, when its sites are running: see tests/e2e/sso.spec.ts)
+npm run test:e2e    # the whole user journey in a browser (single sign-on too, when its sites are running: see tests/e2e/sso.spec.ts and company-sso.spec.ts)
 ```
 
 The end-to-end test needs the site running (`npm run dev`) in demo mode against a project that has been seeded, and Playwright's browser (`npx playwright install chromium`). It signs in as a new user each time and completes the demo course, so it leaves one user and one credential behind per run.

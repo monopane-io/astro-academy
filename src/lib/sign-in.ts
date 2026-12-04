@@ -60,6 +60,44 @@ export function takeOidcState(cookies: AstroCookies, url: URL): string | undefin
 }
 
 /**
+ * The cookie that holds a single sign-on's state, PKCE verifier and where to
+ * go next while the person is at their company's identity provider
+ * (auth/single-sign-on.ts), sealed with SESSION_SECRET. One at a time.
+ */
+function ssoCookieName(url: URL): string {
+	return url.protocol === "https:" ? "__Host-site_sso" : "site_sso";
+}
+
+export function keepSsoState(
+	cookies: AstroCookies,
+	url: URL,
+	sealed: string,
+	maxAge: number,
+): void {
+	cookies.set(ssoCookieName(url), sealed, { ...sessionCookieOptions(url), maxAge });
+}
+
+/** Take the sealed state back, once: the cookie is removed as it is read. */
+export function takeSsoState(cookies: AstroCookies, url: URL): string | undefined {
+	const sealed = cookies.get(ssoCookieName(url))?.value;
+	cookies.delete(ssoCookieName(url), sessionCookieOptions(url));
+	return sealed;
+}
+
+/** Set the session cookie for a user Monopane has already made or found. */
+export async function keepSession(
+	user: User,
+	config: Config,
+	cookies: AstroCookies,
+	url: URL,
+): Promise<void> {
+	cookies.set(sessionCookieName(url), await sealSession(user, config.sessionSecret), {
+		...sessionCookieOptions(url),
+		maxAge: SESSION_MAX_AGE,
+	});
+}
+
+/**
  * Sign an identified person in: find or create their user in Monopane and
  * set the session cookie. The same for every sign-in adapter.
  */
@@ -72,10 +110,7 @@ export async function signIn(
 ): Promise<User> {
 	const record = await findOrCreateUser(identity, { emailVerified: adapter.forProduction });
 	const user: User = { ...identity, userId: record.id };
-	cookies.set(sessionCookieName(url), await sealSession(user, config.sessionSecret), {
-		...sessionCookieOptions(url),
-		maxAge: SESSION_MAX_AGE,
-	});
+	await keepSession(user, config, cookies, url);
 	return user;
 }
 

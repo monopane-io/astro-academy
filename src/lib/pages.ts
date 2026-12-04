@@ -27,6 +27,15 @@ import {
 	pendingFor,
 	readPendingList,
 } from "./auth/oidc";
+import {
+	SSO_CALLBACK_PATH,
+	SSO_PENDING_MAX_AGE,
+	type SsoWho,
+	beginSingleSignOn,
+	connectionIdOf,
+	readSsoPending,
+} from "./auth/single-sign-on";
+import { normaliseEmail } from "./auth/types";
 import { buildCatalog, catalogText } from "./catalog";
 import type { Config } from "./config";
 import { BADGE_VERIFIER_URL, badgeFileName, badgeSummary, linkedInUrl } from "./credential";
@@ -76,6 +85,7 @@ import {
 	enrol,
 	enrolInPath,
 	findEnrollment,
+	finishSingleSignOn,
 	forgetContent,
 	getOutline,
 	getPublishedCourse,
@@ -104,6 +114,7 @@ import {
 	runLabCheck,
 	startCheckout,
 	startQuizAttempt,
+	startSingleSignOn,
 	submitQuiz,
 	verify,
 } from "./monopane";
@@ -122,7 +133,17 @@ import {
 } from "./quiz";
 import { type Offer, type PriceView, priceView, saleFor, tilePrice } from "./selling";
 import { openValue, safeNext, safeReturn, sealValue } from "./session";
-import { keepOidcState, readOidcState, signIn, signInUrl, signOut, takeOidcState } from "./sign-in";
+import {
+	keepOidcState,
+	keepSession,
+	keepSsoState,
+	readOidcState,
+	signIn,
+	signInUrl,
+	signOut,
+	takeOidcState,
+	takeSsoState,
+} from "./sign-in";
 import { renderText } from "./text";
 import { type VideoPlayer, videoPlayer } from "./video";
 
@@ -1680,10 +1701,32 @@ export async function signInPage(context: PageContext): Promise<PageResult<SignI
 		}
 	}
 
+	// Single sign-on through a client company's identity provider, run by
+	// Monopane (auth/single-sign-on.ts): a link of the site's own names the
+	// connection; otherwise the address typed below chooses it.
+	const connectionId = connectionIdOf(context.url.searchParams.get("connection"));
+	if (adapter.mode === "magic-link" && connectionId && context.request.method === "GET") {
+		const going = await toCompanySignIn<SignInPage>(context, { connectionId }, next);
+		if (going && going !== "none") return going;
+		data.error = "Signing in is not available right now. Try again in a few minutes.";
+		return page(data);
+	}
+
 	if (context.request.method === "POST") {
 		const form = await context.request.formData();
 		data.name = String(form.get("name") ?? "");
 		data.email = String(form.get("email") ?? "");
+		// Asked first: the people of a connected company sign in through it,
+		// never by email, so that someone it removed cannot come back.
+		const email = normaliseEmail(data.email);
+		if (adapter.mode === "magic-link" && email) {
+			const going = await toCompanySignIn<SignInPage>(context, { email }, next);
+			if (going === null) {
+				data.error = "Signing in is not available right now. Try again in a few minutes.";
+				return page(data);
+			}
+			if (going !== "none") return going;
+		}
 		const result = await adapter.start({
 			name: data.name,
 			email: data.email,
@@ -1698,6 +1741,79 @@ export async function signInPage(context: PageContext): Promise<PageResult<SignI
 		else data.error = result.message;
 	}
 	return page(data);
+}
+
+/**
+ * Sends the person to their company's identity provider when a connection
+ * in Monopane serves them: the redirect, `"none"` when no connection does,
+ * or null when Monopane could not be asked (nobody is sent an email then).
+ */
+async function toCompanySignIn<T>(
+	context: PageContext,
+	who: SsoWho,
+	next: string,
+): Promise<PageResult<T> | "none" | null> {
+	const { config } = context.locals;
+	try {
+		const begun = await beginSingleSignOn(who, context.url.origin, next, startSingleSignOn);
+		if (!begun) return "none";
+		const sealed = await sealValue("sso", begun.pending, config.sessionSecret, SSO_PENDING_MAX_AGE);
+		keepSsoState(context.cookies, context.url, sealed, SSO_PENDING_MAX_AGE);
+		return respond(context.redirect(begun.location, 303));
+	} catch (error) {
+		console.error("Single sign-on could not start:", error);
+		return null;
+	}
+}
+
+/**
+ * Where Monopane sends a person back from their company's identity provider
+ * (auth/single-sign-on.ts). The state kept in a cookie is used once; the
+ * code is exchanged with its verifier for the user Monopane made or found.
+ */
+export async function ssoCallbackPage(context: PageContext): Promise<PageResult<SsoFailedPage>> {
+	const { config } = context.locals;
+	if (config.authMode !== "magic-link") return notFound(context);
+	const pending = readSsoPending(
+		await openValue("sso", takeSsoState(context.cookies, context.url), config.sessionSecret),
+	);
+	const params = context.url.searchParams;
+	const failed = (unavailable: boolean) =>
+		page({ retry: signInUrl(pending?.next ?? "/"), unavailable });
+	if (!pending || params.get("state") !== pending.state) {
+		console.warn("A single sign-on came back without this browser's state.");
+		return failed(false);
+	}
+	const code = params.get("code");
+	if (!code) {
+		console.warn(`Single sign-on did not finish (${params.get("error") ?? "no code"}).`);
+		return failed(params.get("error") === "server_error");
+	}
+	let user: Awaited<ReturnType<typeof finishSingleSignOn>>;
+	try {
+		user = await finishSingleSignOn({
+			code,
+			codeVerifier: pending.verifier,
+			redirectUri: `${context.url.origin}${SSO_CALLBACK_PATH}`,
+		});
+	} catch (error) {
+		console.warn("A single sign-on code was refused:", error);
+		return failed(false);
+	}
+	const email = user.email ?? "";
+	await keepSession(
+		{
+			id: user.externalId,
+			name: user.displayName || email.split("@")[0] || "User",
+			email,
+			emailVerified: true,
+			userId: user.id,
+		},
+		config,
+		context.cookies,
+		context.url,
+	);
+	return signedInRedirect(context, safeNext(pending.next));
 }
 
 function oidcClient(config: Config) {
