@@ -266,6 +266,7 @@ Secrets are set with `npx wrangler secret put NAME` (or `secret bulk`), and loca
 | `MONOPANE_API_URL` | no | Default `https://api.monopane.io`. |
 | `MONOPANE_TEMPLATE` | no | Set by Monopane when it runs this academy for a project from a template (see below). Leave it unset in your own copy. |
 | `MONOPANE_DEPLOYMENT_TARGET` | no | Set by Monopane on each deployment it hosts: `production` or `preview`. |
+| `PREVIEW_URL` | no | Where the admin area's "Preview" button sends, when Monopane has not given the academy a preview address: for running a copy and its preview side by side on your own machine. |
 
 If a required setting is missing or wrong, every page says which one instead of failing later.
 
@@ -381,11 +382,12 @@ What to know before you sell:
 - **Training.** Required training: a course or path that people must take by a date, once or every few months. "Assign training" assigns it to people named by email or reference, to a group (everyone whose field in their user data, such as `department`, has a value) or to everyone. A rule keeps it assigned to a group as people join; someone who leaves keeps what they completed and loses what is open. The report says, per course and path (and per group), how many are on time, late, overdue, excused or expired, as of today or a past date, and downloads as CSV. An assignment's page changes its due date, excuses the person (owners and admins only, with a reason) or withdraws it. Users see what is due, and what is overdue, first on their "My learning" page; Monopane emails them reminders (the project's settings in the console turn them off). An "acknowledgement" activity is a statement a user confirms, kept with the time and the statement as it was shown.
 - **Orders.** What has been bought, newest first, with who bought it, the amount and where it stands. An owner or admin of the project can refund a paid order from its row. See [Selling a course](#selling-a-course).
 - **Dispatches and LMS platforms.** A course's Dispatches tab sends it to another LMS: as a small SCORM package to load there, through LTI 1.3 set up for that one LMS, or offered on one of your LMS platforms. Under LMS platforms, register another LMS once (with a registration link, or by typing in the values it gives you), and its teachers add any course offered on it from their content selection. A dispatch launched through LTI lists the LMS courses it was opened or placed from; for one, "Show people" asks that LMS who is in it and shows who has not opened the course yet. Nothing of that list is kept. These are for the project's owners and admins.
+- **Settings.** The academy's look (its main colour, typeface, corners, greys and logo, with "Suggest from our website" to start from your own site) and its name, saved at once; they are the project's branding in Monopane. Run by Monopane from a template, also the icon, the home page's heading and text, links to your terms and privacy pages, what is on and how people sign in: "Preview" keeps them as a draft and opens the preview address, "Save" makes them live, "Discard draft" drops the draft. Its Domain tab adds your own domain (with the one DNS record to set) and removes one after asking. A value Monopane refuses is shown next to its field. Owners and admins change them; anyone else sees them as text.
 
 When you are signed in as an admin, a course and a lesson on the site itself carry an "Edit" button that takes you to it in the editor.
 
 - **Signing in.** Go to `/admin` and you are sent to Monopane to sign in with your Monopane account, then back. Anyone who can open the project in Monopane can sign in; nobody else can. There are no admin accounts or passwords on the site.
-- **What the site holds.** Monopane hands the site a token that acts for you: it can edit this project's courses, see its users, give them back their quiz attempts and assign their training, in one environment, for an hour, and nothing else. The site keeps it in an encrypted cookie that scripts cannot read, and uses it only on the server. The site's own API key still cannot change a course.
+- **What the site holds.** Monopane hands the site a token that acts for you: it can edit this project's courses, see its users, give them back their quiz attempts, assign their training and, as an owner or admin, change the academy's settings and domain, in one environment, for an hour, and nothing else. The site keeps it in an encrypted cookie that scripts cannot read, and uses it only on the server. The site's own API key still cannot change a course.
 - **Where it works.** Monopane only sends you back to addresses it knows belong to the project: its `monopane.dev` address and its verified domains when Monopane hosts the site. For a copy you host yourself, or for `http://localhost:4321` on your own machine, add the address first:
 
   ```bash
@@ -397,7 +399,7 @@ When you are signed in as an admin, a course and a lesson on the site itself car
   This replaces the list, so send every address you want kept. Preview deployments cannot be used for admin sign-in.
 - **Leaving.** "Leave admin" ends the token at Monopane and removes the cookie. Otherwise it ends by itself after an hour and you are asked to sign in again.
 
-The code is in `src/lib/admin/` (`sign-in.ts`, `session.ts`, `api.ts`, `pages.ts`, `content.ts` for the editor, `paths.ts` for paths, `users.ts`, `training.ts` for required training) and `src/pages/admin/`. Every change in the editor is an ordinary form post, so it works without JavaScript. `src/middleware.ts` refuses any form sent to `/admin` from another site and marks every reply from it as private.
+The code is in `src/lib/admin/` (`sign-in.ts`, `session.ts`, `api.ts`, `pages.ts`, `content.ts` for the editor, `paths.ts` for paths, `users.ts`, `training.ts` for required training, `settings.ts` for Settings) and `src/pages/admin/`. Every change in the editor is an ordinary form post, so it works without JavaScript. `src/middleware.ts` refuses any form sent to `/admin` from another site and marks every reply from it as private.
 
 ## The catalogue for agents
 

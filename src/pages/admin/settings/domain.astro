@@ -1,0 +1,167 @@
+---
+import Empty from "../../../components/blocks/Empty.astro";
+import Facts from "../../../components/blocks/Facts.astro";
+import FormCard from "../../../components/blocks/FormCard.astro";
+import Notice from "../../../components/blocks/Notice.astro";
+import PageHeader from "../../../components/blocks/PageHeader.astro";
+import Section from "../../../components/blocks/Section.astro";
+import Tabs from "../../../components/blocks/Tabs.astro";
+import Alert from "../../../components/ui/Alert.astro";
+import Badge from "../../../components/ui/Badge.astro";
+import Button from "../../../components/ui/Button.astro";
+import Card from "../../../components/ui/Card.astro";
+import Field from "../../../components/ui/Field.astro";
+import TextLink from "../../../components/ui/TextLink.astro";
+import Admin from "../../../layouts/Admin.astro";
+import { DOMAIN_PATH, domainPage, settingsTabs } from "../../../lib/admin/settings";
+
+const { response, data } = await domainPage(Astro);
+if (response) return response;
+const { domains, removing, canChange } = data;
+---
+
+<Admin title="Domain" minutesLeft={data.minutesLeft}>
+	<Notice done={data.done} error={data.error} />
+	<PageHeader
+		title="Settings"
+		description="Your academy at an address of your own, such as learn.acme.com, instead of or as well as its address on Monopane."
+	/>
+	<Tabs label="Settings" items={settingsTabs(Astro.url.pathname)} />
+
+	{
+		!data.address ? (
+			<Alert data-domain-not-hosted>
+				Monopane does not host this academy, so its domain is set wherever it is hosted.
+			</Alert>
+		) : (
+			<>
+				<p class="mb-8 max-w-prose text-muted-foreground text-sm">
+					Your academy is always at{" "}
+					<TextLink href={data.address} data-academy-address>
+						{data.address.replace(/^https:\/\//, "")}
+					</TextLink>
+					, whatever domains it has.
+				</p>
+
+				{removing && (
+					<Card
+						title={`Remove ${removing.hostname}?`}
+						class="mb-8 max-w-form"
+						id="remove"
+						data-domain-remove={removing.hostname}
+					>
+						<p class="text-muted-foreground text-sm">
+							The academy stops answering on {removing.hostname} at once. Its DNS record is yours to
+							remove at your DNS provider.
+						</p>
+						<form method="post" slot="footer" class="flex w-full flex-wrap justify-end gap-2">
+							<input type="hidden" name="do" value="remove-domain" />
+							<input type="hidden" name="domainId" value={removing.id} />
+							<input type="hidden" name="confirm" value="yes" />
+							<Button href={DOMAIN_PATH}>Cancel</Button>
+							<Button variant="destructive" type="submit">
+								Remove domain
+							</Button>
+						</form>
+					</Card>
+				)}
+
+				<Section title="Your domains" id="domains">
+					{domains.length === 0 ? (
+						<Empty
+							icon="external"
+							title="No domain of your own yet"
+							description={
+								canChange
+									? "Add one below, then set one record at the company that runs your domain's DNS."
+									: "Only the academy's owners and admins can add one."
+							}
+						/>
+					) : (
+						<div class="flex max-w-form flex-col gap-6">
+							{domains.map((domain) => (
+								<Card title={domain.hostname} data-domain={domain.hostname}>
+									<div slot="actions" class="flex flex-wrap items-center justify-end gap-2">
+										<Badge variant={domain.live ? "success" : "neutral"} data-state={domain.live ? "live" : "waiting"}>
+											{domain.live ? "Live" : "Waiting for its DNS record"}
+										</Badge>
+										{canChange && (
+											<Button
+												href={domain.removeHref}
+												variant="ghost"
+												size="sm"
+												aria-label={`Remove ${domain.hostname}`}
+												data-domain-remove-link
+											>
+												Remove
+											</Button>
+										)}
+									</div>
+									<div class="flex flex-col gap-4 text-sm">
+										{domain.live ? (
+											<p class="text-muted-foreground">
+												The academy answers on{" "}
+												<TextLink href={`https://${domain.hostname}`}>{domain.hostname}</TextLink>.
+											</p>
+										) : (
+											<>
+												<p class="text-muted-foreground">
+													At the company that runs your domain's DNS, add this record. Once it is in
+													place, the academy answers on {domain.hostname}, usually within the hour.
+												</p>
+												{domain.record && (
+													<Facts
+														items={[
+															{ name: "Type", value: domain.record.type },
+															{ name: "Name", value: domain.record.name },
+															{ name: "Value (points to)", value: domain.record.value },
+														]}
+														data-domain-record
+													/>
+												)}
+												<p class="text-muted-foreground">
+													Some providers want only the part before your own domain as the name
+													(for learn.acme.com, just learn).
+												</p>
+												{domain.problems.map((problem) => (
+													<p class="text-muted-foreground">{problem}</p>
+												))}
+												{domain.expires && <p class="text-muted-foreground">{domain.expires}</p>}
+											</>
+										)}
+									</div>
+								</Card>
+							))}
+						</div>
+					)}
+				</Section>
+
+				{canChange ? (
+					<Section title="Add a domain" id="new-domain">
+						<FormCard do="add-domain">
+							<Field
+								label="Domain"
+								name="hostname"
+								value={data.values.hostname}
+								error={data.errors.hostname}
+								required
+								maxlength="253"
+								placeholder="learn.acme.com"
+								hint="A domain you own, or a part of one. You will be shown the one record to set for it."
+								autocomplete="off"
+								spellcheck="false"
+							/>
+							<Button slot="actions" variant="primary" type="submit">
+								Add domain
+							</Button>
+						</FormCard>
+					</Section>
+				) : (
+					<Alert class="mt-10" data-settings-read-only>
+						Only the academy's owners and admins can add or remove a domain.
+					</Alert>
+				)}
+			</>
+		)
+	}
+</Admin>

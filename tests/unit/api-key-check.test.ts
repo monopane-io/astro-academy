@@ -34,6 +34,7 @@ function config(): Config {
 		template: null,
 		templateVersion: null,
 		preview: false,
+		previewUrl: null,
 	};
 }
 

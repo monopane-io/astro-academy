@@ -23,10 +23,33 @@ export class AdminRequestFailed extends Error {
 	constructor(
 		readonly status: number,
 		message: string,
+		/** Each value Monopane refused, by its place in what was sent (`look.color`). */
+		readonly fields: { field: string; message: string }[] = [],
 	) {
 		super(message);
 		this.name = "AdminRequestFailed";
 	}
+}
+
+/** The refused values in an error reply, where Monopane names them (`details.fields`). */
+export function refusedFields(details: unknown): { field: string; message: string }[] {
+	const fields = (details as { fields?: unknown } | null | undefined)?.fields;
+	// The other shape Monopane answers a refused value with: each field's messages by its name.
+	const byName = (details as { fieldErrors?: unknown } | null | undefined)?.fieldErrors;
+	if (!Array.isArray(fields) && byName && typeof byName === "object") {
+		return Object.entries(byName as Record<string, unknown>).flatMap(([field, messages]) =>
+			Array.isArray(messages) && typeof messages[0] === "string"
+				? [{ field, message: messages[0] }]
+				: [],
+		);
+	}
+	if (!Array.isArray(fields)) return [];
+	return fields
+		.filter(
+			(item): item is { field: string; message: string } =>
+				typeof item?.field === "string" && typeof item?.message === "string",
+		)
+		.map((item) => ({ field: item.field, message: item.message }));
 }
 
 export interface AdminApi {
@@ -84,12 +107,13 @@ export function adminApi(config: Config, session: AdminSession): AdminApi {
 		if (response.status === 401) throw new AdminSignedOut();
 		if (!response.ok) {
 			const reply = (await response.json().catch(() => null)) as {
-				error?: { message?: unknown };
+				error?: { message?: unknown; details?: unknown };
 			} | null;
 			const message = reply?.error?.message;
 			throw new AdminRequestFailed(
 				response.status,
 				typeof message === "string" ? message : "Monopane could not do that. Try again.",
+				refusedFields(reply?.error?.details),
 			);
 		}
 		return response;

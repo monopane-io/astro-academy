@@ -1,0 +1,145 @@
+import { describe, expect, it } from "vitest";
+import { AdminRequestFailed, refusedFields } from "../../src/lib/admin/api";
+import {
+	FIELD_NAMES,
+	TINTS,
+	choices,
+	documentFrom,
+	fieldErrors,
+	summaryOf,
+	valuesOf,
+	workDomain,
+} from "../../src/lib/admin/settings";
+
+/**
+ * The Settings page of the admin area (src/lib/admin/settings.ts): the form
+ * is the settings document, a refused value is shown by the field it came
+ * from, and someone who may not change them reads them as text.
+ */
+function form(values: Record<string, string>): FormData {
+	const data = new FormData();
+	for (const [name, value] of Object.entries(values)) data.set(name, value);
+	return data;
+}
+
+describe("the settings form", () => {
+	it("is the settings document: empty is unset, a box not ticked is off", () => {
+		const document = documentFrom(
+			form({
+				"look.color": " #2F4BDB ",
+				"look.font": "inter",
+				"look.radius": "0.25",
+				"look.tint": "",
+				"look.logoUrl": "https://acme.test/logo.svg",
+				"look.iconUrl": "",
+				"words.name": "Acme Academy",
+				"words.heading": "Learn Acme",
+				"words.text": "",
+				"words.termsUrl": "https://acme.test/terms",
+				"words.privacyUrl": "",
+				"features.catalog": "on",
+				"features.selling": "on",
+				"signIn.emailLink": "on",
+			}),
+		);
+		expect(document).toEqual({
+			look: {
+				color: "#2f4bdb",
+				font: "inter",
+				radius: 0.25,
+				tint: null,
+				logoUrl: "https://acme.test/logo.svg",
+				iconUrl: null,
+			},
+			words: {
+				name: "Acme Academy",
+				heading: "Learn Acme",
+				text: null,
+				termsUrl: "https://acme.test/terms",
+				privacyUrl: null,
+			},
+			features: {
+				catalog: true,
+				paths: false,
+				selling: true,
+				certificates: false,
+				userConnector: false,
+				dispatches: false,
+			},
+			signIn: { emailLink: true, singleSignOn: false },
+		});
+		// And back: the form shows what the document holds.
+		const values = valuesOf(document);
+		expect(values["look.radius"]).toBe("0.25");
+		expect(values["look.tint"]).toBe("");
+		expect(values["features.catalog"]).toBe("on");
+		expect(values["features.paths"]).toBe("");
+		expect(Object.keys(values).sort()).toEqual([...FIELD_NAMES].sort());
+	});
+
+	it("sends a number that is not one as typed, so Monopane names the field", () => {
+		expect(documentFrom(form({ "look.radius": "round" })).look.radius).toBe("round");
+	});
+
+	it("keeps a value set elsewhere among the choices", () => {
+		expect(choices(TINTS, "0.006")).toBe(TINTS);
+		expect(choices(TINTS, "0.03").at(-1)).toEqual({ value: "0.03", label: "As set before (0.03)" });
+	});
+});
+
+describe("a refused setting", () => {
+	it("is shown by the field it came from, the template's names or the branding's", () => {
+		const refused = new AdminRequestFailed(422, "look.color: Give a colour as #rrggbb", [
+			{ field: "look.color", message: "Give a colour as #rrggbb" },
+			{ field: "name", message: "The name may not contain control characters" },
+			{ field: "settings", message: "Something else" },
+		]);
+		const { errors, rest } = fieldErrors(refused, FIELD_NAMES);
+		expect(errors).toEqual({
+			"look.color": "Give a colour as #rrggbb",
+			"words.name": "The name may not contain control characters",
+		});
+		expect(rest).toBe("2 settings were not saved: see the fields marked below. Something else");
+	});
+
+	it("without fields named, is the message at the top", () => {
+		const { errors, rest } = fieldErrors(new AdminRequestFailed(403, "Only owners"), FIELD_NAMES);
+		expect(errors).toEqual({});
+		expect(rest).toBe("Only owners");
+	});
+
+	it("is read from either shape of Monopane's answer", () => {
+		expect(
+			refusedFields({ fields: [{ field: "look.color", message: "No" }, { field: 1 }] }),
+		).toEqual([{ field: "look.color", message: "No" }]);
+		expect(refusedFields({ formErrors: [], fieldErrors: { color: ["Give a colour"] } })).toEqual([
+			{ field: "color", message: "Give a colour" },
+		]);
+		expect(refusedFields(undefined)).toEqual([]);
+	});
+});
+
+describe("the settings as text", () => {
+	it("say what each one is, in words, for someone who may not change them", () => {
+		const values = valuesOf(
+			documentFrom(form({ "look.font": "lora", "features.paths": "on", "signIn.emailLink": "on" })),
+		);
+		const [look, words, features, signIn] = summaryOf(values, true);
+		expect(look?.items).toContainEqual({ name: "Typeface", value: "Lora (serif)" });
+		expect(look?.items).toContainEqual({ name: "Main colour", value: "The academy's own" });
+		expect(words?.items).toContainEqual({ name: "Name", value: "The project's name" });
+		expect(features?.items).toContainEqual({ name: "Learning paths", value: "On" });
+		expect(features?.items).toContainEqual({ name: "Catalogue", value: "Off" });
+		expect(signIn?.items).toContainEqual({ name: "A link by email", value: "On" });
+		// As code of its own, only the look and the name are settings.
+		expect(summaryOf(values, false).map((section) => section.title)).toEqual(["Look"]);
+	});
+});
+
+describe("the suggestion's domain", () => {
+	it("is the work address's, never a personal mailbox's", () => {
+		expect(workDomain("ada@Acme.com")).toBe("acme.com");
+		expect(workDomain("ada@gmail.com")).toBe("");
+		expect(workDomain(undefined)).toBe("");
+	});
+});

@@ -118,6 +118,9 @@ const style = (brand && brandStyle(brand)) || undefined;
 			document.addEventListener("submit", (event) => {
 				const form = event.target instanceof HTMLFormElement ? event.target : null;
 				if (form?.method === "dialog" || event.defaultPrevented) return;
+				// Sent to another tab (Preview), this page stays as it is.
+				const target = event.submitter?.getAttribute("formtarget") ?? form?.target;
+				if (target && target !== "_self") return;
 				event.submitter?.setAttribute("aria-busy", "true");
 			});
 

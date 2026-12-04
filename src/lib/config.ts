@@ -49,6 +49,12 @@ export interface Config {
 	templateVersion: string | null;
 	/** A preview deployment (MONOPANE_DEPLOYMENT_TARGET=preview) shows the settings' draft. */
 	preview: boolean;
+	/**
+	 * Where this academy's preview runs (PREVIEW_URL), when Monopane does not
+	 * say: for running both copies on one machine. Null: Monopane's preview
+	 * address, once it has one.
+	 */
+	previewUrl: string | null;
 }
 
 /** The shortest SSO_JWT_SECRET, in bytes: the length of the HS256 hash. */
@@ -172,6 +178,9 @@ export function readConfig(env: RawEnv): Config {
 		template: text(env, "MONOPANE_TEMPLATE") || null,
 		templateVersion: text(env, "MONOPANE_TEMPLATE_VERSION") || null,
 		preview: text(env, "MONOPANE_DEPLOYMENT_TARGET") === "preview",
+		previewUrl: webAddress(text(env, "PREVIEW_URL"))
+			? text(env, "PREVIEW_URL").replace(/\/+$/, "")
+			: null,
 	};
 }
 

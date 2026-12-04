@@ -46,6 +46,7 @@ describe("readConfig", () => {
 			template: null,
 			templateVersion: null,
 			preview: false,
+			previewUrl: null,
 		});
 	});
 
@@ -58,6 +59,13 @@ describe("readConfig", () => {
 			templateVersion: null,
 			preview: false,
 		});
+	});
+
+	it("takes where the preview runs from PREVIEW_URL, an address and nothing else", () => {
+		expect(readConfig({ ...base, PREVIEW_URL: "http://127.0.0.1:4326/" }).previewUrl).toBe(
+			"http://127.0.0.1:4326",
+		);
+		expect(readConfig({ ...base, PREVIEW_URL: "javascript:alert(1)" }).previewUrl).toBeNull();
 	});
 
 	it("takes the optional settings", () => {

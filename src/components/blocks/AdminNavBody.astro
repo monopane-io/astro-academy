@@ -52,6 +52,12 @@ const sections = [
 		icon: "send" as const,
 		current: path.startsWith("/admin/platforms"),
 	},
+	{
+		href: "/admin/settings",
+		label: "Settings",
+		icon: "settings" as const,
+		current: path.startsWith("/admin/settings"),
+	},
 ];
 const item =
 	"group/item flex max-h-9 w-full items-center rounded-md p-2 font-semibold text-muted-foreground text-sm transition-colors hover:bg-muted hover:text-foreground aria-[current=page]:bg-muted aria-[current=page]:text-foreground";

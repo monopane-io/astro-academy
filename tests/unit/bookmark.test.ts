@@ -45,6 +45,7 @@ const config: Config = {
 	template: null,
 	templateVersion: null,
 	preview: false,
+	previewUrl: null,
 };
 
 const HTTPS = new URL("https://academy.example.com/learn/crs_1");

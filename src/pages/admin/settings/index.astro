@@ -1,0 +1,304 @@
+---
+import Facts from "../../../components/blocks/Facts.astro";
+import FormCard from "../../../components/blocks/FormCard.astro";
+import Notice from "../../../components/blocks/Notice.astro";
+import PageHeader from "../../../components/blocks/PageHeader.astro";
+import Section from "../../../components/blocks/Section.astro";
+import Tabs from "../../../components/blocks/Tabs.astro";
+import Alert from "../../../components/ui/Alert.astro";
+import Button from "../../../components/ui/Button.astro";
+import Card from "../../../components/ui/Card.astro";
+import Field from "../../../components/ui/Field.astro";
+import FieldGroup from "../../../components/ui/FieldGroup.astro";
+import TextLink from "../../../components/ui/TextLink.astro";
+import Toggle from "../../../components/ui/Toggle.astro";
+import Admin from "../../../layouts/Admin.astro";
+import {
+	CORNERS,
+	FEATURES,
+	FONTS,
+	SIGN_IN_METHODS,
+	TINTS,
+	choices,
+	settingsPage,
+	settingsTabs,
+} from "../../../lib/admin/settings";
+
+const { response, data } = await settingsPage(Astro);
+if (response) return response;
+const { values, errors, template, canChange } = data;
+const v = (name: string) => values[name] ?? "";
+const signInError = errors["signIn.emailLink"] ?? errors["signIn.singleSignOn"] ?? errors.signIn;
+const description = template
+	? "How your academy looks, what it says, what is on in it and how people sign in. Preview a change on the preview address before it is live, then save it."
+	: "How your academy looks. It is read on every page, so a change shows at once.";
+---
+
+<Admin title="Settings" minutesLeft={data.minutesLeft}>
+	<Notice done={data.done} error={data.error} />
+	<PageHeader title="Settings" description={description} />
+	<Tabs label="Settings" items={settingsTabs(Astro.url.pathname)} />
+
+	{
+		data.hasDraft && (
+			<Alert class="mb-8" data-settings-draft>
+				You have changes that are not live yet; the form shows them.{" "}
+				{data.previewUrl && (
+					<>
+						<TextLink href={data.previewUrl} target="_blank" rel="noopener">
+							Open the preview
+						</TextLink>
+						, then save them or discard them.
+					</>
+				)}
+				{!data.previewUrl && "Save them or discard them."}
+			</Alert>
+		)
+	}
+	{
+		!template && (
+			<Alert class="mb-8" data-settings-code>
+				This academy runs as its own code, so its words, what is on in it and how people sign in
+				are set in that code. Its look and name are set here, and its domain under Domain.
+			</Alert>
+		)
+	}
+
+	{
+		!canChange ? (
+			<>
+				<Alert class="mb-8" data-settings-read-only>
+					Only the academy's owners and admins can change its settings. This is how it is set up
+					now.
+				</Alert>
+				<div class="flex max-w-form flex-col gap-6">
+					{data.summary.map((section) => (
+						<Facts title={section.title} items={section.items} data-settings-summary={section.title} />
+					))}
+				</div>
+			</>
+		) : (
+			<>
+				<Section
+					title="Start from your website"
+					id="suggest"
+					description="Monopane reads your website and suggests a colour, a typeface, corners and a logo. Nothing is live until you preview it or save it."
+				>
+					<FormCard do="suggest">
+						<Field
+							label="Your website's domain"
+							name="domain"
+							value={data.suggestDomain}
+							required
+							maxlength="253"
+							placeholder="acme.com"
+							hint="Usually the domain of your work email address."
+						/>
+						<Button slot="actions" type="submit">
+							Suggest from our website
+						</Button>
+					</FormCard>
+				</Section>
+
+				{/* data-astro-reload: the browser sends it, so Preview opens in a tab of its own. */}
+				<form method="post" class="mt-10" data-settings-form data-astro-reload novalidate>
+					<Section title="Look" id="look" description="Every colour, light and dark, is worked out from the main colour.">
+						<Card class="max-w-form">
+							<FieldGroup>
+								<Field
+									label="Main colour"
+									name="look.color"
+									value={v("look.color")}
+									error={errors["look.color"]}
+									optional
+									maxlength="7"
+									placeholder="#2f4bdb"
+									hint="Buttons, links and progress, as # and six letters or digits. Empty: the academy's own."
+									autocomplete="off"
+									spellcheck="false"
+								/>
+								<Field
+									label="Typeface"
+									name="look.font"
+									as="select"
+									error={errors["look.font"]}
+								>
+									<option value="" selected={v("look.font") === ""}>The academy's own (Schibsted Grotesk)</option>
+									{choices(FONTS, v("look.font")).map((font) => (
+										<option value={font.value} selected={v("look.font") === font.value}>{font.label}</option>
+									))}
+								</Field>
+								<Field label="Corners" name="look.radius" as="select" error={errors["look.radius"]}>
+									<option value="" selected={v("look.radius") === ""}>The academy's own (rounded)</option>
+									{choices(CORNERS, v("look.radius")).map((corner) => (
+										<option value={corner.value} selected={v("look.radius") === corner.value}>{corner.label}</option>
+									))}
+								</Field>
+								<Field
+									label="Greys"
+									name="look.tint"
+									as="select"
+									error={errors["look.tint"]}
+									hint="How much of the main colour the backgrounds and borders carry."
+								>
+									<option value="" selected={v("look.tint") === ""}>The academy's own (a hint of the main colour)</option>
+									{choices(TINTS, v("look.tint")).map((tint) => (
+										<option value={tint.value} selected={v("look.tint") === tint.value}>{tint.label}</option>
+									))}
+								</Field>
+								<Field
+									label="Logo"
+									name="look.logoUrl"
+									type="url"
+									value={v("look.logoUrl")}
+									error={errors["look.logoUrl"]}
+									optional
+									maxlength="2048"
+									placeholder="https://acme.com/logo.svg"
+									hint="The address of an image of your logo, starting https://. It is shown beside the name at the top of every page."
+								/>
+								{template && (
+									<Field
+										label="Icon"
+										name="look.iconUrl"
+										type="url"
+										value={v("look.iconUrl")}
+										error={errors["look.iconUrl"]}
+										optional
+										maxlength="2048"
+										placeholder="https://acme.com/icon.png"
+										hint="The address of a square image, starting https://, that browsers show in the tab."
+									/>
+								)}
+							</FieldGroup>
+						</Card>
+					</Section>
+
+					<Section title="Words" id="words" description={template ? "What the academy says about itself." : undefined}>
+						<Card class="max-w-form">
+							<FieldGroup>
+								<Field
+									label="Name"
+									name="words.name"
+									value={v("words.name")}
+									error={errors["words.name"]}
+									optional
+									maxlength="60"
+									hint="At the top of every page and in the browser's tab. Empty: the project's name."
+								/>
+								{template && (
+									<>
+										<Field
+											label="Home page heading"
+											name="words.heading"
+											value={v("words.heading")}
+											error={errors["words.heading"]}
+											optional
+											maxlength="120"
+											placeholder="Learn to get the most out of Acme"
+											hint="Empty: Welcome to, and the academy's name."
+										/>
+										<Field
+											label="Home page text"
+											name="words.text"
+											as="textarea"
+											rows={3}
+											value={v("words.text")}
+											error={errors["words.text"]}
+											optional
+											maxlength="600"
+											hint="A few lines under the heading, as plain text."
+										/>
+										<Field
+											label="Your terms page"
+											name="words.termsUrl"
+											type="url"
+											value={v("words.termsUrl")}
+											error={errors["words.termsUrl"]}
+											optional
+											maxlength="2048"
+											placeholder="https://acme.com/terms"
+											hint="Linked at the foot of every page."
+										/>
+										<Field
+											label="Your privacy page"
+											name="words.privacyUrl"
+											type="url"
+											value={v("words.privacyUrl")}
+											error={errors["words.privacyUrl"]}
+											optional
+											maxlength="2048"
+											placeholder="https://acme.com/privacy"
+											hint="Linked at the foot of every page."
+										/>
+									</>
+								)}
+							</FieldGroup>
+						</Card>
+					</Section>
+
+					{template && (
+						<>
+							<Section title="What is on" id="features" description="Turn off what your academy does not use: its pages and links go.">
+								<Card class="max-w-form">
+									<FieldGroup>
+										{FEATURES.map((feature) => (
+											<Toggle
+												label={feature.label}
+												name={`features.${feature.name}`}
+												checked={v(`features.${feature.name}`) === "on"}
+												hint={feature.hint}
+											/>
+										))}
+									</FieldGroup>
+								</Card>
+							</Section>
+
+							<Section title="Signing in" id="sign-in" description="How the people who learn here sign in. Keep at least one way.">
+								<Card class="max-w-form">
+									<FieldGroup>
+										{SIGN_IN_METHODS.map((method) => (
+											<Toggle
+												label={method.label}
+												name={`signIn.${method.name}`}
+												checked={v(`signIn.${method.name}`) === "on"}
+												hint={method.hint}
+											/>
+										))}
+										{signInError && (
+											<p class="text-destructive text-sm" role="alert" data-field-error="signIn">
+												{signInError}
+											</p>
+										)}
+									</FieldGroup>
+								</Card>
+							</Section>
+						</>
+					)}
+
+					<div
+						class="sticky bottom-0 mt-10 flex max-w-form flex-wrap items-center justify-end gap-2 border-border border-t bg-background py-4"
+						data-settings-actions
+					>
+						{data.updatedOn && (
+							<p class="mr-auto text-muted-foreground text-sm">Last saved {data.updatedOn}</p>
+						)}
+						{data.hasDraft && (
+							<Button variant="ghost" type="submit" name="do" value="discard">
+								Discard draft
+							</Button>
+						)}
+						{template && (
+							<Button type="submit" name="do" value="preview" formtarget="_blank">
+								Preview
+							</Button>
+						)}
+						<Button variant="primary" type="submit" name="do" value="save">
+							Save
+						</Button>
+					</div>
+				</form>
+			</>
+		)
+	}
+</Admin>

@@ -1,0 +1,194 @@
+import { type Browser, type Page, expect, test } from "@playwright/test";
+
+/**
+ * The admin area's Settings, on the academy as Monopane runs it from a
+ * template (src/lib/admin/settings.ts): an owner previews a change on the
+ * preview address, discards it, saves another that the academy shows at
+ * once, and has a bad value refused next to its field; all of it without
+ * JavaScript. A member and a viewer see the settings and cannot change them.
+ *
+ * It needs, or it is skipped (TEMPLATE_TEST=required fails instead):
+ *
+ * - TEMPLATE_SITE_URL: this build run with MONOPANE_TEMPLATE=academy and
+ *   PREVIEW_URL set to TEMPLATE_PREVIEW_URL, an address the project's
+ *   sign-in allows;
+ * - TEMPLATE_PREVIEW_URL: the same with MONOPANE_DEPLOYMENT_TARGET=preview;
+ * - MONOPANE_PROJECT_ID and MONOPANE_SETUP_API_KEY, to put the settings back;
+ * - MONOPANE_ADMIN_*, MONOPANE_MEMBER_* and MONOPANE_VIEWER_* (EMAIL and
+ *   PASSWORD): an owner, a member and a viewer of the project.
+ */
+
+const SITE = process.env.TEMPLATE_SITE_URL ?? "";
+const PREVIEW = process.env.TEMPLATE_PREVIEW_URL ?? "";
+const API_URL = (process.env.MONOPANE_API_URL ?? "https://api.monopane.io").replace(/\/+$/, "");
+const API_KEY = process.env.MONOPANE_SETUP_API_KEY ?? "";
+const PROJECT_ID = process.env.MONOPANE_PROJECT_ID ?? "";
+const REQUIRED = process.env.TEMPLATE_TEST === "required";
+const PEOPLE = {
+	owner: [process.env.MONOPANE_ADMIN_EMAIL ?? "", process.env.MONOPANE_ADMIN_PASSWORD ?? ""],
+	member: [process.env.MONOPANE_MEMBER_EMAIL ?? "", process.env.MONOPANE_MEMBER_PASSWORD ?? ""],
+	viewer: [process.env.MONOPANE_VIEWER_EMAIL ?? "", process.env.MONOPANE_VIEWER_PASSWORD ?? ""],
+} as const;
+
+const missing = [
+	["TEMPLATE_SITE_URL", SITE],
+	["TEMPLATE_PREVIEW_URL", PREVIEW],
+	["MONOPANE_PROJECT_ID", PROJECT_ID],
+	["MONOPANE_SETUP_API_KEY", API_KEY],
+	["MONOPANE_ADMIN_EMAIL", PEOPLE.owner[0]],
+	["MONOPANE_MEMBER_EMAIL", PEOPLE.member[0]],
+	["MONOPANE_VIEWER_EMAIL", PEOPLE.viewer[0]],
+]
+	.filter(([, value]) => !value)
+	.map(([name]) => name);
+
+type Settings = Record<string, Record<string, unknown>>;
+
+async function settings(method = "GET", body?: unknown): Promise<Settings> {
+	const response = await fetch(`${API_URL}/projects/${PROJECT_ID}/template-settings`, {
+		method,
+		headers: { Authorization: `Bearer ${API_KEY}`, "Content-Type": "application/json" },
+		body: body === undefined ? undefined : JSON.stringify(body),
+	});
+	expect(response.status, await response.clone().text()).toBe(200);
+	return (await response.json()) as Settings;
+}
+
+/** A browser of its own, without JavaScript, signed in to the admin area as one person. */
+async function signedIn(browser: Browser, who: keyof typeof PEOPLE): Promise<Page> {
+	const context = await browser.newContext({ baseURL: SITE, javaScriptEnabled: false });
+	const page = await context.newPage();
+	const [email, password] = PEOPLE[who];
+	await page.goto("/admin/settings");
+	await page.getByLabel("Email").fill(email);
+	await page.getByLabel("Password").fill(password);
+	await page.getByRole("button", { name: "Sign in" }).click();
+	await page.getByRole("button", { name: "Allow" }).click();
+	await expect(page).toHaveURL(/\/admin\/settings$/);
+	return page;
+}
+
+/** The academy's home page heading, once the academy shows it (it keeps settings a few seconds). */
+async function headingOn(page: Page, address: string, heading: string) {
+	await expect(async () => {
+		await page.goto(address);
+		await expect(page.getByRole("heading", { level: 1 })).toHaveText(heading);
+	}).toPass({ timeout: 30_000 });
+}
+
+let original: Settings;
+
+test.describe("the admin area's settings", () => {
+	test.skip(!REQUIRED && missing.length > 0, `${missing.join(", ")} not set`);
+	test.describe.configure({ mode: "serial" });
+
+	test.beforeAll(async () => {
+		if (missing.length > 0)
+			throw new Error(`TEMPLATE_TEST=required, but ${missing.join(", ")} not set`);
+		const answer = await settings();
+		original = {
+			look: answer.look,
+			words: answer.words,
+			features: answer.features,
+			signIn: answer.signIn,
+		} as Settings;
+		// From a known start: the usual heading, and no draft.
+		await settings("PUT", { ...original, words: { ...original.words, heading: "Before" } });
+	});
+
+	test.afterAll(async () => {
+		if (original) await settings("PUT", original);
+	});
+
+	test("an owner previews a change, discards it, and saves another, without JavaScript", async ({
+		browser,
+	}) => {
+		const page = await signedIn(browser, "owner");
+		await expect(page.getByRole("heading", { level: 1 })).toHaveText("Settings");
+		await expect(page.locator("[data-settings-read-only]")).toHaveCount(0);
+		const form = page.locator("[data-settings-form]");
+		await expect(form.getByLabel("Home page heading")).toHaveValue("Before");
+
+		// Preview: kept as a draft, and the preview opens in a tab of its own.
+		await form.getByLabel("Home page heading").fill("Only in the preview");
+		const opened = page.context().waitForEvent("page");
+		await form.getByRole("button", { name: "Preview" }).click();
+		const preview = await opened;
+		await preview.waitForLoadState();
+		expect(new URL(preview.url()).origin).toBe(new URL(PREVIEW).origin);
+		await headingOn(preview, PREVIEW, "Only in the preview");
+		// The academy's own address still shows what is live.
+		await headingOn(page, `${SITE}/`, "Before");
+		expect((await settings()).hasDraft).toBe(true);
+
+		// Back in Settings: the draft is said, and shown in the form.
+		await page.goto("/admin/settings");
+		await expect(page.locator("[data-settings-draft]")).toBeVisible();
+		await expect(form.getByLabel("Home page heading")).toHaveValue("Only in the preview");
+		await form.getByRole("button", { name: "Discard draft" }).click();
+		await expect(page.locator("[data-admin-done]")).toContainText("Draft discarded");
+		await expect(page.locator("[data-settings-draft]")).toHaveCount(0);
+		await expect(form.getByLabel("Home page heading")).toHaveValue("Before");
+		await headingOn(preview, PREVIEW, "Before");
+
+		// A bad value is refused next to its field, and nothing is saved.
+		await form.getByLabel("Main colour").fill("blue");
+		await form.getByLabel("Home page heading").fill("Not saved");
+		await form.getByRole("button", { name: "Save" }).click();
+		const colour = page.locator("[data-invalid]", { has: page.getByLabel("Main colour") });
+		await expect(colour.getByRole("alert")).toHaveText("Give a colour as #rrggbb");
+		await expect(form.getByLabel("Main colour")).toHaveAttribute("aria-invalid", "true");
+		await expect(form.getByLabel("Home page heading")).toHaveValue("Not saved");
+		expect(((await settings()).words as { heading: string }).heading).toBe("Before");
+
+		// Saved: live at once on the academy's own address.
+		await form.getByLabel("Main colour").fill("#2f4bdb");
+		await form.getByLabel("Home page heading").fill("Saved from the admin area");
+		// The switch's box is hidden behind its drawing: its label is what is pressed.
+		await form.getByText("Learning paths", { exact: true }).click();
+		await expect(form.getByRole("switch", { name: /Learning paths/ })).not.toBeChecked();
+		await form.getByRole("button", { name: "Save" }).click();
+		await expect(page.locator("[data-admin-done]")).toContainText("Saved");
+		const saved = await settings();
+		expect(saved.look?.color).toBe("#2f4bdb");
+		expect(saved.features?.paths).toBe(false);
+		await headingOn(page, `${SITE}/`, "Saved from the admin area");
+		await expect(page.locator("[data-paths-list]")).toHaveCount(0);
+
+		// The domain: Monopane does not host this copy, and the page says so.
+		await page.goto("/admin/settings/domain");
+		await expect(page.locator("[data-domain-not-hosted]")).toBeVisible();
+		await preview.context().close();
+	});
+
+	for (const who of ["member", "viewer"] as const) {
+		test(`a ${who} sees the settings and cannot change them`, async ({ browser }) => {
+			const page = await signedIn(browser, who);
+			await expect(page.locator("[data-settings-read-only]")).toBeVisible();
+			await expect(page.locator("[data-settings-form]")).toHaveCount(0);
+			await expect(page.getByRole("textbox")).toHaveCount(0);
+			await expect(page.getByRole("button", { name: "Save" })).toHaveCount(0);
+			await expect(page.locator("[data-settings-summary=Words]")).toContainText(
+				"Saved from the admin area",
+			);
+
+			// A form sent anyway is refused by Monopane, and nothing changes.
+			const sent = await page.request.post("/admin/settings", {
+				headers: { Origin: new URL(SITE).origin },
+				form: { do: "save", "words.heading": `Changed by a ${who}`, "signIn.emailLink": "on" },
+			});
+			expect(sent.status()).toBe(200);
+			expect(await sent.text()).toContain("data-admin-error");
+			expect(((await settings()).words as { heading: string }).heading).toBe(
+				"Saved from the admin area",
+			);
+			const draft = await page.request.post("/admin/settings", {
+				headers: { Origin: new URL(SITE).origin },
+				form: { do: "preview", "words.heading": `Drafted by a ${who}`, "signIn.emailLink": "on" },
+				maxRedirects: 0,
+			});
+			expect(draft.status()).toBe(200);
+			expect((await settings()).hasDraft).toBe(false);
+		});
+	}
+});
