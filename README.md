@@ -30,6 +30,8 @@ Monopane can host the academy for you. Connect GitHub in the Monopane console an
 
 Monopane runs the build itself (`npm ci`, then `npm run build`, on Node 22), so the repository needs no workflow, deploy script or secret, and GitHub Actions plays no part. Each build has 45 minutes, and its log is shown with the deployment in the Monopane console. The build can download what `npm ci` needs over HTTP and HTTPS, and nothing else. The project's environment variables for the target (production or preview) are set while it builds.
 
+Each build starts from its branch's build cache (a new branch from the production branch's): npm's download cache and Astro's `node_modules/.astro`, so packages already downloaded are not fetched again. npm still checks each one against `package-lock.json`. A build that succeeds saves a new cache. To build without it, untick **Use the existing build cache** when you redeploy, or set the environment variable `MONOPANE_FORCE_NO_BUILD_CACHE=1`; `MONOPANE_FORCE_NO_BUILD_CACHE_UPLOAD=1` stops saving one.
+
 A copy made before Monopane built pushes itself has `.github/workflows/monopane.yml` and `scripts/deploy.mjs`. Delete both: the workflow no longer deploys anything, and ends its run with a notice saying so.
 
 Preview and deployment addresses ask for a Monopane sign-in: only people who work on the project can open them. Your site's own address and your domains stay public. A project's owner can turn this off, or make a bypass secret for automated tests, in the project's deployment settings.
