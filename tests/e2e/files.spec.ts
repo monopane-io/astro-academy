@@ -1,0 +1,196 @@
+import { expect, test } from "@playwright/test";
+
+/**
+ * Files kept with Monopane: an admin uploads a course's cover picture, adds
+ * a picture and a PDF to a reading, finds them on the Files page and deletes
+ * one after being asked. The files are served from the project's content
+ * address, never from this site, and a user sees the picture in the lesson.
+ *
+ * It needs Monopane's file storage (the bucket SCORM packages are kept in).
+ * Against an API without it, the test skips itself, unless
+ * SCORM_TEST=required (CI, where the API runs with a bucket of its own:
+ * scripts/starter-local-api.sh).
+ */
+
+const EMAIL = process.env.MONOPANE_ADMIN_EMAIL ?? "";
+const PASSWORD = process.env.MONOPANE_ADMIN_PASSWORD ?? "";
+
+// A 2 by 2 PNG, and a PDF of one page.
+const PNG = Buffer.from(
+	"iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAFklEQVR4nGP4z8DAwMDAxMDAwMDAAAANHQEDasKb6QAAAABJRU5ErkJggg==",
+	"base64",
+);
+const PDF = Buffer.from(
+	"%PDF-1.4\n1 0 obj << /Type /Catalog /Pages 2 0 R >> endobj\n2 0 obj << /Type /Pages /Kids [3 0 R] /Count 1 >> endobj\n3 0 obj << /Type /Page /Parent 2 0 R /MediaBox [0 0 200 200] >> endobj\ntrailer << /Root 1 0 R >>\n%%EOF\n",
+);
+
+/** The reading's text as Markdown: the editor remembers the choice in this browser. */
+async function inMarkdown(page: import("@playwright/test").Page) {
+	const button = page.getByRole("button", { name: "Markdown" });
+	await expect(button).toBeVisible();
+	if ((await button.getAttribute("aria-pressed")) !== "true") await button.click();
+	await expect(page.locator("textarea[name=content]")).toBeVisible();
+}
+
+test("an admin uploads a cover, a picture and a PDF, and deletes one from Files", async ({
+	page,
+	browser,
+}) => {
+	test.skip(!EMAIL || !PASSWORD, "MONOPANE_ADMIN_EMAIL and MONOPANE_ADMIN_PASSWORD are not set");
+	const stamp = Date.now();
+	const title = `Photography ${stamp}`;
+	const slug = title.toLowerCase().replace(/ /g, "-");
+	const done = page.locator("[data-admin-done]");
+	const heading = page.getByRole("heading", { level: 1 });
+
+	await page.goto("/admin");
+	await page.getByLabel("Email").fill(EMAIL);
+	await page.getByLabel("Password").fill(PASSWORD);
+	await page.getByRole("button", { name: "Sign in" }).click();
+	await page.getByRole("button", { name: "Allow" }).click();
+	await expect(page).toHaveURL(/\/admin$/);
+
+	await page.getByRole("link", { name: "Create course" }).first().click();
+	await page.getByLabel("Course title").fill(title);
+	await page.getByLabel("What it covers").fill("Seeing light.");
+	await page.getByRole("button", { name: "Create course" }).click();
+	await expect(page).toHaveURL(/\/admin\/courses\/crs_/);
+	const courseUrl = page.url().split("?")[0] ?? "";
+	await expect(page.getByRole("link", { name: "Lessons", exact: true })).toHaveAttribute(
+		"aria-current",
+		"page",
+	);
+	await page.getByLabel("New lesson").fill("Light");
+	await page.getByRole("button", { name: "Add lesson" }).last().click();
+	await expect(page).toHaveURL(/\/lessons\/lsn_/);
+	const lessonId = page.url().split("?")[0]?.split("/").pop() ?? "";
+
+	// --- A reading with a picture, then a PDF --------------------------------
+	await page.getByRole("link", { name: "Add reading", exact: true }).click();
+	await expect(heading).toHaveText("New reading");
+	await page.getByLabel("Title").fill("Exposure");
+	await inMarkdown(page);
+	const text = page.locator("textarea[name=content]");
+	await text.fill("Light makes the picture.");
+	await page.getByLabel("Add a picture or PDF").setInputFiles({
+		name: "light-diagram.png",
+		mimeType: "image/png",
+		buffer: PNG,
+	});
+	await page.getByRole("button", { name: "Add reading" }).click();
+	const unavailable = page.getByText("Uploads are not available yet");
+	await expect(done.or(unavailable)).toBeVisible();
+	if (await unavailable.count()) {
+		test.skip(process.env.SCORM_TEST !== "required", "This Monopane has no file storage");
+	}
+	await expect(done).toHaveText(
+		"Reading added as a draft, with the picture at the end of its text",
+	);
+	await expect(heading).toHaveText("Exposure");
+	await inMarkdown(page);
+	const picture =
+		/!\[light diagram\]\((https?:\/\/[^)]+--content\.[^)]+\/f\/[0-9a-f]{32}\/light-diagram\.png)\)/;
+	await expect(text).toHaveValue(new RegExp(`^Light makes the picture\\.\\n\\n${picture.source}$`));
+	const pictureUrl = picture.exec(await text.inputValue())?.[1] ?? "";
+
+	// Served from the content address, as a file that can run nothing. Opened
+	// in a tab of its own: only the browser finds *.localhost on this machine.
+	const tab = await page.context().newPage();
+	const served = await tab.goto(pictureUrl);
+	expect(served?.status()).toBe(200);
+	const headers = (await served?.allHeaders()) ?? {};
+	expect(headers["content-type"]).toBe("image/png");
+	expect(headers["x-content-type-options"]).toBe("nosniff");
+	expect(headers["content-security-policy"]).toContain("sandbox");
+	expect(headers["set-cookie"]).toBeUndefined();
+
+	await page.getByLabel("Add a picture or PDF").setInputFiles({
+		name: "Week 1 worksheet.pdf",
+		mimeType: "application/pdf",
+		buffer: PDF,
+	});
+	await page.getByRole("button", { name: "Save reading" }).click();
+	await expect(done).toHaveText("Reading saved, with the PDF at the end of its text");
+	await inMarkdown(page);
+	const document =
+		/\[Week 1 worksheet \(PDF\)\]\((https?:\/\/[^)]+\/f\/[0-9a-f]{32}\/Week-1-worksheet\.pdf)\)$/;
+	await expect(text).toHaveValue(document);
+	const pdfUrl = document.exec(await text.inputValue())?.[1] ?? "";
+	// A PDF is downloaded, under its name.
+	const [download] = await Promise.all([
+		tab.waitForEvent("download"),
+		tab.goto(pdfUrl).catch(() => null),
+	]);
+	expect(download.suggestedFilename()).toBe("Week-1-worksheet.pdf");
+
+	// An SVG is refused, and the reading keeps what was typed.
+	await text.fill("Changed, not saved.");
+	await page.getByLabel("Add a picture or PDF").setInputFiles({
+		name: "logo.svg",
+		mimeType: "image/svg+xml",
+		buffer: Buffer.from('<svg xmlns="http://www.w3.org/2000/svg"/>'),
+	});
+	await page.getByRole("button", { name: "Save reading" }).click();
+	await expect(page.locator("[data-admin-error]")).toContainText("An SVG cannot be uploaded");
+
+	// --- The course's cover ---------------------------------------------------
+	await page.goto(`${courseUrl}/details`);
+	await expect(page.locator("[data-admin-cover]")).toHaveCount(0);
+	await page.getByLabel("Cover picture").setInputFiles({
+		name: "cover.png",
+		mimeType: "image/png",
+		buffer: PNG,
+	});
+	await page.getByRole("button", { name: "Save course" }).click();
+	await expect(done).toHaveText("Course saved, with its new cover picture");
+	const cover = page.locator("[data-admin-cover]");
+	await expect(cover).toHaveAttribute("src", /--content\.[^/]+\/f\/[0-9a-f]{32}\/cover\.png$/);
+	await expect
+		.poll(() => cover.evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth))
+		.toBe(2);
+	// Saving the form again keeps it: its address is the uploaded one.
+	await page.getByRole("button", { name: "Save course" }).click();
+	await expect(done).toHaveText("Course saved");
+	await expect(page.locator("[data-admin-cover]")).toHaveCount(1);
+
+	// --- The Files page: the three files, and one deleted after asking --------
+	await page.getByRole("link", { name: "Files", exact: true }).first().click();
+	await expect(heading).toHaveText("Files");
+	await expect(page.locator("[data-admin-storage]")).toContainText("Pictures and PDFs");
+	const rows = page.locator(
+		'[data-admin-file="light-diagram.png"], [data-admin-file="Week-1-worksheet.pdf"], [data-admin-file="cover.png"]',
+	);
+	await expect(rows.filter({ hasText: title })).toHaveCount(3);
+	// The newest first: this test's own.
+	await page.getByLabel("Actions for Week-1-worksheet.pdf", { exact: true }).first().click();
+	await page.getByRole("button", { name: "Delete file", exact: true }).click();
+	await page
+		.getByRole("alertdialog", { name: "Delete Week-1-worksheet.pdf?" })
+		.getByRole("button", { name: "Delete", exact: true })
+		.click();
+	await expect(done).toHaveText("File deleted");
+	await expect(rows.filter({ hasText: title })).toHaveCount(2);
+	// Asked past the tab's cache, which keeps a file an hour.
+	expect((await tab.goto(`${pdfUrl}?after-deleting`))?.status()).toBe(404);
+	await tab.close();
+
+	// --- A user sees the picture in the lesson ---------------------------------
+	await page.goto(courseUrl);
+	await page.getByRole("button", { name: "Publish everything" }).click();
+	await expect(done).toHaveText("The course and everything in it is published");
+	const userContext = await browser.newContext();
+	const user = await userContext.newPage();
+	await user.goto(`/sign-in?next=${encodeURIComponent(`/courses/${slug}`)}`);
+	await user.getByLabel("Your name").fill("Ansel Adams");
+	await user.getByLabel("Email address").fill(`ansel-${stamp}@example.com`);
+	await user.getByRole("button", { name: "Sign in" }).click();
+	await user.getByRole("button", { name: "Enrol in this course" }).click();
+	await user.getByRole("link", { name: "Start the course" }).click();
+	await expect(user).toHaveURL(new RegExp(`/courses/${slug}/${lessonId}$`));
+	const shown = user.locator("[data-activity=reading] img[alt='light diagram']");
+	await expect(shown).toHaveAttribute("src", pictureUrl);
+	await expect
+		.poll(() => shown.evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth))
+		.toBe(2);
+	await userContext.close();
+});

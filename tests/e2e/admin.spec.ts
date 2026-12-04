@@ -227,7 +227,7 @@ test("an admin builds a course in the editor, and a user takes it", async ({ pag
 	await expect(done).toHaveText("Course saved");
 	await expect(page.getByLabel("Topics")).toHaveValue("Onboarding, Basics");
 	// What Monopane refuses is said, and what was typed is still there.
-	await page.getByLabel("Cover picture").evaluate((input: HTMLInputElement) => {
+	await page.getByLabel("Or a link to a picture").evaluate((input: HTMLInputElement) => {
 		input.removeAttribute("pattern");
 		input.type = "text";
 		input.value = "http://example.com/not-https.png";
@@ -236,7 +236,9 @@ test("an admin builds a course in the editor, and a user takes it", async ({ pag
 	await page.getByRole("button", { name: "Save course" }).click();
 	await expect(page.locator("[data-admin-error]")).toBeVisible();
 	await expect(page.getByLabel("Title")).toHaveValue(`${title}!`);
-	await expect(page.getByLabel("Cover picture")).toHaveValue("http://example.com/not-https.png");
+	await expect(page.getByLabel("Or a link to a picture")).toHaveValue(
+		"http://example.com/not-https.png",
+	);
 
 	// --- Its badge, a form of its own on the same page -------------------------
 	const criteria = page.getByLabel("What a person had to do");

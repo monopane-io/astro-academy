@@ -16,6 +16,7 @@ import { clockTime } from "../metadata";
 import type { PageContext, PageResult } from "../pages";
 import { type AdminApi, AdminRequestFailed } from "./api";
 import { signedIn } from "./pages";
+import { chosenFile, uploadFile, withFile } from "./upload";
 
 type Status = "draft" | "published" | "archived";
 
@@ -518,6 +519,17 @@ export function courseDetailsPage(context: PageContext): Promise<PageResult<Cour
 				audience: optional(form, "audience") ?? null,
 				objectives: lines(form, "objectives"),
 			});
+			// A cover picture sent with the form: Monopane keeps it and makes it the
+			// course's picture, in place of the address above and of the cover before.
+			const cover = chosenFile(form, "cover");
+			if (cover) {
+				await uploadFile(api, cover, { purpose: "course_cover", courseId });
+				return go(
+					context,
+					`${coursePath(courseId)}/details`,
+					"Course saved, with its new cover picture",
+				);
+			}
 			return go(context, `${coursePath(courseId)}/details`, "Course saved");
 		});
 		if (result instanceof Response) return result;
@@ -1078,6 +1090,15 @@ function activityValues(activity: ApiActivity): Record<string, string> {
 	};
 }
 
+/**
+ * The picture or PDF a reading's form sent, kept with Monopane as a file of
+ * the lesson; null when none was chosen.
+ */
+async function readingFile(api: AdminApi, form: FormData, lessonId: string) {
+	const file = chosenFile(form, "file");
+	return file ? uploadFile(api, file, { purpose: "lesson", lessonId }) : null;
+}
+
 export function activityPage(context: PageContext): Promise<PageResult<ActivityData>> {
 	return signedIn(context, async (api, session) => {
 		const courseId = context.params.courseId ?? "";
@@ -1109,11 +1130,20 @@ export function activityPage(context: PageContext): Promise<PageResult<ActivityD
 				} else {
 					config = configFromForm(form, type);
 				}
+				const added = type === "reading" ? await readingFile(api, form, lessonId) : null;
+				if (added) config = { ...config, content: withFile(String(config.content ?? ""), added) };
 				const activity = await api.send<ApiActivity>("POST", base, {
 					title: text(form, "title"),
 					type,
 					config,
 				});
+				if (added) {
+					return go(
+						context,
+						activityPath(courseId, lessonId, activity.id),
+						`Reading added as a draft, with the ${added.kind === "pdf" ? "PDF" : "picture"} at the end of its text`,
+					);
+				}
 				// A quiz usually wants more questions, and a package its zip: stay with
 				// it. Anything else is done.
 				if (activity.type === "scorm") {
@@ -1175,11 +1205,21 @@ export function activityPage(context: PageContext): Promise<PageResult<ActivityD
 					: activity.type === "lab"
 						? activity.config
 						: configFromForm(form, activity.type);
+			const added = activity.type === "reading" ? await readingFile(api, form, lessonId) : null;
 			await api.send("PATCH", `${base}/${activityId}`, {
 				title: text(form, "title"),
 				type: activity.type,
-				config,
+				config: added
+					? { ...config, content: withFile(String(config.content ?? ""), added) }
+					: config,
 			});
+			if (added) {
+				return go(
+					context,
+					activityPath(courseId, lessonId, activityId),
+					`Reading saved, with the ${added.kind === "pdf" ? "PDF" : "picture"} at the end of its text`,
+				);
+			}
 			return activity.type === "quiz"
 				? go(context, activityPath(courseId, lessonId, activityId), "Quiz saved")
 				: go(context, lessonHref, `${TYPE_LABELS[activity.type]} saved`, activityId);

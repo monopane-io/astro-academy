@@ -18,6 +18,7 @@ import Menu from "../../../../../../../../components/ui/Menu.astro";
 import MenuItem from "../../../../../../../../components/ui/MenuItem.astro";
 import Admin from "../../../../../../../../layouts/Admin.astro";
 import { activityPage, inSentence } from "../../../../../../../../lib/admin/content";
+import { FILE_ACCEPT } from "../../../../../../../../lib/admin/upload";
 
 const { response, data } = await activityPage(Astro);
 if (response) return response;
@@ -46,7 +47,7 @@ const title = making ? `New ${kind}` : values.title || data.typeLabel;
 		</Fragment>
 	</PageHeader>
 
-	<FormCard do={making ? "add-activity" : "save-activity"} fields={making ? { type } : {}}>
+	<FormCard do={making ? "add-activity" : "save-activity"} fields={making ? { type } : {}} upload={type === "reading"}>
 		<Field label="Title" name="title" value={values.title} required maxlength="500" autofocus={making} />
 
 		{
@@ -64,6 +65,14 @@ const title = making ? `New ${kind}` : values.title || data.typeLabel;
 						hint="Format it with the buttons above the text, as it will look in the lesson. In Markdown: a blank line between paragraphs, # for a heading, - for a list, **bold**, *italic*, [a link](https://example.com)."
 					/>
 					<Field label="Minutes to read" name="minutes" type="number" value={values.minutes} optional min="1" max="480" narrow />
+					<Field
+						label="Add a picture or PDF"
+						name="file"
+						type="file"
+						accept={FILE_ACCEPT}
+						optional
+						hint="A PNG, JPEG, GIF, WebP or AVIF picture up to 10 MB, or a PDF up to 50 MB. Saving adds it at the end of the text, where you can move it: a picture shows in the text, a PDF is a link to download it."
+					/>
 				</>
 			)
 		}

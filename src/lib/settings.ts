@@ -2,13 +2,16 @@
  * The academy's settings: its words, what is on, and how people sign in.
  *
  * Two ways to run the same academy. Run as your own code (the usual way),
- * the words come from the site's settings (SITE_NAME, SITE_TAGLINE) and
- * everything is on: change the code to change the rest. Run by Monopane
- * from a template (MONOPANE_TEMPLATE is set), they are the project's
- * template settings, read from Monopane on each request and kept a few
- * seconds, so a change made in the admin area shows without a build; a
- * preview deployment (MONOPANE_DEPLOYMENT_TARGET=preview) shows their
- * draft.
+ * they are the academy's own file, `academy.json` at the root of the
+ * repository (fileSettings): change it and push. What it leaves out is on,
+ * and its name and home page text fall back to the site's settings
+ * (SITE_NAME, SITE_TAGLINE). Run by Monopane from a template
+ * (MONOPANE_TEMPLATE is set), they are the project's template settings,
+ * read from Monopane on each request and kept a few seconds, so a change
+ * made in the admin area shows without a build; a preview deployment
+ * (MONOPANE_DEPLOYMENT_TARGET=preview) shows their draft. The file has the
+ * same shape as those settings: an academy Monopane ran from a template
+ * and turned into your own code gets them written into it.
  *
  * Every value is checked here before it reaches a page, whatever its
  * source: an address must be https://, text is plain text cut to length.
@@ -106,33 +109,39 @@ function flag(value: unknown, otherwise: boolean): boolean {
 	return typeof value === "boolean" ? value : otherwise;
 }
 
-/**
- * Settings from what Monopane answers (`GET /projects/{id}/template-settings`),
- * checked value by value. A value that is missing or wrong takes the same
- * default Monopane gives it.
- */
-export function templateSettings(template: string, raw: unknown): Settings {
+/** What a template's academy has on when its settings say nothing: as Monopane's defaults. */
+const TEMPLATE_DEFAULTS: Features = { ...ALL_ON, userConnector: false, dispatches: false };
+
+function section(raw: unknown, name: string): Record<string, unknown> {
 	const r = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
-	const section = (name: string) =>
-		(r[name] && typeof r[name] === "object" ? r[name] : {}) as Record<string, unknown>;
-	const look = section("look");
-	const words = section("words");
-	const features = section("features");
-	const signIn = section("signIn");
+	return (r[name] && typeof r[name] === "object" ? r[name] : {}) as Record<string, unknown>;
+}
+
+/** The settings document, checked value by value; `defaults` for what is missing or wrong. */
+function readSettings(
+	raw: unknown,
+	template: string | null,
+	defaults: Features,
+	text: string | null,
+): Settings {
+	const look = section(raw, "look");
+	const words = section(raw, "words");
+	const features = section(raw, "features");
+	const signIn = section(raw, "signIn");
 	const settings: Settings = {
 		template,
 		heading: plain(words.heading, 120),
-		text: plain(words.text, 600, true),
+		text,
 		iconUrl: httpsUrl(look.iconUrl),
 		termsUrl: httpsUrl(words.termsUrl),
 		privacyUrl: httpsUrl(words.privacyUrl),
 		features: {
-			catalog: flag(features.catalog, true),
-			paths: flag(features.paths, true),
-			selling: flag(features.selling, true),
-			certificates: flag(features.certificates, true),
-			userConnector: flag(features.userConnector, false),
-			dispatches: flag(features.dispatches, false),
+			catalog: flag(features.catalog, defaults.catalog),
+			paths: flag(features.paths, defaults.paths),
+			selling: flag(features.selling, defaults.selling),
+			certificates: flag(features.certificates, defaults.certificates),
+			userConnector: flag(features.userConnector, defaults.userConnector),
+			dispatches: flag(features.dispatches, defaults.dispatches),
 		},
 		signIn: {
 			emailLink: flag(signIn.emailLink, true),
@@ -142,6 +151,32 @@ export function templateSettings(template: string, raw: unknown): Settings {
 	// Someone must be able to sign in.
 	if (!settings.signIn.emailLink && !settings.signIn.singleSignOn) settings.signIn.emailLink = true;
 	return settings;
+}
+
+/**
+ * Settings from what Monopane answers (`GET /projects/{id}/template-settings`),
+ * checked value by value. A value that is missing or wrong takes the same
+ * default Monopane gives it.
+ */
+export function templateSettings(template: string, raw: unknown): Settings {
+	return readSettings(
+		raw,
+		template,
+		TEMPLATE_DEFAULTS,
+		plain(section(raw, "words").text, 600, true),
+	);
+}
+
+/**
+ * Settings from the academy's own file (`academy.json`), run as its own
+ * code: the same document, checked the same way. What it leaves out is on.
+ * Its text is the home page's when it gives one ("" for none); null or
+ * left out, the site's tagline (SITE_TAGLINE) is.
+ */
+export function fileSettings(raw: unknown, tagline: string): Settings {
+	const given = section(raw, "words").text;
+	const text = typeof given === "string" ? plain(given, 600, true) : tagline || null;
+	return readSettings(raw, null, ALL_ON, text);
 }
 
 /** The brand values among what Monopane answers: what lib/brand.ts takes. */

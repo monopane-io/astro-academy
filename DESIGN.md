@@ -291,7 +291,9 @@ layer and add it here and on `/design`.
 `DeleteAction`, `Checklist`, `CourseHeader` (with "Preview as a learner"),
 `LessonHeader`, `PathHeader`, `QuestionFields`, `PackageUpload` (a SCORM
 package's zip, sent from the browser straight to Monopane, then checked
-there), `PreviewBanner`.
+there), `PreviewBanner`. A course's cover and a reading's picture or PDF
+are sent with `upload` too (`src/lib/admin/upload.ts`): the site's server
+passes the file on to Monopane, which checks it and keeps it.
 
 A preview as a learner (`/admin/courses/<id>/preview`) is drawn with the user
 pages' own layouts and blocks, so it looks exactly as a learner's page does;

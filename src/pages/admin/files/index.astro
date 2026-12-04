@@ -1,0 +1,115 @@
+---
+import DeleteAction from "../../../components/blocks/DeleteAction.astro";
+import Empty from "../../../components/blocks/Empty.astro";
+import Notice from "../../../components/blocks/Notice.astro";
+import PageHeader from "../../../components/blocks/PageHeader.astro";
+import Pager from "../../../components/blocks/Pager.astro";
+import Section from "../../../components/blocks/Section.astro";
+import Stats from "../../../components/blocks/Stats.astro";
+import Table from "../../../components/blocks/Table.astro";
+import Icon from "../../../components/ui/Icon.astro";
+import Menu from "../../../components/ui/Menu.astro";
+import Admin from "../../../layouts/Admin.astro";
+import { filesPage } from "../../../lib/admin/files";
+
+const { response, data } = await filesPage(Astro);
+if (response) return response;
+---
+
+<Admin title="Files" minutesLeft={data.minutesLeft}>
+	<Notice done={data.done} error={data.error} />
+	<PageHeader
+		title="Files"
+		description="The pictures and PDFs uploaded for course covers and readings. Monopane keeps them and serves them to your learners. Upload a cover on a course's Details tab, and a picture or PDF on a reading."
+	/>
+
+	<Stats
+		aria-label="Storage"
+		items={[
+			{ label: "Pictures and PDFs", value: data.storage.uploads, hint: data.storage.uploadCount },
+			{ label: "SCORM packages", value: data.storage.packages, hint: data.storage.packageCount },
+		]}
+		data-admin-storage
+	/>
+
+	<Section
+		title="All files"
+		id="files"
+		description={`Newest first. ${data.storage.total} kept with Monopane in all, SCORM packages included, across every environment.`}
+	>
+		<Table
+			label="Files"
+			columns={[
+				{ label: "File" },
+				{ label: "Used for", hide: true },
+				{ label: "Size", align: "right", hide: true },
+				{ label: "Uploaded", align: "right", hide: true },
+				{ label: "" },
+			]}
+		>
+			{
+				data.files.map((file) => (
+					<tr data-admin-file={file.name}>
+						<td>
+							<a class="flex items-center gap-3 font-medium hover:text-primary" href={file.url} target="_blank" rel="noopener">
+								{file.isImage ? (
+									<img src={file.url} alt="" loading="lazy" class="size-10 shrink-0 rounded-md border border-border object-cover" />
+								) : (
+									<span class="flex size-10 shrink-0 items-center justify-center rounded-md border border-border bg-muted text-muted-foreground">
+										<Icon name="file" />
+									</span>
+								)}
+								<span class="min-w-0">
+									<span class="block truncate">{file.name}</span>
+									<span class="block font-normal text-muted-foreground text-sm md:hidden">{file.kindLabel}, {file.size}</span>
+								</span>
+							</a>
+						</td>
+						<td class="hidden md:table-cell">
+							<a class="hover:text-primary" href={file.usedHref}>{file.usedFor}</a>
+						</td>
+						<td class="hidden whitespace-nowrap text-right text-muted-foreground text-sm md:table-cell">{file.size}</td>
+						<td class="hidden whitespace-nowrap text-right text-muted-foreground text-sm md:table-cell">{file.uploadedOn}</td>
+						<td class="text-right">
+							{data.canDelete && (
+								<Menu label={`Actions for ${file.name}`}>
+									<DeleteAction part="item" do="delete-file" of={file.id} label="Delete file" />
+								</Menu>
+							)}
+						</td>
+					</tr>
+				))
+			}
+			{
+				data.files.length === 0 && (
+					<Empty
+						slot="empty"
+						icon="image"
+						bare
+						title="No files yet"
+						description="Upload a course's cover picture on its Details tab, or add a picture or PDF to a reading."
+					/>
+				)
+			}
+			{
+				(data.moreHref || data.firstHref) && (
+					<Pager slot="footer" summary="Newest first" firstHref={data.firstHref} nextHref={data.moreHref} nextLabel="Older files" />
+				)
+			}
+		</Table>
+	</Section>
+
+	{
+		data.canDelete &&
+			data.files.map((file) => (
+				<DeleteAction
+					part="dialog"
+					do="delete-file"
+					of={file.id}
+					fields={{ fileId: file.id }}
+					name={file.name}
+					consequence="Its address stops working: a reading that shows or links it shows nothing there, and a course whose cover it is has none."
+				/>
+			))
+	}
+</Admin>

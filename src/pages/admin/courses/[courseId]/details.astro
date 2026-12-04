@@ -7,6 +7,7 @@ import Button from "../../../../components/ui/Button.astro";
 import Field from "../../../../components/ui/Field.astro";
 import Admin from "../../../../layouts/Admin.astro";
 import { courseDetailsPage } from "../../../../lib/admin/content";
+import { IMAGE_ACCEPT } from "../../../../lib/admin/upload";
 
 const { response, data } = await courseDetailsPage(Astro);
 if (response) return response;
@@ -18,7 +19,7 @@ const { course, values } = data;
 	<CourseHeader course={course} tab="details" />
 
 	<Section>
-		<FormCard do="save-course">
+		<FormCard do="save-course" upload>
 			<Field label="Title" name="title" value={values.title} required maxlength="500" />
 			<Field
 				label="Address"
@@ -79,15 +80,34 @@ const { course, values } = data;
 				optional
 				hint="One per line, up to 10. Shown on the course's page."
 			/>
+			{
+				values.imageUrl && (
+					<img
+						src={values.imageUrl}
+						alt="The cover picture now"
+						class="aspect-video w-full max-w-xs rounded-lg border border-border object-cover"
+						data-admin-cover
+					/>
+				)
+			}
 			<Field
-				label="Cover picture"
+				label={values.imageUrl ? "A new cover picture" : "Cover picture"}
+				name="cover"
+				type="file"
+				accept={IMAGE_ACCEPT}
+				optional
+				hint="A PNG, JPEG, GIF, WebP or AVIF picture, up to 10 MB. Monopane keeps it, and it replaces the cover there was."
+			/>
+			<Field
+				label="Or a link to a picture"
 				name="imageUrl"
 				type="url"
 				value={values.imageUrl}
-				pattern="https://.*"
+				pattern="https?://.*"
 				maxlength="2000"
 				placeholder="https://"
-				hint="The https address of a picture kept somewhere else. Leave empty for none."
+				optional
+				hint="The https address of a picture kept somewhere else, or of the one uploaded above. Leave empty for none."
 			/>
 			<Button slot="actions" variant="primary" type="submit">Save course</Button>
 		</FormCard>

@@ -1,6 +1,17 @@
+import { readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { toBrand } from "../../src/lib/brand";
-import { ALL_ON, brandOf, codeSettings, templateSettings } from "../../src/lib/settings";
+import {
+	ALL_ON,
+	brandOf,
+	codeSettings,
+	fileSettings,
+	templateSettings,
+} from "../../src/lib/settings";
+
+const STARTER = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
 
 /**
  * The academy's settings (src/lib/settings.ts): as code of its own,
@@ -85,6 +96,45 @@ describe("the academy's settings", () => {
 		});
 		// Someone must be able to sign in.
 		expect(settings.signIn).toEqual({ emailLink: true, singleSignOn: false });
+	});
+
+	it("are the academy's own file, as the starter ships it: everything on, the tagline as its text", () => {
+		const file = JSON.parse(readFileSync(join(STARTER, "academy.json"), "utf8"));
+		expect(fileSettings(file, "Courses for you")).toEqual(codeSettings("Courses for you"));
+		expect(toBrand(brandOf(file))).toEqual(toBrand({}));
+	});
+
+	it("take a template's settings written into the file, as Monopane writes them on turning it into code", () => {
+		const settings = fileSettings(
+			{
+				look: { color: "#2f4bdb", iconUrl: "https://acme.test/icon.png" },
+				words: { name: "Acme Academy", heading: "Learn Acme", text: "", termsUrl: null },
+				features: { paths: false, userConnector: false, dispatches: false },
+				signIn: { emailLink: false, singleSignOn: false },
+			},
+			"Courses for you",
+		);
+		expect(settings).toEqual({
+			template: null,
+			heading: "Learn Acme",
+			// "": no text, not the tagline, as the template showed none.
+			text: null,
+			iconUrl: "https://acme.test/icon.png",
+			termsUrl: null,
+			privacyUrl: null,
+			features: { ...ALL_ON, paths: false, userConnector: false, dispatches: false },
+			signIn: { emailLink: true, singleSignOn: false },
+		});
+		// The same document read as a template's gives the same academy.
+		expect({
+			...templateSettings("academy", {
+				look: { color: "#2f4bdb", iconUrl: "https://acme.test/icon.png" },
+				words: { name: "Acme Academy", heading: "Learn Acme", text: "", termsUrl: null },
+				features: { paths: false, userConnector: false, dispatches: false },
+				signIn: { emailLink: false, singleSignOn: false },
+			}),
+			template: null,
+		}).toEqual(settings);
 	});
 
 	it("are every default when Monopane could not be asked", () => {

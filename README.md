@@ -282,7 +282,27 @@ text, links to a terms and a privacy page), what is on (the catalogue,
 learning paths, selling, certificates, keys for users' own agents, and the
 admin area's dispatches) and how people sign in (an emailed link, their
 company's single sign-on, or both). A preview deployment shows their draft.
-Your own copy reads none of them: everything is on, and you change the code.
+Your own copy reads its own file instead (below).
+
+### The academy's own settings: `academy.json`
+
+Run as your own code, the academy reads the same settings from
+`academy.json` at the root of the repository when it is built: change a
+value, push, and the next build has it. As this starter ships it, everything
+is on and the words are empty, so the name and the home page's text are
+`SITE_NAME` and `SITE_TAGLINE`.
+
+| Section | What it holds |
+|---|---|
+| `look` | `color`, `font`, `radius`, `tint` and `logoUrl`, as the `BRAND_*` settings take them (which win over the file), and `iconUrl`: an `https://` address of the icon browsers show in a tab. |
+| `words` | `name` (wins over `SITE_NAME`), `heading` (the home page's heading; null: "Welcome to" and the name), `text` (the home page's text; null: `SITE_TAGLINE`, `""`: none), `termsUrl` and `privacyUrl` (links in every page's footer; null: none). |
+| `features` | `catalog`, `paths`, `selling`, `certificates`, `userConnector` (users may give their own agent a key) and `dispatches` (the admin area's tab for sending a course to another learning platform): `true` or `false`. Left out: on. |
+| `signIn` | `emailLink` and `singleSignOn`: `true` or `false`; at least one stays on. |
+
+The project's branding in Monopane's console still wins over the look and
+the name, as it does over the `BRAND_*` settings. When Monopane turns an
+academy it ran from a template into your own code, it writes that academy's
+settings into this file, so the build serves the same academy.
 
 ### The academy's API key
 
@@ -525,7 +545,7 @@ The end-to-end test needs the site running (`npm run dev`) in demo mode against 
 ## Making it yours
 
 - **Look:** set the brand in Monopane's console (the project's Branding page, which can also propose one from your company's website), or set `BRAND_COLOR`, `BRAND_FONT`, `BRAND_RADIUS`, `BRAND_TINT` and `BRAND_LOGO_URL` (see "Settings"), or change the four brand values at the top of `src/styles/global.css` (colour, typeface, corner radius, tint). Monopane's branding wins where it sets a value, then the settings, then the stylesheet. The site reads Monopane's on each request (kept a few seconds), so a change there shows without a redeploy. Every other colour, light and dark, follows from those values, with readable text on every button whatever the colour; a value that is not what it should be (a colour that is not `#rrggbb`, a logo that is not `https://`) is ignored. The colours are named the way shadcn-style kits name theirs (`background`, `foreground`, `primary`, `border`, ...). The elements themselves are components; see "How the pages are built" below.
-- **Name and tagline:** `SITE_NAME` and `SITE_TAGLINE`.
+- **Name, words and what is on:** `academy.json` (see "The academy's own settings"), with `SITE_NAME` and `SITE_TAGLINE` for a name and tagline it leaves out.
 - **Pages:** each is one `.astro` file under `src/pages`, and is almost all HTML. What a page does (who may see it, what a form does, what it shows) is a function in `src/lib/pages.ts`; the page calls it and draws the result. So you can rewrite every page's HTML, or rebuild the site on a UI library, without touching how it behaves.
 - **Words:** all the text users see is in those page files and in `layouts/Base.astro`.
 - **Course tiles:** a course with an `imageUrl` shows that image; one without gets its first letter on a tinted cover (`src/components/blocks/CourseTile.astro`).

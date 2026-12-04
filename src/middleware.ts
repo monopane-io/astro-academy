@@ -10,8 +10,16 @@ import { contentOrigin, frameSourcePolicy } from "./lib/frames";
 import { checkApiKey, configure, readBranding, readTemplateSettings } from "./lib/monopane";
 import { ACCESS_ENDED, SIGNED_OUT_PATH } from "./lib/pages";
 import { sessionCookieName } from "./lib/session";
-import { brandOf, codeSettings, templateSettings } from "./lib/settings";
+import { brandOf, codeSettings, fileSettings, templateSettings } from "./lib/settings";
 import { currentUser, signedOutReply } from "./lib/sign-in";
+
+/**
+ * The academy's own settings file, `academy.json` at the root (see
+ * lib/settings.ts), read when the site is built. A copy without one runs
+ * with everything on.
+ */
+const OWN_SETTINGS: unknown =
+	Object.values(import.meta.glob("../academy.json", { eager: true, import: "default" }))[0] ?? null;
 
 /**
  * Runs before every page. It reads the settings, checks once that the API key
@@ -33,9 +41,11 @@ export const onRequest = defineMiddleware(async (context, next) => {
 
 	// The look: the site's own settings, then the project's branding in
 	// Monopane where it sets a value. Read on every request, so a change
-	// there shows without a redeploy. Run by Monopane from a template, the
-	// look, the words and what is on are the template's settings
-	// (lib/settings.ts), which hold the branding too.
+	// there shows without a redeploy. Run as its own code, the words and
+	// what is on are its academy.json, whose look and name come under the
+	// site's settings. Run by Monopane from a template, the look, the words
+	// and what is on are the template's settings (lib/settings.ts), which
+	// hold the branding too.
 	const fromSettings = brandFromSettings(env as unknown as Record<string, unknown>);
 	let brand = fromSettings;
 	if (config.template) {
@@ -43,14 +53,17 @@ export const onRequest = defineMiddleware(async (context, next) => {
 		brand = mergeBrand(fromSettings, toBrand(brandOf(raw)));
 		context.locals.settings = templateSettings(config.template, raw);
 	} else {
-		brand = mergeBrand(fromSettings, await readBranding());
-		context.locals.settings = codeSettings(config.tagline);
+		const fromFile = mergeBrand(toBrand(brandOf(OWN_SETTINGS)), fromSettings);
+		brand = mergeBrand(fromFile, await readBranding());
+		context.locals.settings = OWN_SETTINGS
+			? fileSettings(OWN_SETTINGS, config.tagline)
+			: codeSettings(config.tagline);
 	}
 	context.locals.brand = brand;
 	context.locals.config = {
 		...config,
 		...(brand.name ? { siteName: brand.name } : {}),
-		...(config.template ? { tagline: context.locals.settings.text ?? "" } : {}),
+		tagline: context.locals.settings.text ?? "",
 	};
 	const signedIn = await currentUser(context.cookies, context.url, config);
 	context.locals.user = signedIn.user;

@@ -38,6 +38,15 @@ describe("renderText", () => {
 		);
 	});
 
+	it("shows a picture uploaded to a local API, on its http content address", () => {
+		expect(renderText("![x](http://prj-a--content.localhost:8787/f/k/x.png)")).toContain(
+			'<img src="http://prj-a--content.localhost:8787/f/k/x.png" alt="x"',
+		);
+		// Anywhere else, a picture is https only.
+		expect(renderText("![x](http://cdn.example.com/x.png)")).not.toContain("<img");
+		expect(renderText("![x](http://localhost.example.com/x.png)")).not.toContain("<img");
+	});
+
 	it("keeps a block of code as written, blank lines and markup included", () => {
 		expect(renderText("Before\n\n```js\nconst a = 1;\n\n<b>*x*</b>\n```\n\nAfter")).toBe(
 			"<p>Before</p>\n<pre><code>const a = 1;\n\n&lt;b&gt;*x*&lt;/b&gt;</code></pre>\n<p>After</p>",

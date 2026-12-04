@@ -52,7 +52,14 @@ const OPEN = "";
 const CLOSE = "";
 const PRIVATE = /[-]/g;
 
-const IMAGE = /!\[([^\]]*)\]\((https:\/\/[^\s)]+)\)/g;
+/**
+ * A picture's address: https, or plain http on the machine itself
+ * (`localhost` and its subdomains), where a local API serves the pictures
+ * uploaded to Monopane.
+ */
+const PICTURE_ADDRESS = /^(?:https:\/\/|http:\/\/(?:[^\s/:)]+\.)?localhost(?::\d+)?(?:\/|$))/i;
+const IMAGE =
+	/!\[([^\]]*)\]\((https:\/\/[^\s)]+|http:\/\/(?:[^\s/:)]+\.)?localhost(?::\d+)?(?:\/[^\s)]*)?)\)/g;
 const LINK = /\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g;
 const STRONG = /\*\*([^*]+)\*\*/g;
 const EM = /\*([^*]+)\*/g;
@@ -60,7 +67,7 @@ const EM = /\*([^*]+)\*/g;
 /** A link's or picture's address as the text can hold it: no space, no ")". */
 export function safeAddress(address: string, pictures = false): string | null {
 	const trimmed = address.trim();
-	if (!(pictures ? /^https:\/\//i : /^https?:\/\//i).test(trimmed)) return null;
+	if (!(pictures ? PICTURE_ADDRESS : /^https?:\/\//i).test(trimmed)) return null;
 	const written = trimmed.replace(/[\s()\\`<>]/g, (c) =>
 		c === " " ? "%20" : `%${c.charCodeAt(0).toString(16).toUpperCase().padStart(2, "0")}`,
 	);

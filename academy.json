@@ -1,0 +1,31 @@
+{
+	"about": "This academy's settings: its look, its words, what is on in it and how people sign in. Change a value here and push; the README says what each one does. The look and the name set in Monopane's console still win over the ones here.",
+	"settingsVersion": 1,
+	"look": {
+		"color": null,
+		"font": null,
+		"radius": null,
+		"tint": null,
+		"logoUrl": null,
+		"iconUrl": null
+	},
+	"words": {
+		"name": null,
+		"heading": null,
+		"text": null,
+		"termsUrl": null,
+		"privacyUrl": null
+	},
+	"features": {
+		"catalog": true,
+		"paths": true,
+		"selling": true,
+		"certificates": true,
+		"userConnector": true,
+		"dispatches": true
+	},
+	"signIn": {
+		"emailLink": true,
+		"singleSignOn": true
+	}
+}
