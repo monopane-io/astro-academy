@@ -206,6 +206,30 @@ test.describe("OpenID Connect (AUTH_MODE=oidc)", () => {
 		}
 	});
 
+	test("a prefetch of the sign-in starts nothing, so it cannot race the click", async ({
+		page,
+	}) => {
+		// The site prefetches links on hover, and Playwright's click hovers
+		// first. A prefetch that started a sign-in wrote the state cookie at the
+		// same moment as the click's start, and when its cookie arrived last the
+		// callback found no matching state (#443).
+		const prefetched = await page.context().request.get("/sign-in", {
+			headers: { "Sec-Purpose": "prefetch" },
+			maxRedirects: 0,
+		});
+		expect(prefetched.status()).toBe(204);
+		expect(prefetched.headers()["set-cookie"]).toBeUndefined();
+		expect(prefetched.headers()["cache-control"]).toContain("no-store");
+		expect(await page.context().cookies()).toEqual([]);
+		// The sign-in links are not prefetched at all (a browser without the
+		// header prefetches with a plain fetch).
+		await page.goto("/");
+		await expect(page.getByRole("link", { name: "Sign in", exact: true }).first()).toHaveAttribute(
+			"data-astro-prefetch",
+			"false",
+		);
+	});
+
 	test("goes back to the page that asked for sign-in", async ({ page }) => {
 		await page.goto("/my-learning");
 		await expect(page.getByRole("heading", { name: "Test provider" })).toBeVisible();

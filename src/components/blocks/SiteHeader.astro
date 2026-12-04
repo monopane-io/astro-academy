@@ -72,11 +72,11 @@ const drawerLink =
 					</Menu>
 				) : admin ? (
 					// Signed in to run the academy, not to learn in it.
-					<Button variant="ghost" size="sm" href="/sign-in">
+					<Button variant="ghost" size="sm" href="/sign-in" data-astro-prefetch="false">
 						Sign in to learn
 					</Button>
 				) : (
-					<Button variant="primary" size="md" href="/sign-in">
+					<Button variant="primary" size="md" href="/sign-in" data-astro-prefetch="false">
 						Sign in
 					</Button>
 				)
@@ -120,7 +120,12 @@ const drawerLink =
 								</div>
 							</>
 						) : (
-							<Button variant={admin ? "secondary" : "primary"} class="w-full" href="/sign-in">
+							<Button
+								variant={admin ? "secondary" : "primary"}
+								class="w-full"
+								href="/sign-in"
+								data-astro-prefetch="false"
+							>
 								{admin ? "Sign in to learn" : "Sign in"}
 							</Button>
 						)

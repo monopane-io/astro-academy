@@ -26,7 +26,7 @@ const pages = sitePages(Astro.url.pathname, Boolean(user), Boolean(admin));
 				{
 					!user && (
 						<li>
-							<a class="hover:underline" href="/sign-in">
+							<a class="hover:underline" href="/sign-in" data-astro-prefetch="false">
 								Sign in
 							</a>
 						</li>

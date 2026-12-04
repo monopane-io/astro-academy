@@ -134,9 +134,11 @@ import {
 import { type Offer, type PriceView, priceView, saleFor, tilePrice } from "./selling";
 import { openValue, safeNext, safeReturn, sealValue } from "./session";
 import {
+	isPrefetch,
 	keepOidcState,
 	keepSession,
 	keepSsoState,
+	noSignInForPrefetch,
 	readOidcState,
 	signIn,
 	signInUrl,
@@ -1684,6 +1686,8 @@ export async function signInPage(context: PageContext): Promise<PageResult<SignI
 		return location ? respond(context.redirect(location, 302)) : page(data);
 	}
 	if (config.authMode === "oidc") {
+		// Starting writes the state cookie: never for a prefetch (isPrefetch).
+		if (isPrefetch(context.request)) return respond(noSignInForPrefetch());
 		try {
 			const { location, pending } = await oidcClient(config).begin(context.url.origin, next);
 			// Kept beside any other sign-in started in the last few minutes (OIDC_PENDING_KEPT).
@@ -1706,6 +1710,8 @@ export async function signInPage(context: PageContext): Promise<PageResult<SignI
 	// connection; otherwise the address typed below chooses it.
 	const connectionId = connectionIdOf(context.url.searchParams.get("connection"));
 	if (adapter.mode === "magic-link" && connectionId && context.request.method === "GET") {
+		// Starting writes the state cookie: never for a prefetch (isPrefetch).
+		if (isPrefetch(context.request)) return respond(noSignInForPrefetch());
 		const going = await toCompanySignIn<SignInPage>(context, { connectionId }, next);
 		if (going && going !== "none") return going;
 		data.error = "Signing in is not available right now. Try again in a few minutes.";

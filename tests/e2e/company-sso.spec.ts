@@ -147,6 +147,15 @@ test.describe("single sign-on through a client company's identity provider", () 
 
 	test("a link of the site's own starts one connection", async ({ browser }) => {
 		const page = await freshPage(browser);
+		// A prefetch of the link starts nothing: its cookie would race the click's (#443).
+		const prefetched = await page
+			.context()
+			.request.get(`/sign-in?connection=${connections.saml}&next=/my-learning`, {
+				headers: { "Sec-Purpose": "prefetch" },
+				maxRedirects: 0,
+			});
+		expect(prefetched.status()).toBe(204);
+		expect(prefetched.headers()["set-cookie"]).toBeUndefined();
 		await page.goto(`/sign-in?connection=${connections.saml}&next=/my-learning`);
 		await atTheProvider(page, { subject: `e2e-link-${run}`, given: "Grace", family: "Hopper" });
 		await expect(page).toHaveURL(`${SITE}/my-learning`);

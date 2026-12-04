@@ -37,6 +37,16 @@ test("nobody reaches the admin area without signing in", async ({ page, request 
 	expect(authorize.searchParams.get("state")).toBeTruthy();
 	expect(authorize.searchParams.get("redirect_uri")).toMatch(/\/admin\/callback$/);
 
+	// A prefetch (the site prefetches links on hover) starts nothing: its
+	// cookie would race the click's and hold the wrong state (#443).
+	const prefetched = await request.get("/admin/sign-in", {
+		headers: { "Sec-Purpose": "prefetch" },
+		maxRedirects: 0,
+	});
+	expect(prefetched.status()).toBe(204);
+	expect(prefetched.headers()["set-cookie"]).toBeUndefined();
+	expect(prefetched.headers()["cache-control"]).toContain("no-store");
+
 	// A reply nobody asked for signs nobody in.
 	await page.goto("/admin/callback?code=made-up&state=made-up");
 	await expect(page.locator("[data-admin-sign-in-failed=expired]")).toBeVisible();

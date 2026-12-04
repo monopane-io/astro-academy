@@ -27,6 +27,25 @@ export function sessionCookieOptions(
 }
 
 /**
+ * True for a request the browser makes ahead of a click: a page prefetched on
+ * hover (this site prefetches every link) or by a speculation rule. Chromium
+ * marks those with `Sec-Purpose: prefetch`, older browsers with `Purpose`.
+ * Starting a sign-in writes a cookie, so a prefetch must never start one: it
+ * would run beside the click's own start, and whichever cookie arrived last
+ * would hold the other's state, failing the sign-in when the person comes
+ * back. See noSignInForPrefetch.
+ */
+export function isPrefetch(request: Request): boolean {
+	const purpose = `${request.headers.get("Sec-Purpose") ?? ""} ${request.headers.get("Purpose") ?? ""}`;
+	return /\bprefetch\b/i.test(purpose);
+}
+
+/** What a prefetch of a page that starts a sign-in gets: nothing kept, nothing started. */
+export function noSignInForPrefetch(): Response {
+	return new Response(null, { status: 204, headers: { "Cache-Control": "no-store" } });
+}
+
+/**
  * The cookie that holds an OpenID Connect sign-in's state, nonce and PKCE
  * verifier while the person is at the provider (auth/oidc.ts), sealed with
  * SESSION_SECRET. Same attributes as the session cookie: `SameSite=Lax`
