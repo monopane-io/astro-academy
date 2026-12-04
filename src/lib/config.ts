@@ -45,6 +45,8 @@ export interface Config {
 	 * your own copy.
 	 */
 	template: string | null;
+	/** The template's version this academy is (MONOPANE_TEMPLATE_VERSION); null for your own copy. */
+	templateVersion: string | null;
 	/** A preview deployment (MONOPANE_DEPLOYMENT_TARGET=preview) shows the settings' draft. */
 	preview: boolean;
 }
@@ -168,6 +170,7 @@ export function readConfig(env: RawEnv): Config {
 		oidcScopes,
 		ssoMetadataClaims,
 		template: text(env, "MONOPANE_TEMPLATE") || null,
+		templateVersion: text(env, "MONOPANE_TEMPLATE_VERSION") || null,
 		preview: text(env, "MONOPANE_DEPLOYMENT_TARGET") === "preview",
 	};
 }

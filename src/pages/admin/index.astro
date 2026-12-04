@@ -1,6 +1,7 @@
 ---
 import Checklist from "../../components/blocks/Checklist.astro";
 import Empty from "../../components/blocks/Empty.astro";
+import Feed from "../../components/blocks/Feed.astro";
 import PageHeader from "../../components/blocks/PageHeader.astro";
 import Section from "../../components/blocks/Section.astro";
 import Stats from "../../components/blocks/Stats.astro";
@@ -72,6 +73,20 @@ if (response) return response;
 			)
 		}
 	</Section>
+
+	{
+		data.whatsNew && data.whatsNew.changes.length > 0 && (
+			<Section
+				title="What's new"
+				id="whats-new"
+				description={`Monopane keeps your academy up to date: each new version reaches your preview address first, then goes live.${data.whatsNew.version ? ` This is version ${data.whatsNew.version.slice(0, 8)}.` : ""}`}
+			>
+				<Card>
+					<Feed items={data.whatsNew.changes} data-admin-whats-new />
+				</Card>
+			</Section>
+		)
+	}
 
 	<Section title="Newest users" id="users">
 		<Button slot="actions" href="/admin/users" size="sm">All users</Button>

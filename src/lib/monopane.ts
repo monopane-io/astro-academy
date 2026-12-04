@@ -39,6 +39,7 @@ import { BOOKMARK_HEADER, asNobody, bookmarkFor, noteBookmark } from "./bookmark
 import { type Brand, NO_BRAND, toBrand } from "./brand";
 import { type Config, SetupError } from "./config";
 import type { Offer } from "./selling";
+import { SETTINGS_VERSION } from "./settings";
 
 /** The scopes the site's API key needs. Listed in the README. */
 export const REQUIRED_SCOPES = [
@@ -1012,7 +1013,11 @@ export function readTemplateSettings(preview: boolean): Promise<unknown | null> 
 					security: bearer,
 					url: "/projects/{projectId}/template-settings",
 					path: { projectId: project() },
-					query: preview ? { preview: "true" } : {},
+					// In the shape this code reads, whatever Monopane stores.
+					query: {
+						settingsVersion: SETTINGS_VERSION,
+						...(preview ? { preview: "true" } : {}),
+					},
 				});
 				return result.data ?? null;
 			} catch (error) {

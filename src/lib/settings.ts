@@ -16,6 +16,15 @@
  * This file has no imports on purpose, so it can be tested anywhere.
  */
 
+/**
+ * The version of the settings' shape this code reads. Monopane answers in
+ * it, whatever version it stores, so a new version of the academy and the
+ * settings it needs arrive together and an older one keeps working until
+ * it is moved. Raised only with Monopane's own (a release that changes a
+ * setting's shape migrates the stored settings to it).
+ */
+export const SETTINGS_VERSION = 1;
+
 /** What can be turned off. */
 export interface Features {
 	/** The course catalogue on the home page, and the catalogue for agents (/catalog.json, /llms.txt). */

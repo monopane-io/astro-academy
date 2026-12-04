@@ -1,0 +1,40 @@
+/**
+ * What changed in the academy, in plain words, for the people who run it.
+ *
+ * When Monopane runs the academy from a template, it moves it to each new
+ * version by itself, and the admin area's Overview shows these notes, so
+ * whoever runs the academy knows what changed without reading code. The
+ * notes are part of the version: the ones here are the ones it carries.
+ *
+ * Newest first. Add an entry (or a line to today's) with any change the
+ * people running an academy would notice: a new page, a setting, something
+ * that now works differently. Plain words, no code or API terms; a test
+ * (tests/unit/release-notes.test.ts) checks the order and the words.
+ */
+export interface ReleaseNote {
+	/** The day the change was made, as YYYY-MM-DD. */
+	date: string;
+	/** Each change, one sentence or two. */
+	changes: string[];
+}
+
+export const RELEASE_NOTES: readonly ReleaseNote[] = [
+	{
+		date: "2026-12-04",
+		changes: [
+			"Your academy now stays up to date by itself: each new version goes to your preview address first, then live, and goes back on its own if anything does not work.",
+			"What changed in each version is listed here, on the Overview.",
+			"Required training: assign courses to people, set rules for who must take them, and see who has finished, under Training.",
+		],
+	},
+];
+
+/** The changes the Overview shows, newest first, each with its date. */
+export function recentChanges(
+	notes: readonly ReleaseNote[] = RELEASE_NOTES,
+	limit = 6,
+): { text: string; date: string }[] {
+	return notes
+		.flatMap((note) => note.changes.map((text) => ({ text, date: note.date })))
+		.slice(0, limit);
+}

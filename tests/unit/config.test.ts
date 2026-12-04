@@ -44,6 +44,7 @@ describe("readConfig", () => {
 			oidcScopes: "openid email profile",
 			ssoMetadataClaims: [],
 			template: null,
+			templateVersion: null,
 			preview: false,
 		});
 	});
@@ -54,6 +55,7 @@ describe("readConfig", () => {
 		).toMatchObject({ template: "academy", preview: true });
 		expect(readConfig({ ...base, MONOPANE_DEPLOYMENT_TARGET: "production" })).toMatchObject({
 			template: null,
+			templateVersion: null,
 			preview: false,
 		});
 	});

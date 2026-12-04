@@ -43,6 +43,7 @@ const config: Config = {
 	oidcScopes: "openid email profile",
 	ssoMetadataClaims: [],
 	template: null,
+	templateVersion: null,
 	preview: false,
 };
 

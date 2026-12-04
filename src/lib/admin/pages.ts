@@ -9,6 +9,7 @@
  */
 import { forgetContent } from "../monopane";
 import type { PageContext, PageResult } from "../pages";
+import { recentChanges } from "../release-notes";
 import { type AdminApi, AdminSignedOut, adminApi } from "./api";
 import type { AdminSession } from "./session";
 import { ADMIN_HOME } from "./sign-in";
@@ -244,6 +245,15 @@ export interface OverviewData {
 		enrolled: number;
 		completed: number;
 	}[];
+	/**
+	 * When Monopane runs the academy from a template, which moves it to each
+	 * new version by itself: the version and what changed lately. Null for
+	 * your own copy, whose changes are yours.
+	 */
+	whatsNew: {
+		version: string | null;
+		changes: { text: string; when: string; at: string }[];
+	} | null;
 	minutesLeft: number;
 }
 
@@ -326,6 +336,16 @@ export function overviewPage(context: PageContext): Promise<PageResult<OverviewD
 				enrolled: numbers[index]?.totalEnrollments ?? 0,
 				completed: numbers[index]?.completedEnrollments ?? 0,
 			})),
+			whatsNew: context.locals.config.template
+				? {
+						version: context.locals.config.templateVersion,
+						changes: recentChanges().map((change) => ({
+							text: change.text,
+							when: longDate(change.date),
+							at: change.date,
+						})),
+					}
+				: null,
 			minutesLeft: Math.max(1, Math.floor((session.expires - Date.now()) / 60000)),
 		};
 	});
