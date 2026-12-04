@@ -334,6 +334,8 @@ export interface HomePage {
 	pathCaption: string;
 	/** Published learning paths, when the catalogue is not narrowed to a topic. */
 	learningPaths: PathRow[];
+	/** The catalogue is on (lib/settings.ts); off, the page lists only the user's own courses. */
+	catalog: boolean;
 }
 
 /** A learning path in a list: its name, and how many courses or how far along. */
@@ -348,35 +350,40 @@ const FEATURED_TOPIC = "featured";
 
 export async function homePage(context: PageContext): Promise<PageResult<HomePage>> {
 	const { user } = context.locals;
-	const tags = await publishedTags();
+	const { features } = context.locals.settings;
+	const tags = features.catalog ? await publishedTags() : [];
 	const wanted = context.url.searchParams.get("tag");
 	const tag = wanted && tags.includes(wanted) ? wanted : null;
 	const courses = await listPublishedCourses(tag ?? undefined);
 	const enrolled = new Map(
 		user ? (await listEnrollments(user.userId)).map((e) => [e.courseId, e]) : [],
 	);
-	// Every price at once, and only when some course has one.
-	const offers = courses.some(isPaid) ? await listAllOffers() : [];
-	const cards = courses.map((course) =>
+	// Every price at once, and only when some course has one and selling is on.
+	const offers = features.selling && courses.some(isPaid) ? await listAllOffers() : [];
+	const all = courses.map((course) =>
 		courseCard(
 			course,
 			enrolled.get(course.id),
 			offers.filter((offer) => offer.courseId === course.id),
 		),
 	);
+	// With the catalogue off, only the courses the user is enrolled in.
+	const cards = features.catalog ? all : all.filter((card) => card.enrolled);
 	const featured =
-		tag === null
+		tag === null && features.catalog
 			? (cards.find((card) => card.tags.some((t) => t.name.toLowerCase() === FEATURED_TOPIC)) ??
 				null)
 			: null;
 	const completed = cards.filter((card) => card.enrolled === "completed").length;
 	const count = `${cards.length} ${cards.length === 1 ? "course" : "courses"}`;
+	const withPaths = tag === null && features.paths;
 	const [paths, pathEnrollments] = await Promise.all([
-		tag === null ? listPublishedPaths() : Promise.resolve([]),
-		user && tag === null ? listPathEnrollments(user.userId) : Promise.resolve([]),
+		withPaths ? listPublishedPaths() : Promise.resolve([]),
+		user && withPaths ? listPathEnrollments(user.userId) : Promise.resolve([]),
 	]);
 	return page({
 		tag,
+		catalog: features.catalog,
 		path: cards.map((card) => ({
 			title: card.title,
 			href: card.href,
@@ -395,7 +402,7 @@ export async function homePage(context: PageContext): Promise<PageResult<HomePag
 						{ name: "All", href: "/", current: tag === null },
 						...tags.map((name) => ({ name, href: tagHref(name), current: name === tag })),
 					],
-		courses: cards.filter((card) => card !== featured),
+		courses: features.catalog ? cards.filter((card) => card !== featured) : [],
 		learningPaths: paths.map((path) => {
 			const enrollment = pathEnrollments.find((e) => e.pathId === path.id);
 			return {
@@ -510,6 +517,7 @@ async function findPathEnrollment(userId: string, pathId: string): Promise<PathE
 /** GET shows the path. POST enrols the user (after sign-in) in it and its courses. */
 export async function pathPage(context: PageContext): Promise<PageResult<PathPage>> {
 	const { user } = context.locals;
+	if (!context.locals.settings.features.paths) return notFound(context);
 	const path = await getPublishedPath(context.params.slug ?? "");
 	if (!path) return notFound(context);
 	const here = pathHref(path);
@@ -525,7 +533,9 @@ export async function pathPage(context: PageContext): Promise<PageResult<PathPag
 		user ? findPathEnrollment(user.userId, path.id) : Promise.resolve(null),
 	]);
 	// The prices of the courses the user has still to buy.
-	const toBuy = (enrollment?.courses ?? []).filter((c) => c.state === "to_buy");
+	const toBuy = context.locals.settings.features.selling
+		? (enrollment?.courses ?? []).filter((c) => c.state === "to_buy")
+		: [];
 	const offers = new Map(
 		await Promise.all(toBuy.map(async (c) => [c.courseId, await listOffers(c.courseId)] as const)),
 	);
@@ -573,6 +583,7 @@ export async function pathCompletePage(
 	context: PageContext,
 ): Promise<PageResult<PathCompletePage>> {
 	const { user } = context.locals;
+	if (!context.locals.settings.features.paths) return notFound(context);
 	const path = await getPublishedPath(context.params.slug ?? "");
 	if (!path) return notFound(context);
 	const here = pathHref(path);
@@ -580,8 +591,11 @@ export async function pathCompletePage(
 
 	const enrollment = await findPathEnrollment(user.userId, path.id);
 	if (!enrollment) return respond(context.redirect(here));
+	// No certificate when they are off (lib/settings.ts).
 	const credential =
-		enrollment.status === "completed" ? await issuePathCredential(enrollment.id) : null;
+		enrollment.status === "completed" && context.locals.settings.features.certificates
+			? await issuePathCredential(enrollment.id)
+			: null;
 	const verifyPath = credential ? `/credentials/${credential.code}` : "";
 	return page({
 		path: { title: path.title, href: here },
@@ -649,7 +663,9 @@ export async function coursePage(context: PageContext): Promise<PageResult<Cours
 	if (!course) return notFound(context);
 	const here = `/courses/${course.slug}`;
 	const paidFor = isPaid(course);
-	const offers = paidFor ? await listOffers(course.id) : [];
+	// With selling off, a course with a price is not on sale here.
+	const offers =
+		paidFor && context.locals.settings.features.selling ? await listOffers(course.id) : [];
 
 	if (context.request.method === "POST") {
 		if (!user) return respond(context.redirect(signInUrl(here)));
@@ -1339,11 +1355,12 @@ export async function myLearningPage(context: PageContext): Promise<PageResult<M
 	const { user } = context.locals;
 	if (!user) return respond(context.redirect(signInUrl("/my-learning")));
 
+	const withPaths = context.locals.settings.features.paths;
 	const [enrollments, courses, pathEnrollments, paths] = await Promise.all([
 		listEnrollments(user.userId),
 		listPublishedCourses(),
-		listPathEnrollments(user.userId),
-		listPublishedPaths(),
+		withPaths ? listPathEnrollments(user.userId) : Promise.resolve([]),
+		withPaths ? listPublishedPaths() : Promise.resolve([]),
 	]);
 	// A course that has since been unpublished drops off the list; its progress is kept in Monopane.
 	const items = (
@@ -1429,6 +1446,7 @@ const AGENT_DONE: Record<string, string> = { revoked: "The key is revoked." };
  */
 export async function agentPage(context: PageContext): Promise<PageResult<AgentPage>> {
 	const { user, config } = context.locals;
+	if (!context.locals.settings.features.userConnector) return notFound(context);
 	if (!user) return respond(context.redirect(signInUrl(AGENT_PAGE)));
 
 	let created: AgentPage["created"] = null;
@@ -1506,7 +1524,9 @@ export async function completePage(context: PageContext): Promise<PageResult<Com
 	// Monopane issues a credential only for a completed enrollment, and returns
 	// the same one each time it is asked.
 	const credential: Credential | null =
-		enrollment.status === "completed" ? await issueCredential(enrollment.id) : null;
+		enrollment.status === "completed" && context.locals.settings.features.certificates
+			? await issueCredential(enrollment.id)
+			: null;
 	const verifyPath = credential ? `/credentials/${credential.code}` : "";
 
 	return page({
@@ -1632,7 +1652,12 @@ export async function catalogFile(
 	context: PageContext,
 	format: "json" | "text",
 ): Promise<Response> {
-	const [courses, paths] = await Promise.all([listPublishedCourses(), listPublishedPaths()]);
+	const { features } = context.locals.settings;
+	if (!features.catalog) return new Response("Not found", { status: 404 });
+	const [courses, paths] = await Promise.all([
+		listPublishedCourses(),
+		features.paths ? listPublishedPaths() : Promise.resolve([]),
+	]);
 	const catalog = buildCatalog({
 		name: context.locals.config.siteName,
 		description: context.locals.config.tagline,
@@ -1708,8 +1733,14 @@ export async function signInPage(context: PageContext): Promise<PageResult<SignI
 	// Single sign-on through a client company's identity provider, run by
 	// Monopane (auth/single-sign-on.ts): a link of the site's own names the
 	// connection; otherwise the address typed below chooses it.
+	const ways = context.locals.settings.signIn;
 	const connectionId = connectionIdOf(context.url.searchParams.get("connection"));
-	if (adapter.mode === "magic-link" && connectionId && context.request.method === "GET") {
+	if (
+		adapter.mode === "magic-link" &&
+		ways.singleSignOn &&
+		connectionId &&
+		context.request.method === "GET"
+	) {
 		// Starting writes the state cookie: never for a prefetch (isPrefetch).
 		if (isPrefetch(context.request)) return respond(noSignInForPrefetch());
 		const going = await toCompanySignIn<SignInPage>(context, { connectionId }, next);
@@ -1725,13 +1756,19 @@ export async function signInPage(context: PageContext): Promise<PageResult<SignI
 		// Asked first: the people of a connected company sign in through it,
 		// never by email, so that someone it removed cannot come back.
 		const email = normaliseEmail(data.email);
-		if (adapter.mode === "magic-link" && email) {
+		if (adapter.mode === "magic-link" && email && ways.singleSignOn) {
 			const going = await toCompanySignIn<SignInPage>(context, { email }, next);
 			if (going === null) {
 				data.error = "Signing in is not available right now. Try again in a few minutes.";
 				return page(data);
 			}
 			if (going !== "none") return going;
+		}
+		// Only through a company's own sign-in (lib/settings.ts): no email is sent.
+		if (adapter.mode === "magic-link" && !ways.emailLink) {
+			data.error =
+				"This academy signs people in through their company. Use your work email address, or ask the people who run the academy.";
+			return page(data);
 		}
 		const result = await adapter.start({
 			name: data.name,

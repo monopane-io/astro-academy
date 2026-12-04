@@ -31,6 +31,8 @@ function config(): Config {
 		oidcClientSecret: null,
 		oidcScopes: "openid email profile",
 		ssoMetadataClaims: [],
+		template: null,
+		preview: false,
 	};
 }
 

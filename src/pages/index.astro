@@ -11,19 +11,21 @@ import Tag from "../components/ui/Tag.astro";
 import Base from "../layouts/Base.astro";
 import { homePage } from "../lib/pages";
 
-const { config } = Astro.locals;
+const { config, settings } = Astro.locals;
 const { response, data } = await homePage(Astro);
 if (response) return response;
 ---
 
 <Base title={config.siteName} description={config.tagline} wide>
-	<Hero slot="band" title={config.siteName} text={config.tagline}>
+	<Hero slot="band" title={settings.heading ?? config.siteName} text={config.tagline}>
 		{data.path.length > 1 && <CoursePath steps={data.path} caption={data.pathCaption} />}
 	</Hero>
 
 	{data.continuing.length > 0 && <Continue courses={data.continuing} />}
 	{data.featured && <FeaturedCourse course={data.featured} />}
 
+	{data.catalog && (
+	<Fragment>
 	<div class="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
 		<h2 class="text-heading">
 			{data.tag ? `Courses: ${data.tag}` : "Courses"}
@@ -48,6 +50,17 @@ if (response) return response;
 			</Alert>
 		) : (
 			<CourseGrid courses={data.courses} />
+		)
+	}
+	</Fragment>
+	)}
+	{
+		!data.catalog && data.continuing.length === 0 && (
+			<Alert variant="info" data-no-catalog>
+				{Astro.locals.user
+					? "Your courses appear here once you are enrolled in one."
+					: "Sign in to see your courses."}
+			</Alert>
 		)
 	}
 

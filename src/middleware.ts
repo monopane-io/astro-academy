@@ -3,12 +3,13 @@ import { env } from "cloudflare:workers";
 import { fromThisSite, isAdminPath, protectAdminReply } from "./lib/admin/pages";
 import { adminCookieNames, openAdminSession } from "./lib/admin/session";
 import { carryBookmark } from "./lib/bookmark";
-import { brandFromSettings, mergeBrand } from "./lib/brand";
+import { brandFromSettings, mergeBrand, toBrand } from "./lib/brand";
 import { withPageCaching } from "./lib/caching";
 import { type Config, SetupError, readConfig } from "./lib/config";
 import { contentOrigin, frameSourcePolicy } from "./lib/frames";
-import { checkApiKey, configure, readBranding } from "./lib/monopane";
+import { checkApiKey, configure, readBranding, readTemplateSettings } from "./lib/monopane";
 import { openSession, sessionCookieName } from "./lib/session";
+import { brandOf, codeSettings, templateSettings } from "./lib/settings";
 
 /**
  * Runs before every page. It reads the settings, checks once that the API key
@@ -30,13 +31,25 @@ export const onRequest = defineMiddleware(async (context, next) => {
 
 	// The look: the site's own settings, then the project's branding in
 	// Monopane where it sets a value. Read on every request, so a change
-	// there shows without a redeploy.
-	const brand = mergeBrand(
-		brandFromSettings(env as unknown as Record<string, unknown>),
-		await readBranding(),
-	);
+	// there shows without a redeploy. Run by Monopane from a template, the
+	// look, the words and what is on are the template's settings
+	// (lib/settings.ts), which hold the branding too.
+	const fromSettings = brandFromSettings(env as unknown as Record<string, unknown>);
+	let brand = fromSettings;
+	if (config.template) {
+		const raw = await readTemplateSettings(config.preview);
+		brand = mergeBrand(fromSettings, toBrand(brandOf(raw)));
+		context.locals.settings = templateSettings(config.template, raw);
+	} else {
+		brand = mergeBrand(fromSettings, await readBranding());
+		context.locals.settings = codeSettings(config.tagline);
+	}
 	context.locals.brand = brand;
-	context.locals.config = brand.name ? { ...config, siteName: brand.name } : config;
+	context.locals.config = {
+		...config,
+		...(brand.name ? { siteName: brand.name } : {}),
+		...(config.template ? { tagline: context.locals.settings.text ?? "" } : {}),
+	};
 	context.locals.user = await openSession(
 		context.cookies.get(sessionCookieName(context.url))?.value,
 		config.sessionSecret,

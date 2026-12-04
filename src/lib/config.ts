@@ -39,6 +39,14 @@ export interface Config {
 	oidcScopes: string;
 	/** Claims from the token kept on the user's metadata, by name (jwt and oidc). */
 	ssoMetadataClaims: string[];
+	/**
+	 * Set when Monopane runs the academy from a template (MONOPANE_TEMPLATE):
+	 * its settings are read from Monopane (src/lib/settings.ts). Null for
+	 * your own copy.
+	 */
+	template: string | null;
+	/** A preview deployment (MONOPANE_DEPLOYMENT_TARGET=preview) shows the settings' draft. */
+	preview: boolean;
 }
 
 /** The shortest SSO_JWT_SECRET, in bytes: the length of the HS256 hash. */
@@ -159,6 +167,8 @@ export function readConfig(env: RawEnv): Config {
 		oidcClientSecret,
 		oidcScopes,
 		ssoMetadataClaims,
+		template: text(env, "MONOPANE_TEMPLATE") || null,
+		preview: text(env, "MONOPANE_DEPLOYMENT_TARGET") === "preview",
 	};
 }
 

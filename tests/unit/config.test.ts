@@ -43,6 +43,18 @@ describe("readConfig", () => {
 			oidcClientSecret: null,
 			oidcScopes: "openid email profile",
 			ssoMetadataClaims: [],
+			template: null,
+			preview: false,
+		});
+	});
+
+	it("knows when Monopane runs it from a template, and when it is a preview", () => {
+		expect(
+			readConfig({ ...base, MONOPANE_TEMPLATE: "academy", MONOPANE_DEPLOYMENT_TARGET: "preview" }),
+		).toMatchObject({ template: "academy", preview: true });
+		expect(readConfig({ ...base, MONOPANE_DEPLOYMENT_TARGET: "production" })).toMatchObject({
+			template: null,
+			preview: false,
 		});
 	});
 

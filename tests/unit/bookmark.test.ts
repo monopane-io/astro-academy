@@ -42,6 +42,8 @@ const config: Config = {
 	oidcClientSecret: null,
 	oidcScopes: "openid email profile",
 	ssoMetadataClaims: [],
+	template: null,
+	preview: false,
 };
 
 const HTTPS = new URL("https://academy.example.com/learn/crs_1");

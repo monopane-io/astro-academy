@@ -19,6 +19,9 @@ interface Env {
 	RESEND_API_KEY?: string;
 	EMAIL_FROM?: string;
 	MAGIC_LINKS?: import("./lib/auth/types").TokenStore;
+	/** Set by Monopane when it runs the academy from a template (src/lib/settings.ts). */
+	MONOPANE_TEMPLATE?: string;
+	MONOPANE_DEPLOYMENT_TARGET?: string;
 }
 
 declare module "cloudflare:workers" {
@@ -34,6 +37,8 @@ declare namespace App {
 		config: import("./lib/config").Config;
 		/** The academy's brand: its settings, then the project's branding in Monopane. */
 		brand: import("./lib/brand").Brand;
+		/** Its words, what is on and how people sign in (src/lib/settings.ts). */
+		settings: import("./lib/settings").Settings;
 		/** Addresses this page frames besides video hosts: SCORM players, embedded labs (src/lib/frames.ts). */
 		frameOrigins?: string[];
 		/**

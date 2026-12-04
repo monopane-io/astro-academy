@@ -1,8 +1,11 @@
 ---
 import { sitePages } from "../../lib/ui";
 
-/** The foot of every user page: the academy's name and its pages once more. */
-const { config, user, admin } = Astro.locals;
+/**
+ * The foot of every user page: the academy's name, its pages once more, and
+ * links to its terms and privacy pages when its settings name them.
+ */
+const { config, user, admin, settings } = Astro.locals;
 const pages = sitePages(Astro.url.pathname, Boolean(user), Boolean(admin));
 ---
 
@@ -28,6 +31,24 @@ const pages = sitePages(Astro.url.pathname, Boolean(user), Boolean(admin));
 						<li>
 							<a class="hover:underline" href="/sign-in" data-astro-prefetch="false">
 								Sign in
+							</a>
+						</li>
+					)
+				}
+				{
+					settings.termsUrl && (
+						<li>
+							<a class="hover:underline" href={settings.termsUrl} rel="noopener" data-terms-link>
+								Terms
+							</a>
+						</li>
+					)
+				}
+				{
+					settings.privacyUrl && (
+						<li>
+							<a class="hover:underline" href={settings.privacyUrl} rel="noopener" data-privacy-link>
+								Privacy
 							</a>
 						</li>
 					)

@@ -164,7 +164,16 @@ async function make(context: PageContext, api: AdminApi, courseId: string, form:
 	);
 }
 
+/** The Dispatches tab is off (lib/settings.ts): its pages are not there. */
+function dispatchesOff(context: PageContext): Response | null {
+	return context.locals.settings.features.dispatches
+		? null
+		: new Response("Not found", { status: 404, headers: { "Cache-Control": "no-store" } });
+}
+
 export function courseDispatchesPage(context: PageContext): Promise<PageResult<DispatchesData>> {
+	const off = dispatchesOff(context);
+	if (off) return Promise.resolve({ response: off });
 	return signedIn(context, async (api, session) => {
 		const courseId = context.params.courseId ?? "";
 		const result = await handle(context, async (form) => {
@@ -238,6 +247,8 @@ export function courseDispatchesPage(context: PageContext): Promise<PageResult<D
  * back to the tab with Monopane's reason.
  */
 export async function dispatchPackage(context: PageContext): Promise<Response> {
+	const off = dispatchesOff(context);
+	if (off) return off;
 	const courseId = context.params.courseId ?? "";
 	const dispatchId = context.params.dispatchId ?? "";
 	const format: Format =
@@ -425,6 +436,8 @@ export function memberRows(found: ApiLtiMembers): NonNullable<DispatchLtiData["m
 }
 
 export function dispatchLtiPage(context: PageContext): Promise<PageResult<DispatchLtiData>> {
+	const off = dispatchesOff(context);
+	if (off) return Promise.resolve({ response: off });
 	return signedIn(context, async (api, session) => {
 		const courseId = context.params.courseId ?? "";
 		const dispatchId = context.params.dispatchId ?? "";

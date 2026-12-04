@@ -24,7 +24,7 @@ const body = Astro.slots.has("default") ? (await Astro.slots.render("default")).
 	>
 		<div>
 			<h1 class="max-w-prose text-display">{title}</h1>
-			{text && <p class="mt-4 max-w-prose text-pretty text-base text-muted-foreground sm:text-lg/relaxed">{text}</p>}
+			{text && <p class="mt-4 max-w-prose whitespace-pre-line text-pretty text-base text-muted-foreground sm:text-lg/relaxed">{text}</p>}
 			{
 				body && (
 					<div class="mt-4 flex flex-wrap gap-4 sm:mt-6">

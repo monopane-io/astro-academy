@@ -91,6 +91,7 @@ const { paths, inProgress, completed } = data;
 		)
 	}
 
+	{Astro.locals.settings.features.userConnector && (
 	<Section
 		title="Learn with your AI agent"
 		description="Connect Claude, Cursor or another agent to this academy, and it can find courses for you, teach them one lesson at a time and take the quizzes with you."
@@ -100,4 +101,5 @@ const { paths, inProgress, completed } = data;
 			Connect your agent
 		</Button>
 	</Section>
+	)}
 </Base>

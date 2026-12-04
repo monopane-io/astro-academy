@@ -993,6 +993,37 @@ export function readBranding(): Promise<Brand> {
 	);
 }
 
+// --- Template settings --------------------------------------------------------
+
+/**
+ * The academy's settings when Monopane runs it from a template
+ * (src/lib/settings.ts): read on every request and kept only a few seconds,
+ * as the branding is, so a change in the admin area shows on the next page.
+ * With `preview`, their draft. The answer as Monopane gives it; the caller
+ * checks every value. Null when it cannot be read: the academy then keeps
+ * its defaults rather than failing.
+ */
+export function readTemplateSettings(preview: boolean): Promise<unknown | null> {
+	return cached(
+		`template-settings:${preview}`,
+		async () => {
+			try {
+				const result = await client.get<{ 200: unknown }, unknown, false>({
+					security: bearer,
+					url: "/projects/{projectId}/template-settings",
+					path: { projectId: project() },
+					query: preview ? { preview: "true" } : {},
+				});
+				return result.data ?? null;
+			} catch (error) {
+				console.error("Could not read the academy's settings:", error);
+				return null;
+			}
+		},
+		BRAND_CACHE_SECONDS,
+	);
+}
+
 // --- Credentials ------------------------------------------------------------
 
 /** The credential for a completed enrollment. Asking again returns the same one. */

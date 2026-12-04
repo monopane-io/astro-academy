@@ -264,8 +264,24 @@ Secrets are set with `npx wrangler secret put NAME` (or `secret bulk`), and loca
 | `SSO_METADATA_CLAIMS` | no | For `jwt` and `oidc`: claims to keep on the user's metadata, comma-separated. |
 | `EMAIL_VIA` | no | Who sends the sign-in email: `resend` (default; your own account, with the two settings above) or `monopane`. Monopane sends it only for sites it hosts, and sets this for you there. |
 | `MONOPANE_API_URL` | no | Default `https://api.monopane.io`. |
+| `MONOPANE_TEMPLATE` | no | Set by Monopane when it runs this academy for a project from a template (see below). Leave it unset in your own copy. |
+| `MONOPANE_DEPLOYMENT_TARGET` | no | Set by Monopane on each deployment it hosts: `production` or `preview`. |
 
 If a required setting is missing or wrong, every page says which one instead of failing later.
+
+### Run by Monopane from a template
+
+Monopane can also run this same academy for a project with no code at all: a
+template. Its people then set it up in Monopane and in the admin area, and
+`MONOPANE_TEMPLATE` tells the academy to read those settings on every request
+(kept a few seconds, as the branding is) instead of the ones above:
+`src/lib/settings.ts` says which. They are the look (the brand values, a logo
+and an icon), the words (the academy's name, the home page's heading and
+text, links to a terms and a privacy page), what is on (the catalogue,
+learning paths, selling, certificates, keys for users' own agents, and the
+admin area's dispatches) and how people sign in (an emailed link, their
+company's single sign-on, or both). A preview deployment shows their draft.
+Your own copy reads none of them: everything is on, and you change the code.
 
 ### The academy's API key
 

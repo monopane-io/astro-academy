@@ -23,7 +23,7 @@ interface Props {
 }
 
 const { title, description, image, class: bodyClass = "flex min-h-dvh flex-col" } = Astro.props;
-const { config, brand, fullPageLoad } = Astro.locals;
+const { config, brand, fullPageLoad, settings } = Astro.locals;
 // The brand's values, set where global.css reads them; nothing when none is set.
 const style = (brand && brandStyle(brand)) || undefined;
 ---
@@ -41,7 +41,13 @@ const style = (brand && brandStyle(brand)) || undefined;
 		{description && <meta property="og:description" content={description} />}
 		{image && <meta property="og:image" content={image} />}
 		<meta name="twitter:card" content={image ? "summary_large_image" : "summary"} />
-		<link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+		{
+			settings?.iconUrl ? (
+				<link rel="icon" href={settings.iconUrl} />
+			) : (
+				<link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+			)
+		}
 		{!fullPageLoad && <ClientRouter />}
 	</head>
 	<body class={bodyClass}>

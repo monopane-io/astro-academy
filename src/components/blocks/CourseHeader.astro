@@ -55,6 +55,8 @@ const { course, tab } = Astro.props;
 	items={[
 		{ href: course.href, label: "Lessons", current: tab === "lessons" },
 		{ href: course.detailsHref, label: "Details", current: tab === "details" },
-		{ href: course.dispatchesHref, label: "Dispatches", current: tab === "dispatches" },
+		...(Astro.locals.settings.features.dispatches
+			? [{ href: course.dispatchesHref, label: "Dispatches", current: tab === "dispatches" }]
+			: []),
 	]}
 />
