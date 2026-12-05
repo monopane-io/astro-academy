@@ -367,7 +367,7 @@ It stores Markdown in the text box under it, and offers only what
 there first, then into the toolbar. Every button has a name (a glyph or icon
 alone is not one) and `aria-pressed` where it is on or off; the toolbar is one
 stop for Tab, with the arrow keys along it. Without JavaScript, or with
-"Markdown" pressed, the box is what shows. To turn it off, delete the
+"Plain text" pressed, the box is what shows. To turn it off, delete the
 `<script>` that imports `text-editor` in `src/layouts/Admin.astro`.
 
 ## Everyone can use it
@@ -389,4 +389,22 @@ stop for Tab, with the arrow keys along it. Without JavaScript, or with
 - On a narrow screen, let things stack and wrap before you make them smaller.
   Nothing scrolls sideways except a wide table inside its own frame.
 - A target for a finger is at least 32px, and 40px for the one thing a user
-  page asks for.
+  page asks for. A link inside text or a table is at least 24px tall
+  (`inline-flex min-h-6 items-center`), WCAG 2.2's floor.
+- A bar kept at the bottom of the screen (Settings' Save) gives the page a
+  `scroll-padding-bottom` as tall as itself, so a field reached with Tab
+  stops above it, not under it.
+- A `<dl>` holds `<dt>` and `<dd>`, or one `<div>` around each pair, and
+  nothing deeper (`Stats`).
+
+The admin area is for people who do not write code: no page shows them an
+ID (`crs_...`), a word of the API ("scope", "token", "endpoint", "JSON") or
+of code ("Markdown", `expiresAt`). Say what the thing is for them: "Plain
+text", not "Markdown"; "Your role in this project does not let you do
+that", not Monopane's message about a permission. `src/lib/admin/plain-words.ts`
+holds the rule, and Monopane's refusals pass through it.
+`tests/e2e/wcag.spec.ts` walks every admin page, as an owner and as a
+viewer, and fails on axe-core's WCAG 2.2 AA rules (desktop and phone, light
+and dark), on an ID or an API word in the visible text, and on a Tab stop
+that shows no focus or is hidden. A new admin page is checked without being
+listed there, once a link reaches it.

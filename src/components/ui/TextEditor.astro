@@ -10,7 +10,7 @@ import Input from "./Input.astro";
  * lists, a callout, a block of code, pictures and videos) and the text shown
  * as the pages will show it. What is edited is written back into the box as
  * Markdown (src/lib/admin/text-editor.ts), so the form sends what it always
- * sent. Without JavaScript the box is all there is; "Markdown" in the toolbar
+ * sent. Without JavaScript the box is all there is; "Plain text" in the toolbar
  * shows the box again, and the browser remembers that choice.
  *
  * Use it through <Field as="textarea" rich>, which gives it its label, help
@@ -116,10 +116,10 @@ const dialogId = `${id}-dialog`;
 			class={cx(tool, "ml-auto w-auto px-2.5 font-medium")}
 			data-command="markdown"
 			aria-pressed="false"
-			title="Write in Markdown instead"
+			title="Write as plain text, with marks for the formatting"
 			tabindex="-1"
 		>
-			Markdown
+			Plain text
 		</button>
 	</div>
 	<div

@@ -17,11 +17,11 @@ const { items, ...rest } = Astro.props;
 				class="flex flex-col gap-6 rounded-xl border border-border bg-gradient-to-t from-primary/5 to-card py-6 shadow-sm dark:bg-card dark:bg-none"
 				data-stat={item.label}
 			>
-				<div class="grid grid-cols-[1fr_auto] items-start gap-2 px-6">
-					<dt class="text-muted-foreground text-sm">{item.label}</dt>
-					{item.icon && <Icon name={item.icon} class="text-muted-foreground" />}
-					<dd class="col-span-2 font-semibold text-2xl tabular-nums">{item.value}</dd>
-				</div>
+				<dt class="-mb-4 flex items-start justify-between gap-2 px-6 text-muted-foreground text-sm">
+					{item.label}
+					{item.icon && <Icon name={item.icon} class="shrink-0" />}
+				</dt>
+				<dd class="px-6 font-semibold text-2xl tabular-nums">{item.value}</dd>
 				{item.hint && <dd class="px-6 text-muted-foreground text-sm">{item.hint}</dd>}
 			</div>
 		))

@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { unplainWords } from "../../src/lib/admin/plain-words";
 import { RELEASE_NOTES, recentChanges } from "../../src/lib/release-notes";
 
 /**
@@ -27,6 +28,8 @@ describe("the release notes", () => {
 				expect(change, change).not.toMatch(
 					/[`<>{}]|https?:|\bAPI\b|\bendpoint|\bscope|\bJSON\b|\bID\b/i,
 				);
+				// The admin area's own rule for plain words (#467).
+				expect(unplainWords(change), change).toEqual([]);
 			}
 		}
 	});

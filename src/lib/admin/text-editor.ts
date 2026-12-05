@@ -22,7 +22,7 @@ import { videoPlayer } from "../video";
  * - It offers what the pages show (src/lib/markdown.ts), nothing more.
  * - The box is written only once something is edited: a text opened and
  *   saved again is sent exactly as it was.
- * - Without JavaScript, or with "Markdown" pressed, the box is what there is.
+ * - Without JavaScript, or with "Plain text" pressed, the box is what there is.
  *   The choice is remembered in this browser.
  * - Keyboard: Tab reaches the toolbar, then the text; in the toolbar the
  *   arrow keys move between buttons; Alt+F10 goes from the text to the

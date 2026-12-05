@@ -62,7 +62,7 @@ const title = making ? `New ${kind}` : values.title || data.typeLabel;
 						rich
 						value={values.content}
 						maxlength="100000"
-						hint="Format it with the buttons above the text, as it will look in the lesson. In Markdown: a blank line between paragraphs, # for a heading, - for a list, **bold**, *italic*, [a link](https://example.com)."
+						hint="Format it with the buttons above the text, as it will look in the lesson. As plain text: a blank line between paragraphs, # for a heading, - for a list, **bold**, *italic*, [a link](https://example.com)."
 					/>
 					<Field label="Minutes to read" name="minutes" type="number" value={values.minutes} optional min="1" max="480" narrow />
 					<Field

@@ -47,14 +47,16 @@ const columns = (first: string) => [
 					{data.courses.map((course) => (
 						<tr data-report-course={course.title}>
 							<td>
-								<a class="font-medium hover:text-primary" href={course.href}>
+								<a class="inline-flex min-h-6 items-center font-medium hover:text-primary" href={course.href}>
 									{course.title}
 								</a>
 								{course.state && <Badge class="ml-2 align-middle">{course.state}</Badge>}
 								{course.peopleHref && (
-									<a class="block text-muted-foreground text-xs hover:text-primary" href={course.peopleHref}>
-										See who
-									</a>
+									<span class="block">
+										<a class="inline-flex min-h-6 items-center text-muted-foreground text-xs hover:text-primary" href={course.peopleHref}>
+											See who
+										</a>
+									</span>
 								)}
 							</td>
 							<td class="text-right tabular-nums" data-enrolled>{course.enrolled}</td>
@@ -76,7 +78,7 @@ const columns = (first: string) => [
 					{data.paths.map((path) => (
 						<tr data-report-path={path.title}>
 							<td>
-								<a class="font-medium hover:text-primary" href={path.href}>
+								<a class="inline-flex min-h-6 items-center font-medium hover:text-primary" href={path.href}>
 									{path.title}
 								</a>
 								{path.state && <Badge class="ml-2 align-middle">{path.state}</Badge>}

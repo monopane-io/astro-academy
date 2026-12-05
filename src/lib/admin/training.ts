@@ -23,6 +23,7 @@ import {
 	text,
 } from "./content";
 import { signedIn } from "./pages";
+import { plainReference } from "./plain-words";
 
 type State = "assigned" | "completed" | "overdue" | "excused" | "expired" | "withdrawn";
 
@@ -130,7 +131,9 @@ export function trainingTabs(current: "report" | "assignments" | "rules") {
 }
 
 const nameOf = (user: ApiUser | null | undefined) =>
-	user ? (user.displayName ?? user.email ?? user.externalId) : "Someone no longer a user";
+	user
+		? (user.displayName ?? user.email ?? plainReference(user.externalId))
+		: "Someone no longer a user";
 
 /** Who a rule reaches, in words. */
 function audienceText(audience: ApiRule["audience"]): string {

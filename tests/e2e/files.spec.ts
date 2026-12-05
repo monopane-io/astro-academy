@@ -26,7 +26,7 @@ const PDF = Buffer.from(
 
 /** The reading's text as Markdown: the editor remembers the choice in this browser. */
 async function inMarkdown(page: import("@playwright/test").Page) {
-	const button = page.getByRole("button", { name: "Markdown" });
+	const button = page.getByRole("button", { name: "Plain text" });
 	await expect(button).toBeVisible();
 	if ((await button.getAttribute("aria-pressed")) !== "true") await button.click();
 	await expect(page.locator("textarea[name=content]")).toBeVisible();

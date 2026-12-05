@@ -155,6 +155,13 @@
 		scroll-padding-top: 5rem;
 	}
 
+	/* A bar of buttons kept at the bottom of the screen (the admin Settings'
+	   Save): a field reached with Tab stops above it, not under it (WCAG 2.2,
+	   2.4.11). */
+	html:has([data-settings-actions]) {
+		scroll-padding-bottom: 8rem;
+	}
+
 	body {
 		@apply bg-background font-sans text-foreground antialiased;
 	}

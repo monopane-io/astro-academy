@@ -278,7 +278,7 @@ test("an admin builds a course in the editor, and a user takes it", async ({ pag
 	await expect(heading).toHaveText("New reading");
 	await page.getByLabel("Title").fill("Welcome aboard");
 	// Written in Markdown: the visual editor's own test is text-editor.spec.ts.
-	await page.getByRole("button", { name: "Markdown" }).click();
+	await page.getByRole("button", { name: "Plain text" }).click();
 	await page.locator("textarea[name=content]").fill("# Hello\n\nThis is **your** first day.");
 	await page.getByRole("button", { name: "Add reading" }).click();
 	await expect(done).toHaveText("Reading added as a draft");

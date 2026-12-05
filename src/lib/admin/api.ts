@@ -8,6 +8,7 @@
  */
 import { BOOKMARK_HEADER, bookmarkFor, noteBookmark } from "../bookmark";
 import type { Config } from "../config";
+import { plainRefusal } from "./plain-words";
 import type { AdminSession } from "./session";
 
 /** The token has run out or been ended. The page sends the admin to sign in again. */
@@ -115,7 +116,8 @@ export function adminApi(config: Config, session: AdminSession): AdminApi {
 			const message = reply?.error?.message;
 			throw new AdminRequestFailed(
 				response.status,
-				typeof message === "string" ? message : "Monopane could not do that. Try again.",
+				// In plain words: Monopane's own message is written for whoever calls it.
+				plainRefusal(response.status, typeof message === "string" ? message : null),
 				refusedFields(reply?.error?.details),
 				typeof reply?.error?.code === "string" ? reply.error.code : null,
 				reply?.error?.details ?? null,

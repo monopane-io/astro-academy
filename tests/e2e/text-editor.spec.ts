@@ -73,7 +73,7 @@ test("an admin writes a reading without Markdown, and a user sees it as written"
 		"Block of code",
 		"Picture",
 		"Video",
-		"Markdown",
+		"Plain text",
 	]);
 
 	// --- Written from the keyboard ----------------------------------------------
@@ -179,17 +179,17 @@ test("an admin writes a reading without Markdown, and a user sees it as written"
 	await expect(box).toHaveValue(stored);
 	const readingUrl = page.url().split("?")[0] ?? "";
 
-	// "Markdown" shows the text box, and back.
+	// "Plain text" shows the text box, and back.
 	const visual = page.locator("[data-text-editor-area]");
-	await press("Markdown");
+	await press("Plain text");
 	await expect(box).toBeVisible();
 	await expect(visual).toBeHidden();
-	await expect(toolbar.getByRole("button", { name: "Markdown" })).toHaveAttribute(
+	await expect(toolbar.getByRole("button", { name: "Plain text" })).toHaveAttribute(
 		"aria-pressed",
 		"true",
 	);
 	await expect(toolbar.getByRole("button", { name: "Bold" })).toBeHidden();
-	await press("Markdown");
+	await press("Plain text");
 	await expect(visual).toBeVisible();
 	await expect(box).toBeHidden();
 

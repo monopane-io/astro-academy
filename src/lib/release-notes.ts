@@ -23,12 +23,13 @@ export const RELEASE_NOTES: readonly ReleaseNote[] = [
 		date: "2026-12-05",
 		changes: [
 			"Removing a domain that your Open Badges name now says how many badges stop verifying, and lets you remove it anyway if you mean to.",
+			"The admin area speaks plainly everywhere: the editor's switch is now called Plain text, and a change that cannot be made says why. It works better from the keyboard too.",
 		],
 	},
 	{
 		date: "2026-12-04",
 		changes: [
-			"Readings, video transcripts and quiz explanations are now written as they will look, with buttons for headings, bold, links, lists, pictures and videos. Markdown still works for those who prefer it.",
+			"Readings, video transcripts and quiz explanations are now written as they will look, with buttons for headings, bold, links, lists, pictures and videos. Plain text with marks (# for a heading) still works for those who prefer it.",
 			"Each quiz question can have an explanation, shown under it once the quiz is sent.",
 			"Your academy now stays up to date by itself: each new version goes to your preview address first, then live, and goes back on its own if anything does not work.",
 			"What changed in each version is listed here, on the Overview.",

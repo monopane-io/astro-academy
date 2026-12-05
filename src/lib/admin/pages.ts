@@ -11,6 +11,7 @@ import { forgetContent } from "../monopane";
 import type { PageContext, PageResult } from "../pages";
 import { recentChanges } from "../release-notes";
 import { type AdminApi, AdminSignedOut, adminApi } from "./api";
+import { plainReference } from "./plain-words";
 import type { AdminSession } from "./session";
 import { ADMIN_HOME } from "./sign-in";
 
@@ -324,7 +325,7 @@ export function overviewPage(context: PageContext): Promise<PageResult<OverviewD
 			steps,
 			setUp: steps.every((step) => step.done),
 			recentUsers: users.data.map((user) => ({
-				name: user.displayName ?? user.email ?? user.externalId,
+				name: user.displayName ?? user.email ?? plainReference(user.externalId),
 				email: user.email,
 				joinedOn: longDate(user.createdAt),
 				href: `/admin/users/${user.id}`,

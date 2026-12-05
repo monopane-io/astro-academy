@@ -8,6 +8,7 @@ import { formatPrice } from "../format";
 import type { PageContext, PageResult } from "../pages";
 import { AdminRequestFailed } from "./api";
 import { signedIn } from "./pages";
+import { plainReference } from "./plain-words";
 
 interface ApiOrder {
 	id: string;
@@ -148,7 +149,7 @@ export function ordersPage(context: PageContext): Promise<PageResult<OrdersData>
 				return {
 					id: order.id,
 					buyer: buyer
-						? (buyer.displayName ?? buyer.email ?? buyer.externalId)
+						? (buyer.displayName ?? buyer.email ?? plainReference(buyer.externalId))
 						: "Someone no longer a user",
 					buyerHref: buyer ? `/admin/users/${buyer.id}` : null,
 					course: titles.get(order.courseId) ?? "A course that was deleted",

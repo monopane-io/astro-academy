@@ -18,6 +18,7 @@ import {
 	permissionsOf,
 	personAction,
 } from "./people";
+import { plainReference } from "./plain-words";
 
 interface ApiUser {
 	id: string;
@@ -128,7 +129,7 @@ export interface UsersData {
 	minutesLeft: number;
 }
 
-const nameOf = (user: ApiUser) => user.displayName ?? user.email ?? user.externalId;
+const nameOf = (user: ApiUser) => user.displayName ?? user.email ?? plainReference(user.externalId);
 
 const SORTS = ["-createdAt", "createdAt", "displayName", "-displayName"] as const;
 type Sort = (typeof SORTS)[number];
@@ -515,7 +516,7 @@ export function userPage(context: PageContext): Promise<PageResult<UserData>> {
 				id: user.id,
 				name: nameOf(user),
 				email: user.email,
-				reference: user.externalId,
+				reference: plainReference(user.externalId),
 				joinedOn: longDate(user.createdAt),
 				deactivated: user.deactivatedAt ? `Deactivated on ${longDate(user.deactivatedAt)}` : null,
 			},

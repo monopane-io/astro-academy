@@ -1,0 +1,381 @@
+import { readdirSync } from "node:fs";
+import { join, relative } from "node:path";
+import AxeBuilder from "@axe-core/playwright";
+import { type APIRequestContext, type Browser, type Page, expect, test } from "@playwright/test";
+import { unplainWords } from "../../src/lib/admin/plain-words";
+
+/**
+ * The whole admin area, checked as one for the people who run the academy
+ * and do not write code (#467):
+ *
+ * - every admin page passes axe-core's WCAG 2.2 AA rules, light and dark,
+ *   on a desktop and on a phone, signed in as an owner and as a viewer;
+ * - no page shows an ID (`crs_...`, `usr_...`) or a word of the API or of
+ *   code ("scope", "endpoint", "JSON", "Markdown") in its visible text.
+ *
+ * It walks the area as a person would, from the Overview along every link,
+ * and checks one page of each kind (each file under src/pages/admin). It
+ * fails if a kind of page was never reached, so a new page is checked
+ * without anyone listing it here. What axe cannot see (the order of the
+ * keyboard, focus, the visual editor) is checked by hand: DESIGN.md,
+ * "Accessibility".
+ *
+ * It needs MONOPANE_ADMIN_* and MONOPANE_VIEWER_* (EMAIL and PASSWORD), or
+ * it is skipped, and MONOPANE_PROJECT_ID and MONOPANE_SETUP_API_KEY, to add
+ * an LMS platform and a dispatch to look at (and remove them after).
+ * TEMPLATE_SITE_URL adds the Settings pages of the academy run as a template.
+ */
+
+const OWNER = [process.env.MONOPANE_ADMIN_EMAIL ?? "", process.env.MONOPANE_ADMIN_PASSWORD ?? ""];
+const VIEWER = [
+	process.env.MONOPANE_VIEWER_EMAIL ?? "",
+	process.env.MONOPANE_VIEWER_PASSWORD ?? "",
+];
+const PROJECT = process.env.MONOPANE_PROJECT_ID ?? "";
+const KEY = process.env.MONOPANE_SETUP_API_KEY ?? "";
+const API_URL = (process.env.MONOPANE_API_URL ?? "https://api.monopane.io").replace(/\/+$/, "");
+const TEMPLATE_SITE = process.env.TEMPLATE_SITE_URL ?? "";
+
+/** axe-core's rules for WCAG 2.0, 2.1 and 2.2, levels A and AA. */
+const WCAG_22_AA = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22a", "wcag22aa"];
+const LOOKS = [
+	{ name: "desktop", width: 1280, height: 800 },
+	{ name: "phone", width: 390, height: 844 },
+] as const;
+const SCHEMES = ["light", "dark"] as const;
+
+const wildcards = (pattern: RegExp) => pattern.source.split("[^/]+").length;
+
+/** The kinds of admin page: each file under src/pages/admin that shows a page, as a pattern of its addresses. */
+function adminPageKinds(): { file: string; pattern: RegExp }[] {
+	const root = join(process.cwd(), "src/pages");
+	const files: string[] = [];
+	const walk = (dir: string) => {
+		for (const entry of readdirSync(dir, { withFileTypes: true })) {
+			const path = join(dir, entry.name);
+			if (entry.isDirectory()) walk(path);
+			else if (entry.name.endsWith(".astro")) files.push(relative(root, path));
+		}
+	};
+	walk(join(root, "admin"));
+	return (
+		files
+			// Signing in comes back here: admin.spec.ts checks it.
+			.filter((file) => file !== "admin/callback.astro")
+			.map((file) => {
+				const route = `/${file.replace(/\.astro$/, "").replace(/\/index$/, "")}`;
+				const source = route
+					.split("/")
+					.map((part) => (part.startsWith("[") ? "[^/]+" : part.replace(/[.]/g, "\\.")))
+					.join("/");
+				return { file, pattern: new RegExp(`^${source}$`) };
+			})
+			// The most specific first: /admin/courses/new before /admin/courses/[courseId].
+			.sort((a, b) => wildcards(a.pattern) - wildcards(b.pattern))
+	);
+}
+
+const KINDS = adminPageKinds();
+const kindOf = (path: string) =>
+	KINDS.find((kind) => kind.pattern.test(path.split("?")[0] as string))?.file;
+
+async function signIn(browser: Browser, [email, password]: string[], base?: string): Promise<Page> {
+	const context = await browser.newContext(base ? { baseURL: base } : {});
+	const page = await context.newPage();
+	await page.goto("/admin");
+	await page.getByLabel("Email").fill(email as string);
+	await page.getByLabel("Password").fill(password as string);
+	await page.getByRole("button", { name: "Sign in" }).click();
+	await page.getByRole("button", { name: "Allow" }).click();
+	await expect(page).toHaveURL(/\/admin$/);
+	return page;
+}
+
+type Finding = { page: string; look: string; problem: string };
+
+/** What a person reads on the page as it is now (menus and dialogs closed): no ID, no word of the API. */
+async function plainWords(page: Page, path: string, look: string): Promise<Finding[]> {
+	const text = await page.locator("body").innerText();
+	return unplainWords(text).map(({ kind, line }) => ({
+		page: path,
+		look,
+		problem: `shows ${kind}: "${line}"`,
+	}));
+}
+
+/**
+ * What axe cannot see, from the keyboard: Tab from the top of the page
+ * through every stop, and at each the focus is shown (something about the
+ * control, or the row or label around it, looks different from before it
+ * had focus: WCAG 2.4.7) and is not hidden behind anything (2.4.11); no
+ * element takes a place of its own in the order (tabindex above 0, 2.4.3).
+ */
+async function keyboard(page: Page, path: string, look: string): Promise<Finding[]> {
+	const findings: Finding[] = [];
+	const ahead = await page
+		.locator("[tabindex]")
+		.evaluateAll((all) =>
+			all
+				.filter((el) => Number(el.getAttribute("tabindex")) > 0)
+				.map((el) => el.outerHTML.slice(0, 80)),
+		);
+	for (const html of ahead)
+		findings.push({ page: path, look, problem: `tabindex above 0: ${html}` });
+	// How every control and what is around it look before anything has focus.
+	await page.evaluate(() => {
+		// Tab from the top of the page, wherever focus was (a field that takes focus on load).
+		const start = document.createElement("div");
+		start.tabIndex = -1;
+		start.id = "keyboard-start";
+		document.body.prepend(start);
+		window.scrollTo(0, 0);
+		start.focus();
+		start.blur();
+		const looks = new Map<Element, string>();
+		const style = (el: Element | null | undefined) => {
+			if (!el) return "";
+			const s = getComputedStyle(el);
+			return [
+				s.outlineStyle,
+				s.outlineWidth,
+				s.outlineColor,
+				s.boxShadow,
+				s.borderColor,
+				s.backgroundColor,
+				s.color,
+				s.textDecorationLine,
+			].join("|");
+		};
+		const around = (el: Element) =>
+			[
+				el,
+				el.parentElement,
+				el.parentElement?.parentElement,
+				el.parentElement?.parentElement?.parentElement,
+				el.nextElementSibling,
+				el.closest("label, tr, li"),
+			]
+				.map(style)
+				.join("/");
+		for (const el of document.querySelectorAll(
+			"a[href], button, input, select, textarea, summary, [tabindex], [contenteditable]",
+		)) {
+			looks.set(el, around(el));
+		}
+		Object.assign(window, { __unfocused: looks, __around: around });
+	});
+	const visited = new Set<string>();
+	for (let stop = 0; stop < 80; stop++) {
+		await page.keyboard.press("Tab");
+		const at = await page.evaluate(() => {
+			const el = document.activeElement as HTMLElement | null;
+			// The end of the page, or a frame: what Tab reaches next is in someone else's page.
+			if (!el || el === document.body || el.tagName === "IFRAME") return null;
+			const { __unfocused: looks, __around: around } = window as unknown as {
+				__unfocused: Map<Element, string>;
+				__around: (el: Element) => string;
+			};
+			// A control drawn by something else (a checkbox under its label) is found by that.
+			const shown =
+				el.getBoundingClientRect().width * el.getBoundingClientRect().height > 4
+					? el
+					: (el.closest("label") ?? el.parentElement ?? el);
+			const box = shown.getBoundingClientRect();
+			const points = [
+				[box.left + box.width / 2, box.top + box.height / 2],
+				[box.left + 2, box.top + 2],
+				[box.right - 2, box.bottom - 2],
+			] as const;
+			const covered = points.every(([x, y]) => {
+				const hit = document.elementFromPoint(x, y);
+				return !hit || !(shown.contains(hit) || hit.contains(shown) || el.contains(hit));
+			});
+			const name = `${el.tagName.toLowerCase()} "${(el.getAttribute("aria-label") ?? el.textContent ?? el.getAttribute("name") ?? "").trim().replace(/\s+/g, " ").slice(0, 40)}"`;
+			return {
+				key: `${el.tagName}#${[...document.querySelectorAll("*")].indexOf(el)}`,
+				name,
+				covered,
+				unmarked: looks.has(el) && looks.get(el) === around(el),
+			};
+		});
+		if (!at || visited.has(at.key)) break;
+		visited.add(at.key);
+		if (at.covered) findings.push({ page: path, look, problem: `focus hidden: ${at.name}` });
+		if (at.unmarked) findings.push({ page: path, look, problem: `focus not shown: ${at.name}` });
+	}
+	await page.evaluate(() => document.getElementById("keyboard-start")?.remove());
+	return findings;
+}
+
+/** One page in every look: axe's findings, and any ID or API word it shows. */
+async function check(page: Page, path: string): Promise<Finding[]> {
+	const findings: Finding[] = [];
+	const response = await page.goto(path);
+	expect(response?.status(), `${path} answered`).toBeLessThan(400);
+	await expect(page.locator("main h1").first()).toBeVisible();
+	// Colours as they settle: a transition caught halfway reads as low contrast.
+	await page.addStyleTag({
+		content: "*, *::before, *::after { transition: none !important; animation: none !important; }",
+	});
+	for (const look of LOOKS) {
+		await page.setViewportSize({ width: look.width, height: look.height });
+		findings.push(...(await plainWords(page, path, look.name)));
+		await page.emulateMedia({ colorScheme: "light" });
+		findings.push(...(await keyboard(page, path, look.name)));
+		for (const scheme of SCHEMES) {
+			await page.emulateMedia({ colorScheme: scheme });
+			// A frame holds someone else's page (a video service's player, a course's
+			// package): what is in it is theirs, not the admin area's.
+			const results = await new AxeBuilder({ page })
+				.withTags(WCAG_22_AA)
+				.exclude("iframe")
+				.analyze();
+			for (const violation of results.violations) {
+				for (const node of violation.nodes) {
+					findings.push({
+						page: path,
+						look: `${look.name} ${scheme}`,
+						problem: `${violation.id}: ${node.target.join(" ")}: ${node.failureSummary?.replace(/\s+/g, " ")}`,
+					});
+				}
+			}
+		}
+	}
+	await page.emulateMedia({ colorScheme: "light" });
+	return findings;
+}
+
+/** Every admin address in a page's HTML. */
+const linksIn = (html: string) =>
+	[...html.matchAll(/href="(\/admin[^"#]*)/g)].map((m) => (m[1] as string).replace(/&amp;/g, "&"));
+
+/**
+ * From the Overview along every link, the first page of each kind checked.
+ * Every admin page asks Monopane several things, and Monopane allows a
+ * token so many requests a minute, so the walk goes to a kind of page not
+ * seen yet first, reads at most 25 pages of a kind for their links (the
+ * first course may have no modules; another has), and stops once it has
+ * seen every kind.
+ */
+async function walk(page: Page, start: string[]) {
+	const seen = new Map<string, string>(); // kind -> the address checked
+	const read = new Map<string, number>();
+	const visited = new Set<string>();
+	const queue = [...start];
+	const findings: Finding[] = [];
+	while (queue.length > 0 && seen.size < KINDS.length) {
+		const path = queue.shift() as string;
+		const kind = kindOf(path);
+		if (!kind || visited.has(path) || (read.get(kind) ?? 0) >= 25) continue;
+		visited.add(path);
+		read.set(kind, (read.get(kind) ?? 0) + 1);
+		let html: string;
+		if (seen.has(kind)) {
+			const response = await page.request.get(new URL(path, page.url()).href);
+			expect(response.status(), `${path} answered`).toBeLessThan(400);
+			html = await response.text();
+		} else {
+			seen.set(kind, path);
+			findings.push(...(await check(page, path)));
+			html = await page.content();
+		}
+		for (const link of linksIn(html)) {
+			const to = kindOf(link);
+			if (to && !seen.has(to)) queue.unshift(link);
+			else queue.push(link);
+		}
+	}
+	return { seen, findings };
+}
+
+const report = (findings: Finding[]) =>
+	findings.map((f) => `${f.page} (${f.look}): ${f.problem}`).join("\n");
+
+/** The project's own key, for what this test adds to look at. */
+async function api<T>(request: APIRequestContext, method: string, path: string, body?: unknown) {
+	const response = await request.fetch(`${API_URL}/projects/${PROJECT}${path}`, {
+		method,
+		headers: { Authorization: `Bearer ${KEY}` },
+		data: body,
+	});
+	expect(response.ok(), `${method} ${path}: ${await response.text()}`).toBe(true);
+	return (response.status() === 204 ? undefined : await response.json()) as T;
+}
+
+test.describe("the admin area, to WCAG 2.2 AA and in plain words", () => {
+	test.skip(
+		!OWNER[0] || !VIEWER[0] || !KEY,
+		"MONOPANE_ADMIN_*, MONOPANE_VIEWER_* or the project's key are not set",
+	);
+	test.describe.configure({ mode: "serial" });
+
+	// An LMS platform and a dispatch, whose pages only show when there is one.
+	let platformId = "";
+	let dispatchId = "";
+	// A quiz, where the walk starts too: its questions are a kind of page only
+	// a quiz links to, and a project with many lessons hides them deep down.
+	let quiz = "";
+	test.beforeAll(async ({ request }) => {
+		const courses = await api<{ data: { id: string; slug: string; status: string }[] }>(
+			request,
+			"GET",
+			"/courses?limit=100",
+		);
+		const course = courses.data.find((c) => c.status === "published") ?? courses.data[0];
+		const tour = courses.data.find((c) => c.slug === "academy-tour");
+		if (tour) {
+			const base = `/courses/${tour.id}`;
+			const lessons = await api<{ data: { id: string }[] }>(request, "GET", `${base}/lessons`);
+			for (const lesson of lessons.data) {
+				const activities = await api<{ data: { id: string; type: string }[] }>(
+					request,
+					"GET",
+					`${base}/lessons/${lesson.id}/activities`,
+				);
+				const found = activities.data.find((a) => a.type === "quiz");
+				if (found) quiz = `/admin${base}/lessons/${lesson.id}/activities/${found.id}`;
+				if (quiz) break;
+			}
+		}
+		platformId = (
+			await api<{ id: string }>(request, "POST", "/lti/platforms", { name: "Head office LMS" })
+		).id;
+		dispatchId = (
+			await api<{ id: string }>(request, "POST", "/dispatches", {
+				courseId: course?.id,
+				name: "Head office",
+				maxUsers: null,
+				expiresAt: null,
+				allowedOrigins: [],
+				ltiPlatformId: null,
+			})
+		).id;
+	});
+	test.afterAll(async ({ request }) => {
+		if (dispatchId) await api(request, "DELETE", `/dispatches/${dispatchId}`);
+		if (platformId) await api(request, "DELETE", `/lti/platforms/${platformId}`);
+	});
+
+	test("as an owner: every page", async ({ browser }) => {
+		test.setTimeout(900_000);
+		const page = await signIn(browser, OWNER);
+		const { seen, findings } = await walk(page, ["/admin", ...(quiz ? [quiz] : [])]);
+		if (TEMPLATE_SITE) {
+			// Settings, on the academy run as a template (elsewhere they say it is not one).
+			const template = await signIn(browser, OWNER, TEMPLATE_SITE);
+			for (const path of ["/admin/settings", "/admin/settings/domain"]) {
+				findings.push(...(await check(template, path)));
+			}
+		}
+		const missed = KINDS.map((kind) => kind.file).filter((file) => !seen.has(file));
+		expect.soft(missed, "admin pages no link reached").toEqual([]);
+		expect(findings, report(findings)).toEqual([]);
+	});
+
+	test("as a viewer: every page they can open", async ({ browser }) => {
+		test.setTimeout(900_000);
+		const page = await signIn(browser, VIEWER);
+		const { findings } = await walk(page, ["/admin", "/admin/users/new", "/admin/courses/new"]);
+		expect(findings, report(findings)).toEqual([]);
+	});
+});
