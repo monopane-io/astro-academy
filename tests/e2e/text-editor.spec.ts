@@ -97,18 +97,31 @@ test("an admin writes a reading without Markdown, and a user sees it as written"
 	await page.keyboard.press("Control+I");
 	// Marks typed as text stay text.
 	await page.keyboard.type(", and 2 * 3 is not *marked*.");
+	await expect(editor.locator("p").first()).toContainText("is not *marked*.");
 	await page.keyboard.press("Enter");
+	// Each step below waits for its result before the next keystroke, so the
+	// test does not depend on how fast the editor moves its caret.
+	await expect(editor.locator("p")).toHaveCount(2);
 	// The arrow keys move along the toolbar.
 	await page.keyboard.press("Alt+F10");
 	for (let i = 0; i < 6; i++) await page.keyboard.press("ArrowRight");
 	await expect(toolbar.getByRole("button", { name: "Bulleted list" })).toBeFocused();
 	await page.keyboard.press("Enter");
+	await expect(editor.locator("ul")).toHaveCount(1);
+	await expect(editor).toBeFocused();
 	await page.keyboard.type("One");
+	await expect(editor.locator("ul li")).toHaveText(["One"]);
 	await page.keyboard.press("Enter");
+	await expect(editor.locator("ul li")).toHaveCount(2);
 	await page.keyboard.type("Two");
+	await expect(editor.locator("ul li")).toHaveText(["One", "Two"]);
 	await page.keyboard.press("Enter");
+	await expect(editor.locator("ul li")).toHaveCount(3);
 	await page.keyboard.press("Enter");
+	await expect(editor.locator("ul li")).toHaveCount(2);
+	await expect(editor.locator("ul + p")).toHaveCount(1);
 	await page.keyboard.type("Read ");
+	await expect(editor.locator("ul + p")).toContainText("Read");
 	// Control+K asks for a link's address.
 	await page.keyboard.press("Control+K");
 	const dialog = page.getByRole("dialog");
@@ -122,6 +135,7 @@ test("an admin writes a reading without Markdown, and a user sees it as written"
 	// --- A picture, a video and a callout from the toolbar ------------------------
 	await editor.press("End");
 	await page.keyboard.press("Enter");
+	await expect(editor.locator("p").last()).toBeEmpty();
 	await press("Picture");
 	await dialog.getByLabel("Address").fill("https://example.com/chart.png");
 	await dialog.getByLabel("What it shows").fill("A chart of sign-ups");
@@ -135,7 +149,9 @@ test("an admin writes a reading without Markdown, and a user sees it as written"
 	await dialog.getByRole("button", { name: "Done" }).click();
 	await expect(editor.locator("figure[data-video]")).toContainText("YouTube video");
 	await editor.press("Control+End");
+	await expect(editor).toBeFocused();
 	await page.keyboard.type("Mind this.");
+	await expect(editor.locator("p").last()).toHaveText("Mind this.");
 	await press("Callout");
 	await expect(editor.locator("blockquote")).toHaveText("Mind this.");
 
