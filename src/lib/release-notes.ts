@@ -20,6 +20,12 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: readonly ReleaseNote[] = [
 	{
+		date: "2026-12-05",
+		changes: [
+			"Removing a domain that your Open Badges name now says how many badges stop verifying, and lets you remove it anyway if you mean to.",
+		],
+	},
+	{
 		date: "2026-12-04",
 		changes: [
 			"Readings, video transcripts and quiz explanations are now written as they will look, with buttons for headings, bold, links, lists, pictures and videos. Markdown still works for those who prefer it.",

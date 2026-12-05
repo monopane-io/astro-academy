@@ -25,6 +25,9 @@ export class AdminRequestFailed extends Error {
 		message: string,
 		/** Each value Monopane refused, by its place in what was sent (`look.color`). */
 		readonly fields: { field: string; message: string }[] = [],
+		/** The error's `code` and `details`, where Monopane gave them. */
+		readonly code: string | null = null,
+		readonly details: unknown = null,
 	) {
 		super(message);
 		this.name = "AdminRequestFailed";
@@ -107,13 +110,15 @@ export function adminApi(config: Config, session: AdminSession): AdminApi {
 		if (response.status === 401) throw new AdminSignedOut();
 		if (!response.ok) {
 			const reply = (await response.json().catch(() => null)) as {
-				error?: { message?: unknown; details?: unknown };
+				error?: { message?: unknown; code?: unknown; details?: unknown };
 			} | null;
 			const message = reply?.error?.message;
 			throw new AdminRequestFailed(
 				response.status,
 				typeof message === "string" ? message : "Monopane could not do that. Try again.",
 				refusedFields(reply?.error?.details),
+				typeof reply?.error?.code === "string" ? reply.error.code : null,
+				reply?.error?.details ?? null,
 			);
 		}
 		return response;

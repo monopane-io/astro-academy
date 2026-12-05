@@ -3,6 +3,7 @@ import { AdminRequestFailed, refusedFields } from "../../src/lib/admin/api";
 import {
 	FIELD_NAMES,
 	TINTS,
+	badgesNamingDomain,
 	choices,
 	documentFrom,
 	fieldErrors,
@@ -141,5 +142,21 @@ describe("the suggestion's domain", () => {
 		expect(workDomain("ada@Acme.com")).toBe("acme.com");
 		expect(workDomain("ada@gmail.com")).toBe("");
 		expect(workDomain(undefined)).toBe("");
+	});
+});
+
+describe("removing a domain that Open Badges name", () => {
+	it("reads the count from Monopane's refusal, and from nothing else", () => {
+		const refused = new AdminRequestFailed(
+			409,
+			"Send confirm=true to remove it anyway.",
+			[],
+			"DOMAIN_NAMES_BADGES",
+			{ badges: 2, domains: ["learn.acme.com"] },
+		);
+		expect(badgesNamingDomain(refused)).toBe(2);
+		const other = new AdminRequestFailed(409, "Nope.", [], "OTHER", { badges: 2 });
+		expect(badgesNamingDomain(other)).toBeNull();
+		expect(badgesNamingDomain(new AdminRequestFailed(400, "Bad."))).toBeNull();
 	});
 });

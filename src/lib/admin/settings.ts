@@ -546,8 +546,20 @@ export interface DomainData extends AdminPage {
 	domains: DomainRow[];
 	/** The domain whose removal is being asked about. */
 	removing: DomainRow | null;
+	/** How many Open Badges name the domain, when Monopane refused to remove it for that; else null. */
+	badgesNamed: number | null;
 	values: Record<string, string>;
 	errors: Record<string, string>;
+}
+
+/**
+ * How many valid Open Badges name the domain as their issuer, when Monopane
+ * refused to remove it for that (409 `DOMAIN_NAMES_BADGES`, `details.badges`).
+ */
+export function badgesNamingDomain(failure: AdminRequestFailed): number | null {
+	if (failure.code !== "DOMAIN_NAMES_BADGES") return null;
+	const badges = (failure.details as { badges?: unknown } | null)?.badges;
+	return typeof badges === "number" && badges > 0 ? badges : null;
 }
 
 export function domainPage(context: PageContext): Promise<PageResult<DomainData>> {
@@ -555,6 +567,8 @@ export function domainPage(context: PageContext): Promise<PageResult<DomainData>
 		let error: string | undefined;
 		let errors: Record<string, string> = {};
 		let values: Record<string, string> = {};
+		let badgesNamed: number | null = null;
+		let asking = "";
 		if (context.request.method === "POST") {
 			const form = await context.request.formData();
 			try {
@@ -562,7 +576,11 @@ export function domainPage(context: PageContext): Promise<PageResult<DomainData>
 					if (text(form, "confirm") !== "yes") {
 						throw new AdminRequestFailed(400, "Confirm removing the domain first.");
 					}
-					await api.send("DELETE", `/domains/${encodeURIComponent(text(form, "domainId"))}`);
+					// "Remove anyway" (`anyway=yes`) is the second post, after the badges were named.
+					await api.send(
+						"DELETE",
+						`/domains/${encodeURIComponent(text(form, "domainId"))}${text(form, "anyway") === "yes" ? "?confirm=true" : ""}`,
+					);
 					return go(
 						context,
 						DOMAIN_PATH,
@@ -580,8 +598,11 @@ export function domainPage(context: PageContext): Promise<PageResult<DomainData>
 			} catch (failure) {
 				if (!(failure instanceof AdminRequestFailed)) throw failure;
 				values = { hostname: text(form, "hostname") };
-				if (text(form, "do") === "remove-domain") error = failure.message;
-				else errors = { hostname: failure.message };
+				if (text(form, "do") === "remove-domain") {
+					badgesNamed = badgesNamingDomain(failure);
+					if (badgesNamed === null) error = failure.message;
+					else asking = text(form, "domainId");
+				} else errors = { hostname: failure.message };
 			}
 		}
 
@@ -600,12 +621,13 @@ export function domainPage(context: PageContext): Promise<PageResult<DomainData>
 			removeHref: `${DOMAIN_PATH}?remove=${encodeURIComponent(domain.id)}#remove`,
 		}));
 		const canChange = can(project, "project.domains.manage");
-		const asked = context.url.searchParams.get("remove");
+		const asked = asking || context.url.searchParams.get("remove");
 		return {
 			address: project.address?.url ?? null,
 			canChange,
 			domains,
 			removing: canChange ? (domains.find((domain) => domain.id === asked) ?? null) : null,
+			badgesNamed,
 			values,
 			errors,
 			done: doneMessage(context),

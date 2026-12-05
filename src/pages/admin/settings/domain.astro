@@ -17,7 +17,7 @@ import { DOMAIN_PATH, domainPage, settingsTabs } from "../../../lib/admin/settin
 
 const { response, data } = await domainPage(Astro);
 if (response) return response;
-const { domains, removing, canChange } = data;
+const { domains, removing, canChange, badgesNamed } = data;
 ---
 
 <Admin title="Domain" minutesLeft={data.minutesLeft}>
@@ -54,13 +54,21 @@ const { domains, removing, canChange } = data;
 							The academy stops answering on {removing.hostname} at once. Its DNS record is yours to
 							remove at your DNS provider.
 						</p>
+						{badgesNamed !== null && (
+							<Alert class="mt-4" data-domain-badges={badgesNamed}>
+								{badgesNamed === 1 ? "1 Open Badge names" : `${badgesNamed} Open Badges name`}{" "}
+								{removing.hostname} as their issuer. They stop verifying once it is removed. To keep
+								them, download the issuer's files from the Monopane console first; this page cannot.
+							</Alert>
+						)}
 						<form method="post" slot="footer" class="flex w-full flex-wrap justify-end gap-2">
 							<input type="hidden" name="do" value="remove-domain" />
 							<input type="hidden" name="domainId" value={removing.id} />
 							<input type="hidden" name="confirm" value="yes" />
+							{badgesNamed !== null && <input type="hidden" name="anyway" value="yes" />}
 							<Button href={DOMAIN_PATH}>Cancel</Button>
 							<Button variant="destructive" type="submit">
-								Remove domain
+								{badgesNamed !== null ? "Remove anyway" : "Remove domain"}
 							</Button>
 						</form>
 					</Card>
