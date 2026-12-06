@@ -84,12 +84,12 @@ const status = (published: boolean) => (published ? "published" : "draft");
 				description={section.module?.description || undefined}
 				id={section.module?.id ?? "lessons"}
 			>
-				{section.module && canChange && (
+				{section.module && (
 					<div class="flex items-center gap-2" slot="actions" data-admin-module={section.module.title}>
 						<Badge variant={section.module.published ? "success" : "neutral"}>
 							{section.module.published ? "Published" : "Draft"}
 						</Badge>
-						<Menu label={`Actions for the module ${section.module.title}`}>
+						{canChange && <Menu label={`Actions for the module ${section.module.title}`}>
 							<MenuItem href={section.module.editHref}>Rename</MenuItem>
 							<MenuItem
 								fields={{ do: "toggle-module", id: section.module.id, status: status(section.module.published) }}
@@ -115,25 +115,16 @@ const status = (published: boolean) => (published ? "published" : "draft");
 								label={section.lessons.length > 0 ? "Delete (move its lessons first)" : "Delete"}
 								disabled={section.lessons.length > 0}
 							/>
-						</Menu>
-						<DeleteAction
+						</Menu>}
+						{canChange && <DeleteAction
 							part="dialog"
 							do="delete-module"
 							of={section.module.id}
 							fields={{ id: section.module.id }}
 							name={section.module.title}
 							consequence="The module is removed; a module with lessons in it cannot be deleted."
-						/>
+						/>}
 					</div>
-				)}
-				{section.module && !canChange && (
-					<Badge
-						slot="actions"
-						variant={section.module.published ? "success" : "neutral"}
-						data-admin-module={section.module.title}
-					>
-						{section.module.published ? "Published" : "Draft"}
-					</Badge>
 				)}
 
 				<ItemList ordered>

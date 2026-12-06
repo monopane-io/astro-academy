@@ -186,7 +186,7 @@ const { course, dispatch, platform, offerOn, tool, registered, link, lmsCourses,
 					/>
 				) : canManage ? (
 					<div>
-						<Button variant="secondary" href={data.linkHref}>Make a registration link</Button>
+						<Button variant="secondary" href={data.linkHref} data-astro-prefetch="false">Make a registration link</Button>
 					</div>
 				) : (
 					<p class="text-muted-foreground text-sm">No registration link has been made.</p>

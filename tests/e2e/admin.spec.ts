@@ -463,6 +463,18 @@ test("an admin builds a course in the editor, and a user takes it", async ({ pag
 	await page.reload();
 	await expect(enrollment).toContainText(/1 of \d+/);
 	await expect(attempts.locator("[data-attempts-used]")).toHaveText("1 of 1 used");
+	// A viewer sees the attempts, and is offered no reset: their role cannot give
+	// attempts back.
+	if (VIEWER_EMAIL && VIEWER_PASSWORD) {
+		const viewerContext = await browser.newContext();
+		const viewer = await viewerContext.newPage();
+		await signInAsAdmin(viewer, { email: VIEWER_EMAIL, password: VIEWER_PASSWORD });
+		await viewer.goto(page.url());
+		const seen = viewer.locator('[data-admin-quiz-attempts="Check in"]');
+		await expect(seen.locator("[data-attempts-used]")).toHaveText("1 of 1 used");
+		await expect(seen.getByRole("button")).toHaveCount(0);
+		await viewerContext.close();
+	}
 	await expect(page.locator("[data-admin-activity-feed]")).toContainText(`Enrolled in ${title}`);
 	// The enrolments table can be narrowed to a state.
 	await page.getByLabel("Status", { exact: true }).selectOption({ label: "Completed" });
@@ -668,7 +680,14 @@ test("an admin sets a dispatch up for LTI 1.3, makes a registration link, and re
 	await expect(tool).toContainText(/\/lti\/dsp_[a-z0-9]+\/launch/);
 	await expect(tool).toContainText(/\/lti\/jwks/);
 
-	await page.getByRole("link", { name: "Make a registration link" }).click();
+	// Opening the button's address makes a link, so hovering it must not
+	// prefetch it (the site prefetches a link on hover with a <link
+	// rel="prefetch"> in the head, astro.config.mjs).
+	const makeLink = page.getByRole("link", { name: "Make a registration link" });
+	await makeLink.hover();
+	await page.waitForTimeout(500);
+	await expect(page.locator('link[rel="prefetch"][href*="link=new"]')).toHaveCount(0);
+	await makeLink.click();
 	await expect(page.locator("[data-admin-lti-link]")).toContainText(/\/lti\/register\//);
 
 	await page.getByLabel("Platform ID (issuer)").fill("https://lms.northwind.example.com");

@@ -80,9 +80,9 @@ const shown = (value: string | undefined) => value || "Not stated";
 			/>
 			<Field label="Level" name="level" as="select" optional>
 				<option value="" selected={values.level === ""}>Not stated</option>
-				<option value="beginner" selected={values.level === "beginner"}>Beginner</option>
-				<option value="intermediate" selected={values.level === "intermediate"}>Intermediate</option>
-				<option value="advanced" selected={values.level === "advanced"}>Advanced</option>
+				{Object.entries(levels).map(([value, label]) => (
+					<option value={value} selected={values.level === value}>{label}</option>
+				))}
 			</Field>
 			<Field
 				label="Language"

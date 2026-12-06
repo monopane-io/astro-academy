@@ -131,6 +131,16 @@ test.describe("single sign-on in the admin area", () => {
 		await expect(page.locator("[data-admin-sso-link=Waiting]")).toHaveCount(0);
 
 		// --- Their identity provider, by its metadata address ---------------------
+		// Pasted metadata that is refused stays in its box, to be corrected.
+		const pasted = page.locator("textarea[name=metadataXml]");
+		await pasted.fill("not metadata");
+		await page
+			.locator("form:has(input[name=do][value=save-provider])")
+			.getByRole("button", { name: "Save" })
+			.click();
+		await expect(page.locator("[data-admin-error]")).toBeVisible();
+		await expect(pasted).toHaveValue("not metadata");
+		await pasted.fill("");
 		await page.getByLabel("Metadata URL").fill(`${PROVIDER}/saml/metadata`);
 		await page
 			.locator("form:has(input[name=do][value=save-provider])")

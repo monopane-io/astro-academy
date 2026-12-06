@@ -16,11 +16,13 @@ import Menu from "../../../components/ui/Menu.astro";
 import MenuItem from "../../../components/ui/MenuItem.astro";
 import Progress from "../../../components/ui/Progress.astro";
 import Admin from "../../../layouts/Admin.astro";
+import { mayChange } from "../../../lib/admin/pages";
 import { ENROLLMENT_STATES, userPage } from "../../../lib/admin/users";
 
 const { response, data } = await userPage(Astro);
 if (response) return response;
 const { user } = data;
+const canReset = await mayChange(Astro, "project.quiz_attempts.reset");
 const facts = [
 	{ name: "Email", value: user.email ?? "Not given" },
 	{ name: "Joined on", value: user.joinedOn },
@@ -266,7 +268,7 @@ const facts = [
 								{quiz.waitLabel && <span class="block text-muted-foreground text-xs" data-attempts-wait>{quiz.waitLabel}</span>}
 							</td>
 							<td class="text-right">
-								{quiz.canReset && (
+								{canReset && quiz.canReset && (
 									<form method="post" action="#attempts">
 										<input type="hidden" name="do" value="reset-attempts" />
 										<input type="hidden" name="enrollment" value={quiz.enrollmentId} />

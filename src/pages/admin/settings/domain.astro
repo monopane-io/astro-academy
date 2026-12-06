@@ -37,10 +37,8 @@ const { domains, removing, canChange, badgesNamed } = data;
 			<>
 				<p class="mb-8 max-w-prose text-muted-foreground text-sm">
 					Your academy is always at{" "}
-					<TextLink href={data.address} data-academy-address>
-						{data.address.replace(/^https:\/\//, "")}
-					</TextLink>
-					, whatever domains it has.
+					<TextLink href={data.address} data-academy-address>{data.address.replace(/^https:\/\//, "")}</TextLink>,
+					whatever domains it has.
 				</p>
 
 				{removing && (

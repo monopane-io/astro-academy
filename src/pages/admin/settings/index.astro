@@ -45,10 +45,8 @@ const description = template
 				You have changes that are not live yet; the form shows them.{" "}
 				{data.previewUrl && (
 					<>
-						<TextLink href={data.previewUrl} target="_blank" rel="noopener">
-							Open the preview
-						</TextLink>
-						, then save them or discard them.
+						<TextLink href={data.previewUrl} target="_blank" rel="noopener">Open the preview</TextLink>, then
+						save them or discard them.
 					</>
 				)}
 				{!data.previewUrl && "Save them or discard them."}
