@@ -14,7 +14,7 @@ const { items, ...rest } = Astro.props;
 	{
 		items.map((item) => (
 			<div
-				class="flex flex-col gap-6 rounded-xl border border-border bg-gradient-to-t from-primary/5 to-card py-6 shadow-sm dark:bg-card dark:bg-none"
+				class="flex flex-col gap-6 rounded-xl border border-border bg-card py-6 shadow-sm"
 				data-stat={item.label}
 			>
 				<dt class="-mb-4 flex items-start justify-between gap-2 px-6 text-muted-foreground text-sm">

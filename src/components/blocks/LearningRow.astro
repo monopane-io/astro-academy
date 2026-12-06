@@ -22,11 +22,11 @@ const { title, href, meta, state, tone = "neutral", ...rest } = Astro.props;
 <li class={`flex flex-wrap items-center gap-4 p-4 sm:p-5 ${surface}`} {...rest}>
 	<slot name="lead" />
 	<div class="min-w-48 flex-1">
-		<h3 class="flex flex-wrap items-center gap-x-2 gap-y-1 text-subheading">
+		<h3 class="flex flex-wrap items-center gap-x-2 gap-y-1 text-subheading wrap-anywhere">
 			<a class="hover:text-primary" href={href}>{title}</a>
 			{state && <Badge variant={tone} data-state>{state}</Badge>}
 		</h3>
-		{meta && <p class="mt-1 text-muted-foreground text-sm">{meta}</p>}
+		{meta && <p class="mt-1 text-muted-foreground text-sm tabular-nums">{meta}</p>}
 	</div>
 	<slot name="action" />
 </li>

@@ -9,4 +9,4 @@ interface Props {
 const { class: extra } = Astro.props;
 ---
 
-<span class={cx("block animate-pulse rounded-md bg-muted", extra)} aria-hidden="true"></span>
+<span class={cx("block animate-pulse motion-reduce:animate-none rounded-md bg-muted", extra)} aria-hidden="true"></span>

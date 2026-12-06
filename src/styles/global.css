@@ -243,7 +243,7 @@
 	}
 
 	.track-row > li > a {
-		@apply block transition-transform hover:scale-125;
+		@apply block transition-colors hover:border-primary;
 	}
 
 	/* The line to the next step. */
@@ -479,7 +479,25 @@ html:has(.drawer:popover-open) {
 	}
 }
 
+/* For a person who asks for less motion: the page bar shows without
+   growing, and a toast appears and leaves in place, without sliding. */
 @media (prefers-reduced-motion: reduce) {
+	.loading-bar[data-loading] {
+		animation: none;
+		transform: scaleX(0.92);
+	}
+
+	@keyframes toast {
+		0%,
+		88% {
+			opacity: 1;
+		}
+		100% {
+			opacity: 0;
+			visibility: hidden;
+		}
+	}
+
 	::view-transition-group(*),
 	::view-transition-old(*),
 	::view-transition-new(*) {

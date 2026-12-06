@@ -10,6 +10,7 @@ import CoursePath from "../components/blocks/CoursePath.astro";
 import CredentialShare from "../components/blocks/CredentialShare.astro";
 import Empty from "../components/blocks/Empty.astro";
 import Facts from "../components/blocks/Facts.astro";
+import FeaturedCourse from "../components/blocks/FeaturedCourse.astro";
 import Feed from "../components/blocks/Feed.astro";
 import LearningRow from "../components/blocks/LearningRow.astro";
 import LinkCard from "../components/blocks/LinkCard.astro";
@@ -329,7 +330,7 @@ const designPath: PathPage = {
 		/>
 	</Section>
 
-	<Section title="Stats" description="Reference: shadcn/ui dashboard-01 section cards.">
+	<Section title="Stats" description="Reference: shadcn/ui dashboard-01 section cards, on the plain surface (no gradient).">
 		<Stats
 			items={[
 				{ label: "Published courses", value: 3, hint: "1 in draft" },
@@ -378,6 +379,10 @@ const designPath: PathPage = {
 
 	<Section title="Course tiles" description="Reference: HyperUI article card. Not enrolled, in progress (a ring and the count), completed; a paid course with its price (From ... with several) and one the user bought.">
 		<CourseGrid courses={tiles} />
+	</Section>
+
+	<Section title="Featured course" description="One course set above the others, given the topic Featured. Its name is labelled, not badged: a badge is a state.">
+		<FeaturedCourse course={tiles[0]} />
 	</Section>
 
 	<Section title="Card with a header, checklist and feed" description="References: shadcn/ui card; Flowbite timeline (Feed); the checklist is on our track.">

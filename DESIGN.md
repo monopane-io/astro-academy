@@ -204,6 +204,9 @@ catch one, go back to pass 1.
 - A small all-capitals line above a heading.
 - A gradient, a glow, a blurred blob, or a decorative shape behind content.
 - A card inside a card, or a border round something already on a surface.
+- A card or a dot that lifts, grows or casts a larger shadow under the pointer.
+  A link on a surface shows itself by colour: its name, or the border, turns
+  `primary`.
 - A grid of three equal cards with an icon, a title and a sentence each.
 - A badge that is not a state. A pill used as a heading.
 - Two filled buttons side by side. A filled button for "Cancel".
