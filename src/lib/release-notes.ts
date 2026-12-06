@@ -20,6 +20,12 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: readonly ReleaseNote[] = [
 	{
+		date: "2026-12-06",
+		changes: [
+			"Prices, on a course's page: owners and admins put a price on a published course, paid once or every month or year, and archive one to take it off sale, once Stripe is connected under Payments.",
+		],
+	},
+	{
 		date: "2026-12-05",
 		changes: [
 			"Payments, beside Orders: connect your own Stripe account to sell courses, see whether it can take payments, or disconnect it. Owners and admins do this here now, instead of in the Monopane console.",

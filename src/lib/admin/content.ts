@@ -16,6 +16,7 @@ import { clockTime } from "../metadata";
 import type { PageContext, PageResult } from "../pages";
 import { type AdminApi, AdminRequestFailed } from "./api";
 import { signedIn } from "./pages";
+import { type CoursePrices, coursePrices, priceAction } from "./prices";
 import { chosenFile, uploadFile, withFile } from "./upload";
 
 type Status = "draft" | "published" | "archived";
@@ -331,6 +332,10 @@ export interface CourseOutlineData extends AdminPage {
 	completed: number;
 	/** True when something in the course is still a draft. */
 	hasDrafts: boolean;
+	/** Its prices, while the academy has Stripe connected (prices.ts). */
+	prices: CoursePrices;
+	/** What was typed in a price that was refused, to show it again. */
+	typedPrice?: Record<string, string>;
 }
 
 async function outlineAction(
@@ -342,6 +347,8 @@ async function outlineAction(
 	const base = `/courses/${courseId}`;
 	const here = coursePath(courseId);
 	const id = text(form, "id");
+	const priced = await priceAction(api, courseId, form);
+	if (priced) return go(context, here, priced, "prices");
 	switch (text(form, "do")) {
 		case "toggle-course": {
 			const status = flip(text(form, "status"));
@@ -434,9 +441,10 @@ export function courseOutlinePage(context: PageContext): Promise<PageResult<Cour
 
 		const course = await found(context, api.get<ApiCourse>(`/courses/${courseId}`));
 		if (course instanceof Response) return course;
-		const [{ modules, lessons }, stats] = await Promise.all([
+		const [{ modules, lessons }, stats, prices] = await Promise.all([
 			readOutline(api, courseId),
 			api.get<ApiStats>(`/courses/${courseId}/stats`),
+			coursePrices(api, courseId, course.status === "published", context.url),
 		]);
 
 		const rows = (group: ApiLesson[]): EditorLesson[] =>
@@ -474,6 +482,8 @@ export function courseOutlinePage(context: PageContext): Promise<PageResult<Cour
 				course.status !== "published" ||
 				modules.some((module) => module.status !== "published") ||
 				lessons.some((lesson) => lesson.status !== "published"),
+			prices,
+			typedPrice: result.typed?.do === "add-price" ? result.typed : undefined,
 			done: doneMessage(context),
 			error: result.error,
 			minutesLeft: minutesLeft(session.expires),

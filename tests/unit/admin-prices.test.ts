@@ -1,0 +1,135 @@
+import { describe, expect, it } from "vitest";
+import type { AdminApi } from "../../src/lib/admin/api";
+import { AdminRequestFailed } from "../../src/lib/admin/api";
+import { unplainWords } from "../../src/lib/admin/plain-words";
+import { amountFrom, coursePrices, priceAction, priceRow } from "../../src/lib/admin/prices";
+import type { Offer } from "../../src/lib/selling";
+
+/**
+ * A course's prices in the admin area (src/lib/admin/prices.ts): an amount
+ * as a person types it, a price as the page shows it, and the forms that add
+ * and archive one.
+ */
+const offer: Offer = {
+	id: "ofr_abc123def456",
+	courseId: "crs_abc123def456",
+	name: "Lifetime access",
+	amount: 4900,
+	currency: "usd",
+	interval: "one_time",
+	purchasable: true,
+};
+
+function form(fields: Record<string, string>): FormData {
+	const data = new FormData();
+	for (const [name, value] of Object.entries(fields)) data.set(name, value);
+	return data;
+}
+
+function fakeApi(answers: { payments?: unknown; offers?: Offer[]; fail?: boolean } = {}) {
+	const sent: { method: string; path: string; body: unknown }[] = [];
+	const api = {
+		async get(path: string) {
+			if (answers.fail) throw new AdminRequestFailed(503, "Payments are not available");
+			if (path === "/payments") return answers.payments ?? { connected: true };
+			throw new Error(`unexpected ${path}`);
+		},
+		async all() {
+			return answers.offers ?? [];
+		},
+		async send(method: string, path: string, body?: unknown) {
+			sent.push({ method, path, body });
+			return {};
+		},
+	} as unknown as AdminApi;
+	return { api, sent };
+}
+
+describe("a course's prices in the admin area", () => {
+	it("reads an amount as typed, in the currency's smallest unit", () => {
+		expect(amountFrom("49", "usd")).toBe(4900);
+		expect(amountFrom("49.00", "usd")).toBe(4900);
+		expect(amountFrom("49,5", "eur")).toBe(4950);
+		expect(amountFrom("$19.99", "usd")).toBe(1999);
+		expect(amountFrom("5000", "jpy")).toBe(5000);
+		expect(amountFrom("50.5", "jpy")).toBeNull();
+		expect(amountFrom("0", "usd")).toBeNull();
+		expect(amountFrom("forty", "usd")).toBeNull();
+		expect(amountFrom("1.234", "usd")).toBeNull();
+	});
+
+	it("shows a price in plain words", () => {
+		const row = priceRow({ ...offer, interval: "month" }, "/admin/courses/crs_abc123def456");
+		expect(row).toMatchObject({ price: "$49.00", often: "Every month", onSale: true });
+		expect(row.archiveHref).toBe("/admin/courses/crs_abc123def456?archive=ofr_abc123def456#prices");
+		expect(unplainWords(`${row.name} ${row.price} ${row.often}`)).toEqual([]);
+	});
+
+	it("adds a price on the course, and archives one only once asked", async () => {
+		const { api, sent } = fakeApi();
+		const added = await priceAction(
+			api,
+			"crs_1",
+			form({
+				do: "add-price",
+				name: "Monthly",
+				amount: "9.50",
+				currency: "eur",
+				interval: "month",
+			}),
+		);
+		expect(added).toBe("Price added");
+		expect(sent[0]).toEqual({
+			method: "POST",
+			path: "/offers",
+			body: { courseId: "crs_1", name: "Monthly", amount: 950, currency: "eur", interval: "month" },
+		});
+
+		expect(await priceAction(api, "crs_1", form({ do: "archive-price", id: "ofr_1" }))).toBeNull();
+		const archived = await priceAction(
+			api,
+			"crs_1",
+			form({ do: "archive-price", id: "ofr_1", confirm: "yes" }),
+		);
+		expect(archived).toContain("Price archived");
+		expect(sent[1]).toEqual({
+			method: "PATCH",
+			path: "/offers/ofr_1",
+			body: { status: "archived" },
+		});
+		expect(await priceAction(api, "crs_1", form({ do: "add-lesson" }))).toBeNull();
+	});
+
+	it("refuses an amount or currency it cannot read, in plain words", async () => {
+		const { api, sent } = fakeApi();
+		await expect(
+			priceAction(
+				api,
+				"crs_1",
+				form({ do: "add-price", name: "A", amount: "lots", currency: "usd" }),
+			),
+		).rejects.toThrow("Type the amount as a number");
+		await expect(
+			priceAction(api, "crs_1", form({ do: "add-price", name: "A", amount: "5", currency: "xyz" })),
+		).rejects.toThrow("Choose a currency");
+		expect(sent).toEqual([]);
+	});
+
+	it("shows the prices only while Stripe is connected, and opens without them otherwise", async () => {
+		const here = new URL("https://academy.test/admin/courses/crs_1?archive=ofr_abc123def456");
+		const shown = await coursePrices(fakeApi({ offers: [offer] }).api, "crs_1", true, here);
+		expect(shown.connected).toBe(true);
+		expect(shown.prices).toHaveLength(1);
+		expect(shown.archiving?.name).toBe("Lifetime access");
+
+		const off = await coursePrices(
+			fakeApi({ payments: { connected: false } }).api,
+			"crs_1",
+			true,
+			here,
+		);
+		expect(off).toMatchObject({ connected: false, prices: [], paymentsHref: "/admin/payments" });
+		const failing = await coursePrices(fakeApi({ fail: true }).api, "crs_1", true, here);
+		expect(failing.connected).toBe(false);
+	});
+});

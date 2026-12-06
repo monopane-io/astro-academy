@@ -370,7 +370,7 @@ An `external_link` with a `buttonLabel` ("Make your own copy", "Open in Claude")
 A course can have a price. People then pay before they can start it, on a payment page hosted by Stripe, and the money goes straight to your own Stripe account. Monopane does not hold it and takes no part of it.
 
 1. **Connect Stripe**, in this academy's admin area under Payments (`/admin/payments`), signed in as an owner or admin of the project. Stripe asks for your business and bank details, then sends you back there. The live site connects the account that takes real payments; a preview that reads another environment connects a test account of its own, where no money moves.
-2. **Put a price on a published course.** Ask Claude through the connector ("put a price of 49 dollars on the course A tour of this academy"), or call the API with your setup key:
+2. **Put a price on a published course**, under Prices on the course's page in the admin area (`/admin/courses/<course>`), as an owner or admin: a name, an amount, a currency, and once, every month or every year. Archive one there to take it off sale. Or ask Claude through the connector ("put a price of 49 dollars on the course A tour of this academy"), or call the API with your setup key:
 
    ```bash
    curl https://api.monopane.io/projects/$MONOPANE_PROJECT_ID/offers \

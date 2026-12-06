@@ -104,14 +104,18 @@ test.beforeAll(async ({ request }) => {
 	expect((await api(request, "PATCH", lessonPath, published)).status).toBe(200);
 	expect((await api(request, "PATCH", `/courses/${courseId}`, published)).status).toBe(200);
 
-	const offer = await api(request, "POST", "/offers", {
-		courseId,
-		name: "Lifetime access",
-		amount: 4900,
-		currency: "usd",
-	});
-	expect(offer.status, JSON.stringify(offer.body)).toBe(201);
-	expect(offer.body.purchasable).toBe(true);
+	// The price is put on from the course's admin page below; without an
+	// admin to sign in as, it is put on here instead.
+	if (!EMAIL || !PASSWORD) {
+		const offer = await api(request, "POST", "/offers", {
+			courseId,
+			name: "Lifetime access",
+			amount: 4900,
+			currency: "usd",
+		});
+		expect(offer.status, JSON.stringify(offer.body)).toBe(201);
+		expect(offer.body.purchasable).toBe(true);
+	}
 	canSell = true;
 });
 
@@ -157,6 +161,61 @@ test("an admin disconnects Stripe and connects it again from the admin area, wit
 	const paid = await api(request, "GET", "/payments");
 	expect(paid.body.ready).toBe(true);
 	expect(paid.body.stripeAccountId).not.toBe(unpaid.body.stripeAccountId);
+});
+
+test("an admin puts a price on the course from its admin page, and archives one", async ({
+	page,
+	request,
+}) => {
+	test.skip(!canSell, "MONOPANE_SETUP_API_KEY is not set, or the project cannot take payments");
+	test.skip(!EMAIL || !PASSWORD, "MONOPANE_ADMIN_EMAIL and MONOPANE_ADMIN_PASSWORD are not set");
+	await adminSignIn(page, `/admin/courses/${courseId}`);
+	const section = page.locator("[data-course-prices-admin]");
+	const form = section.locator("[data-price-add]");
+	await expect(section.locator("[data-prices-none]")).toBeVisible();
+	await expect(section.locator("[data-prices-read-only]")).toHaveCount(0);
+
+	// An amount it cannot read is refused in plain words, and what was typed stays.
+	await form.getByLabel("Name").fill("Lifetime access");
+	await form.getByLabel("Amount").fill("forty-nine");
+	await form.getByRole("button", { name: "Add price" }).click();
+	await expect(page.locator("[data-admin-error]")).toContainText("Type the amount as a number");
+	await expect(form.getByLabel("Name")).toHaveValue("Lifetime access");
+
+	const add = async (name: string, amount: string, interval: string) => {
+		await form.getByLabel("Name").fill(name);
+		await form.getByLabel("Amount").fill(amount);
+		await form.getByLabel("Currency").selectOption("usd");
+		await form.getByLabel("How often").selectOption(interval);
+		await form.getByRole("button", { name: "Add price" }).click();
+		await expect(page.locator("[data-admin-done]")).toContainText("Price added");
+	};
+	await add("Lifetime access", "49", "one_time");
+	await add("Monthly", "9.50", "month");
+	const lifetime = section.locator("[data-admin-price='Lifetime access']");
+	await expect(lifetime).toContainText("$49.00, once");
+	await expect(lifetime.locator("[data-state]")).toHaveText("On sale");
+	const monthly = section.locator("[data-admin-price='Monthly']");
+	await expect(monthly).toContainText("$9.50, every month");
+
+	// Archiving asks first; Cancel changes nothing.
+	await monthly.getByRole("link", { name: "Archive" }).click();
+	const question = section.locator("[data-price-archive]");
+	await expect(question).toContainText("Archive Monthly?");
+	await expect(question).toContainText("never changes");
+	await question.getByRole("link", { name: "Cancel" }).click();
+	await expect(question).toHaveCount(0);
+	await monthly.getByRole("link", { name: "Archive" }).click();
+	await question.getByRole("button", { name: "Archive price" }).click();
+	await expect(page.locator("[data-admin-done]")).toContainText("Price archived");
+	await expect(monthly).toHaveCount(0);
+	await expect(lifetime).toHaveCount(1);
+
+	const offers = await api(request, "GET", `/offers?courseId=${courseId}&status=active`);
+	expect(offers.body.data.map((offer: { name: string }) => offer.name)).toEqual([
+		"Lifetime access",
+	]);
+	expect(offers.body.data[0]).toMatchObject({ amount: 4900, currency: "usd", purchasable: true });
 });
 
 test("a course with a price is bought, and the buyer comes back enrolled", async ({ page }) => {

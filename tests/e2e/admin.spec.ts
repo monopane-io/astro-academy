@@ -1193,4 +1193,11 @@ test("a viewer is offered no change on any admin page (#480)", async ({ page }) 
 	await page.locator("[data-admin-course=academy-tour]").getByRole("link").first().click();
 	await expect(page.locator("[data-admin-read-only]")).toContainText("not change it");
 	await expect(page.getByRole("button", { name: "Add module" })).toHaveCount(0);
+	// Its prices are text: no Add price, no Archive, and a line saying who can.
+	const prices = page.locator("#prices").locator("..");
+	await expect(prices.getByRole("button", { name: "Add price" })).toHaveCount(0);
+	await expect(prices.getByRole("link", { name: "Archive" })).toHaveCount(0);
+	if ((await page.locator("[data-course-prices-admin]").count()) > 0) {
+		await expect(page.locator("[data-prices-read-only]")).toContainText("owners and admins");
+	}
 });
