@@ -13,13 +13,13 @@ import {
 	open,
 	openAdminSession,
 	openSignInStart,
-	pkceChallenge,
 	sameText,
 	seal,
 	sealAdminSession,
 	sealSignInStart,
 } from "../../src/lib/admin/session";
 import { finishSignIn, signOutAdmin, startSignIn } from "../../src/lib/admin/sign-in";
+import { pkceChallenge } from "../../src/lib/auth/jose";
 import type { Config } from "../../src/lib/config";
 
 const SECRET = "0123456789abcdef0123456789abcdef";

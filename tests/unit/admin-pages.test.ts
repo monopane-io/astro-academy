@@ -1,0 +1,471 @@
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { isRole } from "../../src/lib/admin/admins";
+import type { AdminApi } from "../../src/lib/admin/api";
+import { activityPage, courseOutlinePage } from "../../src/lib/admin/content";
+import { dispatchLtiPage } from "../../src/lib/admin/dispatches";
+import { importPage, newPersonPage } from "../../src/lib/admin/people";
+import { platformPage } from "../../src/lib/admin/platforms";
+import { coursePreviewPage, lessonPreviewPage } from "../../src/lib/admin/preview";
+import { completionsCsv } from "../../src/lib/admin/reports";
+import { settingsPage } from "../../src/lib/admin/settings";
+import { findPerson, reportCsv, rulesPage } from "../../src/lib/admin/training";
+import { quizAttempts } from "../../src/lib/admin/users";
+import { linesIn, workPage } from "../../src/lib/admin/work";
+import { adminPage, list, location, monopane, refusal } from "./admin-harness";
+
+/**
+ * Admin pages run against a stand-in Monopane (admin-harness.ts): what each
+ * sends, and what it shows, after a form or a refusal.
+ */
+
+vi.mock("cloudflare:workers", () => ({ env: {} }));
+afterEach(() => vi.unstubAllGlobals());
+
+const sent = (calls: { method: string; path: string }[], method: string) =>
+	calls.filter((call) => call.method === method).map((call) => call.path);
+
+describe("the Settings page after a suggestion that failed", () => {
+	it("shows the settings as they are, not an empty form", async () => {
+		monopane({
+			"GET /branding": { color: "#2f4bdb", font: "inter", name: "Acme Academy", updatedAt: null },
+			"POST /branding/detect": refusal(422, "That is a free email provider's domain."),
+		});
+		const result = await settingsPage(
+			adminPage("/admin/settings", { form: { do: "suggest", domain: "gmail.com" } }),
+		);
+		expect(result.data?.error).toBe("That is a free email provider's domain.");
+		expect(result.data?.values).toMatchObject({
+			"look.color": "#2f4bdb",
+			"words.name": "Acme Academy",
+		});
+	});
+});
+
+describe("a person's work details", () => {
+	const ann = { id: "usr_ann", email: "ann@acme.com", managerId: "usr_lee" };
+	const save = (manager: string) =>
+		workPage(
+			adminPage("/admin/users/usr_ann/work", {
+				params: { userId: "usr_ann" },
+				form: { do: "save-work", title: "Lead", manager },
+			}),
+		);
+
+	it("keep a manager who has no email address when the field was left as it was", async () => {
+		const calls = monopane(
+			{
+				"GET /users/usr_ann": ann,
+				"GET /users/usr_lee": { id: "usr_lee", email: null, externalId: "dispatch:d:42" },
+				"PATCH /users/usr_ann": ann,
+			},
+			["project.users.write"],
+		);
+		await save("");
+		const patch = calls.find((call) => call.method === "PATCH");
+		expect(patch?.body).toMatchObject({ title: "Lead" });
+		expect(patch?.body).not.toHaveProperty("managerId");
+	});
+
+	it("still remove a manager whose address was cleared", async () => {
+		const calls = monopane(
+			{
+				"GET /users/usr_ann": ann,
+				"GET /users/usr_lee": { id: "usr_lee", email: "lee@acme.com" },
+				"PATCH /users/usr_ann": ann,
+			},
+			["project.users.write"],
+		);
+		await save("");
+		expect(calls.find((call) => call.method === "PATCH")?.body).toMatchObject({ managerId: null });
+	});
+});
+
+describe("finding the person training is assigned to", () => {
+	const searching = (data: unknown[]) =>
+		({ get: async () => ({ data, nextCursor: null, hasMore: false }) }) as unknown as AdminApi;
+
+	it("is never someone whose address only holds the one typed", async () => {
+		const joann = { id: "usr_jo", email: "joann@acme.com", externalId: "demo:joann@acme.com" };
+		expect(await findPerson(searching([joann]), "ann@acme.com")).toBeUndefined();
+	});
+
+	it("is the exact address, the reference, or the reference that holds the address", async () => {
+		const ann = { id: "usr_ann", email: "Ann@acme.com", externalId: "sso:x:1" };
+		expect(await findPerson(searching([ann]), "ann@acme.com")).toBe(ann);
+		expect(await findPerson(searching([ann]), "sso:x:1")).toBe(ann);
+		const demo = { id: "usr_d", email: null, externalId: "demo:ann@acme.com" };
+		expect(await findPerson(searching([demo]), "ann@acme.com")).toBe(demo);
+	});
+
+	it("asks for enough people to find the exact one among many like it", async () => {
+		const calls = monopane({ "GET /users": list([]) });
+		const { adminApi } = await import("../../src/lib/admin/api");
+		const api = adminApi(adminPage("/admin").locals.config, { token: "t", expires: 0 });
+		await findPerson(api, "ann@acme.com");
+		expect(calls[0]?.query.get("limit")).toBe("100");
+	});
+});
+
+describe("Publish everything", () => {
+	const answers = {
+		"GET /courses/crs_1": { id: "crs_1", title: "Course", slug: "course", status: "draft" },
+		"GET /courses/crs_1/modules": list([
+			{ id: "mod_new", title: "New", status: "draft", position: 0 },
+			{ id: "mod_old", title: "Old", status: "archived", position: 1 },
+		]),
+		"GET /courses/crs_1/lessons": list([
+			{ id: "lsn_new", title: "New", status: "draft", moduleId: "mod_new", position: 0 },
+			{ id: "lsn_old", title: "Old", status: "archived", moduleId: null, position: 1 },
+		]),
+		"GET /courses/crs_1/lessons/lsn_new/activities": list([
+			{ id: "act_new", status: "draft", position: 0 },
+			{ id: "act_old", status: "archived", position: 1 },
+		]),
+		"GET /courses/crs_1/lessons/lsn_old/activities": list([]),
+		"PATCH /courses/crs_1": {},
+		"PATCH /courses/crs_1/modules/mod_new": {},
+		"PATCH /courses/crs_1/lessons/lsn_new": {},
+		"PATCH /courses/crs_1/lessons/lsn_new/activities/act_new": {},
+		"GET /courses/crs_1/stats": { totalEnrollments: 0, completedEnrollments: 0 },
+	};
+
+	it("publishes the drafts and leaves what was archived alone", async () => {
+		const calls = monopane(answers);
+		const result = await courseOutlinePage(
+			adminPage("/admin/courses/crs_1", {
+				params: { courseId: "crs_1" },
+				form: { do: "publish-all" },
+			}),
+		);
+		expect(location(result)).toMatch(/^\/admin\/courses\/crs_1\?done=/);
+		expect(sent(calls, "PATCH")).toEqual([
+			"/courses/crs_1/modules/mod_new",
+			"/courses/crs_1/lessons/lsn_new",
+			"/courses/crs_1/lessons/lsn_new/activities/act_new",
+			"/courses/crs_1",
+		]);
+	});
+
+	it("is not offered for a course whose only unpublished parts are archived", async () => {
+		monopane({
+			...answers,
+			"GET /courses/crs_1": { id: "crs_1", title: "Course", slug: "course", status: "published" },
+			"GET /courses/crs_1/modules": list([
+				{ id: "mod_old", title: "Old", status: "archived", position: 0 },
+			]),
+			"GET /courses/crs_1/lessons": list([
+				{ id: "lsn_old", title: "Old", status: "archived", moduleId: null, position: 0 },
+			]),
+		});
+		const result = await courseOutlinePage(
+			adminPage("/admin/courses/crs_1", { params: { courseId: "crs_1" } }),
+		);
+		expect(result.data?.hasDrafts).toBe(false);
+	});
+});
+
+describe("deleting a quiz's only question", () => {
+	it("is refused, and the quiz's form shows the quiz as it is", async () => {
+		const quiz = {
+			id: "act_1",
+			type: "quiz",
+			title: "Check",
+			status: "draft",
+			position: 0,
+			config: {
+				passingThreshold: 0.8,
+				questions: [{ id: "q_1", type: "fill_in_blank", text: "?" }],
+			},
+		};
+		monopane({
+			"GET /courses/crs_1": { id: "crs_1", title: "Course", slug: "course", status: "draft" },
+			"GET /courses/crs_1/lessons/lsn_1": {
+				id: "lsn_1",
+				title: "Lesson",
+				status: "draft",
+				moduleId: null,
+			},
+			"GET /courses/crs_1/modules": list([]),
+			"GET /courses/crs_1/lessons/lsn_1/activities": list([quiz]),
+		});
+		const result = await activityPage(
+			adminPage("/admin/courses/crs_1/lessons/lsn_1/activities/act_1", {
+				params: { courseId: "crs_1", lessonId: "lsn_1", activityId: "act_1" },
+				form: { do: "delete-question", questionId: "q_1" },
+			}),
+		);
+		expect(result.data?.error).toMatch(/at least one question/);
+		expect(result.data?.values).toMatchObject({ title: "Check", passPercent: "80" });
+	});
+});
+
+describe("deleting a module", () => {
+	it("is refused while a lesson is in it, though the page offered it", async () => {
+		const calls = monopane({
+			"GET /courses/crs_1": { id: "crs_1", title: "Course", slug: "course", status: "draft" },
+			"GET /courses/crs_1/modules": list([
+				{ id: "mod_1", title: "One", status: "draft", position: 0 },
+			]),
+			"GET /courses/crs_1/lessons": list([
+				{
+					id: "lsn_1",
+					title: "Added in another tab",
+					status: "draft",
+					moduleId: "mod_1",
+					position: 0,
+				},
+			]),
+			"GET /courses/crs_1/stats": { totalEnrollments: 0, completedEnrollments: 0 },
+			"DELETE /courses/crs_1/modules/mod_1": undefined,
+		});
+		const result = await courseOutlinePage(
+			adminPage("/admin/courses/crs_1", {
+				params: { courseId: "crs_1" },
+				form: { do: "delete-module", id: "mod_1" },
+			}),
+		);
+		expect(sent(calls, "DELETE")).toEqual([]);
+		expect(result.data?.error).toMatch(/lessons/);
+	});
+});
+
+describe("a course's preview", () => {
+	const course = { id: "crs_1", title: "Course", slug: "course", status: "published", tags: [] };
+
+	it("leaves out the lessons of an archived module, as learners' pages do", async () => {
+		monopane({
+			"GET /courses/crs_1": course,
+			"GET /courses/crs_1/modules": list([
+				{ id: "mod_old", title: "Old material", status: "archived", position: 0 },
+			]),
+			"GET /courses/crs_1/lessons": list([
+				{
+					id: "lsn_old",
+					title: "Hidden lesson",
+					status: "published",
+					moduleId: "mod_old",
+					position: 0,
+				},
+				{ id: "lsn_1", title: "Shown lesson", status: "published", moduleId: null, position: 1 },
+			]),
+		});
+		const result = await coursePreviewPage(
+			adminPage("/admin/courses/crs_1/preview", { params: { courseId: "crs_1" } }),
+		);
+		const shown = JSON.stringify(result.data?.outline);
+		expect(shown).toContain("Shown lesson");
+		expect(shown).not.toContain("Hidden lesson");
+		expect(result.data?.startHref).toBe("/admin/courses/crs_1/preview/lsn_1");
+	});
+
+	it("says drafts are shown for a lesson in a draft module", async () => {
+		monopane({
+			"GET /courses/crs_1": course,
+			"GET /courses/crs_1/modules": list([
+				{ id: "mod_1", title: "Coming soon", status: "draft", position: 0 },
+			]),
+			"GET /courses/crs_1/lessons": list([
+				{ id: "lsn_1", title: "Lesson", status: "published", moduleId: "mod_1", position: 0 },
+			]),
+			"GET /courses/crs_1/lessons/lsn_1/activities": list([]),
+		});
+		const result = await lessonPreviewPage(
+			adminPage("/admin/courses/crs_1/preview/lsn_1", {
+				params: { courseId: "crs_1", lessonId: "lsn_1" },
+			}),
+		);
+		expect(result.data?.hasDrafts).toBe(true);
+	});
+});
+
+describe("a CSV Monopane refuses", () => {
+	it("sends the admin back to the report with the reason, not to an error page", async () => {
+		monopane({
+			"GET /completions": refusal(403, "Your role does not let you read this."),
+			"GET /compliance": refusal(422, "Something in it is not accepted."),
+		});
+		const completions = await completionsCsv(adminPage("/admin/reports/completions.csv"));
+		expect(completions.status).toBe(303);
+		expect(completions.headers.get("Location")).toMatch(/^\/admin\/reports\?error=Your%20role/);
+		const training = await reportCsv(adminPage("/admin/training/report.csv?asOf=2026-01-01"));
+		expect(training.status).toBe(303);
+		expect(training.headers.get("Location")).toMatch(/^\/admin\/training\?error=/);
+	});
+});
+
+describe("a quiz's attempts on a person's page", () => {
+	const enrollment = {
+		id: "enr_1",
+		courseId: "crs_1",
+		status: "active",
+		enrolledAt: "2026-12-01T00:00:00Z",
+		completedAt: null,
+	};
+	const api = {
+		all: async (path: string) =>
+			({
+				"/enrollments/enr_1/submissions": [
+					{ activityId: "act_quiz", passed: false, createdAt: "2026-12-02T00:00:00Z" },
+				],
+				"/courses/crs_1/lessons": [{ id: "lsn_1" }],
+				"/courses/crs_1/lessons/lsn_1/activities": [
+					{ id: "act_quiz", type: "quiz", title: "Check", config: { maxAttempts: 2 } },
+				],
+			})[path] ?? [],
+	} as unknown as AdminApi;
+
+	it("offers Reset attempts only to someone who may give them back", async () => {
+		const [viewer] = await quizAttempts(api, enrollment as never, "Course", false);
+		expect(viewer?.usedLabel).toBe("1 of 2 used");
+		expect(viewer?.canReset).toBe(false);
+		const [editor] = await quizAttempts(api, enrollment as never, "Course", true);
+		expect(editor?.canReset).toBe(true);
+	});
+});
+
+describe("an LMS registration form that was refused", () => {
+	const registration = {
+		issuer: "https://lms.example.com",
+		clientId: "abc",
+		deploymentIds: [],
+		authLoginUrl: "https://lms.example.com/auth",
+		authTokenUrl: null,
+		jwksUrl: "https://lms.example.com/jwks",
+		requireStorage: true,
+		method: "manual",
+	};
+
+	it("shows a box the admin unticked as unticked", async () => {
+		monopane({
+			"PATCH /lti/platforms/plt_1": refusal(400, "That keyset address cannot be reached."),
+			"GET /lti/platforms/plt_1": {
+				id: "plt_1",
+				name: "Their LMS",
+				registration,
+				tool: { loginUrl: "l", launchUrl: "l", jwksUrl: "j", deepLinkingUrl: "d" },
+				dispatchCount: 0,
+			},
+		});
+		const result = await platformPage(
+			adminPage("/admin/platforms/plt_1", {
+				params: { platformId: "plt_1" },
+				form: { do: "register-platform", issuer: registration.issuer, jwksUrl: "https://bad" },
+			}),
+		);
+		expect(result.data?.error).toBe("That keyset address cannot be reached.");
+		expect(result.data?.values.jwksUrl).toBe("https://bad");
+		expect(result.data?.values.requireStorage ?? "").toBe("");
+	});
+
+	it("keeps the stored registration in its form when another form on the page was refused", async () => {
+		monopane({
+			"PATCH /dispatches/dsp_1": refusal(503, "Try again."),
+			"GET /courses/crs_1": { id: "crs_1", title: "Course", slug: "course", status: "published" },
+			"GET /dispatches/dsp_1": { id: "dsp_1", courseId: "crs_1", name: "Their LMS" },
+			"GET /dispatches/dsp_1/lti": {
+				registration,
+				tool: { loginUrl: "l", launchUrl: "l", jwksUrl: "j", deepLinkingUrl: "d" },
+				contexts: [],
+				ltiPlatformId: "plt_1",
+			},
+			"GET /lti/platforms": list([]),
+		});
+		const result = await dispatchLtiPage(
+			adminPage("/admin/courses/crs_1/dispatches/dsp_1/lti", {
+				params: { courseId: "crs_1", dispatchId: "dsp_1" },
+				form: { do: "take-off-platform" },
+			}),
+		);
+		expect(result.data?.values).toMatchObject({
+			issuer: "https://lms.example.com",
+			clientId: "abc",
+			requireStorage: "on",
+		});
+	});
+});
+
+describe("the training rules page", () => {
+	it("sends an admin whose sign-in ended to sign in, while naming a rule's manager", async () => {
+		monopane({
+			"GET /assignment-rules": list([
+				{
+					id: "rul_1",
+					audience: { kind: "hr", field: "managerId", value: "usr_lee" },
+					courseId: "crs_1",
+					dueDays: 30,
+				},
+			]),
+			"GET /users/usr_lee": refusal(401, "The token has ended."),
+		});
+		const result = await rulesPage(adminPage("/admin/training/rules"));
+		expect(location(result)).toMatch(/^\/admin\/sign-in\?next=/);
+	});
+});
+
+describe("adding someone who is here already", () => {
+	it("does not invite them while their access is ended, as their own page does not", async () => {
+		const calls = monopane(
+			{
+				"POST /users": refusal(409, "That reference is taken."),
+				"GET /users": list([
+					{
+						id: "usr_ann",
+						email: "ann@acme.com",
+						externalId: "demo:ann@acme.com",
+						deactivatedAt: "2026-11-01T00:00:00Z",
+					},
+				]),
+				"GET /courses": list([]),
+				"GET /paths": list([]),
+			},
+			["project.users.write"],
+		);
+		const result = await newPersonPage(
+			adminPage("/admin/users/new", { form: { email: "ann@acme.com", invite: "on" } }),
+		);
+		expect(result.data?.error).toBe("Make them active again before inviting them.");
+		expect(sent(calls, "POST")).toEqual(["/users"]);
+	});
+});
+
+describe("a file of people whose enrolling was refused", () => {
+	it("still says who was added", async () => {
+		monopane(
+			{
+				"POST /users/import": {
+					created: [{ id: "usr_ann", externalId: "demo:ann@acme.com" }],
+					failed: [],
+				},
+				"POST /courses/crs_1/enrollments/bulk": refusal(404, "That course is not there any more."),
+				"GET /courses": list([{ id: "crs_1", title: "Safety", status: "published" }]),
+				"GET /paths": list([]),
+			},
+			["project.users.write"],
+		);
+		const file = new File(["email\nann@acme.com\n"], "people.csv", { type: "text/csv" });
+		const result = await importPage(
+			adminPage("/admin/users/import", { form: { file, target: "course:crs_1" } }),
+		);
+		expect(result.data?.outcome).toMatchObject({
+			added: 1,
+			enrolled: 0,
+			notEnrolled: [{ line: null, text: "That course is not there any more." }],
+		});
+	});
+});
+
+describe("an admin's role, from the form", () => {
+	it("is one of the roles, never a name every object has", () => {
+		expect(isRole("viewer")).toBe(true);
+		expect(isRole("toString")).toBe(false);
+		expect(isRole("constructor")).toBe(false);
+	});
+});
+
+describe("a file sent back for its changes to be made", () => {
+	it("counts its people, not the line break at its end", () => {
+		// A browser sends a form's line breaks as CRLF.
+		expect(linesIn("email,title\r\nann@acme.com,Lead\r\n")).toBe(1);
+		expect(linesIn("email,title\nann@acme.com,Lead")).toBe(1);
+	});
+});

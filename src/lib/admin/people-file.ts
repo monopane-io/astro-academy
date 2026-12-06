@@ -88,7 +88,7 @@ const heading = (cell: string) =>
 /** Read a file of people; `problems` is empty when every line is good. */
 export function readPeopleFile(file: string): { people: PersonLine[]; problems: FileProblem[] } {
 	const text = file.replace(/^﻿/, "");
-	const firstLine = text.split(/\r?\n/, 1)[0] ?? "";
+	const firstLine = text.split(/\r?\n/).find((line) => line.trim() !== "") ?? "";
 	const separator = !firstLine.includes(",") && firstLine.includes(";") ? ";" : ",";
 	const all = records(text, separator).filter((record) =>
 		record.cells.some((cell) => cell.trim() !== ""),
@@ -131,7 +131,9 @@ export function readPeopleFile(file: string): { people: PersonLine[]; problems: 
 		const given = cell(emailAt);
 		const email = normaliseEmail(given);
 		const name =
-			cell(nameAt) || [cell(firstAt), cell(lastAt)].filter(Boolean).join(" ").trim() || null;
+			(cell(nameAt) || [cell(firstAt), cell(lastAt)].filter(Boolean).join(" "))
+				.replace(/\s+/g, " ")
+				.trim() || null;
 		if (!given) {
 			problems.push({ line: row.line, text: "No email address." });
 			continue;

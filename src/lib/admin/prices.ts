@@ -8,14 +8,10 @@
 import { formatPrice } from "../format";
 import type { Offer } from "../selling";
 import { type AdminApi, AdminRequestFailed } from "./api";
+import { text } from "./pages";
 
 /** The Payments page (payments.ts, not imported: it imports the course editor). */
 const PAYMENTS_PATH = "/admin/payments";
-
-const text = (form: FormData, name: string): string => {
-	const value = form.get(name);
-	return typeof value === "string" ? value.trim() : "";
-};
 
 /** The currencies offered when adding a price, by their code as Stripe writes them. */
 export const CURRENCIES = [
@@ -79,7 +75,7 @@ export interface CoursePrices {
  * or null when it is not one.
  */
 export function amountFrom(typed: string, currency: string): number | null {
-	const value = typed.trim().replace(/^[^\d]+/, "");
+	const value = typed.trim().replace(/^[^\d.,-]+/, "");
 	const whole = WHOLE.has(currency);
 	const match = (whole ? /^(\d{1,8})$/ : /^(\d{1,6})(?:[.,](\d{1,2}))?$/).exec(value);
 	if (!match) return null;

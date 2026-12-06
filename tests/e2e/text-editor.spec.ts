@@ -267,3 +267,49 @@ test("an admin writes a reading without Markdown, and a user sees it as written"
 	await expect(reading.locator("em").last()).toHaveText("without");
 	await userContext.close();
 });
+
+test("Enter on the dialog's Cancel cancels, and text typed after Plain text is what is saved", async ({
+	page,
+}) => {
+	test.skip(!EMAIL || !PASSWORD, "MONOPANE_ADMIN_EMAIL and MONOPANE_ADMIN_PASSWORD are not set");
+	test.setTimeout(60_000);
+	const done = page.locator("[data-admin-done]");
+	const heading = page.getByRole("heading", { level: 1 });
+	const toolbar = page.getByRole("toolbar", { name: "Formatting" });
+	const editor = page.getByRole("textbox", { name: "Text", exact: true });
+	const box = page.locator("textarea[name=content]");
+	const dialog = page.getByRole("dialog");
+
+	await signInAsAdmin(page);
+	await page.getByRole("link", { name: "Create course" }).first().click();
+	await page.getByLabel("Course title").fill(`Switching ${Date.now()}`);
+	await page.getByRole("button", { name: "Create course" }).click();
+	await page.getByLabel("New lesson", { exact: true }).fill("Day one");
+	await page.getByRole("button", { name: "Add lesson" }).click();
+	await expect(heading).toHaveText("Day one");
+	await page.getByRole("link", { name: "Add reading", exact: true }).click();
+	await page.getByLabel("Title").fill("Notes");
+	await editor.click();
+	await page.keyboard.type("Written in the editor.");
+
+	// Enter on a button in the dialog presses that button.
+	await page.keyboard.press("Control+K");
+	await expect(dialog).toBeVisible();
+	await dialog.getByLabel("Address").fill("https://example.com/not-wanted");
+	await dialog.getByRole("button", { name: "Cancel" }).focus();
+	await page.keyboard.press("Enter");
+	await expect(dialog).toBeHidden();
+	await expect(editor.locator("a")).toHaveCount(0);
+
+	// Edited in the editor, then typed in the text box: the text box is saved.
+	await toolbar.getByRole("button", { name: "Plain text", exact: true }).click();
+	await expect(box).toBeVisible();
+	await box.fill("Written in the editor.\n\nTyped as text.");
+	await page.getByRole("button", { name: "Add reading" }).click();
+	await expect(done).toHaveText("Reading added as a draft");
+	await page.getByRole("link", { name: "Notes" }).click();
+	await expect(box).toHaveValue("Written in the editor.\n\nTyped as text.");
+	// The editor again, for whoever uses this browser next.
+	await toolbar.getByRole("button", { name: "Plain text", exact: true }).click();
+	await expect(editor).toBeVisible();
+});

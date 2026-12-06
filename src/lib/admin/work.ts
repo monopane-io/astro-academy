@@ -10,9 +10,17 @@
  * up managing themselves. Its refusals are shown as they come.
  */
 import type { PageContext, PageResult } from "../pages";
-import { type AdminApi, AdminRequestFailed } from "./api";
-import { doneMessage, go, handle, minutesLeft, text } from "./content";
-import { permissionsOf, signedIn } from "./pages";
+import { type AdminApi, AdminRequestFailed, type Page } from "./api";
+import {
+	doneMessage,
+	found,
+	go,
+	handle,
+	minutesLeft,
+	permissionsOf,
+	signedIn,
+	text,
+} from "./pages";
 import { canAddAhead, emailReferencePrefix } from "./people";
 import { plainReference } from "./plain-words";
 
@@ -29,12 +37,6 @@ export interface WorkUser {
 	costCenter?: string | null;
 	startDate?: string | null;
 	managerId?: string | null;
-}
-
-interface Page<T> {
-	data: T[];
-	nextCursor: string | null;
-	hasMore: boolean;
 }
 
 /** The fields, in the order a page shows them, with their names in words. */
@@ -64,7 +66,7 @@ const FIELD_NAMES: Record<string, string> = {
 const longDate = (day: string) =>
 	new Date(`${day}T00:00:00Z`).toLocaleDateString("en-GB", { dateStyle: "long", timeZone: "UTC" });
 
-const nameOf = (user: Pick<WorkUser, "displayName" | "email" | "externalId">) =>
+export const nameOf = (user: Pick<WorkUser, "displayName" | "email" | "externalId">) =>
 	user.displayName ?? user.email ?? plainReference(user.externalId);
 
 // --- On a person's page -------------------------------------------------------------
@@ -123,9 +125,12 @@ export interface WorkFormData {
 	minutesLeft: number;
 }
 
+/** How many people a file names: its lines after the first. */
+export const linesIn = (csv: string) => csv.trimEnd().split(/\r?\n/).length - 1;
+
 /** The person whose address this is, among the academy's people; null when nobody has it. */
-async function personByEmail(api: AdminApi, email: string): Promise<WorkUser | null> {
-	const found = await api.get<Page<WorkUser>>("/users", { q: email, limit: 20 });
+export async function personByEmail(api: AdminApi, email: string): Promise<WorkUser | null> {
+	const found = await api.get<Page<WorkUser>>("/users", { q: email, limit: 100 });
 	return found.data.find((user) => user.email?.toLowerCase() === email.toLowerCase()) ?? null;
 }
 
@@ -133,17 +138,15 @@ async function personByEmail(api: AdminApi, email: string): Promise<WorkUser | n
 export function workPage(context: PageContext): Promise<PageResult<WorkFormData>> {
 	return signedIn(context, async (api, session) => {
 		const userId = context.params.userId ?? "";
-		let user: WorkUser;
-		try {
-			user = await api.get<WorkUser>(`/users/${encodeURIComponent(userId)}`);
-		} catch (failure) {
-			if (failure instanceof AdminRequestFailed && failure.status === 404) {
-				return context.rewrite("/404");
-			}
-			throw failure;
-		}
+		const user = await found(context, api.get<WorkUser>(`/users/${encodeURIComponent(userId)}`));
+		if (user instanceof Response) return user;
 		const may = await permissionsOf(api);
 		const canChange = may.has("project.users.write");
+		const manager = user.managerId
+			? await api.get<WorkUser>(`/users/${encodeURIComponent(user.managerId)}`).catch(() => null)
+			: null;
+		// The manager as the form shows them: blank when they have no address.
+		const shownManager = manager?.email ?? "";
 		const result = await handle(context, async (form) => {
 			if (!canChange || text(form, "do") !== "save-work") {
 				throw new AdminRequestFailed(400, "That cannot be done here.");
@@ -151,7 +154,9 @@ export function workPage(context: PageContext): Promise<PageResult<WorkFormData>
 			const change: Record<string, string | null> = {};
 			for (const { key } of WORK_FIELDS) change[key] = text(form, key).slice(0, 200) || null;
 			const managerEmail = text(form, "manager");
-			if (!managerEmail) {
+			if (managerEmail === shownManager) {
+				// Left as it was shown: the manager stays, even one the form cannot show.
+			} else if (!managerEmail) {
 				change.managerId = null;
 			} else {
 				const manager = await personByEmail(api, managerEmail);
@@ -164,9 +169,6 @@ export function workPage(context: PageContext): Promise<PageResult<WorkFormData>
 			return go(context, `/admin/users/${user.id}`, "Work details saved", "work");
 		});
 		if (result instanceof Response) return result;
-		const manager = user.managerId
-			? await api.get<WorkUser>(`/users/${encodeURIComponent(user.managerId)}`).catch(() => null)
-			: null;
 		const stored = {
 			department: user.department ?? "",
 			title: user.title ?? "",
@@ -174,7 +176,7 @@ export function workPage(context: PageContext): Promise<PageResult<WorkFormData>
 			employeeNumber: user.employeeNumber ?? "",
 			costCenter: user.costCenter ?? "",
 			startDate: user.startDate ?? "",
-			manager: manager?.email ?? "",
+			manager: shownManager,
 		};
 		return {
 			name: nameOf(user),
@@ -357,7 +359,7 @@ export function detailsPage(context: PageContext): Promise<PageResult<DetailsDat
 					data.outcome = { counts: countsOf(answer, adds), running: false };
 				} else {
 					data.outcome = {
-						counts: [{ name: "Lines", value: String(csv.split(/\r?\n/).length - 1) }],
+						counts: [{ name: "Lines", value: String(linesIn(csv)) }],
 						running: true,
 					};
 				}

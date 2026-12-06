@@ -18,27 +18,25 @@
  */
 import type { PageContext, PageResult } from "../pages";
 import { type AdminApi, AdminRequestFailed } from "./api";
+import { type ApiCourse, type CourseHead, courseHead, optional } from "./content";
 import {
 	type AdminPage,
-	type ApiCourse,
-	type CourseHead,
-	courseHead,
 	doneMessage,
+	download,
+	errorMessage,
 	found,
 	go,
 	handle,
+	longDate,
 	minutesLeft,
-	optional,
+	signedIn,
 	text,
-	valuesAfter,
-} from "./content";
-import { signedIn } from "./pages";
+} from "./pages";
 import {
 	type ApiLtiRegistration,
-	PLATFORMS_PATH,
 	listPlatforms,
 	platformPath,
-	registeredWith,
+	registrationFacts,
 	registrationFrom,
 	registrationValues,
 } from "./platforms";
@@ -86,7 +84,6 @@ export interface DispatchesData extends AdminPage {
 	dispatches: DispatchRow[];
 	/** The project's LTI platforms a new dispatch may be offered on. */
 	platforms: { id: string; name: string }[];
-	platformsHref: string;
 	values: Record<string, string>;
 }
 
@@ -101,9 +98,6 @@ const FORMATS: { format: Format; label: string }[] = [
 	{ format: "scorm12", label: "SCORM 1.2" },
 	{ format: "scorm2004", label: "SCORM 2004" },
 ];
-
-const longDate = (iso: string) =>
-	new Date(iso).toLocaleDateString("en-GB", { dateStyle: "long", timeZone: "UTC" });
 
 function summary(dispatch: ApiDispatch, platforms: Map<string, string>): string {
 	const users =
@@ -231,11 +225,10 @@ export function courseDispatchesPage(context: PageContext): Promise<PageResult<D
 				ltiHref: ltiPath(courseId, dispatch.id),
 			})),
 			platforms: platforms.map((platform) => ({ id: platform.id, name: platform.name })),
-			platformsHref: PLATFORMS_PATH,
-			values: valuesAfter({}, result.typed),
+			values: result.typed ?? {},
 			done: doneMessage(context),
 			// A package the download refused comes back here with Monopane's reason.
-			error: result.error ?? (context.url.searchParams.get("error")?.slice(0, 300) || undefined),
+			error: result.error ?? errorMessage(context),
 			minutesLeft: minutesLeft(session.expires),
 		};
 	});
@@ -253,34 +246,14 @@ export async function dispatchPackage(context: PageContext): Promise<Response> {
 	const dispatchId = context.params.dispatchId ?? "";
 	const format: Format =
 		context.url.searchParams.get("format") === "scorm2004" ? "scorm2004" : "scorm12";
-	// The file, or why Monopane refused it (a member, not an owner or admin).
-	const page = await signedIn(
+	// Monopane refuses a member, not an owner or admin: they go back with why.
+	return download(
 		context,
-		async (api): Promise<{ file: Response } | { refusal: string }> => {
-			try {
-				return { file: await api.download(`/dispatches/${dispatchId}/package`, { format }) };
-			} catch (failure) {
-				if (!(failure instanceof AdminRequestFailed)) throw failure;
-				return { refusal: failure.message };
-			}
-		},
+		dispatchesPath(courseId),
+		(api) => api.download(`/dispatches/${dispatchId}/package`, { format }),
+		"application/zip",
+		`course-${format}.zip`,
 	);
-	if (page.response) return page.response;
-	if ("refusal" in page.data) {
-		return context.redirect(
-			`${dispatchesPath(courseId)}?error=${encodeURIComponent(page.data.refusal)}`,
-			303,
-		);
-	}
-	const { file } = page.data;
-	return new Response(file.body, {
-		status: 200,
-		headers: {
-			"Content-Type": "application/zip",
-			"Content-Disposition":
-				file.headers.get("Content-Disposition") ?? `attachment; filename="course-${format}.zip"`,
-		},
-	});
 }
 
 // --- LTI 1.3 -----------------------------------------------------------------
@@ -340,7 +313,6 @@ export interface LmsCourseRow {
 
 /** One person in an LMS course, and whether they have opened the course. */
 export interface LmsMemberRow {
-	key: string;
 	name: string;
 	email: string | null;
 	roles: string;
@@ -359,7 +331,6 @@ export interface DispatchLtiData extends AdminPage {
 	platform: { name: string; href: string; grades: string } | null;
 	/** The platforms it may be offered on instead: only while it has no registration of its own. */
 	offerOn: { id: string; name: string }[];
-	platformsHref: string;
 	/** What the other LMS asks for. */
 	tool: { name: string; value: string; code: boolean }[];
 	/** The LMS it is registered with, if any. */
@@ -386,26 +357,7 @@ function gradesLine(lti: ApiDispatchLti, tokenUrl: string | null | undefined): s
 
 function registeredFacts(lti: ApiDispatchLti): DispatchLtiData["registered"] {
 	const r = lti.registration;
-	if (!r) return null;
-	return {
-		title: `Registered with ${registeredWith(r)}`,
-		items: [
-			{ name: "Platform ID", value: r.issuer },
-			{ name: "Client ID", value: r.clientId, code: true },
-			{
-				name: "Deployments",
-				value: r.deploymentIds.length > 0 ? r.deploymentIds.join(", ") : "Any",
-				code: true,
-			},
-			{ name: "Grades", value: gradesLine(lti, r.authTokenUrl) },
-			{
-				name: "Launches",
-				value: r.requireStorage
-					? "Only from inside their LMS"
-					: "From their LMS, in a frame or a window",
-			},
-		],
-	};
+	return r ? registrationFacts(r, gradesLine(lti, r.authTokenUrl)) : null;
 }
 
 /** A role as an LMS names it, short: `...membership#Learner` is "Learner". */
@@ -418,7 +370,6 @@ const times = (count: number) =>
 export function memberRows(found: ApiLtiMembers): NonNullable<DispatchLtiData["members"]> {
 	const rows = found.members
 		.map((member) => ({
-			key: member.ltiUserId,
 			name: member.name ?? member.ltiUserId,
 			email: member.email,
 			roles: member.roles.map(roleName).join(", ") || "None",
@@ -470,11 +421,7 @@ export function dispatchLtiPage(context: PageContext): Promise<PageResult<Dispat
 					"Taken off the platform: their LMS can no longer launch it, and its package plays again",
 				);
 			}
-			await api.send("PUT", `/dispatches/${dispatchId}/lti`, {
-				...registrationFrom(form),
-				// A dispatch's own registration only (#396): a platform refuses it for now.
-				requireStorage: text(form, "requireStorage") === "on",
-			});
+			await api.send("PUT", `/dispatches/${dispatchId}/lti`, registrationFrom(form));
 			return go(context, path, "LTI 1.3 set up: launches from their LMS play the course now");
 		});
 		if (result instanceof Response) return result;
@@ -537,7 +484,6 @@ export function dispatchLtiPage(context: PageContext): Promise<PageResult<Dispat
 				lti.platform || lti.registration
 					? []
 					: platforms.map((platform) => ({ id: platform.id, name: platform.name })),
-			platformsHref: PLATFORMS_PATH,
 			tool: [
 				{ name: "Login URL", value: lti.tool.loginUrl, code: false },
 				{ name: "Launch URL", value: lti.tool.launchUrl, code: false },
@@ -556,10 +502,7 @@ export function dispatchLtiPage(context: PageContext): Promise<PageResult<Dispat
 				shown: c.id === shown,
 			})),
 			members,
-			values: result.typed ?? {
-				...registrationValues(lti.registration),
-				requireStorage: lti.registration?.requireStorage ? "on" : "",
-			},
+			values: result.typed?.do === "save-lti" ? result.typed : registrationValues(lti.registration),
 			done: doneMessage(context),
 			error,
 			minutesLeft: minutesLeft(session.expires),

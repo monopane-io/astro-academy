@@ -11,7 +11,7 @@
  */
 import type { PageContext, PageResult } from "../pages";
 import { AdminRequestFailed } from "./api";
-import { signedIn } from "./pages";
+import { type AdminPage, doneMessage, minutesLeft, signedIn } from "./pages";
 
 /** The one provider so far. */
 const PROVIDER = "go1";
@@ -73,7 +73,6 @@ export interface CatalogRow {
 	reference: string;
 	title: string;
 	description: string;
-	imageUrl: string | null;
 	/** "45 minutes", "3 hours"; empty when the provider does not say. */
 	length: string;
 	language: string;
@@ -83,7 +82,7 @@ export interface CatalogRow {
 	courseHref: string | null;
 }
 
-export interface ReadyMadeData {
+export interface ReadyMadeData extends AdminPage {
 	/** Whether the academy is connected to the provider in this environment. */
 	connected: boolean;
 	courses: CatalogRow[];
@@ -94,9 +93,6 @@ export interface ReadyMadeData {
 	moreHref: string | null;
 	firstHref: string | null;
 	summary: string;
-	done?: string;
-	error?: string;
-	minutesLeft: number;
 }
 
 function lengthOf(minutes: number | null): string {
@@ -116,14 +112,12 @@ function readyMadeHref(query: {
 	topic?: string;
 	language?: string;
 	offset?: number;
-	done?: string;
 }) {
 	const params = new URLSearchParams();
 	if (query.q) params.set("q", query.q);
 	if (query.topic) params.set("topic", query.topic);
 	if (query.language) params.set("language", query.language);
 	if (query.offset) params.set("offset", String(query.offset));
-	if (query.done) params.set("done", query.done);
 	const text = params.toString();
 	return text ? `/admin/ready-made?${text}` : "/admin/ready-made";
 }
@@ -143,7 +137,7 @@ export function readyMadePage(context: PageContext): Promise<PageResult<ReadyMad
 			Math.max(Number.parseInt(asked.get("offset") ?? "0", 10) || 0, 0),
 			9_950,
 		);
-		const done = asked.get("done") ?? undefined;
+		const done = doneMessage(context);
 		let error: string | undefined;
 
 		if (context.request.method === "POST") {
@@ -177,7 +171,7 @@ export function readyMadePage(context: PageContext): Promise<PageResult<ReadyMad
 			clearHref: search || topic || language ? readyMadeHref({}) : null,
 			done,
 			error,
-			minutesLeft: Math.max(1, Math.floor((session.expires - Date.now()) / 60000)),
+			minutesLeft: minutesLeft(session.expires),
 		};
 		if (!connection.connected) {
 			return { ...base, courses: [], moreHref: null, firstHref: null, summary: "" };
@@ -204,7 +198,6 @@ export function readyMadePage(context: PageContext): Promise<PageResult<ReadyMad
 				reference: course.providerCourseId,
 				title: course.title,
 				description: course.description ?? "",
-				imageUrl: course.imageUrl,
 				length: lengthOf(course.estimatedMinutes),
 				language: languageOf(course.language),
 				kind: course.kind ? (KINDS[course.kind] ?? "") : "",

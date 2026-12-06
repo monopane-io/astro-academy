@@ -13,24 +13,27 @@
 import type { PageContext, PageResult } from "../pages";
 import { AdminRequestFailed } from "./api";
 import {
-	type AdminPage,
 	type ApiAchievement,
+	type Status,
 	achievementFromForm,
 	achievementValues,
+	byPosition,
+	moved,
+	optional,
+	valuesAfter,
+	withFreeSlug,
+} from "./content";
+import {
+	type AdminPage,
 	doneMessage,
 	found,
 	go,
 	handle,
+	longDate,
 	minutesLeft,
-	moved,
-	optional,
-	slugFrom,
+	signedIn,
 	text,
-	valuesAfter,
-} from "./content";
-import { signedIn } from "./pages";
-
-type Status = "draft" | "published" | "archived";
+} from "./pages";
 
 interface ApiPath {
 	id: string;
@@ -52,9 +55,6 @@ interface ApiCourse {
 
 const pathsPath = "/admin/paths";
 const pathPath = (pathId: string) => `${pathsPath}/${pathId}`;
-
-const longDate = (iso: string) =>
-	new Date(iso).toLocaleDateString("en-GB", { dateStyle: "long", timeZone: "UTC" });
 
 /** The top of the two pages about a path. */
 export interface PathHead {
@@ -123,22 +123,19 @@ export function newPathPage(context: PageContext): Promise<PageResult<NewPathDat
 	return signedIn(context, async (api, session) => {
 		const result = await handle(context, async (form) => {
 			const title = text(form, "title");
-			const base = slugFrom(title) || "path";
-			// The address must be free; if it is taken, try the next few.
-			for (const slug of [base, `${base}-2`, `${base}-3`, `${base}-${Date.now().toString(36)}`]) {
-				try {
-					const path = await api.send<ApiPath>("POST", "/paths", {
+			const path = await withFreeSlug(
+				title,
+				"path",
+				(slug) =>
+					api.send<ApiPath>("POST", "/paths", {
 						title,
 						slug,
 						description: optional(form, "description"),
 						sequential: text(form, "sequential") === "on",
-					});
-					return go(context, pathPath(path.id), "Path created as a draft. Add its courses.");
-				} catch (error) {
-					if (!(error instanceof AdminRequestFailed) || error.status !== 409) throw error;
-				}
-			}
-			throw new AdminRequestFailed(409, "A path already has that address. Try another title.");
+					}),
+				"A path already has that address. Try another title.",
+			);
+			return go(context, pathPath(path.id), "Path created as a draft. Add its courses.");
 		});
 		if (result instanceof Response) return result;
 		return {
@@ -187,7 +184,7 @@ export function pathCoursesPage(context: PageContext): Promise<PageResult<PathCo
 			}
 			const path = await api.get<ApiPath>(base);
 			const entries: Entry[] = path.courses
-				.sort((a, b) => a.position - b.position)
+				.sort(byPosition)
 				.map(({ courseId, required }) => ({ courseId, required }));
 			const id = text(form, "id");
 			let next = entries;
@@ -225,7 +222,7 @@ export function pathCoursesPage(context: PageContext): Promise<PageResult<PathCo
 		if (path instanceof Response) return path;
 		const all = await api.all<ApiCourse>("/courses");
 		const byId = new Map(all.map((course) => [course.id, course]));
-		const ordered = [...path.courses].sort((a, b) => a.position - b.position);
+		const ordered = [...path.courses].sort(byPosition);
 		return {
 			path: pathHead(path),
 			sequential: path.sequential,

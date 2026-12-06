@@ -16,6 +16,7 @@
  * admin can do is decided by Monopane, and ends when the token does.
  */
 import type { AstroCookies } from "astro";
+import { pkceChallenge, randomToken } from "../auth/jose";
 import { bookmarkCookieName, bookmarkCookieOptions } from "../bookmark";
 import type { Config } from "../config";
 import { safeNext } from "../session";
@@ -25,8 +26,6 @@ import {
 	adminCookieNames,
 	adminCookieOptions,
 	openSignInStart,
-	pkceChallenge,
-	randomToken,
 	sameText,
 	sealAdminSession,
 	sealSignInStart,

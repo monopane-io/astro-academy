@@ -10,8 +10,15 @@
  */
 import type { PageContext, PageResult } from "../pages";
 import { AdminRequestFailed } from "./api";
-import { type AdminPage, doneMessage, go, minutesLeft, text } from "./content";
-import { permissionsOf, signedIn } from "./pages";
+import {
+	type AdminPage,
+	doneMessage,
+	go,
+	minutesLeft,
+	permissionsOf,
+	signedIn,
+	text,
+} from "./pages";
 
 /** The Payments page. */
 export const PAYMENTS_PATH = "/admin/payments";

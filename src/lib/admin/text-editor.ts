@@ -592,9 +592,10 @@ function setUp(root: HTMLElement): void {
 			}
 		}
 	});
-	// Enter in the dialog answers it, instead of sending the page's form.
+	// Enter in a field of the dialog answers it, instead of sending the page's
+	// form; on a button, it presses that button.
 	dialog.addEventListener("keydown", (event) => {
-		if (event.key === "Enter") {
+		if (event.key === "Enter" && (event.target as Element | null)?.tagName === "INPUT") {
 			event.preventDefault();
 			answer();
 		}
@@ -700,7 +701,7 @@ function setUp(root: HTMLElement): void {
 	textarea.form?.addEventListener(
 		"submit",
 		() => {
-			if (edited && !textarea.hidden) textarea.value = markdownOf(area);
+			if (edited && textarea.hidden) textarea.value = markdownOf(area);
 		},
 		{ capture: true },
 	);

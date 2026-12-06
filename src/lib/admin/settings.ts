@@ -17,8 +17,16 @@ import type { PageContext, PageResult } from "../pages";
  */
 import { SETTINGS_VERSION } from "../settings";
 import { type AdminApi, AdminRequestFailed } from "./api";
-import { type AdminPage, doneMessage, go, minutesLeft, text } from "./content";
-import { signedIn } from "./pages";
+import {
+	type AdminPage,
+	doneMessage,
+	go,
+	longDate,
+	minutesLeft,
+	projectOf,
+	signedIn,
+	text,
+} from "./pages";
 
 export const SETTINGS_PATH = "/admin/settings";
 export const DOMAIN_PATH = `${SETTINGS_PATH}/domain`;
@@ -363,15 +371,12 @@ export interface SettingsData extends AdminPage {
 	updatedOn: string | null;
 }
 
-const longDate = (iso: string) =>
-	new Date(iso).toLocaleDateString("en-GB", { dateStyle: "long", timeZone: "UTC" });
-
 const can = (project: ApiProject, permission: string) =>
 	project.permissions?.includes(permission) ?? false;
 
 /** The settings and the person's rights, as Monopane has them now. */
 async function current(api: AdminApi, template: boolean) {
-	const project = await api.get<ApiProject>("");
+	const project = await projectOf<ApiProject>(api);
 	if (template) {
 		// The draft when there is one: what the person was working on.
 		const settings = await api.get<ApiSettings>("/template-settings", {
@@ -435,6 +440,7 @@ export function settingsPage(context: PageContext): Promise<PageResult<SettingsD
 		let error: string | undefined;
 		let done = doneMessage(context);
 		let suggestDomain = workDomain(session.email);
+		let suggested: Record<string, string> | null = null;
 
 		if (context.request.method === "POST") {
 			const form = await context.request.formData();
@@ -442,10 +448,8 @@ export function settingsPage(context: PageContext): Promise<PageResult<SettingsD
 			try {
 				if (action === "suggest") {
 					suggestDomain = text(form, "domain");
-					const ahead = await current(api, template);
-					const suggested = await suggestion(api, suggestDomain);
+					suggested = await suggestion(api, suggestDomain);
 					if (suggested) {
-						typed = { ...ahead.values, ...suggested };
 						done = `Suggested from ${suggestDomain}. Nothing is live yet: preview it, change it, or save it.`;
 					} else {
 						error = `Nothing to suggest was found on ${suggestDomain}. Set the look below instead.`;
@@ -493,12 +497,15 @@ export function settingsPage(context: PageContext): Promise<PageResult<SettingsD
 				const placed = fieldErrors(failure, FIELD_NAMES);
 				errors = placed.errors;
 				error = placed.rest;
-				typed = Object.fromEntries(FIELD_NAMES.map((name) => [name, text(form, name)]));
+				// The settings form again as typed; the suggestion's form holds only a domain.
+				if (action !== "suggest") {
+					typed = Object.fromEntries(FIELD_NAMES.map((name) => [name, text(form, name)]));
+				}
 			}
 		}
 
 		const now = await current(api, template);
-		const values = typed ?? now.values;
+		const values = typed ?? (suggested ? { ...now.values, ...suggested } : now.values);
 		return {
 			template,
 			canChange: now.canChange,
@@ -606,7 +613,7 @@ export function domainPage(context: PageContext): Promise<PageResult<DomainData>
 			}
 		}
 
-		const project = await api.get<ApiProject>("");
+		const project = await projectOf<ApiProject>(api);
 		const listed = project.address ? (await api.get<{ data: ApiDomain[] }>("/domains")).data : [];
 		const domains: DomainRow[] = listed.map((domain) => ({
 			id: domain.id,

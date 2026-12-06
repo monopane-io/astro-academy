@@ -14,6 +14,7 @@
  * user is never an admin.
  */
 import type { AstroCookieSetOptions } from "astro";
+import { base64UrlDecode, base64UrlEncode } from "../auth/jose";
 
 export interface AdminSession {
 	/** Acts for the signed-in admin at Monopane. Never sent to the browser. */
@@ -63,19 +64,6 @@ export function adminCookieOptions(
 	};
 }
 
-function toBase64Url(bytes: Uint8Array): string {
-	let binary = "";
-	for (const byte of bytes) binary += String.fromCharCode(byte);
-	return btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
-}
-
-function fromBase64Url(value: string): Uint8Array<ArrayBuffer> {
-	const binary = atob(value.replace(/-/g, "+").replace(/_/g, "/"));
-	const bytes = new Uint8Array(new ArrayBuffer(binary.length));
-	for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
-	return bytes;
-}
-
 /** A key for admin cookies only: the user's cookie is signed with a different one. */
 async function key(secret: string): Promise<CryptoKey> {
 	const material = await crypto.subtle.digest("SHA-256", encoder.encode(`admin-cookie:${secret}`));
@@ -90,7 +78,7 @@ export async function seal(kind: string, data: unknown, secret: string): Promise
 		await key(secret),
 		encoder.encode(JSON.stringify(data)),
 	);
-	return `${toBase64Url(iv)}.${toBase64Url(new Uint8Array(sealed))}`;
+	return `${base64UrlEncode(iv)}.${base64UrlEncode(new Uint8Array(sealed))}`;
 }
 
 /** What was sealed, or null if the value is missing, altered, or not of this kind. */
@@ -100,13 +88,13 @@ export async function open<T>(
 	secret: string,
 ): Promise<T | null> {
 	if (!value) return null;
-	const [iv, sealed, ...rest] = value.split(".");
+	const [iv, sealed, ...rest] = value.split(".").map(base64UrlDecode);
 	if (!iv || !sealed || rest.length > 0) return null;
 	try {
 		const plain = await crypto.subtle.decrypt(
-			{ name: "AES-GCM", iv: fromBase64Url(iv), additionalData: encoder.encode(kind) },
+			{ name: "AES-GCM", iv, additionalData: encoder.encode(kind) },
 			await key(secret),
-			fromBase64Url(sealed),
+			sealed,
 		);
 		return JSON.parse(decoder.decode(plain)) as T;
 	} catch {
@@ -152,18 +140,6 @@ export async function openSignInStart(
 		return null;
 	}
 	return { state: start.state, verifier: start.verifier, next: start.next };
-}
-
-/** Random bytes as text that is safe in a URL: a `state`, or a PKCE verifier. */
-export function randomToken(bytes = 32): string {
-	return toBase64Url(crypto.getRandomValues(new Uint8Array(new ArrayBuffer(bytes))));
-}
-
-/** The PKCE challenge for a verifier: its SHA-256, as Monopane expects it (S256). */
-export async function pkceChallenge(verifier: string): Promise<string> {
-	return toBase64Url(
-		new Uint8Array(await crypto.subtle.digest("SHA-256", encoder.encode(verifier))),
-	);
 }
 
 /** Compare two secrets without stopping at the first difference. */

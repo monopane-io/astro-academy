@@ -25,6 +25,8 @@ export const RELEASE_NOTES: readonly ReleaseNote[] = [
 			"The admin menu is now in groups: Content, Learners, Sales and Setup. Some parts take the names other learning systems use: Learning paths, Content library, Required training and LTI platforms.",
 			"Content library: add courses your company licenses from Go1 in a click. They play in Go1's player in a new window, and completion comes back here. An owner or admin first connects Go1 in the Monopane console.",
 			"Prices, on a course's page: owners and admins put a price on a published course, paid once or every month or year, and archive one to take it off sale, once Stripe is connected under Payments.",
+			"Fixed: a practice task's title saves again, Publish everything leaves archived parts archived, a module with lessons in it is never deleted, and text typed after switching to Plain text is kept.",
+			"Fixed: a price typed as .50 is refused instead of read as 50, training goes only to the person whose address was typed, and a failed suggestion no longer empties the Settings form.",
 		],
 	},
 	{

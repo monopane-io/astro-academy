@@ -20,9 +20,8 @@ import { INVITATION_TTL, makeSignInLink } from "../auth/magic-link";
 import { normaliseEmail, normaliseName, referenceForEmail } from "../auth/types";
 import type { AuthMode } from "../config";
 import type { PageContext, PageResult } from "../pages";
-import { type AdminApi, AdminRequestFailed } from "./api";
-import { type AdminPage, go, handle, minutesLeft, text } from "./content";
-import { permissionsOf, signedIn } from "./pages";
+import { type AdminApi, AdminRequestFailed, type Page } from "./api";
+import { type AdminPage, go, handle, minutesLeft, permissionsOf, signedIn, text } from "./pages";
 import { type FileProblem, LARGEST_FILE, MOST_PEOPLE_AT_ONCE, readPeopleFile } from "./people-file";
 
 interface ApiUser {
@@ -37,11 +36,6 @@ interface Named {
 	title: string;
 	status: string;
 }
-interface Page<T> {
-	data: T[];
-	nextCursor: string | null;
-	hasMore: boolean;
-}
 interface ImportResult {
 	created: ApiUser[];
 	failed: { index: number; code: string; message: string }[];
@@ -50,8 +44,6 @@ interface ImportResult {
 const usersPath = "/admin/users";
 
 // --- What this person may do, and what this site can do --------------------------
-
-export { permissionsOf } from "./pages";
 
 /** The sign-in this site runs: the adapter's mode, whatever AUTH_MODE asked for. */
 function signInMode(context: PageContext): AuthMode {
@@ -275,6 +267,9 @@ export function newPersonPage(context: PageContext): Promise<PageResult<NewPerso
 				if (!found.data[0]) throw failure;
 				person = found.data[0];
 				added = false;
+				if (person.deactivatedAt && text(form, "invite") === "on") {
+					throw new AdminRequestFailed(400, "Make them active again before inviting them.");
+				}
 			}
 			const said = [added ? `${name ?? email} added` : `${name ?? email} was here already`];
 			if (target) {
@@ -437,13 +432,25 @@ async function addPeople(
 		// A hundred at a time, as a grant: past a price, as one person is enrolled.
 		const userIds = [...ids.values()];
 		for (let start = 0; start < userIds.length; start += 100) {
-			const batch = await api.send<{
+			let batch: {
 				created: unknown[];
 				failed: { userId: string; code: string; message: string }[];
-			}>("POST", `/courses/${encodeURIComponent(target.id)}/enrollments/bulk`, {
-				userIds: userIds.slice(start, start + 100),
-				grant: true,
-			});
+			};
+			try {
+				batch = await api.send<typeof batch>(
+					"POST",
+					`/courses/${encodeURIComponent(target.id)}/enrollments/bulk`,
+					{
+						userIds: userIds.slice(start, start + 100),
+						grant: true,
+					},
+				);
+			} catch (failure) {
+				// Those added stay added: say so, and why the rest were not enrolled.
+				if (!(failure instanceof AdminRequestFailed)) throw failure;
+				outcome.notEnrolled.push({ line: null, text: failure.message });
+				break;
+			}
 			outcome.enrolled += batch.created.length;
 			for (const failed of batch.failed) {
 				if (failed.code === "ALREADY_ENROLLED") {

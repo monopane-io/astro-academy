@@ -72,7 +72,8 @@ export interface AdminApi {
 	): Promise<Response>;
 }
 
-interface Page<T> {
+/** One page of a list, as Monopane answers it. */
+export interface Page<T> {
 	data: T[];
 	nextCursor: string | null;
 	hasMore: boolean;

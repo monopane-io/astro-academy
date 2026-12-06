@@ -6,8 +6,8 @@
  */
 import { formatPrice } from "../format";
 import type { PageContext, PageResult } from "../pages";
-import { AdminRequestFailed } from "./api";
-import { signedIn } from "./pages";
+import { AdminRequestFailed, type Page } from "./api";
+import { doneMessage, longDate, minutesLeft, signedIn } from "./pages";
 import { plainReference } from "./plain-words";
 
 interface ApiOrder {
@@ -31,14 +31,6 @@ interface ApiUser {
 	displayName: string | null;
 	email: string | null;
 }
-interface Page<T> {
-	data: T[];
-	nextCursor: string | null;
-	hasMore: boolean;
-}
-
-const longDate = (iso: string) =>
-	new Date(iso).toLocaleDateString("en-GB", { dateStyle: "long", timeZone: "UTC" });
 
 /** How many orders one page of the list shows. */
 const PAGE_SIZE = 50;
@@ -172,9 +164,9 @@ export function ordersPage(context: PageContext): Promise<PageResult<OrdersData>
 					: status
 						? `${shown} found`
 						: `${shown} in all`,
-			done: error ? undefined : asked.get("done")?.slice(0, 200),
+			done: error ? undefined : doneMessage(context),
 			error,
-			minutesLeft: Math.max(1, Math.floor((session.expires - Date.now()) / 60000)),
+			minutesLeft: minutesLeft(session.expires),
 		};
 	});
 }

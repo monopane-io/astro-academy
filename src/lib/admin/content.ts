@@ -15,11 +15,20 @@ import { clockTime } from "../metadata";
  */
 import type { PageContext, PageResult } from "../pages";
 import { type AdminApi, AdminRequestFailed } from "./api";
-import { signedIn } from "./pages";
+import {
+	type AdminPage,
+	doneMessage,
+	found,
+	go,
+	handle,
+	minutesLeft,
+	signedIn,
+	text,
+} from "./pages";
 import { type CoursePrices, coursePrices, priceAction } from "./prices";
 import { chosenFile, uploadFile, withFile } from "./upload";
 
-type Status = "draft" | "published" | "archived";
+export type Status = "draft" | "published" | "archived";
 
 export interface ApiCourse {
 	id: string;
@@ -67,6 +76,7 @@ interface ApiActivity {
 		| "scorm"
 		| "lab"
 		| "practice"
+		| "acknowledgement"
 		| "provider";
 	config: Record<string, unknown>;
 	position: number;
@@ -78,7 +88,8 @@ interface ApiStats {
 	completedEnrollments: number;
 }
 
-const byPosition = (a: { position: number }, b: { position: number }) => a.position - b.position;
+export const byPosition = (a: { position: number }, b: { position: number }) =>
+	a.position - b.position;
 
 // --- A badge ----------------------------------------------------------------
 
@@ -119,7 +130,7 @@ export function valuesAfter(
 	stored: Record<string, string>,
 	typed: Record<string, string> | undefined,
 ): Record<string, string> {
-	if (!typed) return stored;
+	if (!typed || typed.do?.startsWith("delete-")) return stored;
 	const badge = Object.fromEntries(
 		Object.entries(stored).filter(([name]) => name.startsWith("badge")),
 	);
@@ -128,10 +139,6 @@ export function valuesAfter(
 
 // --- Reading a form ---------------------------------------------------------
 
-export const text = (form: FormData, name: string): string => {
-	const value = form.get(name);
-	return typeof value === "string" ? value.trim() : "";
-};
 /** Left empty, a field is cleared rather than set to nothing. */
 export const optional = (form: FormData, name: string): string | undefined =>
 	text(form, name) || undefined;
@@ -160,6 +167,28 @@ export function slugFrom(title: string): string {
 	);
 }
 
+/**
+ * Make something whose address comes from its title (`fallback` when the
+ * title has no letters or digits). The address must be free: if it is
+ * taken, the next few are tried, then `taken` is the refusal.
+ */
+export async function withFreeSlug<T>(
+	title: string,
+	fallback: string,
+	make: (slug: string) => Promise<T>,
+	taken: string,
+): Promise<T> {
+	const base = slugFrom(title) || fallback;
+	for (const slug of [base, `${base}-2`, `${base}-3`, `${base}-${Date.now().toString(36)}`]) {
+		try {
+			return await make(slug);
+		} catch (error) {
+			if (!(error instanceof AdminRequestFailed) || error.status !== 409) throw error;
+		}
+	}
+	throw new AdminRequestFailed(409, taken);
+}
+
 /** Move `id` one place up or down in `ids`. Unchanged if it is already at that end. */
 export function moved(ids: string[], id: string, direction: string): string[] {
 	const from = ids.indexOf(id);
@@ -171,59 +200,6 @@ export function moved(ids: string[], id: string, direction: string): string[] {
 }
 
 const flip = (status: string): Status => (status === "published" ? "draft" : "published");
-
-/** What the last form did, shown once at the top of the page. */
-export const doneMessage = (context: PageContext) =>
-	context.url.searchParams.get("done")?.slice(0, 200);
-
-// --- Shared ----------------------------------------------------------------
-
-export const minutesLeft = (expires: number) =>
-	Math.max(1, Math.floor((expires - Date.now()) / 60000));
-export const go = (context: PageContext, path: string, message: string, anchor = "") =>
-	context.redirect(`${path}?done=${encodeURIComponent(message)}${anchor ? `#${anchor}` : ""}`, 303);
-
-/** What a form held, to draw it again when it was refused. */
-const formValues = (form: FormData): Record<string, string> =>
-	Object.fromEntries(
-		[...form.entries()].filter((entry): entry is [string, string] => typeof entry[1] === "string"),
-	);
-
-/** What every admin page carries besides its own data. */
-export interface AdminPage {
-	done?: string;
-	error?: string;
-	minutesLeft: number;
-}
-
-/**
- * Deal with a form if one was sent. Returns the redirect on success; when
- * Monopane refuses, the reason and what was typed, for the page to show.
- */
-export async function handle(
-	context: PageContext,
-	act: (form: FormData) => Promise<Response>,
-): Promise<Response | { error?: string; typed?: Record<string, string> }> {
-	if (context.request.method !== "POST") return {};
-	const form = await context.request.formData();
-	try {
-		return await act(form);
-	} catch (failure) {
-		if (!(failure instanceof AdminRequestFailed)) throw failure;
-		return { error: failure.message, typed: formValues(form) };
-	}
-}
-
-/** Read something by its address, or answer "Page not found". */
-export async function found<T>(context: PageContext, read: Promise<T>): Promise<T | Response> {
-	try {
-		return await read;
-	} catch (failure) {
-		if (failure instanceof AdminRequestFailed && failure.status === 404)
-			return context.rewrite("/404");
-		throw failure;
-	}
-}
 
 /** The top of every page about one course. */
 export interface CourseHead {
@@ -280,21 +256,18 @@ async function createCourse(
 	form: FormData,
 ): Promise<Response> {
 	const title = text(form, "title");
-	const base = slugFrom(title) || "course";
-	// The address must be free; if it is taken, try the next few.
-	for (const slug of [base, `${base}-2`, `${base}-3`, `${base}-${Date.now().toString(36)}`]) {
-		try {
-			const course = await api.send<ApiCourse>("POST", "/courses", {
+	const course = await withFreeSlug(
+		title,
+		"course",
+		(slug) =>
+			api.send<ApiCourse>("POST", "/courses", {
 				title,
 				slug,
 				description: optional(form, "description"),
-			});
-			return go(context, coursePath(course.id), "Course created as a draft");
-		} catch (error) {
-			if (!(error instanceof AdminRequestFailed) || error.status !== 409) throw error;
-		}
-	}
-	throw new AdminRequestFailed(409, "A course already has that address. Try another title.");
+			}),
+		"A course already has that address. Try another title.",
+	);
+	return go(context, coursePath(course.id), "Course created as a draft");
 }
 
 export function newCoursePage(context: PageContext): Promise<PageResult<NewCourseData>> {
@@ -371,17 +344,17 @@ async function outlineAction(
 		case "publish-all": {
 			const { modules, lessons } = await readOutline(api, courseId);
 			for (const module of modules) {
-				if (module.status !== "published") {
+				if (module.status === "draft") {
 					await api.send("PATCH", `${base}/modules/${module.id}`, { status: "published" });
 				}
 			}
 			for (const lesson of lessons) {
-				if (lesson.status !== "published") {
+				if (lesson.status === "draft") {
 					await api.send("PATCH", `${base}/lessons/${lesson.id}`, { status: "published" });
 				}
 				const activities = await api.all<ApiActivity>(`${base}/lessons/${lesson.id}/activities`);
 				for (const activity of activities) {
-					if (activity.status !== "published") {
+					if (activity.status === "draft") {
 						await api.send("PATCH", `${base}/lessons/${lesson.id}/activities/${activity.id}`, {
 							status: "published",
 						});
@@ -400,6 +373,15 @@ async function outlineAction(
 			return go(context, here, "Module updated", id);
 		}
 		case "delete-module": {
+			// The page offers it only for an empty module; a lesson may have
+			// been added since, and Monopane deletes a module's lessons with it.
+			const { lessons } = await readOutline(api, courseId);
+			if (lessons.some((lesson) => lesson.moduleId === id)) {
+				throw new AdminRequestFailed(
+					400,
+					"A module with lessons in it cannot be deleted. Move its lessons out of it first.",
+				);
+			}
 			await api.send("DELETE", `${base}/modules/${id}`);
 			return go(context, here, "Module deleted");
 		}
@@ -489,8 +471,8 @@ export function courseOutlinePage(context: PageContext): Promise<PageResult<Cour
 			completed: stats.completedEnrollments,
 			hasDrafts:
 				course.status !== "published" ||
-				modules.some((module) => module.status !== "published") ||
-				lessons.some((lesson) => lesson.status !== "published"),
+				modules.some((module) => module.status === "draft") ||
+				lessons.some((lesson) => lesson.status === "draft"),
 			prices,
 			typedPrice: result.typed?.do === "add-price" ? result.typed : undefined,
 			done: doneMessage(context),
@@ -609,7 +591,10 @@ export function modulePage(context: PageContext): Promise<PageResult<ModuleData>
 		const [course, module] = read;
 		return {
 			course: courseHead(course),
-			values: result.typed ?? { title: module.title, description: module.description ?? "" },
+			values: valuesAfter(
+				{ title: module.title, description: module.description ?? "" },
+				result.typed,
+			),
 			error: result.error,
 			minutesLeft: minutesLeft(session.expires),
 		};
@@ -656,6 +641,7 @@ const TYPE_LABELS = {
 	...Object.fromEntries(ACTIVITY_TYPES.map((type) => [type.value, type.label])),
 	lab: "Lab",
 	practice: "Practice task",
+	acknowledgement: "Acknowledgement",
 	provider: "Library course",
 } as Record<ActivityType, string>;
 
@@ -851,13 +837,18 @@ export function lessonDetailsPage(context: PageContext): Promise<PageResult<Less
 			course: courseHead(read.course),
 			lesson: read.head,
 			modules: read.modules.map((module) => ({ id: module.id, title: module.title })),
-			values: result.typed ?? {
-				title: read.lesson.title,
-				description: read.lesson.description ?? "",
-				moduleId: read.lesson.moduleId ?? "",
-				objectives: (read.lesson.objectives ?? []).join("\n"),
-				estimatedMinutes: read.lesson.estimatedMinutes ? String(read.lesson.estimatedMinutes) : "",
-			},
+			values: valuesAfter(
+				{
+					title: read.lesson.title,
+					description: read.lesson.description ?? "",
+					moduleId: read.lesson.moduleId ?? "",
+					objectives: (read.lesson.objectives ?? []).join("\n"),
+					estimatedMinutes: read.lesson.estimatedMinutes
+						? String(read.lesson.estimatedMinutes)
+						: "",
+				},
+				result.typed,
+			),
 			done: doneMessage(context),
 			error: result.error,
 			minutesLeft: minutesLeft(session.expires),
@@ -959,6 +950,12 @@ export function questionFromForm(form: FormData, id: string, kind: string): RawQ
 	if (kind === "fill_in_blank") return { ...base, type: kind, acceptedAnswers: answers };
 	if (kind === "short_answer") return { ...base, type: kind, acceptedPatterns: answers };
 	throw new AdminRequestFailed(400, "Choose what kind of question this is.");
+}
+
+/** A question as its form saves it, over the one it replaces. */
+export function editedQuestion(form: FormData, existing: RawQuestion): RawQuestion {
+	const question = questionFromForm(form, existing.id, existing.type);
+	return existing.match === undefined ? question : { ...question, match: existing.match };
 }
 
 /** A right answer has to be one of the choices, letter for letter. */
@@ -1066,8 +1063,9 @@ function configFromForm(form: FormData, type: string): Record<string, unknown> {
 	throw new AdminRequestFailed(400, "Choose what kind of activity this is.");
 }
 
-const percentToFraction = (form: FormData): number => {
-	const percent = Number(text(form, "passPercent"));
+export const percentToFraction = (form: FormData): number => {
+	const typed = text(form, "passPercent");
+	const percent = typed === "" ? Number.NaN : Number(typed);
 	return Number.isFinite(percent) && percent >= 0 && percent <= 100 ? percent / 100 : 0.7;
 };
 
@@ -1079,6 +1077,17 @@ const quizLimits = (form: FormData) => ({
 	maxAttempts: whole(form, "maxAttempts"),
 	cooldownMinutes: whole(form, "cooldownMinutes"),
 });
+
+/** An activity's settings as its form saves them. */
+export function savedConfig(
+	form: FormData,
+	activity: Pick<ApiActivity, "type" | "config">,
+): Record<string, unknown> {
+	if (activity.type === "quiz") {
+		return { ...activity.config, passingThreshold: percentToFraction(form), ...quizLimits(form) };
+	}
+	return isType(activity.type) ? configFromForm(form, activity.type) : activity.config;
+}
 
 const newQuestionId = () => `q_${crypto.randomUUID().slice(0, 8)}`;
 const isType = (value: string): value is ActivityType =>
@@ -1221,12 +1230,7 @@ export function activityPage(context: PageContext): Promise<PageResult<ActivityD
 				});
 				return go(context, activityPath(courseId, lessonId, activityId), "Question deleted");
 			}
-			const config =
-				activity.type === "quiz"
-					? { ...activity.config, passingThreshold: percentToFraction(form), ...quizLimits(form) }
-					: activity.type === "lab" || activity.type === "provider"
-						? activity.config
-						: configFromForm(form, activity.type);
+			const config = savedConfig(form, activity);
 			const added = activity.type === "reading" ? await readingFile(api, form, lessonId) : null;
 			await api.send("PATCH", `${base}/${activityId}`, {
 				title: text(form, "title"),
@@ -1294,7 +1298,7 @@ export function activityPage(context: PageContext): Promise<PageResult<ActivityD
 			type: activity.type,
 			typeLabel: TYPE_LABELS[activity.type] ?? activity.type,
 			published: activity.status === "published",
-			values: result.typed ?? activityValues(activity),
+			values: valuesAfter(activityValues(activity), result.typed),
 			questions:
 				activity.type === "quiz"
 					? questionsOf(activity.config).map((question) => ({
@@ -1370,7 +1374,7 @@ export function questionPage(context: PageContext): Promise<PageResult<QuestionD
 			} else {
 				const existing = questions.find((question) => question.id === questionId);
 				if (!existing) throw new AdminRequestFailed(404, "That question is no longer there.");
-				const question = questionFromForm(form, questionId, existing.type);
+				const question = editedQuestion(form, existing);
 				checkQuestion(question);
 				questions = questions.map((item) => (item.id === questionId ? question : item));
 			}
@@ -1396,7 +1400,10 @@ export function questionPage(context: PageContext): Promise<PageResult<QuestionD
 			questionId: question?.id ?? null,
 			kind: question?.type ?? null,
 			kindLabel: question ? (KIND_LABELS[question.type] ?? question.type) : null,
-			values: result.typed ?? (question ? questionValues(question) : { kind: "multiple_choice" }),
+			values: valuesAfter(
+				question ? questionValues(question) : { kind: "multiple_choice" },
+				result.typed,
+			),
 			error: result.error,
 			minutesLeft: minutesLeft(session.expires),
 		};

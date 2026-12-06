@@ -61,6 +61,8 @@ describe("the Files page", () => {
 	it("says sizes and what uses each file in words", () => {
 		expect(sizeOf(500)).toBe("500 bytes");
 		expect(sizeOf(340 * 1024)).toBe("340 KB");
+		// Just under a megabyte rounds to one, not to "1024 KB".
+		expect(sizeOf(1048500)).toBe("1.0 MB");
 		expect(sizeOf(1.25 * 1024 * 1024)).toBe("1.3 MB");
 		expect(sizeOf(42 * 1024 * 1024)).toBe("42 MB");
 		const base = {

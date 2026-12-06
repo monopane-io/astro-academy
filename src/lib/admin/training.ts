@@ -11,18 +11,21 @@
  * a form post with a `do` field, answered with a redirect.
  */
 import type { PageContext, PageResult } from "../pages";
-import { AdminRequestFailed } from "./api";
+import { type AdminApi, AdminRequestFailed, type Page } from "./api";
+import { optional } from "./content";
 import {
 	type AdminPage,
 	doneMessage,
+	download,
+	errorMessage,
 	found,
 	go,
 	handle,
+	longDate,
 	minutesLeft,
-	optional,
+	signedIn,
 	text,
-} from "./content";
-import { signedIn } from "./pages";
+} from "./pages";
 import { plainReference } from "./plain-words";
 
 type State = "assigned" | "completed" | "overdue" | "excused" | "expired" | "withdrawn";
@@ -95,19 +98,11 @@ interface Named {
 	title: string;
 	status: string;
 }
-interface Page<T> {
-	data: T[];
-	nextCursor: string | null;
-	hasMore: boolean;
-}
 
 const trainingPath = "/admin/training";
 const assignmentsPath = `${trainingPath}/assignments`;
 const rulesPath = `${trainingPath}/rules`;
 const remindersPath = `${trainingPath}/reminders`;
-
-const longDate = (iso: string) =>
-	new Date(iso).toLocaleDateString("en-GB", { dateStyle: "long", timeZone: "UTC" });
 
 /** The states, as the pages name them. */
 export const TRAINING_STATES: { value: State; label: string }[] = [
@@ -152,9 +147,7 @@ interface DirectoryGroup {
 }
 
 /** The directory's groups, by name: none without directory sync. */
-async function directoryGroups(
-	api: Parameters<Parameters<typeof signedIn>[1]>[0],
-): Promise<DirectoryGroup[]> {
+async function directoryGroups(api: AdminApi): Promise<DirectoryGroup[]> {
 	return (await api.get<{ data: DirectoryGroup[] }>("/assignment-groups")).data;
 }
 
@@ -198,10 +191,7 @@ function audienceText(
 }
 
 /** The managers the rules name, by their names, for `audienceText`. */
-async function managerNames(
-	api: Parameters<Parameters<typeof signedIn>[1]>[0],
-	rules: ApiRule[],
-): Promise<Map<string, string>> {
+async function managerNames(api: AdminApi, rules: ApiRule[]): Promise<Map<string, string>> {
 	const names = new Map<string, string>();
 	for (const rule of rules) {
 		const { audience } = rule;
@@ -211,8 +201,9 @@ async function managerNames(
 		try {
 			const user = await api.get<ApiUser>(`/users/${encodeURIComponent(audience.value)}`);
 			names.set(audience.value, user.displayName ?? user.email ?? "a person without a name");
-		} catch {
+		} catch (failure) {
 			// Deleted: audienceText says so.
+			if (!(failure instanceof AdminRequestFailed) || failure.status !== 404) throw failure;
 		}
 	}
 	return names;
@@ -223,7 +214,7 @@ const recurrenceText = (months: number | null) =>
 	months ? `Every ${months} ${months === 1 ? "month" : "months"}` : "Once";
 
 /** What can be assigned: the published courses and paths, by title. */
-async function assignable(api: Parameters<Parameters<typeof signedIn>[1]>[0]) {
+async function assignable(api: AdminApi) {
 	const [courses, paths] = await Promise.all([
 		api.all<Named>("/courses"),
 		api.all<Named>("/paths"),
@@ -262,22 +253,21 @@ function whole(form: FormData, name: string, label: string): number | undefined 
 }
 
 /** The person an address or reference names: the exact one, or the one person a search finds. */
-async function findPerson(
-	api: Parameters<Parameters<typeof signedIn>[1]>[0],
-	name: string,
-): Promise<ApiUser | undefined> {
-	const page = await api.get<Page<ApiUser>>("/users", { q: name, limit: 5 });
-	// The person whose address or reference it is; else the one person the
-	// search finds (a reference that holds the address, as demo:<email>).
-	const exact = page.data.find(
-		(user) => user.email?.toLowerCase() === name.toLowerCase() || user.externalId === name,
+export async function findPerson(api: AdminApi, name: string): Promise<ApiUser | undefined> {
+	const page = await api.get<Page<ApiUser>>("/users", { q: name, limit: 100 });
+	// The person whose address or reference it is; else the one whose
+	// reference holds the address (demo:<email>). Never someone whose address
+	// only contains what was typed.
+	const lower = name.toLowerCase();
+	return (
+		page.data.find((user) => user.email?.toLowerCase() === lower || user.externalId === name) ??
+		page.data.find((user) => user.externalId.toLowerCase().endsWith(`:${lower}`))
 	);
-	return exact ?? (page.data.length === 1 ? page.data[0] : undefined);
 }
 
 /** Who to assign to, from the form: everyone, a group, or people named one per line. */
 async function audienceFromForm(
-	api: Parameters<Parameters<typeof signedIn>[1]>[0],
+	api: AdminApi,
 	form: FormData,
 ): Promise<{ audience: ApiRule["audience"] } | { userIds: string[]; unknown: string[] }> {
 	const who = text(form, "who");
@@ -335,7 +325,6 @@ export interface ReportRow {
 	title: string;
 	group: string | null;
 	total: number;
-	assigned: number;
 	onTime: number;
 	late: number;
 	overdue: number;
@@ -368,7 +357,7 @@ export function reportPage(context: PageContext): Promise<PageResult<ReportData>
 		// A date is the report at the end of that day, or now for today.
 		const end = asOfValue ? new Date(`${asOfValue}T23:59:59Z`) : null;
 		const asOf = end && end.getTime() < Date.now() ? end.toISOString() : undefined;
-		let error: string | undefined;
+		let error = errorMessage(context);
 		let report: ApiReport = { asOf: new Date().toISOString(), summary: [] };
 		try {
 			report = await api.get<ApiReport>("/compliance", {
@@ -407,7 +396,6 @@ export function reportPage(context: PageContext): Promise<PageResult<ReportData>
 				title: row.title ?? "A course that was deleted",
 				group: group ? (row.group ?? "Not set") : null,
 				total: row.total,
-				assigned: row.assigned,
 				onTime: row.completedOnTime,
 				late: row.completedLate,
 				overdue: row.overdue,
@@ -426,24 +414,19 @@ export function reportPage(context: PageContext): Promise<PageResult<ReportData>
 }
 
 /** The report's rows as CSV, from Monopane as it made them, handed on as a download. */
-export async function reportCsv(context: PageContext): Promise<Response> {
-	const result = await signedIn(context, async (api) => {
-		const asked = context.url.searchParams;
-		const asOf = asked.get("asOf") ?? undefined;
-		const group = asked.get("group") ?? undefined;
-		const query = new URLSearchParams();
-		if (asOf) query.set("asOf", asOf);
-		if (group) query.set("group", group);
-		const file = await api.download("/compliance", Object.fromEntries(query), "text/csv");
-		return new Response(file.body, {
-			headers: {
-				"Content-Type": file.headers.get("Content-Type") ?? "text/csv; charset=utf-8",
-				"Content-Disposition":
-					file.headers.get("Content-Disposition") ?? 'attachment; filename="training.csv"',
-			},
-		});
-	});
-	return result.response ?? new Response("Not found", { status: 404 });
+export function reportCsv(context: PageContext): Promise<Response> {
+	const asked = context.url.searchParams;
+	const query = {
+		asOf: asked.get("asOf") || undefined,
+		group: asked.get("group") || undefined,
+	};
+	return download(
+		context,
+		trainingPath,
+		(api) => api.download("/compliance", query, "text/csv"),
+		"text/csv; charset=utf-8",
+		"training.csv",
+	);
 }
 
 // --- Assignments ------------------------------------------------------------------
@@ -493,10 +476,7 @@ function assignmentsHref(state: string, target: string, after?: string): string 
 }
 
 /** Reads the people a page names, each once. */
-async function people(
-	api: Parameters<Parameters<typeof signedIn>[1]>[0],
-	ids: string[],
-): Promise<Map<string, ApiUser | null>> {
+async function people(api: AdminApi, ids: string[]): Promise<Map<string, ApiUser | null>> {
 	const found = new Map<string, ApiUser | null>();
 	await Promise.all(
 		[...new Set(ids)].map(async (userId) => {
@@ -569,7 +549,6 @@ export function assignmentsPage(context: PageContext): Promise<PageResult<Assign
 export interface AssignmentData extends AdminPage {
 	id: string;
 	person: string;
-	personHref: string | null;
 	title: string;
 	state: State;
 	stateLabel: string;
@@ -650,7 +629,6 @@ export function assignmentPage(context: PageContext): Promise<PageResult<Assignm
 		return {
 			id: assignment.id,
 			person: nameOf(user),
-			personHref: user ? `/admin/users/${user.id}` : null,
 			title: assignment.title ?? "A course that was deleted",
 			state: assignment.state,
 			stateLabel: STATE_LABEL[assignment.state] ?? assignment.state,

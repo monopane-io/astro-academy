@@ -1,5 +1,6 @@
 ---
 import Empty from "../../../components/blocks/Empty.astro";
+import Notice from "../../../components/blocks/Notice.astro";
 import PageHeader from "../../../components/blocks/PageHeader.astro";
 import Section from "../../../components/blocks/Section.astro";
 import Stats from "../../../components/blocks/Stats.astro";
@@ -25,6 +26,7 @@ const columns = (first: string) => [
 ---
 
 <Admin title="Reports" minutesLeft={data.minutesLeft}>
+	<Notice error={data.error} />
 	<PageHeader
 		title="Reports"
 		description="How many people are enrolled in each course and path, and how many completed it. Completion counts everyone who has not dropped out."

@@ -7,19 +7,21 @@
  * Monopane lets change it (not a viewer).
  */
 import type { PageContext, PageResult } from "../pages";
-import { type AdminApi, AdminRequestFailed } from "./api";
-import { doneMessage, go, handle, text } from "./content";
-import { signedIn } from "./pages";
+import { type AdminApi, AdminRequestFailed, type Page } from "./api";
 import {
-	addedWhenTheySignIn,
-	canAddAhead,
-	canInvite,
-	enrollable,
+	doneMessage,
+	found,
+	go,
+	handle,
+	longDate,
+	minutesLeft,
 	permissionsOf,
-	personAction,
-} from "./people";
+	signedIn,
+	text,
+} from "./pages";
+import { addedWhenTheySignIn, canAddAhead, canInvite, enrollable, personAction } from "./people";
 import { plainReference } from "./plain-words";
-import { type WorkFacts, type WorkUser, managerNamed, workFacts } from "./work";
+import { type WorkFacts, type WorkUser, managerNamed, nameOf, workFacts } from "./work";
 
 interface ApiUser extends WorkUser {
 	/** When they were deactivated; null while active. Older Monopanes leave it out. */
@@ -67,17 +69,9 @@ interface ApiActivity {
 	type: string;
 	config: Record<string, unknown>;
 }
-interface Page<T> {
-	data: T[];
-	nextCursor: string | null;
-	hasMore: boolean;
-}
 
 const dateAndTime = (iso: string) =>
 	`${new Date(iso).toLocaleString("en-GB", { dateStyle: "long", timeStyle: "short", timeZone: "UTC" })} UTC`;
-const longDate = (iso: string) =>
-	new Date(iso).toLocaleDateString("en-GB", { dateStyle: "long", timeZone: "UTC" });
-const minutesLeft = (expires: number) => Math.max(1, Math.floor((expires - Date.now()) / 60000));
 
 /** How many users one page of the list shows. */
 const PAGE_SIZE = 50;
@@ -133,8 +127,6 @@ export interface UsersData {
 	minutesLeft: number;
 }
 
-const nameOf = (user: ApiUser) => user.displayName ?? user.email ?? plainReference(user.externalId);
-
 const SORTS = ["-createdAt", "createdAt", "displayName", "-displayName"] as const;
 type Sort = (typeof SORTS)[number];
 
@@ -154,6 +146,12 @@ export const ENROLLMENT_STATES = [
 	{ value: "completed", label: "Completed" },
 	{ value: "dropped", label: "Dropped" },
 ];
+const STATUS_LABELS = {
+	active: "In progress",
+	completed: "Completed",
+	dropped: "Dropped",
+} as const;
+const stateLabel = (status: keyof typeof STATUS_LABELS) => STATUS_LABELS[status] ?? "In progress";
 
 /** The address of the users page for a search, filters, an order and a place in the list. */
 function usersHref(narrowing: Narrowing, sort: Sort, after?: string): string {
@@ -373,10 +371,12 @@ const positive = (value: unknown): number | null =>
  * those the user has submitted, with the attempts that still count. Asks for
  * the course's activities only when there is a submission to explain.
  */
-async function quizAttempts(
+export async function quizAttempts(
 	api: AdminApi,
 	enrollment: ApiEnrollment,
 	courseTitle: string,
+	/** Whether the person may give attempts back (`project.quiz_attempts.reset`). */
+	mayReset: boolean,
 ): Promise<QuizAttemptsRow[]> {
 	const submitted = await api.all<ApiSubmission>(`/enrollments/${enrollment.id}/submissions`);
 	if (submitted.length === 0) return [];
@@ -415,30 +415,17 @@ async function quizAttempts(
 				retryAt !== null && retryAt > Date.now()
 					? `Can try again at ${dateAndTime(new Date(retryAt).toISOString())}`
 					: null,
-			canReset: used > 0,
+			canReset: mayReset && used > 0,
 		});
 	}
 	return rows;
 }
 
-const STATUS_LABELS = {
-	active: "In progress",
-	completed: "Completed",
-	dropped: "Dropped",
-} as const;
-
 export function userPage(context: PageContext): Promise<PageResult<UserData>> {
 	return signedIn(context, async (api, session) => {
 		const userId = context.params.userId ?? "";
-		let user: ApiUser;
-		try {
-			user = await api.get<ApiUser>(`/users/${userId}`);
-		} catch (failure) {
-			if (failure instanceof AdminRequestFailed && failure.status === 404) {
-				return context.rewrite("/404");
-			}
-			throw failure;
-		}
+		const user = await found(context, api.get<ApiUser>(`/users/${userId}`));
+		if (user instanceof Response) return user;
 		const here = `/admin/users/${userId}`;
 		// A quiz's attempts given back (`do=reset-attempts`); the rest is people.ts.
 		const result = await handle(context, async (form) => {
@@ -500,6 +487,7 @@ export function userPage(context: PageContext): Promise<PageResult<UserData>> {
 						api,
 						enrollment,
 						titles.get(enrollment.courseId) ?? "A course that has been deleted",
+						may.has("project.quiz_attempts.reset"),
 					),
 				]);
 				const done = progress.filter((record) => record.status === "completed").length;
@@ -518,7 +506,7 @@ export function userPage(context: PageContext): Promise<PageResult<UserData>> {
 					restorable: enrollment.status === "dropped",
 					courseTitle: titles.get(enrollment.courseId) ?? "A course that has been deleted",
 					courseHref: `/admin/courses/${enrollment.courseId}`,
-					status: STATUS_LABELS[enrollment.status] ?? "In progress",
+					status: stateLabel(enrollment.status),
 					completed: enrollment.status === "completed",
 					enrolledOn: longDate(enrollment.enrolledAt),
 					completedOn: enrollment.completedAt ? longDate(enrollment.completedAt) : null,
@@ -559,7 +547,7 @@ export function userPage(context: PageContext): Promise<PageResult<UserData>> {
 				.map((enrollment) => ({
 					title: pathTitles.get(enrollment.pathId) ?? "A path that has been deleted",
 					href: `/admin/paths/${enrollment.pathId}`,
-					status: STATUS_LABELS[enrollment.status] ?? "In progress",
+					status: stateLabel(enrollment.status),
 					completed: enrollment.status === "completed",
 					enrolledOn: longDate(enrollment.enrolledAt),
 					completedOn: enrollment.completedAt ? longDate(enrollment.completedAt) : null,

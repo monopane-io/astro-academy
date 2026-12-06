@@ -5,8 +5,16 @@
  */
 import type { PageContext, PageResult } from "../pages";
 import { AdminRequestFailed } from "./api";
-import { type AdminPage, doneMessage, go, handle, minutesLeft, text } from "./content";
-import { signedIn } from "./pages";
+import {
+	type AdminPage,
+	doneMessage,
+	go,
+	handle,
+	minutesLeft,
+	projectOf,
+	signedIn,
+	text,
+} from "./pages";
 import { type ApiStorage, type ApiUpload, sizeOf } from "./upload";
 
 export const FILES_PATH = "/admin/files";
@@ -91,7 +99,7 @@ export function filesPage(context: PageContext): Promise<PageResult<FilesData>> 
 		const cursor = context.url.searchParams.get("after") ?? undefined;
 		const [list, project] = await Promise.all([
 			api.get<ApiUploadList>("/uploads", { limit: PAGE_SIZE, cursor }),
-			api.get<{ permissions?: string[] }>(""),
+			projectOf(api),
 		]);
 		return {
 			files: list.data.map(fileRow),

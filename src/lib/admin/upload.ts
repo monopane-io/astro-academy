@@ -132,7 +132,7 @@ export function withFile(
 /** "1.2 MB", "340 KB": a size people read. */
 export function sizeOf(bytes: number): string {
 	if (bytes < 1024) return `${bytes} bytes`;
-	if (bytes < 1024 * 1024) return `${Math.round(bytes / 1024)} KB`;
+	if (Math.round(bytes / 1024) < 1024) return `${Math.round(bytes / 1024)} KB`;
 	const megabytes = bytes / 1024 / 1024;
 	return `${megabytes < 10 ? megabytes.toFixed(1) : Math.round(megabytes)} MB`;
 }

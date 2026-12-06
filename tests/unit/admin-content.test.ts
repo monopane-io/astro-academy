@@ -7,8 +7,11 @@ import {
 	captionsFromForm,
 	chapterLines,
 	chaptersFromForm,
+	editedQuestion,
 	moved,
+	percentToFraction,
 	questionFromForm,
+	savedConfig,
 	slugFrom,
 	valuesAfter,
 } from "../../src/lib/admin/content";
@@ -155,5 +158,68 @@ describe("a page with a details form and a badge form", () => {
 		expect(values).toMatchObject({ title: "Typed", badgeCriteria: "Stored criteria" });
 		// An unticked box is not sent: it stays unticked.
 		expect(values.sequential).toBeUndefined();
+	});
+});
+
+describe("a delete that was refused", () => {
+	const stored = { title: "Stored", badgeCriteria: "Stored criteria" };
+
+	it("shows the details as stored, not the delete dialog's fields", () => {
+		expect(valuesAfter(stored, { do: "delete-course", confirm: "yes" })).toEqual(stored);
+		expect(valuesAfter(stored, { do: "delete-lesson", confirm: "yes" })).toEqual(stored);
+	});
+});
+
+describe("an activity saved from its page", () => {
+	it("keeps the settings of a kind the page does not make", () => {
+		for (const type of ["practice", "acknowledgement", "lab", "provider"] as const) {
+			const config = { kept: type };
+			expect(savedConfig(form({ title: "Renamed" }), { type, config })).toBe(config);
+		}
+	});
+
+	it("builds the settings of a kind the page makes from the form", () => {
+		expect(
+			savedConfig(form({ title: "Link", url: "https://example.com" }), {
+				type: "external_link",
+				config: {},
+			}),
+		).toMatchObject({ url: "https://example.com" });
+	});
+
+	it("leaves an empty pass mark at the usual 70%", () => {
+		expect(percentToFraction(form({ passPercent: "" }))).toBe(0.7);
+		expect(percentToFraction(form({ passPercent: "0" }))).toBe(0);
+		expect(percentToFraction(form({ passPercent: "85" }))).toBe(0.85);
+	});
+});
+
+describe("a question edited on its page", () => {
+	it("keeps how a short answer is matched, which the form does not show", () => {
+		const existing = {
+			id: "q_1",
+			type: "short_answer" as const,
+			text: "2 + 2?",
+			acceptedPatterns: ["4"],
+			match: "exact",
+		};
+		const edited = editedQuestion(form({ text: "Two plus two?", answers: "4" }), existing);
+		expect(edited).toMatchObject({
+			text: "Two plus two?",
+			acceptedPatterns: ["4"],
+			match: "exact",
+		});
+	});
+
+	it("drops an explanation that was cleared", () => {
+		const existing = {
+			id: "q_1",
+			type: "fill_in_blank" as const,
+			text: "Old",
+			acceptedAnswers: ["a"],
+			explanation: "Old explanation",
+		};
+		const edited = editedQuestion(form({ text: "New", answers: "a" }), existing);
+		expect(edited.explanation).toBeUndefined();
 	});
 });

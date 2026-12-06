@@ -11,8 +11,17 @@
  */
 import type { PageContext, PageResult } from "../pages";
 import { AdminRequestFailed } from "./api";
-import { type AdminPage, doneMessage, go, handle, minutesLeft, text } from "./content";
-import { mayChange, signedIn } from "./pages";
+import {
+	type AdminPage,
+	doneMessage,
+	go,
+	handle,
+	mayChange,
+	minutesLeft,
+	signedIn,
+	text,
+} from "./pages";
+import { personByEmail } from "./work";
 
 export const ADMINS_PATH = "/admin/users/admins";
 
@@ -26,8 +35,11 @@ export const ROLES = [
 	{ value: "viewer", label: "Viewer", hint: "Sees everything, changes nothing." },
 ] as const;
 type Role = (typeof ROLES)[number]["value"];
-const ROLE_LABEL: Record<Role, string> = { admin: "Admin", editor: "Editor", viewer: "Viewer" };
-const isRole = (value: string): value is Role => value in ROLE_LABEL;
+const ROLE_LABEL = Object.fromEntries(ROLES.map((role) => [role.value, role.label])) as Record<
+	Role,
+	string
+>;
+export const isRole = (value: string): value is Role => ROLES.some((role) => role.value === value);
 
 interface ApiAdminRole {
 	userId: string;
@@ -35,12 +47,6 @@ interface ApiAdminRole {
 	email: string | null;
 	displayName: string | null;
 	deactivated: boolean;
-}
-
-interface ApiUser {
-	id: string;
-	email: string | null;
-	displayName: string | null;
 }
 
 export interface AdminRow {
@@ -68,8 +74,7 @@ export function adminsPage(context: PageContext): Promise<PageResult<AdminsData>
 				const role = text(form, "role");
 				if (!email) throw new AdminRequestFailed(400, "Enter the person's email address.");
 				if (!isRole(role)) throw new AdminRequestFailed(400, "Choose a role.");
-				const found = await api.get<{ data: ApiUser[] }>("/users", { q: email, limit: 20 });
-				const person = found.data.find((user) => user.email?.toLowerCase() === email);
+				const person = await personByEmail(api, email);
 				if (!person) {
 					throw new AdminRequestFailed(
 						404,

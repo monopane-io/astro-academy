@@ -74,3 +74,16 @@ describe("the reference someone added ahead is given", () => {
 		expect(referenceForEmail("oidc", "ada@example.com")).toBeNull();
 	});
 });
+
+describe("a file of people, at its edges", () => {
+	it("finds the separator on the first line that holds something", () => {
+		const { people, problems } = readPeopleFile("\nemail;name\na@b.co;Ann");
+		expect(problems).toEqual([]);
+		expect(people).toMatchObject([{ email: "a@b.co", name: "Ann" }]);
+	});
+
+	it("writes a name on one line, as the form for one person does", () => {
+		const { people } = readPeopleFile('name,email\n"Ann\n Lee",a@b.co');
+		expect(people[0]?.name).toBe("Ann Lee");
+	});
+});

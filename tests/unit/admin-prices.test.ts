@@ -133,3 +133,13 @@ describe("a course's prices in the admin area", () => {
 		expect(failing.connected).toBe(false);
 	});
 });
+
+describe("an amount that only looks like a number", () => {
+	it("is refused, not read as a larger one", () => {
+		expect(amountFrom(".50", "usd")).toBeNull();
+		expect(amountFrom(".5", "usd")).toBeNull();
+		expect(amountFrom("-5", "usd")).toBeNull();
+		// A currency sign in front is still left out.
+		expect(amountFrom("$49.50", "usd")).toBe(4950);
+	});
+});

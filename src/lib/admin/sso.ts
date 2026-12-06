@@ -16,8 +16,18 @@
  */
 import type { PageContext, PageResult } from "../pages";
 import { type AdminApi, AdminRequestFailed } from "./api";
-import { type AdminPage, doneMessage, found, go, minutesLeft, text } from "./content";
-import { mayChange, signedIn } from "./pages";
+import {
+	type AdminPage,
+	doneMessage,
+	found,
+	go,
+	handle,
+	longDate,
+	mayChange,
+	minutesLeft,
+	signedIn,
+	text,
+} from "./pages";
 import { unplainWords } from "./plain-words";
 
 /** A connection, as Monopane describes it. */
@@ -105,8 +115,6 @@ const STATE = {
 	off: { label: "Off", variant: "neutral" },
 } as const;
 
-const longDate = (iso: string) =>
-	new Date(iso).toLocaleDateString("en-GB", { dateStyle: "long", timeZone: "UTC" });
 const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
 /** The domains a connection serves, in a sentence. */
@@ -192,29 +200,19 @@ export interface ConnectionsData extends AdminPage {
 
 export function connectionsPage(context: PageContext): Promise<PageResult<ConnectionsData>> {
 	return signedIn(context, async (api, session) => {
-		let error: string | undefined;
-		let typed: Record<string, string> | undefined;
-		if (context.request.method === "POST") {
-			const form = await context.request.formData();
-			try {
-				const made = await api.send<ApiSsoConnection>("POST", "/sso/connections", {
-					name: text(form, "name"),
-					kind: text(form, "kind") === "oidc" ? "oidc" : "saml",
-					domains: domainsFrom(text(form, "domains")),
-				});
-				return go(
-					context,
-					connectionPath(made.id),
-					"Connection added. Give their IT administrator what is below, or send them a set-up link.",
-				);
-			} catch (failure) {
-				if (!(failure instanceof AdminRequestFailed)) throw failure;
-				error = failure.message;
-				typed = Object.fromEntries(
-					["name", "kind", "domains"].map((name) => [name, text(form, name)]),
-				);
-			}
-		}
+		const result = await handle(context, async (form) => {
+			const made = await api.send<ApiSsoConnection>("POST", "/sso/connections", {
+				name: text(form, "name"),
+				kind: text(form, "kind") === "oidc" ? "oidc" : "saml",
+				domains: domainsFrom(text(form, "domains")),
+			});
+			return go(
+				context,
+				connectionPath(made.id),
+				"Connection added. Give their IT administrator what is below, or send them a set-up link.",
+			);
+		});
+		if (result instanceof Response) return result;
 		const [list, canManage] = await Promise.all([
 			api.get<{ data: ApiSsoConnection[] }>("/sso/connections"),
 			mayChange(context, "project.sso.manage"),
@@ -235,9 +233,9 @@ export function connectionsPage(context: PageContext): Promise<PageResult<Connec
 					.join(" · "),
 			})),
 			canManage,
-			values: typed ?? { kind: "saml" },
+			values: result.typed ?? { kind: "saml" },
 			done: doneMessage(context),
-			error,
+			error: result.error,
 			minutesLeft: minutesLeft(session.expires),
 		};
 	});

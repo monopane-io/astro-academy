@@ -10,7 +10,7 @@
 import { forgetContent } from "../monopane";
 import type { PageContext, PageResult } from "../pages";
 import { recentChanges } from "../release-notes";
-import { type AdminApi, AdminSignedOut, adminApi } from "./api";
+import { type AdminApi, AdminRequestFailed, AdminSignedOut, adminApi } from "./api";
 import { plainReference } from "./plain-words";
 import type { AdminSession } from "./session";
 import { ADMIN_HOME } from "./sign-in";
@@ -53,24 +53,123 @@ export async function signedIn<T>(
 	}
 }
 
-// --- What the signed-in person may change -------------------------------------
+/**
+ * A file Monopane makes (a CSV, a course's package), handed on to the
+ * browser as a download: its type, and its name as Monopane gives it, else
+ * `name`. When Monopane refuses it, the admin goes back to `back` with why.
+ */
+export async function download(
+	context: PageContext,
+	back: string,
+	read: (api: AdminApi) => Promise<Response>,
+	type: string,
+	name: string,
+): Promise<Response> {
+	const result = await signedIn<never>(context, async (api) => {
+		try {
+			const file = await read(api);
+			return new Response(file.body, {
+				headers: {
+					"Content-Type": file.headers.get("Content-Type") ?? type,
+					"Content-Disposition":
+						file.headers.get("Content-Disposition") ?? `attachment; filename="${name}"`,
+				},
+			});
+		} catch (failure) {
+			if (!(failure instanceof AdminRequestFailed)) throw failure;
+			return context.redirect(`${back}?error=${encodeURIComponent(failure.message)}`, 303);
+		}
+	});
+	return result.response ?? new Response("Not found", { status: 404 });
+}
 
-const permissionsByApi = new WeakMap<AdminApi, Promise<ReadonlySet<string>>>();
+/** A refusal a download sent the admin back with (`download`). */
+export const errorMessage = (context: PageContext) =>
+	context.url.searchParams.get("error")?.slice(0, 300) || undefined;
+
+// --- What every page does --------------------------------------------------------
+
+/** What every admin page carries besides its own data. */
+export interface AdminPage {
+	done?: string;
+	error?: string;
+	minutesLeft: number;
+}
+
+/** A form's field, trimmed; "" when it was not sent. */
+export const text = (form: FormData, name: string): string => {
+	const value = form.get(name);
+	return typeof value === "string" ? value.trim() : "";
+};
+
+/** What the last form did, shown once at the top of the page. */
+export const doneMessage = (context: PageContext) =>
+	context.url.searchParams.get("done")?.slice(0, 200);
+
+/** Until the admin's sign-in ends, in whole minutes. */
+export const minutesLeft = (expires: number) =>
+	Math.max(1, Math.floor((expires - Date.now()) / 60000));
+
+/** "4 December 2026". */
+export const longDate = (iso: string) =>
+	new Date(iso).toLocaleDateString("en-GB", { dateStyle: "long", timeZone: "UTC" });
+
+/** After a form: back to `path`, saying what was done. */
+export const go = (context: PageContext, path: string, message: string, anchor = "") =>
+	context.redirect(`${path}?done=${encodeURIComponent(message)}${anchor ? `#${anchor}` : ""}`, 303);
+
+/** What a form held, to draw it again when it was refused. */
+const formValues = (form: FormData): Record<string, string> =>
+	Object.fromEntries(
+		[...form.entries()].filter((entry): entry is [string, string] => typeof entry[1] === "string"),
+	);
 
 /**
- * What the signed-in person may do in this project, as Monopane lists it
- * (`permissions` on the project), asked once per request.
+ * Deal with a form if one was sent. Returns the redirect on success; when
+ * Monopane refuses, the reason and what was typed, for the page to show.
  */
-export function permissionsOf(api: AdminApi): Promise<ReadonlySet<string>> {
-	let asked = permissionsByApi.get(api);
-	if (!asked) {
-		asked = api
-			.get<{ permissions?: string[] }>("")
-			.then((project) => new Set(project.permissions ?? []));
-		permissionsByApi.set(api, asked);
+export async function handle(
+	context: PageContext,
+	act: (form: FormData) => Promise<Response>,
+): Promise<Response | { error?: string; typed?: Record<string, string> }> {
+	if (context.request.method !== "POST") return {};
+	const form = await context.request.formData();
+	try {
+		return await act(form);
+	} catch (failure) {
+		if (!(failure instanceof AdminRequestFailed)) throw failure;
+		return { error: failure.message, typed: formValues(form) };
 	}
-	return asked;
 }
+
+/** Read something by its address, or answer "Page not found". */
+export async function found<T>(context: PageContext, read: Promise<T>): Promise<T | Response> {
+	try {
+		return await read;
+	} catch (failure) {
+		if (failure instanceof AdminRequestFailed && failure.status === 404)
+			return context.rewrite("/404");
+		throw failure;
+	}
+}
+
+// --- What the signed-in person may change -------------------------------------
+
+const projectByApi = new WeakMap<AdminApi, Promise<unknown>>();
+
+/** The project, as Monopane answers it to the signed-in person, asked once per request. */
+export function projectOf<T extends { permissions?: string[] }>(api: AdminApi): Promise<T> {
+	let asked = projectByApi.get(api);
+	if (!asked) {
+		asked = api.get<T>("");
+		projectByApi.set(api, asked);
+	}
+	return asked as Promise<T>;
+}
+
+/** What the signed-in person may do in this project, as Monopane lists it (`permissions`). */
+export const permissionsOf = (api: AdminApi): Promise<ReadonlySet<string>> =>
+	projectOf(api).then((project) => new Set(project.permissions ?? []));
 
 /**
  * Whether the signed-in person may make a change that takes `permission`
@@ -172,9 +271,6 @@ export interface AdminHomeData {
 	minutesLeft: number;
 }
 
-const longDate = (iso: string) =>
-	new Date(iso).toLocaleDateString("en-GB", { dateStyle: "long", timeZone: "UTC" });
-
 const COURSE_SORTS = ["-changed", "changed", "title", "-title"] as const;
 type CourseSort = (typeof COURSE_SORTS)[number];
 
@@ -232,10 +328,10 @@ export function coursesPage(context: PageContext): Promise<PageResult<AdminHomeD
 					sorted: sort === "changed" ? "ascending" : sort === "-changed" ? "descending" : undefined,
 				},
 			},
-			done: asked.get("done")?.slice(0, 200),
+			done: doneMessage(context),
 			published: courses.filter((course) => course.status === "published").length,
 			drafts: courses.filter((course) => course.status !== "published").length,
-			minutesLeft: Math.max(1, Math.floor((session.expires - Date.now()) / 60000)),
+			minutesLeft: minutesLeft(session.expires),
 		};
 	});
 }
@@ -381,7 +477,7 @@ export function overviewPage(context: PageContext): Promise<PageResult<OverviewD
 						})),
 					}
 				: null,
-			minutesLeft: Math.max(1, Math.floor((session.expires - Date.now()) / 60000)),
+			minutesLeft: minutesLeft(session.expires),
 		};
 	});
 }

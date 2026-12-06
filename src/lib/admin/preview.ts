@@ -21,10 +21,9 @@ import {
 	outline,
 } from "../pages";
 import type { AdminApi } from "./api";
-import { found } from "./content";
-import { signedIn } from "./pages";
+import { byPosition } from "./content";
+import { found, signedIn } from "./pages";
 
-const byPosition = (a: { position: number }, b: { position: number }) => a.position - b.position;
 const shown = (item: { status?: string }) => item.status !== "archived";
 
 /** Where each part of a course's preview is. */
@@ -41,9 +40,9 @@ async function previewOutline(api: AdminApi, courseId: string): Promise<OutlineS
 	]);
 	const liveModules = modules.filter(shown).sort(byPosition);
 	const liveLessons = lessons.filter(shown).sort(byPosition);
-	const moduleIds = new Set(liveModules.map((module) => module.id));
 	const sections: OutlineSection[] = [];
-	const loose = liveLessons.filter((lesson) => !lesson.moduleId || !moduleIds.has(lesson.moduleId));
+	// As learners' pages: a lesson of a module that is not shown is not shown.
+	const loose = liveLessons.filter((lesson) => !lesson.moduleId);
 	if (loose.length > 0) sections.push({ module: null, lessons: loose });
 	for (const module of liveModules) {
 		const inModule = liveLessons.filter((lesson) => lesson.moduleId === module.id);
@@ -171,6 +170,12 @@ export function lessonPreviewPage(context: PageContext): Promise<PageResult<Less
 			hasDrafts:
 				course.status !== "published" ||
 				lesson.status !== "published" ||
+				sections.some(
+					(section) =>
+						section.lessons.includes(lesson) &&
+						!!section.module &&
+						section.module.status !== "published",
+				) ||
 				activities.some((activity) => activity.status !== "published"),
 		};
 	});

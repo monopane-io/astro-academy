@@ -12,8 +12,17 @@
  */
 import type { PageContext, PageResult } from "../pages";
 import { type AdminApi, AdminRequestFailed } from "./api";
-import { type AdminPage, doneMessage, found, go, handle, minutesLeft, text } from "./content";
-import { signedIn } from "./pages";
+import {
+	type AdminPage,
+	doneMessage,
+	found,
+	go,
+	handle,
+	longDate,
+	minutesLeft,
+	signedIn,
+	text,
+} from "./pages";
 
 /** The values an LMS gives when Monopane is added to it as a tool. */
 export interface ApiLtiRegistration {
@@ -72,15 +81,35 @@ export interface PlatformData extends AdminPage {
 export const PLATFORMS_PATH = "/admin/platforms";
 export const platformPath = (platformId: string) => `${PLATFORMS_PATH}/${platformId}`;
 
-const longDate = (iso: string) =>
-	new Date(iso).toLocaleDateString("en-GB", { dateStyle: "long", timeZone: "UTC" });
-
 /** Who an LMS called itself, or its address. */
 export const registeredWith = (r: ApiLtiRegistration) =>
 	`${r.platformName ?? new URL(r.issuer).host}${r.method === "dynamic" ? " (dynamic registration)" : ""}`;
 
 const courses = (count: number) =>
 	count === 0 ? "offers no courses yet" : `offers ${count} ${count === 1 ? "course" : "courses"}`;
+
+/** What a registration holds, to show; `grades` says where grades go. */
+export function registrationFacts(r: ApiLtiRegistration, grades: string) {
+	return {
+		title: `Registered with ${registeredWith(r)}`,
+		items: [
+			{ name: "Platform ID", value: r.issuer },
+			{ name: "Client ID", value: r.clientId, code: true },
+			{
+				name: "Deployments",
+				value: r.deploymentIds.length > 0 ? r.deploymentIds.join(", ") : "Any",
+				code: true,
+			},
+			{ name: "Grades", value: grades },
+			{
+				name: "Launches",
+				value: r.requireStorage
+					? "Only from inside their LMS"
+					: "From their LMS, in a frame or a window",
+			},
+		],
+	};
+}
 
 /** The registration's values in a form: what it has, for changing them. */
 export function registrationValues(r: ApiLtiRegistration | null): Record<string, string> {
@@ -217,34 +246,19 @@ export function platformPage(context: PageContext): Promise<PageResult<PlatformD
 				{ name: "Public keyset URL", value: platform.tool.jwksUrl },
 			],
 			registered: r
-				? {
-						title: `Registered with ${registeredWith(r)}`,
-						items: [
-							{ name: "Platform ID", value: r.issuer },
-							{ name: "Client ID", value: r.clientId, code: true },
-							{
-								name: "Deployments",
-								value: r.deploymentIds.length > 0 ? r.deploymentIds.join(", ") : "Any",
-								code: true,
-							},
-							{
-								name: "Grades",
-								value: r.authTokenUrl ? "Sent to their LMS" : "Not sent: no access token URL",
-							},
-							{
-								name: "Launches",
-								value: r.requireStorage
-									? "Only from inside their LMS"
-									: "From their LMS, in a frame or a window",
-							},
-						],
-					}
+				? registrationFacts(
+						r,
+						r.authTokenUrl ? "Sent to their LMS" : "Not sent: no access token URL",
+					)
 				: null,
 			offers: `It ${courses(platform.dispatchCount)}. Offer a course on it from the course's Dispatches tab.`,
 			link,
 			linkHref: `${path}?link=new#register`,
 			// What was typed into a refused form, the stored values in the others.
-			values: { ...registrationValues(r), name: platform.name, ...result.typed },
+			values:
+				result.typed?.do === "register-platform"
+					? { name: platform.name, ...result.typed }
+					: { ...registrationValues(r), name: platform.name, ...result.typed },
 			done: doneMessage(context),
 			error,
 			minutesLeft: minutesLeft(session.expires),

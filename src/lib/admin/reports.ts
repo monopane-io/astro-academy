@@ -7,8 +7,7 @@
  * would run as a formula made safe.
  */
 import type { PageContext, PageResult } from "../pages";
-import { type AdminPage, minutesLeft } from "./content";
-import { signedIn } from "./pages";
+import { type AdminPage, download, errorMessage, minutesLeft, signedIn } from "./pages";
 
 interface Counts {
 	title: string;
@@ -93,22 +92,18 @@ export function reportsPage(context: PageContext): Promise<PageResult<ReportsDat
 			),
 			paths: report.paths.map((path) => row(path, `/admin/paths/${path.pathId}`, null)),
 			csvHref: "/admin/reports/completions.csv",
+			error: errorMessage(context),
 			minutesLeft: minutesLeft(session.expires),
 		};
 	});
 }
 
 /** Every enrolment as CSV, from Monopane as it made it, handed on as a download. */
-export async function completionsCsv(context: PageContext): Promise<Response> {
-	const result = await signedIn(context, async (api) => {
-		const file = await api.download("/completions", {}, "text/csv");
-		return new Response(file.body, {
-			headers: {
-				"Content-Type": file.headers.get("Content-Type") ?? "text/csv; charset=utf-8",
-				"Content-Disposition":
-					file.headers.get("Content-Disposition") ?? 'attachment; filename="completions.csv"',
-			},
-		});
-	});
-	return result.response ?? new Response("Not found", { status: 404 });
-}
+export const completionsCsv = (context: PageContext): Promise<Response> =>
+	download(
+		context,
+		"/admin/reports",
+		(api) => api.download("/completions", {}, "text/csv"),
+		"text/csv; charset=utf-8",
+		"completions.csv",
+	);
