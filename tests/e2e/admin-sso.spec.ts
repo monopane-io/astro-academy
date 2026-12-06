@@ -8,7 +8,7 @@ import { type Browser, type Page, expect, test } from "@playwright/test";
  * provider by metadata address (SAML) and by issuer and client (OpenID
  * Connect), its name and domains, turned off and on, directory sync turned
  * on with its secret shown once and used by a directory, a group given a
- * course, a new secret, directory sync off, and the company removed. A
+ * course, a training rule for the group's members, a new secret, directory sync off, and the company removed. A
  * viewer sees it all and can change none of it.
  *
  * It needs MONOPANE_ADMIN_* and MONOPANE_VIEWER_* (EMAIL and PASSWORD), and
@@ -183,6 +183,28 @@ test.describe("single sign-on in the admin area", () => {
 		await expect(
 			page.locator("[data-admin-sso-group=Engineering]").getByRole("checkbox").first(),
 		).toBeChecked();
+
+		// --- Required training for the group: a rule its members join and leave ---
+		await page.goto("/admin/training/rules/new");
+		await page.getByLabel("Rule name").fill(`Engineering ${run}`);
+		await page.getByLabel("Course or path").selectOption({ index: 0 });
+		await page.getByLabel("A directory group").check();
+		await page.getByRole("combobox", { name: /^Directory group/ }).selectOption({
+			label: "Engineering (0 people)",
+		});
+		await page.getByLabel("Due within (days)").fill("30");
+		await page.getByRole("button", { name: "Make rule" }).click();
+		await expect(page).toHaveURL(/\/admin\/training\/rules/);
+		const rule = page.locator(`[data-admin-rule="Engineering ${run}"]`);
+		await expect(rule).toContainText("Everyone in Engineering");
+		await rule.getByLabel(`Actions for the rule Engineering ${run}`).click();
+		await page.getByRole("button", { name: "Delete rule" }).click();
+		await page
+			.getByRole("alertdialog", { name: `Delete the rule Engineering ${run}?` })
+			.getByRole("button", { name: "Delete", exact: true })
+			.click();
+		await expect(rule).toHaveCount(0);
+		await page.goto(connectionPage);
 
 		// --- A new secret: shown once, and the one before still works -------------
 		await page.getByRole("button", { name: "Make a new secret" }).click();

@@ -54,10 +54,24 @@ const canManage = await mayChange(Astro, "project.assignments.manage");
 			options={[
 				{ value: "all", label: "Everyone", hint: "Every user of the academy, and each new one." },
 				{ value: "group", label: "A group", hint: "Everyone with a field set to a value, such as department: Finance." },
+				...(data.groups.length > 0
+					? [{ value: "directory", label: "A directory group", hint: "Everyone your company directory has in a group, such as Finance." }]
+					: []),
 			]}
 		/>
 		<Field label="Group field" name="groupKey" value={values.groupKey} optional narrow hint="The name of the field in your users' data: department." />
 		<Field label="Group value" name="groupValue" value={values.groupValue} optional narrow hint="Finance" />
+		{data.groups.length > 0 && (
+			<Field label="Directory group" name="directoryGroup" as="select" optional hint="Kept by your company directory: people it adds are assigned, people it removes lose what is open.">
+				{
+					data.groups.map((group) => (
+						<option value={group.value} selected={values.directoryGroup === group.value}>
+							{group.label}
+						</option>
+					))
+				}
+			</Field>
+		)}
 		<Field label="Due within (days)" name="dueDays" type="number" min="0" max="3650" value={values.dueDays} required narrow hint="Counted from the day each person is assigned." />
 		<Field
 			label="Repeat every (months)"

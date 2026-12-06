@@ -67,6 +67,11 @@ const canManage = await mayChange(Astro, "project.assignments.manage");
 							{row.title}
 						</a>
 						{row.group && <span class="block text-muted-foreground text-sm">{row.group}</span>}
+						{row.deactivated > 0 && (
+							<span class="block text-muted-foreground text-xs" data-deactivated>
+								{row.deactivated} still open for deactivated people, not reminded
+							</span>
+						)}
 						{row.olderVersion > 0 && (
 							<span class="block text-muted-foreground text-xs">
 								{row.olderVersion} completed an older version

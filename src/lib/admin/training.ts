@@ -51,7 +51,10 @@ interface ApiAssignment {
 interface ApiRule {
 	id: string;
 	name: string | null;
-	audience: { kind: "all" } | { kind: "metadata"; key: string; value: string | number | boolean };
+	audience:
+		| { kind: "all" }
+		| { kind: "metadata"; key: string; value: string | number | boolean }
+		| { kind: "group"; groupId: string };
 	courseId: string | null;
 	pathId: string | null;
 	title: string | null;
@@ -71,6 +74,8 @@ interface ApiSummary {
 	overdue: number;
 	excused: number;
 	expired: number;
+	/** Open assignments of people deactivated since. Older Monopanes leave it out. */
+	deactivated?: number;
 	olderVersion: number;
 }
 interface ApiReport {
@@ -137,11 +142,37 @@ const nameOf = (user: ApiUser | null | undefined) =>
 		? (user.displayName ?? user.email ?? plainReference(user.externalId))
 		: "Someone no longer a user";
 
+/** A group of the company directory, as directory sync keeps it. */
+interface DirectoryGroup {
+	groupId: string;
+	displayName: string;
+	members: number;
+}
+
+/** The directory's groups, by name: none without directory sync. */
+async function directoryGroups(
+	api: Parameters<Parameters<typeof signedIn>[1]>[0],
+): Promise<DirectoryGroup[]> {
+	return (await api.get<{ data: DirectoryGroup[] }>("/assignment-groups")).data;
+}
+
+/** The groups as a form's options. */
+const groupOptions = (groups: DirectoryGroup[]) =>
+	groups.map((group) => ({
+		value: group.groupId,
+		label: `${group.displayName} (${group.members} ${group.members === 1 ? "person" : "people"})`,
+	}));
+
 /** Who a rule reaches, in words. */
-function audienceText(audience: ApiRule["audience"]): string {
-	return audience.kind === "all"
-		? "Everyone"
-		: `Everyone whose ${audience.key} is ${String(audience.value)}`;
+function audienceText(audience: ApiRule["audience"], groups: DirectoryGroup[] = []): string {
+	if (audience.kind === "all") return "Everyone";
+	if (audience.kind === "group") {
+		const group = groups.find((g) => g.groupId === audience.groupId);
+		return group
+			? `Everyone in ${group.displayName}`
+			: "Everyone in a directory group that was deleted";
+	}
+	return `Everyone whose ${audience.key} is ${String(audience.value)}`;
 }
 
 /** "Every 12 months", or "Once". */
@@ -194,6 +225,11 @@ async function audienceFromForm(
 ): Promise<{ audience: ApiRule["audience"] } | { userIds: string[]; unknown: string[] }> {
 	const who = text(form, "who");
 	if (who === "all") return { audience: { kind: "all" } };
+	if (who === "directory") {
+		const groupId = text(form, "directoryGroup");
+		if (!groupId) throw new AdminRequestFailed(400, "Choose a directory group.");
+		return { audience: { kind: "group", groupId } };
+	}
 	if (who === "group") {
 		const key = text(form, "groupKey");
 		const value = text(form, "groupValue");
@@ -235,6 +271,8 @@ export interface ReportRow {
 	overdue: number;
 	excused: number;
 	expired: number;
+	/** Still open for people who were deactivated: in none of the other counts. */
+	deactivated: number;
 	olderVersion: number;
 	/** The assignments behind the row. */
 	href: string;
@@ -305,6 +343,7 @@ export function reportPage(context: PageContext): Promise<PageResult<ReportData>
 				overdue: row.overdue,
 				excused: row.excused,
 				expired: row.expired,
+				deactivated: row.deactivated ?? 0,
 				olderVersion: row.olderVersion,
 				href: `${assignmentsPath}?target=${row.courseId ? `course:${row.courseId}` : `path:${row.pathId}`}`,
 			})),
@@ -562,6 +601,8 @@ export function assignmentPage(context: PageContext): Promise<PageResult<Assignm
 
 export interface AssignData extends AdminPage {
 	targets: { value: string; label: string }[];
+	/** The company directory's groups: empty without directory sync. */
+	groups: { value: string; label: string }[];
 	values: Record<string, string>;
 }
 
@@ -597,6 +638,7 @@ export function assignPage(context: PageContext): Promise<PageResult<AssignData>
 		if (result instanceof Response) return result;
 		return {
 			targets: await assignable(api),
+			groups: groupOptions(await directoryGroups(api)),
 			values: result.typed ?? {
 				who: "people",
 				target: context.url.searchParams.get("target") ?? "",
@@ -635,12 +677,15 @@ export function rulesPage(context: PageContext): Promise<PageResult<RulesData>> 
 		});
 		if (result instanceof Response) return result;
 		const rules = await api.all<ApiRule>("/assignment-rules");
+		const groups = rules.some((rule) => rule.audience.kind === "group")
+			? await directoryGroups(api)
+			: [];
 		return {
 			rules: rules.map((rule) => ({
 				id: rule.id,
-				name: rule.name ?? audienceText(rule.audience),
+				name: rule.name ?? audienceText(rule.audience, groups),
 				title: rule.title ?? "A course that was deleted",
-				who: audienceText(rule.audience),
+				who: audienceText(rule.audience, groups),
 				due: rule.dueAt
 					? `By ${longDate(rule.dueAt)}`
 					: `Within ${rule.dueDays} ${rule.dueDays === 1 ? "day" : "days"}`,
@@ -656,6 +701,8 @@ export function rulesPage(context: PageContext): Promise<PageResult<RulesData>> 
 
 export interface NewRuleData extends AdminPage {
 	targets: { value: string; label: string }[];
+	/** The company directory's groups: empty without directory sync. */
+	groups: { value: string; label: string }[];
 	values: Record<string, string>;
 }
 
@@ -666,10 +713,9 @@ export function newRulePage(context: PageContext): Promise<PageResult<NewRuleDat
 			const dueDays = whole(form, "dueDays", "Due within");
 			if (dueDays === undefined)
 				throw new AdminRequestFailed(400, "Say within how many days it is due.");
-			const who =
-				text(form, "who") === "group"
-					? await audienceFromForm(api, form)
-					: { audience: { kind: "all" as const } };
+			const who = ["group", "directory"].includes(text(form, "who"))
+				? await audienceFromForm(api, form)
+				: { audience: { kind: "all" as const } };
 			if (!("audience" in who)) throw new AdminRequestFailed(400, "Choose who the rule reaches.");
 			const recurrenceMonths = whole(form, "recurrenceMonths", "Repeat every");
 			await api.send("POST", "/assignment-rules", {
@@ -684,6 +730,7 @@ export function newRulePage(context: PageContext): Promise<PageResult<NewRuleDat
 		if (result instanceof Response) return result;
 		return {
 			targets: await assignable(api),
+			groups: groupOptions(await directoryGroups(api)),
 			values: result.typed ?? { who: "all", dueDays: "30" },
 			error: result.error,
 			minutesLeft: minutesLeft(session.expires),
