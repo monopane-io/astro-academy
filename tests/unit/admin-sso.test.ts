@@ -142,8 +142,14 @@ describe("directoryRefusal", () => {
 
 describe("peopleTabs", () => {
 	it("marks the tab of the page", () => {
-		expect(peopleTabs("/admin/users").map((tab) => tab.current)).toEqual([true, false]);
+		expect(peopleTabs("/admin/users").map((tab) => tab.current)).toEqual([true, false, false]);
+		expect(peopleTabs("/admin/users/admins").map((tab) => tab.current)).toEqual([
+			false,
+			true,
+			false,
+		]);
 		expect(peopleTabs("/admin/users/single-sign-on/ssc_1").map((tab) => tab.current)).toEqual([
+			false,
 			false,
 			true,
 		]);

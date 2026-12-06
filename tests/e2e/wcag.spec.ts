@@ -25,6 +25,15 @@ import { unplainWords } from "../../src/lib/admin/plain-words";
  * an LTI platform, a dispatch and a company's single sign-on to look at (and
  * remove them after).
  * TEMPLATE_SITE_URL adds the Settings pages of the academy run as a template.
+ *
+ * Local admins (people of the academy given a role in its admin area, who
+ * sign in with their work email and no Monopane account) walk it too, an
+ * Admin and a Viewer, on a desktop in both schemes and without the keyboard
+ * pass: the pages are the same as the owner's, so what differs is what they
+ * are shown. They sign in
+ * through their company's sign-in, played by SSO_PROVIDER_URL (an OpenID
+ * provider for tests, as company-sso.spec.ts describes), so no mailbox is
+ * read; without it that part is skipped (SSO_TEST=required fails instead).
  */
 
 const OWNER = [process.env.MONOPANE_ADMIN_EMAIL ?? "", process.env.MONOPANE_ADMIN_PASSWORD ?? ""];
@@ -36,6 +45,8 @@ const PROJECT = process.env.MONOPANE_PROJECT_ID ?? "";
 const KEY = process.env.MONOPANE_SETUP_API_KEY ?? "";
 const API_URL = (process.env.MONOPANE_API_URL ?? "https://api.monopane.io").replace(/\/+$/, "");
 const TEMPLATE_SITE = process.env.TEMPLATE_SITE_URL ?? "";
+const PROVIDER = process.env.SSO_PROVIDER_URL ?? "";
+const SSO_REQUIRED = process.env.SSO_TEST === "required";
 
 /** axe-core's rules for WCAG 2.0, 2.1 and 2.2, levels A and AA. */
 const WCAG_22_AA = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22a", "wcag22aa"];
@@ -209,7 +220,13 @@ async function keyboard(page: Page, path: string, look: string): Promise<Finding
 }
 
 /** One page in every look: axe's findings, and any ID or API word it shows. */
-async function check(page: Page, path: string): Promise<Finding[]> {
+async function check(
+	page: Page,
+	path: string,
+	looks: readonly (typeof LOOKS)[number][] = LOOKS,
+	/** The keyboard pass: the same whoever is signed in, so the owner's walk has it. */
+	keys = true,
+): Promise<Finding[]> {
 	const findings: Finding[] = [];
 	const response = await page.goto(path);
 	expect(response?.status(), `${path} answered`).toBeLessThan(400);
@@ -218,11 +235,11 @@ async function check(page: Page, path: string): Promise<Finding[]> {
 	await page.addStyleTag({
 		content: "*, *::before, *::after { transition: none !important; animation: none !important; }",
 	});
-	for (const look of LOOKS) {
+	for (const look of looks) {
 		await page.setViewportSize({ width: look.width, height: look.height });
 		findings.push(...(await plainWords(page, path, look.name)));
 		await page.emulateMedia({ colorScheme: "light" });
-		findings.push(...(await keyboard(page, path, look.name)));
+		if (keys) findings.push(...(await keyboard(page, path, look.name)));
 		for (const scheme of SCHEMES) {
 			await page.emulateMedia({ colorScheme: scheme });
 			// A frame holds someone else's page (a video service's player, a course's
@@ -258,7 +275,12 @@ const linksIn = (html: string) =>
  * first course may have no modules; another has), and stops once it has
  * seen every kind.
  */
-async function walk(page: Page, start: string[]) {
+async function walk(
+	page: Page,
+	start: string[],
+	looks: readonly (typeof LOOKS)[number][] = LOOKS,
+	keys = true,
+) {
 	const seen = new Map<string, string>(); // kind -> the address checked
 	const read = new Map<string, number>();
 	const visited = new Set<string>();
@@ -269,6 +291,9 @@ async function walk(page: Page, start: string[]) {
 		const kind = kindOf(path);
 		if (!kind || visited.has(path) || (read.get(kind) ?? 0) >= 25) continue;
 		visited.add(path);
+		// Without the keyboard pass a walk reads pages fast enough to pass the
+		// token's 1000 requests a minute, which the site shows as a 500: pace it.
+		if (!keys) await page.waitForTimeout(400);
 		read.set(kind, (read.get(kind) ?? 0) + 1);
 		let html: string;
 		if (seen.has(kind)) {
@@ -277,7 +302,7 @@ async function walk(page: Page, start: string[]) {
 			html = await response.text();
 		} else {
 			seen.set(kind, path);
-			findings.push(...(await check(page, path)));
+			findings.push(...(await check(page, path, looks, keys)));
 			html = await page.content();
 		}
 		for (const link of linksIn(html)) {
@@ -388,6 +413,97 @@ test.describe("the admin area, to WCAG 2.2 AA and in plain words", () => {
 		test.setTimeout(900_000);
 		const page = await signIn(browser, VIEWER);
 		const { findings } = await walk(page, ["/admin", "/admin/users/new", "/admin/courses/new"]);
+		expect(findings, report(findings)).toEqual([]);
+	});
+});
+
+test.describe("the admin area, as local admins who have no Monopane account", () => {
+	test.skip(!OWNER[0] || !KEY, "MONOPANE_ADMIN_* or the project's key are not set");
+	test.skip(!SSO_REQUIRED && !PROVIDER, "SSO_PROVIDER_URL is not set");
+	test.describe.configure({ mode: "serial" });
+
+	const run = Date.now().toString(36);
+	const domain = `local-${run}.example.com`;
+	const people = {
+		admin: { email: `ines@${domain}`, subject: `local-admin-${run}`, given: "Ines", role: "Admin" },
+		viewer: {
+			email: `omar@${domain}`,
+			subject: `local-viewer-${run}`,
+			given: "Omar",
+			role: "Viewer",
+		},
+	};
+	let connectionId = "";
+
+	test.beforeAll(async ({ request, browser }) => {
+		if (!PROVIDER) throw new Error("SSO_TEST=required, but SSO_PROVIDER_URL is not set");
+		// Their company's sign-in, and each of them as it names them.
+		connectionId = (
+			await api<{ id: string }>(request, "POST", "/sso/connections", {
+				name: "Local admins' company (test)",
+				kind: "oidc",
+				domains: [domain],
+				oidc: { issuer: `${PROVIDER}/oidc`, clientId: "monopane", clientSecret: "stand-in-secret" },
+			})
+		).id;
+		for (const person of Object.values(people)) {
+			await api(request, "POST", "/users", {
+				externalId: `sso:${connectionId}:${person.subject}`,
+				email: person.email,
+				displayName: `${person.given} Example`,
+			});
+		}
+		// The owner gives them their roles, on People, Admins.
+		const owner = await signIn(browser, OWNER);
+		for (const person of Object.values(people)) {
+			await owner.goto("/admin/users/admins");
+			await owner.getByLabel("Their email address").fill(person.email);
+			await owner.getByRole("radio", { name: new RegExp(`^${person.role}`) }).check();
+			await owner.getByRole("button", { name: "Add admin" }).click();
+			await expect(owner.locator(`[data-admin-local-admin="${person.email}"]`)).toBeVisible();
+		}
+		await owner.context().close();
+	});
+	test.afterAll(async ({ request }) => {
+		if (connectionId) await api(request, "DELETE", `/sso/connections/${connectionId}`);
+	});
+
+	/** Signs in at /admin with a work email, through their company's sign-in. */
+	async function signInLocally(browser: Browser, person: (typeof people)["admin"]) {
+		const page = await (await browser.newContext()).newPage();
+		await page.goto("/admin");
+		await page.getByRole("button", { name: "Continue with your work email" }).click();
+		await page.getByLabel("Work email").fill(person.email);
+		await page.getByRole("button", { name: "Continue" }).click();
+		await expect(page).toHaveURL(new RegExp(`^${PROVIDER.replaceAll(".", "\\.")}/`));
+		await page.getByLabel("Subject").fill(person.subject);
+		await page.getByLabel("Given name").fill(person.given);
+		await page.getByLabel("Family name").fill("Example");
+		await page.getByRole("button", { name: "Sign in" }).click();
+		await expect(page).toHaveURL(/\/admin$/);
+		return page;
+	}
+
+	test("as a local admin: every page, and nothing kept for Monopane accounts", async ({
+		browser,
+	}) => {
+		test.setTimeout(900_000);
+		const page = await signInLocally(browser, people.admin);
+		await page.goto("/admin/users/single-sign-on");
+		await expect(page.locator("[data-admin-read-only]")).toBeVisible();
+		const { findings } = await walk(page, ["/admin"], [LOOKS[0]], false);
+		expect(findings, report(findings)).toEqual([]);
+	});
+
+	test("as a local viewer: every page they can open", async ({ browser }) => {
+		test.setTimeout(900_000);
+		const page = await signInLocally(browser, people.viewer);
+		const { findings } = await walk(
+			page,
+			["/admin", "/admin/users/new", "/admin/courses/new"],
+			[LOOKS[0]],
+			false,
+		);
 		expect(findings, report(findings)).toEqual([]);
 	});
 });

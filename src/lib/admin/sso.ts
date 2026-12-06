@@ -83,13 +83,19 @@ export const PEOPLE_PATH = "/admin/users";
 export const SSO_PATH = "/admin/users/single-sign-on";
 export const connectionPath = (connectionId: string) => `${SSO_PATH}/${connectionId}`;
 
-/** The People pages' tabs: the people, and how a company's people sign in. */
+/** The People pages' tabs: the people, who helps run the academy, and how a company's people sign in. */
 export function peopleTabs(path: string) {
+	const admins = path.startsWith(ADMINS_TAB);
+	const sso = path.startsWith(SSO_PATH);
 	return [
-		{ href: PEOPLE_PATH, label: "People", current: !path.startsWith(SSO_PATH) },
-		{ href: SSO_PATH, label: "Single sign-on", current: path.startsWith(SSO_PATH) },
+		{ href: PEOPLE_PATH, label: "People", current: !admins && !sso },
+		{ href: ADMINS_TAB, label: "Admins", current: admins },
+		{ href: SSO_PATH, label: "Single sign-on", current: sso },
 	];
 }
+
+/** People, Admins: who runs the academy without a Monopane account (admins.ts). */
+const ADMINS_TAB = "/admin/users/admins";
 
 export const KIND_LABEL = { saml: "SAML", oidc: "OpenID Connect" } as const;
 

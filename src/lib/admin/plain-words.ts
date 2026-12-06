@@ -81,9 +81,20 @@ export function plainRefusal(status: number, message: string | null | undefined)
  * A person's sign-in reference as an admin reads it. Someone who came in
  * from a course sent to another LMS has one Monopane made
  * (`dispatch:<the dispatch>:<their ID in that LMS>`): it is shown as their
- * ID in that LMS, without Monopane's.
+ * ID in that LMS, without Monopane's. Someone a client company's sign-in
+ * made (`sso:<the connection>:<their ID there>`) is shown by their ID at
+ * their company.
  */
 export function plainReference(reference: string): string {
 	const fromLms = /^dispatch:[^:]+:(.+)$/.exec(reference);
-	return fromLms ? `${fromLms[1]} in another LMS` : reference;
+	if (fromLms) return `${fromLms[1]} in another LMS`;
+	// Someone a client company's sign-in made (`sso:<the connection>:<their ID there>`).
+	const fromCompany = /^sso:ssc_[a-z0-9]+:(.+)$/.exec(reference);
+	if (fromCompany) {
+		const theirs = fromCompany[1] as string;
+		return theirs.startsWith("#")
+			? "Their company's sign-in"
+			: `${theirs} at their company's sign-in`;
+	}
+	return reference;
 }

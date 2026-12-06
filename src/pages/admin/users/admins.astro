@@ -1,0 +1,89 @@
+---
+import Empty from "../../../components/blocks/Empty.astro";
+import FormCard from "../../../components/blocks/FormCard.astro";
+import ItemList from "../../../components/blocks/ItemList.astro";
+import ItemRow from "../../../components/blocks/ItemRow.astro";
+import Notice from "../../../components/blocks/Notice.astro";
+import PageHeader from "../../../components/blocks/PageHeader.astro";
+import Section from "../../../components/blocks/Section.astro";
+import Tabs from "../../../components/blocks/Tabs.astro";
+import Alert from "../../../components/ui/Alert.astro";
+import Badge from "../../../components/ui/Badge.astro";
+import Button from "../../../components/ui/Button.astro";
+import Field from "../../../components/ui/Field.astro";
+import RadioGroup from "../../../components/ui/RadioGroup.astro";
+import Admin from "../../../layouts/Admin.astro";
+import { ROLES, adminsPage } from "../../../lib/admin/admins";
+import { peopleTabs } from "../../../lib/admin/sso";
+
+const { response, data } = await adminsPage(Astro);
+if (response) return response;
+const { admins, canManage, values } = data;
+---
+
+<Admin title="Admins" minutesLeft={data.minutesLeft}>
+	<Notice done={data.done} error={data.error} />
+	<PageHeader
+		title="People"
+		description="People of the academy who help run it, without a Monopane account. They sign in at this site's admin area with their work email: Monopane emails them a code, or sends them through their company's sign-in when it has one."
+	/>
+	<Tabs label="People" items={peopleTabs(Astro.url.pathname)} />
+	{
+		!canManage && (
+			<Alert class="mb-6" data-admin-read-only>
+				Your role in this project lets you see the admins, not change them.
+			</Alert>
+		)
+	}
+
+	<Section title="Admins" id="admins">
+		{
+			admins.length === 0 ? (
+				<Empty
+					icon="users"
+					title="No admins yet"
+					description="Only people with a Monopane account can run the academy until someone is added here."
+				/>
+			) : (
+				<ItemList>
+					{admins.map((admin) => (
+						<ItemRow
+							title={admin.name}
+							href={admin.href}
+							meta={admin.deactivated ? `${admin.email ?? ""} · deactivated: cannot sign in` : admin.email}
+							data-admin-local-admin={admin.email ?? admin.name}
+						>
+							<Badge slot="status" variant={admin.role === "admin" ? "primary" : "neutral"}>
+								{admin.roleLabel}
+							</Badge>
+							{canManage && (
+								<form slot="actions" method="post" class="flex flex-wrap items-end gap-2">
+									<input type="hidden" name="user" value={admin.userId} />
+									<Field label={`Role of ${admin.name}`} name="role" as="select" class="sm:w-auto">
+										{ROLES.map((role) => (
+											<option value={role.value} selected={role.value === admin.role}>{role.label}</option>
+										))}
+									</Field>
+									<Button type="submit" variant="secondary" size="sm" name="do" value="change-role">Change</Button>
+									<Button type="submit" variant="ghost" size="sm" name="do" value="remove-admin">Remove</Button>
+								</form>
+							)}
+						</ItemRow>
+					))}
+				</ItemList>
+			)
+		}
+	</Section>
+
+	{canManage && <Section
+		title="Add an admin"
+		id="new-admin"
+		description="They must be a person of the academy already. You can give a role up to your own."
+	>
+		<FormCard do="add-admin">
+			<Field label="Their email address" name="email" type="email" value={values.email} required autocomplete="off" />
+			<RadioGroup label="Role" name="role" value={values.role} options={[...ROLES]} />
+			<Button slot="actions" variant="primary" type="submit">Add admin</Button>
+		</FormCard>
+	</Section>}
+</Admin>

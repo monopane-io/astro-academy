@@ -95,6 +95,15 @@ describe("plainReference", () => {
 		expect(unplainWords(shown)).toEqual([]);
 	});
 
+	it("shows someone a client company's sign-in made by their ID at their company", () => {
+		const shown = plainReference("sso:ssc_htwur1ww8rxmx9mn56sdrjga:local-viewer-mxc7i0xn");
+		expect(shown).toBe("local-viewer-mxc7i0xn at their company's sign-in");
+		expect(unplainWords(shown)).toEqual([]);
+		expect(plainReference("sso:ssc_htwur1ww8rxmx9mn56sdrjga:#0a1b2c")).toBe(
+			"Their company's sign-in",
+		);
+	});
+
 	it("leaves the reference this site's sign-in gives as it is", () => {
 		expect(plainReference("email:ada@company.example")).toBe("email:ada@company.example");
 		expect(plainReference("sso:acme:4521")).toBe("sso:acme:4521");
