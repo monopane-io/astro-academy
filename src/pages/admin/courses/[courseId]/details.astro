@@ -1,5 +1,6 @@
 ---
 import CourseHeader from "../../../../components/blocks/CourseHeader.astro";
+import Facts from "../../../../components/blocks/Facts.astro";
 import FormCard from "../../../../components/blocks/FormCard.astro";
 import Notice from "../../../../components/blocks/Notice.astro";
 import Section from "../../../../components/blocks/Section.astro";
@@ -7,18 +8,49 @@ import Button from "../../../../components/ui/Button.astro";
 import Field from "../../../../components/ui/Field.astro";
 import Admin from "../../../../layouts/Admin.astro";
 import { courseDetailsPage } from "../../../../lib/admin/content";
+import { mayChange } from "../../../../lib/admin/pages";
 import { IMAGE_ACCEPT } from "../../../../lib/admin/upload";
 
 const { response, data } = await courseDetailsPage(Astro);
 if (response) return response;
 const { course, values } = data;
+const canChange = await mayChange(Astro, "project.content.write");
+const levels: Record<string, string> = {
+	beginner: "Beginner",
+	intermediate: "Intermediate",
+	advanced: "Advanced",
+};
+const shown = (value: string | undefined) => value || "Not stated";
 ---
 
 <Admin title={course.title} minutesLeft={data.minutesLeft}>
 	<Notice done={data.done} error={data.error} />
-	<CourseHeader course={course} tab="details" />
+	<CourseHeader course={course} tab="details" canChange={canChange} />
 
-	<Section>
+	{
+		!canChange && (
+			<Section>
+				<Facts
+					title="Details"
+					data-course-details
+					items={[
+						{ name: "Title", value: values.title },
+						{ name: "Address", value: `/courses/${values.slug}` },
+						{ name: "What it covers", value: shown(values.description) },
+						{ name: "Topics", value: shown(values.tags) },
+						{ name: "How long it takes, in minutes", value: shown(values.estimatedMinutes) },
+						{ name: "Level", value: levels[values.level] ?? "Not stated" },
+						{ name: "Language", value: shown(values.language) },
+						{ name: "Who it is for", value: shown(values.audience) },
+						{ name: "What people will learn", value: shown(values.objectives) },
+						{ name: "Cover picture", value: values.imageUrl || "None" },
+					]}
+				/>
+			</Section>
+		)
+	}
+
+	{canChange && <Section>
 		<FormCard do="save-course" upload>
 			<Field label="Title" name="title" value={values.title} required maxlength="500" />
 			<Field
@@ -111,9 +143,9 @@ const { course, values } = data;
 			/>
 			<Button slot="actions" variant="primary" type="submit">Save course</Button>
 		</FormCard>
-	</Section>
+	</Section>}
 
-	<Section
+	{canChange && <Section
 		title="Badge"
 		id="badge"
 		description="How a credential for this course reads on its Open Badge, the signed copy a person adds to LinkedIn or keeps. Each part is optional: left empty, the badge uses the course's own."
@@ -151,5 +183,5 @@ const { course, values } = data;
 			/>
 			<Button slot="actions" variant="primary" type="submit">Save badge</Button>
 		</FormCard>
-	</Section>
+	</Section>}
 </Admin>

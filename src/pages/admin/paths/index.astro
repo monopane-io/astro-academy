@@ -3,32 +3,46 @@ import Empty from "../../../components/blocks/Empty.astro";
 import Notice from "../../../components/blocks/Notice.astro";
 import PageHeader from "../../../components/blocks/PageHeader.astro";
 import Table from "../../../components/blocks/Table.astro";
+import Alert from "../../../components/ui/Alert.astro";
 import Badge from "../../../components/ui/Badge.astro";
 import Button from "../../../components/ui/Button.astro";
 import Admin from "../../../layouts/Admin.astro";
+import { mayChange } from "../../../lib/admin/pages";
 import { pathsPage } from "../../../lib/admin/paths";
 
 const { response, data } = await pathsPage(Astro);
 if (response) return response;
+const canChange = await mayChange(Astro, "project.content.write");
 ---
 
 <Admin title="Paths" minutesLeft={data.minutesLeft}>
 	<Notice done={data.done} />
 	<PageHeader title="Paths">
-		<Button slot="actions" variant="primary" href="/admin/paths/new">Create path</Button>
+		{canChange && <Button slot="actions" variant="primary" href="/admin/paths/new">Create path</Button>}
 	</PageHeader>
+	{
+		!canChange && (
+			<Alert class="mb-6" data-admin-read-only>
+				Your role in this project lets you see paths, not create or change them.
+			</Alert>
+		)
+	}
 
 	{
 		data.paths.length === 0 ? (
-			<Empty
-				icon="graduation"
-				title="Create your first path"
-				description="A path is courses taken one after another, with a certificate at the end. It starts as a draft."
-			>
-				<Button variant="primary" href="/admin/paths/new">
-					Create path
-				</Button>
-			</Empty>
+			canChange ? (
+				<Empty
+					icon="graduation"
+					title="Create your first path"
+					description="A path is courses taken one after another, with a certificate at the end. It starts as a draft."
+				>
+					<Button variant="primary" href="/admin/paths/new">
+						Create path
+					</Button>
+				</Empty>
+			) : (
+				<Empty icon="graduation" title="No paths yet" />
+			)
 		) : (
 			<Table
 				label="Paths"

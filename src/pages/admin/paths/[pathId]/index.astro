@@ -10,17 +10,19 @@ import Input from "../../../../components/ui/Input.astro";
 import Menu from "../../../../components/ui/Menu.astro";
 import MenuItem from "../../../../components/ui/MenuItem.astro";
 import Admin from "../../../../layouts/Admin.astro";
+import { mayChange } from "../../../../lib/admin/pages";
 import { pathCoursesPage } from "../../../../lib/admin/paths";
 
 const { response, data } = await pathCoursesPage(Astro);
 if (response) return response;
+const canChange = await mayChange(Astro, "project.content.write");
 const { path } = data;
 ---
 
 <Admin title={path.title} minutesLeft={data.minutesLeft}>
 	<Notice done={data.done} error={data.error} />
-	<PathHeader path={path} tab="courses">
-		<form slot="actions" method="post">
+	<PathHeader path={path} tab="courses" canChange={canChange}>
+		{canChange && <form slot="actions" method="post">
 			<input type="hidden" name="do" value="toggle-path" />
 			<input type="hidden" name="status" value={path.published ? "published" : "draft"} />
 			{
@@ -30,7 +32,7 @@ const { path } = data;
 					<Button variant="primary" type="submit">Publish path</Button>
 				)
 			}
-		</form>
+		</form>}
 	</PathHeader>
 
 	<Section
@@ -52,7 +54,7 @@ const { path } = data;
 							Optional
 						</Badge>
 					)}
-					<Menu slot="actions" label={`Actions for ${course.title}`}>
+					{canChange && <Menu slot="actions" label={`Actions for ${course.title}`}>
 						<MenuItem fields={{ do: "move-course", id: course.id, direction: "up" }} disabled={course.first}>
 							Move up
 						</MenuItem>
@@ -63,10 +65,10 @@ const { path } = data;
 							{course.required ? "Make optional" : "Make required"}
 						</MenuItem>
 						<MenuItem fields={{ do: "remove-course", id: course.id }}>Remove from path</MenuItem>
-					</Menu>
+					</Menu>}
 				</ItemRow>
 			))}
-			<li class="px-4 py-3 sm:px-5">
+			{canChange && <li class="px-4 py-3 sm:px-5">
 				{
 					data.addable.length > 0 ? (
 						<form class="flex flex-wrap gap-2" method="post">
@@ -82,7 +84,7 @@ const { path } = data;
 						<p class="text-muted-foreground text-sm">Every course is in this path.</p>
 					)
 				}
-			</li>
-		</ItemList>
+			</li>}
+	</ItemList>
 	</Section>
 </Admin>

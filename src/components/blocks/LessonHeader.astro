@@ -1,5 +1,6 @@
 ---
 import type { CourseHead, LessonHead } from "../../lib/admin/content";
+import Alert from "../ui/Alert.astro";
 import Badge from "../ui/Badge.astro";
 import Button from "../ui/Button.astro";
 import Menu from "../ui/Menu.astro";
@@ -7,14 +8,18 @@ import DeleteAction from "./DeleteAction.astro";
 import PageHeader from "./PageHeader.astro";
 import Tabs from "./Tabs.astro";
 
-/** The top of the two pages about a lesson: its activities and its details. */
+/**
+ * The top of the two pages about a lesson: its activities and its details.
+ * Without `canChange` (a viewer), it offers no change and says so.
+ */
 interface Props {
 	course: CourseHead;
 	lesson: LessonHead;
 	tab: "activities" | "details";
+	canChange?: boolean;
 }
 
-const { course, lesson, tab } = Astro.props;
+const { course, lesson, tab, canChange = true } = Astro.props;
 ---
 
 <PageHeader title={lesson.title} trail={[{ href: "/admin/courses", label: "Courses" }, { href: course.href, label: course.title }]}>
@@ -32,31 +37,43 @@ const { course, lesson, tab } = Astro.props;
 				</Button>
 			)
 		}
-		<form method="post" action={lesson.href}>
-			<input type="hidden" name="do" value="toggle-lesson" />
-			<input type="hidden" name="status" value={lesson.published ? "published" : "draft"} />
-			<Button type="submit" variant={lesson.published ? "secondary" : "primary"}>
-				{lesson.published ? "Move back to draft" : "Publish lesson"}
-			</Button>
-		</form>
-		<Menu label={`More actions for ${lesson.title}`}>
-			<DeleteAction part="item"
-				do="delete-lesson"
-				action={lesson.detailsHref}
-				label="Delete lesson"
-				name={lesson.title}
-				consequence="Its activities go with it."
-			/>
-		</Menu>
+		{
+			canChange && (
+				<form method="post" action={lesson.href}>
+					<input type="hidden" name="do" value="toggle-lesson" />
+					<input type="hidden" name="status" value={lesson.published ? "published" : "draft"} />
+					<Button type="submit" variant={lesson.published ? "secondary" : "primary"}>
+						{lesson.published ? "Move back to draft" : "Publish lesson"}
+					</Button>
+				</form>
+			)
+		}
+		{
+			canChange && (
+				<Menu label={`More actions for ${lesson.title}`}>
+					<DeleteAction part="item"
+						do="delete-lesson"
+						action={lesson.detailsHref}
+						label="Delete lesson"
+						name={lesson.title}
+						consequence="Its activities go with it."
+					/>
+				</Menu>
+			)
+		}
 	</Fragment>
 </PageHeader>
-<DeleteAction part="dialog"
-	do="delete-lesson"
-	action={lesson.detailsHref}
-	label="Delete lesson"
-	name={lesson.title}
-	consequence="Its activities go with it."
-/>
+{
+	canChange && (
+		<DeleteAction part="dialog"
+			do="delete-lesson"
+			action={lesson.detailsHref}
+			label="Delete lesson"
+			name={lesson.title}
+			consequence="Its activities go with it."
+		/>
+	)
+}
 <Tabs
 	label="Parts of this lesson"
 	items={[
@@ -64,3 +81,10 @@ const { course, lesson, tab } = Astro.props;
 		{ href: lesson.detailsHref, label: "Details", current: tab === "details" },
 	]}
 />
+{
+	!canChange && (
+		<Alert class="mb-6" data-admin-read-only>
+			Your role in this project lets you see this lesson, not change it.
+		</Alert>
+	)
+}

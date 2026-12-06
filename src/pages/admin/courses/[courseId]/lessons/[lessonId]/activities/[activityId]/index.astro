@@ -18,6 +18,7 @@ import Menu from "../../../../../../../../components/ui/Menu.astro";
 import MenuItem from "../../../../../../../../components/ui/MenuItem.astro";
 import Admin from "../../../../../../../../layouts/Admin.astro";
 import { activityPage, inSentence } from "../../../../../../../../lib/admin/content";
+import { mayChange } from "../../../../../../../../lib/admin/pages";
 import { FILE_ACCEPT } from "../../../../../../../../lib/admin/upload";
 
 const { response, data } = await activityPage(Astro);
@@ -26,6 +27,7 @@ const { course, lesson, values, type } = data;
 const making = data.activityId === null;
 const kind = inSentence(data.typeLabel);
 const title = making ? `New ${kind}` : values.title || data.typeLabel;
+const canChange = await mayChange(Astro, "project.content.write");
 ---
 
 <Admin title={title} minutesLeft={data.minutesLeft}>
@@ -47,7 +49,15 @@ const title = making ? `New ${kind}` : values.title || data.typeLabel;
 		</Fragment>
 	</PageHeader>
 
-	<FormCard do={making ? "add-activity" : "save-activity"} fields={making ? { type } : {}} upload={type === "reading"}>
+	{
+		!canChange && (
+			<Alert class="mb-6" data-admin-read-only>
+				Your role in this project lets you see this {kind}, not change it.{" "}
+				<a class="underline" href={course.previewHref}>Preview the course</a> to see it as a learner does.
+			</Alert>
+		)
+	}
+	{canChange && <FormCard do={making ? "add-activity" : "save-activity"} fields={making ? { type } : {}} upload={type === "reading"}>
 		<Field label="Title" name="title" value={values.title} required maxlength="500" autofocus={making} />
 
 		{
@@ -249,7 +259,7 @@ const title = making ? `New ${kind}` : values.title || data.typeLabel;
 			<Button href={lesson.href} variant="ghost">Cancel</Button>
 			<Button variant="primary" type="submit">{making ? `Add ${kind}` : `Save ${kind}`}</Button>
 		</Fragment>
-	</FormCard>
+	</FormCard>}
 
 	{
 		type === "scorm" && !making && (
@@ -257,7 +267,7 @@ const title = making ? `New ${kind}` : values.title || data.typeLabel;
 				<div class="flex flex-col gap-6">
 					{data.packageProblem && <Alert variant="error">{data.packageProblem}</Alert>}
 					{data.package && <Facts items={data.package.items} data-admin-package />}
-					{!data.packageProblem && <PackageUpload replace={data.package !== null} />}
+					{canChange && !data.packageProblem && <PackageUpload replace={data.package !== null} />}
 				</div>
 			</Section>
 		)
@@ -266,9 +276,11 @@ const title = making ? `New ${kind}` : values.title || data.typeLabel;
 	{
 		data.addQuestionHref && (
 			<Section title="Questions" id="questions" class="max-w-form">
-				<Button slot="actions" href={data.addQuestionHref}>
-					Add question
-				</Button>
+				{canChange && (
+					<Button slot="actions" href={data.addQuestionHref}>
+						Add question
+					</Button>
+				)}
 				<ItemList ordered>
 					{data.questions.map((question, index) => (
 						<ItemRow
@@ -277,7 +289,7 @@ const title = making ? `New ${kind}` : values.title || data.typeLabel;
 							meta={question.kindLabel}
 							data-admin-question
 						>
-							<Menu slot="actions" label={`Actions for question ${index + 1}`}>
+							{canChange && <Menu slot="actions" label={`Actions for question ${index + 1}`}>
 								<MenuItem href={question.href}>Edit</MenuItem>
 								<DeleteAction
 									part="item"
@@ -285,8 +297,8 @@ const title = making ? `New ${kind}` : values.title || data.typeLabel;
 									of={question.id}
 									disabled={data.questions.length <= 1}
 								/>
-							</Menu>
-							<DeleteAction
+							</Menu>}
+							{canChange && <DeleteAction
 								slot="actions"
 								part="dialog"
 								do="delete-question"
@@ -294,7 +306,7 @@ const title = making ? `New ${kind}` : values.title || data.typeLabel;
 								fields={{ questionId: question.id }}
 								name={`question ${index + 1}`}
 								consequence="The question is removed from the quiz."
-							/>
+							/>}
 						</ItemRow>
 					))}
 				</ItemList>

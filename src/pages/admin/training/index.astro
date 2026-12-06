@@ -6,14 +6,17 @@ import Stats from "../../../components/blocks/Stats.astro";
 import Table from "../../../components/blocks/Table.astro";
 import TableFilters from "../../../components/blocks/TableFilters.astro";
 import Tabs from "../../../components/blocks/Tabs.astro";
+import Alert from "../../../components/ui/Alert.astro";
 import Button from "../../../components/ui/Button.astro";
 import Admin from "../../../layouts/Admin.astro";
+import { mayChange } from "../../../lib/admin/pages";
 import { reportPage, trainingTabs } from "../../../lib/admin/training";
 
 /** The report: where each required course and path stands, now or on a past date. */
 const { response, data } = await reportPage(Astro);
 if (response) return response;
 const grouped = data.group !== "";
+const canManage = await mayChange(Astro, "project.assignments.manage");
 ---
 
 <Admin title="Training" minutesLeft={data.minutesLeft}>
@@ -23,9 +26,16 @@ const grouped = data.group !== "";
 		description={`The courses and paths people must take, and where each person stands, as of ${data.asOf}.`}
 	>
 		<Button slot="actions" variant="secondary" href={data.csvHref} data-training-csv>Download CSV</Button>
-		<Button slot="actions" variant="primary" href="/admin/training/assign">Assign training</Button>
+		{canManage && <Button slot="actions" variant="primary" href="/admin/training/assign">Assign training</Button>}
 	</PageHeader>
 	<Tabs label="Training" items={trainingTabs("report")} />
+	{
+		!canManage && (
+			<Alert class="mb-6" data-admin-read-only>
+				Your role in this project lets you see training, not assign it or change an assignment.
+			</Alert>
+		)
+	}
 
 	<Stats items={data.totals} data-training-totals />
 

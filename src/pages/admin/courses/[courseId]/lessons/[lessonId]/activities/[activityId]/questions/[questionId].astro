@@ -3,12 +3,15 @@ import FormCard from "../../../../../../../../../components/blocks/FormCard.astr
 import Notice from "../../../../../../../../../components/blocks/Notice.astro";
 import PageHeader from "../../../../../../../../../components/blocks/PageHeader.astro";
 import QuestionFields from "../../../../../../../../../components/blocks/QuestionFields.astro";
+import Alert from "../../../../../../../../../components/ui/Alert.astro";
 import Button from "../../../../../../../../../components/ui/Button.astro";
 import Admin from "../../../../../../../../../layouts/Admin.astro";
 import { questionPage } from "../../../../../../../../../lib/admin/content";
+import { mayChange } from "../../../../../../../../../lib/admin/pages";
 
 const { response, data } = await questionPage(Astro);
 if (response) return response;
+const canChange = await mayChange(Astro, "project.content.write");
 const making = data.questionId === null;
 const title = making ? "New question" : "Question";
 ---
@@ -23,11 +26,19 @@ const title = making ? "New question" : "Question";
 		]}>
 		{data.kindLabel && <span slot="status">{data.kindLabel}</span>}
 	</PageHeader>
-	<FormCard do={making ? "add-question" : "save-question"}>
+	{
+		!canChange && (
+			<Alert class="mb-6" data-admin-read-only>
+				Your role in this project lets you see this quiz, not change its questions.{" "}
+				<a class="underline" href={data.course.previewHref}>Preview the course</a> to see them as a learner does.
+			</Alert>
+		)
+	}
+	{canChange && <FormCard do={making ? "add-question" : "save-question"}>
 		<QuestionFields values={data.values} kind={data.kind} />
 		<Fragment slot="actions">
 			<Button href={data.quiz.href} variant="ghost">Cancel</Button>
 			<Button variant="primary" type="submit">{making ? "Add question" : "Save question"}</Button>
 		</Fragment>
-	</FormCard>
+	</FormCard>}
 </Admin>

@@ -1,5 +1,6 @@
 ---
 import type { CourseHead } from "../../lib/admin/content";
+import Alert from "../ui/Alert.astro";
 import Badge from "../ui/Badge.astro";
 import Button from "../ui/Button.astro";
 import Menu from "../ui/Menu.astro";
@@ -8,13 +9,17 @@ import DeleteAction from "./DeleteAction.astro";
 import PageHeader from "./PageHeader.astro";
 import Tabs from "./Tabs.astro";
 
-/** The top of the pages about a course: its lessons, its details, and where it is sent. */
+/**
+ * The top of the pages about a course: its lessons, its details, and where it
+ * is sent. Without `canChange` (a viewer), it offers no change and says so.
+ */
 interface Props {
 	course: CourseHead;
 	tab: "lessons" | "details" | "dispatches";
+	canChange?: boolean;
 }
 
-const { course, tab } = Astro.props;
+const { course, tab, canChange = true } = Astro.props;
 ---
 
 <PageHeader title={course.title} trail={[{ href: "/admin/courses", label: "Courses" }]}>
@@ -28,26 +33,40 @@ const { course, tab } = Astro.props;
 			Preview as a learner
 		</Button>
 		<slot name="actions" />
-		<Menu label={`More actions for ${course.title}`}>
-			{course.viewHref && <MenuItem href={course.viewHref}>View on the site</MenuItem>}
-			<slot name="menu" />
-			<DeleteAction part="item"
-				do="delete-course"
-				action={course.detailsHref}
-				label="Delete course"
-				name={course.title}
-				consequence="Its lessons and activities go with it."
-			/>
-		</Menu>
+		{
+			canChange ? (
+				<Menu label={`More actions for ${course.title}`}>
+					{course.viewHref && <MenuItem href={course.viewHref}>View on the site</MenuItem>}
+					<slot name="menu" />
+					<DeleteAction part="item"
+						do="delete-course"
+						action={course.detailsHref}
+						label="Delete course"
+						name={course.title}
+						consequence="Its lessons and activities go with it."
+					/>
+				</Menu>
+			) : (
+				course.viewHref && (
+					<Button href={course.viewHref} variant="ghost">
+						View on the site
+					</Button>
+				)
+			)
+		}
 	</Fragment>
 </PageHeader>
-<DeleteAction part="dialog"
-	do="delete-course"
-	action={course.detailsHref}
-	label="Delete course"
-	name={course.title}
-	consequence="Its lessons and activities go with it."
-/>
+{
+	canChange && (
+		<DeleteAction part="dialog"
+			do="delete-course"
+			action={course.detailsHref}
+			label="Delete course"
+			name={course.title}
+			consequence="Its lessons and activities go with it."
+		/>
+	)
+}
 <Tabs
 	label="Parts of this course"
 	items={[
@@ -58,3 +77,10 @@ const { course, tab } = Astro.props;
 			: []),
 	]}
 />
+{
+	!canChange && (
+		<Alert class="mb-6" data-admin-read-only>
+			Your role in this project lets you see this course, not change it.
+		</Alert>
+	)
+}

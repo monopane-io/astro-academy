@@ -1,4 +1,5 @@
 ---
+import Facts from "../../../../components/blocks/Facts.astro";
 import FormCard from "../../../../components/blocks/FormCard.astro";
 import Notice from "../../../../components/blocks/Notice.astro";
 import PathHeader from "../../../../components/blocks/PathHeader.astro";
@@ -7,18 +8,38 @@ import Button from "../../../../components/ui/Button.astro";
 import Checkbox from "../../../../components/ui/Checkbox.astro";
 import Field from "../../../../components/ui/Field.astro";
 import Admin from "../../../../layouts/Admin.astro";
+import { mayChange } from "../../../../lib/admin/pages";
 import { pathDetailsPage } from "../../../../lib/admin/paths";
 
 const { response, data } = await pathDetailsPage(Astro);
 if (response) return response;
 const { path, values } = data;
+const canChange = await mayChange(Astro, "project.content.write");
 ---
 
 <Admin title={path.title} minutesLeft={data.minutesLeft}>
 	<Notice done={data.done} error={data.error} />
-	<PathHeader path={path} tab="details" />
+	<PathHeader path={path} tab="details" canChange={canChange} />
 
-	<Section>
+	{
+		!canChange && (
+			<Section>
+				<Facts
+					title="Details"
+					data-path-details
+					items={[
+						{ name: "Title", value: values.title },
+						{ name: "Address", value: `/paths/${values.slug}` },
+						{ name: "What it leads to", value: values.description || "Not stated" },
+						{ name: "Cover picture", value: values.imageUrl || "None" },
+						{ name: "Taken in order", value: values.sequential === "on" ? "Yes" : "No" },
+					]}
+				/>
+			</Section>
+		)
+	}
+
+	{canChange && <Section>
 		<FormCard do="save-path">
 			<Field label="Title" name="title" value={values.title} required maxlength="500" />
 			<Field
@@ -48,9 +69,9 @@ const { path, values } = data;
 			/>
 			<Button slot="actions" variant="primary" type="submit">Save path</Button>
 		</FormCard>
-	</Section>
+	</Section>}
 
-	<Section
+	{canChange && <Section
 		title="Badge"
 		id="badge"
 		description="How a credential for this path reads on its Open Badge, the signed copy a person adds to LinkedIn or keeps. Each part is optional: left empty, the badge uses the path's own."
@@ -88,5 +109,5 @@ const { path, values } = data;
 			/>
 			<Button slot="actions" variant="primary" type="submit">Save badge</Button>
 		</FormCard>
-	</Section>
+	</Section>}
 </Admin>

@@ -7,11 +7,13 @@ import Table from "../../../components/blocks/Table.astro";
 import Badge from "../../../components/ui/Badge.astro";
 import Button from "../../../components/ui/Button.astro";
 import Admin from "../../../layouts/Admin.astro";
+import { mayChange } from "../../../lib/admin/pages";
 import { reportsPage } from "../../../lib/admin/reports";
 
 /** Completions by course and by path, with every enrolment as a spreadsheet. */
 const { response, data } = await reportsPage(Astro);
 if (response) return response;
+const canChange = await mayChange(Astro, "project.content.write");
 const columns = (first: string) => [
 	{ label: first },
 	{ label: "Enrolled", align: "right" as const },
@@ -40,7 +42,7 @@ const columns = (first: string) => [
 					title="No courses yet"
 					description="Make a course and enrol people in it: how they are doing shows here."
 				>
-					<Button href="/admin/courses/new" variant="primary">Make a course</Button>
+					{canChange && <Button href="/admin/courses/new" variant="primary">Make a course</Button>}
 				</Empty>
 			) : (
 				<Table label="Completions by course" columns={columns("Course")}>

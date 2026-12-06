@@ -5,16 +5,19 @@ import FormCard from "../../../components/blocks/FormCard.astro";
 import Notice from "../../../components/blocks/Notice.astro";
 import PageHeader from "../../../components/blocks/PageHeader.astro";
 import Section from "../../../components/blocks/Section.astro";
+import Alert from "../../../components/ui/Alert.astro";
 import Badge from "../../../components/ui/Badge.astro";
 import Button from "../../../components/ui/Button.astro";
 import Checkbox from "../../../components/ui/Checkbox.astro";
 import Field from "../../../components/ui/Field.astro";
 import Menu from "../../../components/ui/Menu.astro";
 import Admin from "../../../layouts/Admin.astro";
+import { mayChange } from "../../../lib/admin/pages";
 import { platformPage } from "../../../lib/admin/platforms";
 
 const { response, data } = await platformPage(Astro);
 if (response) return response;
+const canManage = await mayChange(Astro, "project.dispatches.manage");
 const { platform, tool, registered, link, values } = data;
 ---
 
@@ -32,17 +35,28 @@ const { platform, tool, registered, link, values } = data;
 		>
 			{registered ? "Registered" : "Not registered"}
 		</Badge>
-		<Menu slot="actions" label={`Actions for ${platform.name}`}>
-			<DeleteAction part="item" do="delete-platform" label="Delete platform" />
-		</Menu>
-		<DeleteAction
-			slot="actions"
-			part="dialog"
-			do="delete-platform"
-			name={platform.name}
-			consequence="Every launch from their LMS is refused from then on. The courses it offered keep their dispatches, whose packages play again; their users stay users of this academy."
-		/>
+		{canManage && (
+			<Menu slot="actions" label={`Actions for ${platform.name}`}>
+				<DeleteAction part="item" do="delete-platform" label="Delete platform" />
+			</Menu>
+		)}
+		{canManage && (
+			<DeleteAction
+				slot="actions"
+				part="dialog"
+				do="delete-platform"
+				name={platform.name}
+				consequence="Every launch from their LMS is refused from then on. The courses it offered keep their dispatches, whose packages play again; their users stay users of this academy."
+			/>
+		)}
 	</PageHeader>
+	{
+		!canManage && (
+			<Alert class="mb-6" data-admin-read-only>
+				Your role in this project lets you see this LMS platform, not change it.
+			</Alert>
+		)
+	}
 
 	<Section
 		title="Add it to their LMS"
@@ -70,15 +84,17 @@ const { platform, tool, registered, link, values } = data;
 					stacked
 					data-admin-platform-link
 				/>
-			) : (
+			) : canManage ? (
 				<div>
 					<Button variant="secondary" href={data.linkHref}>Make a registration link</Button>
 				</div>
+			) : (
+				<p class="text-muted-foreground text-sm">No registration link has been made.</p>
 			)
 		}
 	</Section>
 
-	<Section title="Or type in what their LMS gives you" id="values">
+	{canManage && <Section title="Or type in what their LMS gives you" id="values">
 		<div class="grid gap-6">
 			<FormCard do="register-platform">
 				<Field label="Platform ID (issuer)" name="issuer" value={values.issuer} required placeholder="https://lms.example.com" code />
@@ -137,12 +153,12 @@ const { platform, tool, registered, link, values } = data;
 				)
 			}
 		</div>
-	</Section>
+	</Section>}
 
-	<Section title="Name" id="name">
+	{canManage && <Section title="Name" id="name">
 		<FormCard do="rename-platform">
 			<Field label="Name" name="name" value={values.name} required maxlength="120" hint="Whose LMS it is. Only you see this name." />
 			<Button slot="actions" variant="secondary" type="submit">Rename</Button>
 		</FormCard>
-	</Section>
+	</Section>}
 </Admin>

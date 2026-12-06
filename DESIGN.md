@@ -125,8 +125,13 @@ Where things go, every time:
   their access): `undoable`, and the dialog says how to undo it instead of
   "This cannot be undone".
 - Someone who may only look (a viewer) sees the same page without the
-  buttons that change anything: the page asks Monopane what the person may
-  do (`permissionsOf` in `src/lib/admin/people.ts`) and leaves them out.
+  buttons, menus and forms that change anything: the page asks what the
+  person may do (`mayChange` in `src/lib/admin/pages.ts`, from the
+  `permissions` Monopane lists) and leaves them out. One `Alert` where the
+  form would be says their role lets them see and not change it;
+  `CourseHeader`, `LessonHeader` and `PathHeader` carry it when given
+  `canChange={false}`, and a page that only makes something shows an
+  `Empty` with that line instead of its form.
 - A course's price sits in `CourseAction`, beside the button that buys it.
   A price is never a badge. With more than one price, the first has the
   page's one primary button.

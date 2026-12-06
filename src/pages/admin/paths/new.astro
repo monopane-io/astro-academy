@@ -1,4 +1,5 @@
 ---
+import Empty from "../../../components/blocks/Empty.astro";
 import FormCard from "../../../components/blocks/FormCard.astro";
 import Notice from "../../../components/blocks/Notice.astro";
 import PageHeader from "../../../components/blocks/PageHeader.astro";
@@ -6,10 +7,12 @@ import Button from "../../../components/ui/Button.astro";
 import Checkbox from "../../../components/ui/Checkbox.astro";
 import Field from "../../../components/ui/Field.astro";
 import Admin from "../../../layouts/Admin.astro";
+import { mayChange } from "../../../lib/admin/pages";
 import { newPathPage } from "../../../lib/admin/paths";
 
 const { response, data } = await newPathPage(Astro);
 if (response) return response;
+const canChange = await mayChange(Astro, "project.content.write");
 const { values } = data;
 ---
 
@@ -20,7 +23,16 @@ const { values } = data;
 		trail={[{ href: "/admin/paths", label: "Paths" }]}
 		description="It starts as a draft: users do not see it until you publish it."
 	/>
-	<FormCard do="create-path">
+	{!canChange && (
+		<Empty
+			icon="graduation"
+			title="You cannot create paths here"
+			description="Your role in this project lets you see paths, not create or change them."
+		>
+			<Button href="/admin/paths">Back to paths</Button>
+		</Empty>
+	)}
+	{canChange && <FormCard do="create-path">
 		<Field label="Path title" name="title" value={values.title} required maxlength="500" autofocus />
 		<Field
 			label="What it leads to"
@@ -39,5 +51,5 @@ const { values } = data;
 			<Button href="/admin/paths" variant="ghost">Cancel</Button>
 			<Button variant="primary" type="submit">Create path</Button>
 		</Fragment>
-	</FormCard>
+	</FormCard>}
 </Admin>

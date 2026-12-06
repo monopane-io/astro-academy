@@ -1,4 +1,5 @@
 ---
+import Empty from "../../../../components/blocks/Empty.astro";
 import FormCard from "../../../../components/blocks/FormCard.astro";
 import Notice from "../../../../components/blocks/Notice.astro";
 import PageHeader from "../../../../components/blocks/PageHeader.astro";
@@ -6,12 +7,14 @@ import Button from "../../../../components/ui/Button.astro";
 import Field from "../../../../components/ui/Field.astro";
 import RadioGroup from "../../../../components/ui/RadioGroup.astro";
 import Admin from "../../../../layouts/Admin.astro";
+import { mayChange } from "../../../../lib/admin/pages";
 import { newRulePage } from "../../../../lib/admin/training";
 
 /** A rule: a course or path kept assigned to everyone, or to a group. */
 const { response, data } = await newRulePage(Astro);
 if (response) return response;
 const { values } = data;
+const canManage = await mayChange(Astro, "project.assignments.manage");
 ---
 
 <Admin title="New rule" minutesLeft={data.minutesLeft}>
@@ -24,7 +27,16 @@ const { values } = data;
 		]}
 		description="Everyone it reaches is assigned at once, and each person who joins later."
 	/>
-	<FormCard do="create-rule">
+	{!canManage && (
+		<Empty
+			icon="clipboard"
+			title="You cannot make rules here"
+			description="Your role in this project lets you see the rules, not make or delete them."
+		>
+			<Button href="/admin/training/rules">Back to rules</Button>
+		</Empty>
+	)}
+	{canManage && <FormCard do="create-rule">
 		<Field label="Rule name" name="name" value={values.name} optional maxlength="200" hint="Security awareness for everyone" />
 		<Field label="Course or path" name="target" as="select" required>
 			{
@@ -62,5 +74,5 @@ const { values } = data;
 			<Button href="/admin/training/rules" variant="ghost">Cancel</Button>
 			<Button variant="primary" type="submit">Make rule</Button>
 		</Fragment>
-	</FormCard>
+	</FormCard>}
 </Admin>

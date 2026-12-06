@@ -6,17 +6,22 @@ import Notice from "../../../../components/blocks/Notice.astro";
 import PageHeader from "../../../../components/blocks/PageHeader.astro";
 import Section from "../../../../components/blocks/Section.astro";
 import Split from "../../../../components/blocks/Split.astro";
+import Alert from "../../../../components/ui/Alert.astro";
 import Badge from "../../../../components/ui/Badge.astro";
 import Button from "../../../../components/ui/Button.astro";
 import Field from "../../../../components/ui/Field.astro";
 import Menu from "../../../../components/ui/Menu.astro";
 import Admin from "../../../../layouts/Admin.astro";
+import { mayChange } from "../../../../lib/admin/pages";
 import { assignmentPage } from "../../../../lib/admin/training";
 
 /** One person's assignment: its facts, a new due date, an excusal, withdrawing it. */
 const { response, data } = await assignmentPage(Astro);
 if (response) return response;
 const title = `${data.person}: ${data.title}`;
+// Excusing takes an owner or admin as well: Monopane asks it when the form
+// is sent, and the section says so (`permissions` does not list it).
+const canManage = await mayChange(Astro, "project.assignments.manage");
 ---
 
 <Admin title={title} minutesLeft={data.minutesLeft}>
@@ -31,18 +36,25 @@ const title = `${data.person}: ${data.title}`;
 	>
 		<Badge slot="status" variant={data.tone} data-state={data.state}>{data.stateLabel}</Badge>
 		{
-			data.current && (
+			canManage && data.current && (
 				<Menu slot="actions" label="Actions for this assignment">
 					<DeleteAction part="item" do="withdraw" label="Withdraw" />
 				</Menu>
 			)
 		}
 	</PageHeader>
+	{
+		!canManage && (
+			<Alert class="mb-6" data-admin-read-only>
+				Your role in this project lets you see this assignment, not change it.
+			</Alert>
+		)
+	}
 
 	<Split>
 		<Facts slot="aside" title="About" stacked items={data.facts} data-assignment-facts />
 		{
-			data.open ? (
+			data.open && canManage ? (
 				<>
 					<Section title="Due date" description="The old one is kept in the record.">
 						<FormCard do="change-due" stay>
@@ -57,14 +69,14 @@ const title = `${data.person}: ${data.title}`;
 						</FormCard>
 					</Section>
 				</>
-			) : (
+			) : data.open ? null : (
 				<Section title="Record" description="What this assignment records is kept as it is: a completion or an excusal is never changed." />
 			)
 		}
 	</Split>
 
 	{
-		data.current && (
+		canManage && data.current && (
 			<DeleteAction
 				part="dialog"
 				do="withdraw"

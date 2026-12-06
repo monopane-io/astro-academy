@@ -1,5 +1,6 @@
 ---
 import type { PathHead } from "../../lib/admin/paths";
+import Alert from "../ui/Alert.astro";
 import Badge from "../ui/Badge.astro";
 import Button from "../ui/Button.astro";
 import Menu from "../ui/Menu.astro";
@@ -7,13 +8,17 @@ import DeleteAction from "./DeleteAction.astro";
 import PageHeader from "./PageHeader.astro";
 import Tabs from "./Tabs.astro";
 
-/** The top of the two pages about a learning path: its courses and its details. */
+/**
+ * The top of the two pages about a learning path: its courses and its
+ * details. Without `canChange` (a viewer), it offers no change and says so.
+ */
 interface Props {
 	path: PathHead;
 	tab: "courses" | "details";
+	canChange?: boolean;
 }
 
-const { path, tab } = Astro.props;
+const { path, tab, canChange = true } = Astro.props;
 const consequence =
 	"Its enrollments and the credentials earned with it go with it. The courses and their enrollments stay.";
 ---
@@ -33,26 +38,34 @@ const consequence =
 			)
 		}
 		<slot name="actions" />
-		<Menu label={`More actions for ${path.title}`}>
-			<DeleteAction
-				part="item"
-				do="delete-path"
-				action={path.detailsHref}
-				label="Delete path"
-				name={path.title}
-				consequence={consequence}
-			/>
-		</Menu>
+		{
+			canChange && (
+				<Menu label={`More actions for ${path.title}`}>
+					<DeleteAction
+						part="item"
+						do="delete-path"
+						action={path.detailsHref}
+						label="Delete path"
+						name={path.title}
+						consequence={consequence}
+					/>
+				</Menu>
+			)
+		}
 	</Fragment>
 </PageHeader>
-<DeleteAction
-	part="dialog"
-	do="delete-path"
-	action={path.detailsHref}
-	label="Delete path"
-	name={path.title}
-	consequence={consequence}
-/>
+{
+	canChange && (
+		<DeleteAction
+			part="dialog"
+			do="delete-path"
+			action={path.detailsHref}
+			label="Delete path"
+			name={path.title}
+			consequence={consequence}
+		/>
+	)
+}
 <Tabs
 	label="Parts of this path"
 	items={[
@@ -60,3 +73,10 @@ const consequence =
 		{ href: path.detailsHref, label: "Details", current: tab === "details" },
 	]}
 />
+{
+	!canChange && (
+		<Alert class="mb-6" data-admin-read-only>
+			Your role in this project lets you see this path, not change it.
+		</Alert>
+	)
+}

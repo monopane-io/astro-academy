@@ -36,8 +36,13 @@ export async function signedIn<T>(
 	const here = backTo(context.url, context.request.method);
 	const session = context.locals.admin;
 	if (!session) return respond(context.redirect(signInPath(here)));
+	const api = adminApi(context.locals.config, session);
+	// What this person may change, asked for alongside the page's own reads.
+	// Should it fail, they are offered nothing (`mayChange`); the page's own
+	// reads say why.
+	context.locals.adminMay = permissionsOf(api).catch(() => new Set<string>());
 	try {
-		const result = await load(adminApi(context.locals.config, session), session);
+		const result = await load(api, session);
 		if (!(result instanceof Response)) return page(result);
 		// A form was dealt with, so what users see may have changed.
 		if (context.request.method !== "GET") forgetContent();
@@ -46,6 +51,35 @@ export async function signedIn<T>(
 		if (error instanceof AdminSignedOut) return respond(context.redirect(signInPath(here)));
 		throw error;
 	}
+}
+
+// --- What the signed-in person may change -------------------------------------
+
+const permissionsByApi = new WeakMap<AdminApi, Promise<ReadonlySet<string>>>();
+
+/**
+ * What the signed-in person may do in this project, as Monopane lists it
+ * (`permissions` on the project), asked once per request.
+ */
+export function permissionsOf(api: AdminApi): Promise<ReadonlySet<string>> {
+	let asked = permissionsByApi.get(api);
+	if (!asked) {
+		asked = api
+			.get<{ permissions?: string[] }>("")
+			.then((project) => new Set(project.permissions ?? []));
+		permissionsByApi.set(api, asked);
+	}
+	return asked;
+}
+
+/**
+ * Whether the signed-in person may make a change that takes `permission`
+ * (Monopane's name for it). A page shows a change only to someone Monopane
+ * lets make it: a viewer sees none, and is told so in one line.
+ */
+export async function mayChange(context: PageContext, permission: string): Promise<boolean> {
+	const may = await context.locals.adminMay;
+	return may?.has(permission) ?? false;
 }
 
 /** Set on the page an admin comes back to when a form they sent was not dealt with. */

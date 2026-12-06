@@ -22,7 +22,7 @@ import type { AuthMode } from "../config";
 import type { PageContext, PageResult } from "../pages";
 import { type AdminApi, AdminRequestFailed } from "./api";
 import { type AdminPage, go, handle, minutesLeft, text } from "./content";
-import { signedIn } from "./pages";
+import { permissionsOf, signedIn } from "./pages";
 import { type FileProblem, LARGEST_FILE, MOST_PEOPLE_AT_ONCE, readPeopleFile } from "./people-file";
 
 interface ApiUser {
@@ -51,11 +51,7 @@ const usersPath = "/admin/users";
 
 // --- What this person may do, and what this site can do --------------------------
 
-/** What the signed-in person may do in this project, as Monopane lists it. */
-export async function permissionsOf(api: AdminApi): Promise<ReadonlySet<string>> {
-	const project = await api.get<{ permissions?: string[] }>("");
-	return new Set(project.permissions ?? []);
-}
+export { permissionsOf } from "./pages";
 
 /** The sign-in this site runs: the adapter's mode, whatever AUTH_MODE asked for. */
 function signInMode(context: PageContext): AuthMode {

@@ -1,4 +1,5 @@
 ---
+import Empty from "../../../components/blocks/Empty.astro";
 import FormCard from "../../../components/blocks/FormCard.astro";
 import Notice from "../../../components/blocks/Notice.astro";
 import PageHeader from "../../../components/blocks/PageHeader.astro";
@@ -6,9 +7,11 @@ import Button from "../../../components/ui/Button.astro";
 import Field from "../../../components/ui/Field.astro";
 import Admin from "../../../layouts/Admin.astro";
 import { newCoursePage } from "../../../lib/admin/content";
+import { mayChange } from "../../../lib/admin/pages";
 
 const { response, data } = await newCoursePage(Astro);
 if (response) return response;
+const canChange = await mayChange(Astro, "project.content.write");
 const { values } = data;
 ---
 
@@ -19,19 +22,31 @@ const { values } = data;
 		trail={[{ href: "/admin/courses", label: "Courses" }]}
 		description="It starts as a draft: users do not see it until you publish it."
 	/>
-	<FormCard do="create-course">
-		<Field label="Course title" name="title" value={values.title} required maxlength="500" autofocus />
-		<Field
-			label="What it covers"
-			name="description"
-			as="textarea"
-			value={values.description}
-			optional
-			maxlength="5000"
-		/>
-		<Fragment slot="actions">
-			<Button href="/admin/courses" variant="ghost">Cancel</Button>
-			<Button variant="primary" type="submit">Create course</Button>
-		</Fragment>
-	</FormCard>
+	{
+		canChange ? (
+			<FormCard do="create-course">
+				<Field label="Course title" name="title" value={values.title} required maxlength="500" autofocus />
+				<Field
+					label="What it covers"
+					name="description"
+					as="textarea"
+					value={values.description}
+					optional
+					maxlength="5000"
+				/>
+				<Fragment slot="actions">
+					<Button href="/admin/courses" variant="ghost">Cancel</Button>
+					<Button variant="primary" type="submit">Create course</Button>
+				</Fragment>
+			</FormCard>
+		) : (
+			<Empty
+				icon="book"
+				title="You cannot create courses here"
+				description="Your role in this project lets you see courses, not create or change them."
+			>
+				<Button href="/admin/courses">Back to courses</Button>
+			</Empty>
+		)
+	}
 </Admin>

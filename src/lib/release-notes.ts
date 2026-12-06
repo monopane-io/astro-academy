@@ -23,6 +23,7 @@ export const RELEASE_NOTES: readonly ReleaseNote[] = [
 		date: "2026-12-05",
 		changes: [
 			"Removing a domain that your Open Badges name now says how many badges stop verifying, and lets you remove it anyway if you mean to.",
+			"Someone whose role lets them only look sees every admin page without buttons and forms they cannot use, and a line saying so.",
 			"The admin area speaks plainly everywhere: the editor's switch is now called Plain text, and a change that cannot be made says why. It works better from the keyboard too.",
 		],
 	},

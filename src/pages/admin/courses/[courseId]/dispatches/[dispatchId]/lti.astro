@@ -8,6 +8,7 @@ import ItemRow from "../../../../../../components/blocks/ItemRow.astro";
 import Notice from "../../../../../../components/blocks/Notice.astro";
 import Section from "../../../../../../components/blocks/Section.astro";
 import Table from "../../../../../../components/blocks/Table.astro";
+import Alert from "../../../../../../components/ui/Alert.astro";
 import Badge from "../../../../../../components/ui/Badge.astro";
 import Button from "../../../../../../components/ui/Button.astro";
 import Checkbox from "../../../../../../components/ui/Checkbox.astro";
@@ -15,16 +16,26 @@ import Field from "../../../../../../components/ui/Field.astro";
 import TextLink from "../../../../../../components/ui/TextLink.astro";
 import Admin from "../../../../../../layouts/Admin.astro";
 import { dispatchLtiPage } from "../../../../../../lib/admin/dispatches";
+import { mayChange } from "../../../../../../lib/admin/pages";
 
 const { response, data } = await dispatchLtiPage(Astro);
 if (response) return response;
+const canChange = await mayChange(Astro, "project.content.write");
+const canManage = await mayChange(Astro, "project.dispatches.manage");
 const { course, dispatch, platform, offerOn, tool, registered, link, lmsCourses, members, values } =
 	data;
 ---
 
 <Admin title={`LTI 1.3 for ${dispatch.name}`} minutesLeft={data.minutesLeft}>
 	<Notice done={data.done} error={data.error} />
-	<CourseHeader course={course} tab="dispatches" />
+	<CourseHeader course={course} tab="dispatches" canChange={canChange} />
+	{
+		canChange && !canManage && (
+			<Alert class="mb-6" data-admin-read-only>
+				Your role in this project lets you see how this course reaches their LMS, not change it.
+			</Alert>
+		)
+	}
 
 	{
 		platform ? (
@@ -44,12 +55,12 @@ const { course, dispatch, platform, offerOn, tool, registered, link, lmsCourses,
 						{" · "}
 						<TextLink href={data.dispatchesHref}>Back to dispatches</TextLink>
 					</p>
-					<FormCard do="take-off-platform" data-admin-lti-take-off>
+					{canManage && <FormCard do="take-off-platform" data-admin-lti-take-off>
 						<p class="text-muted-foreground text-sm">
 							Taking it off {platform.name} stops launches from there, and the dispatch's package plays again. Its users stay users of this academy.
 						</p>
 						<Button slot="actions" variant="secondary" type="submit">Take it off {platform.name}</Button>
-					</FormCard>
+					</FormCard>}
 				</div>
 			</Section>
 		) : (
@@ -71,7 +82,7 @@ const { course, dispatch, platform, offerOn, tool, registered, link, lmsCourses,
 	}
 
 	{
-		offerOn.length > 0 && (
+		canManage && offerOn.length > 0 && (
 			<Section
 				title="Or offer it on an LMS platform"
 				id="offer"
@@ -173,17 +184,19 @@ const { course, dispatch, platform, offerOn, tool, registered, link, lmsCourses,
 						stacked
 						data-admin-lti-link
 					/>
-				) : (
+				) : canManage ? (
 					<div>
 						<Button variant="secondary" href={data.linkHref}>Make a registration link</Button>
 					</div>
+				) : (
+					<p class="text-muted-foreground text-sm">No registration link has been made.</p>
 				)}
 			</Section>
 		)
 	}
 
 	{
-		!platform && (
+		!platform && canManage && (
 			<Section title="Or type in what their LMS gives you" id="values">
 				<div class="grid gap-6">
 					<FormCard do="save-lti">

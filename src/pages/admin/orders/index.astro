@@ -6,13 +6,16 @@ import PageHeader from "../../../components/blocks/PageHeader.astro";
 import Pager from "../../../components/blocks/Pager.astro";
 import Table from "../../../components/blocks/Table.astro";
 import TableFilters from "../../../components/blocks/TableFilters.astro";
+import Alert from "../../../components/ui/Alert.astro";
 import Badge from "../../../components/ui/Badge.astro";
 import Menu from "../../../components/ui/Menu.astro";
 import Admin from "../../../layouts/Admin.astro";
 import { ORDER_STATES, ordersPage } from "../../../lib/admin/orders";
+import { mayChange } from "../../../lib/admin/pages";
 
 const { response, data } = await ordersPage(Astro);
 if (response) return response;
+const mayRefund = await mayChange(Astro, "project.orders.refund");
 const tone = { paid: "success", refunded: "destructive" } as const;
 ---
 
@@ -22,6 +25,13 @@ const tone = { paid: "success", refunded: "destructive" } as const;
 		title="Orders"
 		description="What has been bought, newest first. A refund pays the buyer back in full and ends their access to the course."
 	/>
+	{
+		!mayRefund && (
+			<Alert class="mb-6" data-admin-read-only>
+				Your role in this project lets you see orders, not refund them.
+			</Alert>
+		)
+	}
 
 	<Table
 		label="Orders"
@@ -67,7 +77,7 @@ const tone = { paid: "success", refunded: "destructive" } as const;
 						{order.date}
 					</td>
 					<td class="text-right">
-						{order.canRefund && (
+						{mayRefund && order.canRefund && (
 							<Menu label={`Actions for ${order.buyer}'s order`}>
 								<DeleteAction part="item" do="refund" of={order.id} label="Refund" />
 							</Menu>
@@ -103,7 +113,7 @@ const tone = { paid: "success", refunded: "destructive" } as const;
 
 	{
 		data.orders
-			.filter((order) => order.canRefund)
+			.filter((order) => mayRefund && order.canRefund)
 			.map((order) => (
 				<DeleteAction
 					part="dialog"

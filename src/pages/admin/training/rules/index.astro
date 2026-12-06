@@ -5,31 +5,41 @@ import Notice from "../../../../components/blocks/Notice.astro";
 import PageHeader from "../../../../components/blocks/PageHeader.astro";
 import Table from "../../../../components/blocks/Table.astro";
 import Tabs from "../../../../components/blocks/Tabs.astro";
+import Alert from "../../../../components/ui/Alert.astro";
 import Button from "../../../../components/ui/Button.astro";
 import Menu from "../../../../components/ui/Menu.astro";
 import Admin from "../../../../layouts/Admin.astro";
+import { mayChange } from "../../../../lib/admin/pages";
 import { rulesPage, trainingTabs } from "../../../../lib/admin/training";
 
 /** The rules that keep a course or path assigned to a group, as people join and leave. */
 const { response, data } = await rulesPage(Astro);
 if (response) return response;
+const canManage = await mayChange(Astro, "project.assignments.manage");
 ---
 
 <Admin title="Rules" minutesLeft={data.minutesLeft}>
 	<Notice done={data.done} error={data.error} />
 	<PageHeader title="Training" description="A rule assigns a course or path to everyone in a group, and to each person who joins it. Someone who leaves keeps what they completed.">
-		<Button slot="actions" variant="primary" href="/admin/training/rules/new">New rule</Button>
+		{canManage && <Button slot="actions" variant="primary" href="/admin/training/rules/new">New rule</Button>}
 	</PageHeader>
 	<Tabs label="Training" items={trainingTabs("rules")} />
+	{
+		!canManage && (
+			<Alert class="mb-6" data-admin-read-only>
+				Your role in this project lets you see the rules, not make or delete them.
+			</Alert>
+		)
+	}
 
 	{
 		data.rules.length === 0 ? (
 			<Empty
 				icon="clipboard"
 				title="No rules yet"
-				description="Make a rule to keep a course assigned to everyone, or to a group, as people join."
+				description={canManage ? "Make a rule to keep a course assigned to everyone, or to a group, as people join." : undefined}
 			>
-				<Button variant="primary" href="/admin/training/rules/new">New rule</Button>
+				{canManage && <Button variant="primary" href="/admin/training/rules/new">New rule</Button>}
 			</Empty>
 		) : (
 			<Table
@@ -39,7 +49,7 @@ if (response) return response;
 					{ label: "Course", hide: true },
 					{ label: "Due" },
 					{ label: "Repeats", hide: true },
-					{ label: "" },
+					...(canManage ? [{ label: "" }] : []),
 				]}
 			>
 				{data.rules.map((rule) => (
@@ -51,11 +61,13 @@ if (response) return response;
 						<td class="hidden md:table-cell">{rule.title}</td>
 						<td class="whitespace-nowrap">{rule.due}</td>
 						<td class="hidden md:table-cell">{rule.repeats}</td>
-						<td class="text-right">
-							<Menu label={`Actions for the rule ${rule.name}`}>
-								<DeleteAction part="item" do="delete-rule" of={rule.id} label="Delete rule" />
-							</Menu>
-						</td>
+						{canManage && (
+							<td class="text-right">
+								<Menu label={`Actions for the rule ${rule.name}`}>
+									<DeleteAction part="item" do="delete-rule" of={rule.id} label="Delete rule" />
+								</Menu>
+							</td>
+						)}
 					</tr>
 				))}
 			</Table>
@@ -63,7 +75,7 @@ if (response) return response;
 	}
 
 	{
-		data.rules.map((rule) => (
+		canManage && data.rules.map((rule) => (
 			<DeleteAction
 				part="dialog"
 				do="delete-rule"

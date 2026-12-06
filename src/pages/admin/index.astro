@@ -11,21 +11,22 @@ import Badge from "../../components/ui/Badge.astro";
 import Button from "../../components/ui/Button.astro";
 import Card from "../../components/ui/Card.astro";
 import Admin from "../../layouts/Admin.astro";
-import { overviewPage } from "../../lib/admin/pages";
+import { mayChange, overviewPage } from "../../lib/admin/pages";
 
 const { response, data } = await overviewPage(Astro);
 if (response) return response;
+const canChange = await mayChange(Astro, "project.content.write");
 ---
 
 <Admin title="Overview" minutesLeft={data.minutesLeft}>
 	<PageHeader title="Overview" description="How the academy is doing.">
-		<Button slot="actions" variant="primary" href="/admin/courses/new">Create course</Button>
+		{canChange && <Button slot="actions" variant="primary" href="/admin/courses/new">Create course</Button>}
 	</PageHeader>
 
 	<Stats items={data.stats} data-admin-stats />
 
 	{
-		!data.setUp && (
+		canChange && !data.setUp && (
 			<Section title="Set up your academy" id="set-up">
 				<Card class="max-w-form">
 					<Checklist steps={data.steps} data-admin-checklist />
@@ -38,11 +39,15 @@ if (response) return response;
 		<Button slot="actions" href="/admin/courses" size="sm">All courses</Button>
 		{
 			data.courses.length === 0 ? (
-				<Empty icon="book" title="Create your first course" description="A course is a set of lessons.">
-					<Button variant="primary" href="/admin/courses/new">
-						Create course
-					</Button>
-				</Empty>
+				canChange ? (
+					<Empty icon="book" title="Create your first course" description="A course is a set of lessons.">
+						<Button variant="primary" href="/admin/courses/new">
+							Create course
+						</Button>
+					</Empty>
+				) : (
+					<Empty icon="book" title="No courses yet" />
+				)
 			) : (
 				<Table
 					label="Courses"

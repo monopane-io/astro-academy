@@ -1,4 +1,5 @@
 ---
+import Facts from "../../../../../../components/blocks/Facts.astro";
 import FormCard from "../../../../../../components/blocks/FormCard.astro";
 import LessonHeader from "../../../../../../components/blocks/LessonHeader.astro";
 import Notice from "../../../../../../components/blocks/Notice.astro";
@@ -6,17 +7,19 @@ import Button from "../../../../../../components/ui/Button.astro";
 import Field from "../../../../../../components/ui/Field.astro";
 import Admin from "../../../../../../layouts/Admin.astro";
 import { lessonDetailsPage } from "../../../../../../lib/admin/content";
+import { mayChange } from "../../../../../../lib/admin/pages";
 
 const { response, data } = await lessonDetailsPage(Astro);
 if (response) return response;
+const canChange = await mayChange(Astro, "project.content.write");
 const { course, lesson, values } = data;
 ---
 
 <Admin title={lesson.title} minutesLeft={data.minutesLeft}>
 	<Notice done={data.done} error={data.error} />
-	<LessonHeader course={course} lesson={lesson} tab="details" />
+	<LessonHeader course={course} lesson={lesson} tab="details" canChange={canChange} />
 
-	<FormCard do="save-lesson">
+	{canChange && <FormCard do="save-lesson">
 		<Field label="Lesson title" name="title" value={values.title} required maxlength="500" />
 		<Field
 			label="What it covers"
@@ -60,5 +63,19 @@ const { course, lesson, values } = data;
 			)
 		}
 		<Button slot="actions" variant="primary" type="submit">Save lesson</Button>
-	</FormCard>
+	</FormCard>}
+	{
+		!canChange && (
+			<Facts
+				title="Details"
+				data-lesson-details
+				items={[
+					{ name: "Lesson title", value: values.title },
+					{ name: "What it covers", value: values.description || "Not stated" },
+					{ name: "What people will learn", value: values.objectives || "Not stated" },
+					{ name: "How long it takes, in minutes", value: values.estimatedMinutes || "Not stated" },
+				]}
+			/>
+		)
+	}
 </Admin>

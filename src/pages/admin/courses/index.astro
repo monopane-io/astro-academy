@@ -3,34 +3,47 @@ import Empty from "../../../components/blocks/Empty.astro";
 import Notice from "../../../components/blocks/Notice.astro";
 import PageHeader from "../../../components/blocks/PageHeader.astro";
 import Table from "../../../components/blocks/Table.astro";
+import Alert from "../../../components/ui/Alert.astro";
 import Badge from "../../../components/ui/Badge.astro";
 import Button from "../../../components/ui/Button.astro";
 import Input from "../../../components/ui/Input.astro";
 import Admin from "../../../layouts/Admin.astro";
-import { coursesPage } from "../../../lib/admin/pages";
+import { coursesPage, mayChange } from "../../../lib/admin/pages";
 
 const { response, data } = await coursesPage(Astro);
 if (response) return response;
+const canChange = await mayChange(Astro, "project.content.write");
 ---
 
 <Admin title="Courses" minutesLeft={data.minutesLeft}>
 	<Notice done={data.done} />
 	<PageHeader title="Courses">
 		<span slot="status" data-admin-summary>{data.published} published, {data.drafts} in draft</span>
-		<Button slot="actions" variant="primary" href="/admin/courses/new">Create course</Button>
+		{canChange && <Button slot="actions" variant="primary" href="/admin/courses/new">Create course</Button>}
 	</PageHeader>
+	{
+		!canChange && (
+			<Alert class="mb-6" data-admin-read-only>
+				Your role in this project lets you see courses, not create or change them.
+			</Alert>
+		)
+	}
 
 	{
 		data.total === 0 ? (
-			<Empty
-				icon="book"
-				title="Create your first course"
-				description="A course is a set of lessons. It starts as a draft, and users see it once you publish it."
-			>
-				<Button variant="primary" href="/admin/courses/new">
-					Create course
-				</Button>
-			</Empty>
+			canChange ? (
+				<Empty
+					icon="book"
+					title="Create your first course"
+					description="A course is a set of lessons. It starts as a draft, and users see it once you publish it."
+				>
+					<Button variant="primary" href="/admin/courses/new">
+						Create course
+					</Button>
+				</Empty>
+			) : (
+				<Empty icon="book" title="No courses yet" />
+			)
 		) : (
 			<Table
 				label="Courses"

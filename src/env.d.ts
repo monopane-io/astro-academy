@@ -34,6 +34,8 @@ declare namespace App {
 		user: import("./lib/auth/types").User | null;
 		/** The signed-in admin's session, or null. Set by src/middleware.ts. */
 		admin: import("./lib/admin/session").AdminSession | null;
+		/** What the signed-in admin may do in the project (src/lib/admin/pages.ts, `mayChange`). */
+		adminMay?: Promise<ReadonlySet<string>>;
 		config: import("./lib/config").Config;
 		/** The academy's brand: its settings, then the project's branding in Monopane. */
 		brand: import("./lib/brand").Brand;

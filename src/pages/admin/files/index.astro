@@ -7,6 +7,7 @@ import Pager from "../../../components/blocks/Pager.astro";
 import Section from "../../../components/blocks/Section.astro";
 import Stats from "../../../components/blocks/Stats.astro";
 import Table from "../../../components/blocks/Table.astro";
+import Alert from "../../../components/ui/Alert.astro";
 import Icon from "../../../components/ui/Icon.astro";
 import Menu from "../../../components/ui/Menu.astro";
 import Admin from "../../../layouts/Admin.astro";
@@ -22,6 +23,13 @@ if (response) return response;
 		title="Files"
 		description="The pictures and PDFs uploaded for course covers and readings. Monopane keeps them and serves them to your learners. Upload a cover on a course's Details tab, and a picture or PDF on a reading."
 	/>
+	{
+		!data.canDelete && (
+			<Alert class="mb-6" data-admin-read-only>
+				Your role in this project lets you see the files, not upload or delete them.
+			</Alert>
+		)
+	}
 
 	<Stats
 		aria-label="Storage"

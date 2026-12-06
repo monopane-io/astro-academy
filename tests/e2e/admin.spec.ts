@@ -1137,3 +1137,60 @@ test("a viewer sees people and reports, and changes nothing (#463)", async ({ pa
 	await page.getByRole("link", { name: "Preview as a learner" }).click();
 	await expect(page.locator("[data-preview-banner]")).toContainText("Preview as a learner");
 });
+
+test("a viewer is offered no change on any admin page (#480)", async ({ page }) => {
+	test.skip(
+		!VIEWER_EMAIL || !VIEWER_PASSWORD,
+		"MONOPANE_VIEWER_EMAIL and MONOPANE_VIEWER_PASSWORD are not set",
+	);
+	test.setTimeout(180_000);
+	await signInAsAdmin(page, { email: VIEWER_EMAIL, password: VIEWER_PASSWORD });
+
+	// The admin pages reachable by their links, two of each kind (a course, a
+	// lesson, an activity...), read as the viewer. None may hold a form that
+	// changes something (only signing out), nor a link to a page that makes
+	// something.
+	const origin = new URL(page.url()).origin;
+	const skip = /\/admin\/(sign-in|sign-out|callback)|\/preview|\.csv$/;
+	const kindOf = (path: string) => path.replace(/\/[a-z]{3}_[A-Za-z0-9]+/g, "/:id");
+	const seen = new Set<string>(["/admin"]);
+	const perKind = new Map<string, number>();
+	const queue = ["/admin"];
+	const offered: string[] = [];
+	let read = 0;
+	while (queue.length > 0 && read < 80) {
+		const path = queue.shift() as string;
+		const response = await page.request.get(`${origin}${path}`);
+		read += 1;
+		expect(response.status(), path).toBeLessThan(500);
+		const html = await response.text();
+		for (const form of html.match(/<form\b[^>]*>/g) ?? []) {
+			if (!/method="post"/i.test(form)) continue;
+			if (/action="\/admin\/sign-out"/.test(form)) continue;
+			offered.push(`${path}: ${form}`);
+		}
+		for (const [, href] of html.matchAll(/href="(\/admin[^"#?]*)/g)) {
+			if (!href) continue;
+			if (/\/(new|assign)$/.test(href)) offered.push(`${path}: a link to ${href}`);
+			if (seen.has(href) || skip.test(href)) continue;
+			seen.add(href);
+			const kind = kindOf(href);
+			const count = perKind.get(kind) ?? 0;
+			if (count >= 2) continue;
+			perKind.set(kind, count + 1);
+			queue.push(href);
+		}
+	}
+	expect(read).toBeGreaterThan(10);
+	expect(offered).toEqual([]);
+
+	// Where the form would be, one plain line says why there is none.
+	for (const path of ["/admin/courses", "/admin/courses/new", "/admin/paths/new"]) {
+		await page.goto(path);
+		await expect(page.getByText("Your role in this project lets you see")).toBeVisible();
+	}
+	await page.goto("/admin/courses");
+	await page.locator("[data-admin-course=academy-tour]").getByRole("link").first().click();
+	await expect(page.locator("[data-admin-read-only]")).toContainText("not change it");
+	await expect(page.getByRole("button", { name: "Add module" })).toHaveCount(0);
+});

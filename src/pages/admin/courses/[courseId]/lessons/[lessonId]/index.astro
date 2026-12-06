@@ -14,15 +14,17 @@ import Menu from "../../../../../../components/ui/Menu.astro";
 import MenuItem from "../../../../../../components/ui/MenuItem.astro";
 import Admin from "../../../../../../layouts/Admin.astro";
 import { inSentence, lessonPage } from "../../../../../../lib/admin/content";
+import { mayChange } from "../../../../../../lib/admin/pages";
 
 const { response, data } = await lessonPage(Astro);
 if (response) return response;
+const canChange = await mayChange(Astro, "project.content.write");
 const { course, lesson } = data;
 ---
 
 <Admin title={lesson.title} minutesLeft={data.minutesLeft}>
 	<Notice done={data.done} error={data.error} />
-	<LessonHeader course={course} lesson={lesson} tab="activities" />
+	<LessonHeader course={course} lesson={lesson} tab="activities" canChange={canChange} />
 
 	<Split>
 		<Facts
@@ -36,12 +38,16 @@ const { course, lesson } = data;
 			]}
 		/>
 	<Section description="What a user does in this lesson, in this order.">
-		<Menu slot="actions" label="Add activity" text="Add activity">
-			{data.add.map((kind) => <MenuItem href={kind.href}>{kind.label}</MenuItem>)}
-		</Menu>
+		{canChange && (
+			<Menu slot="actions" label="Add activity" text="Add activity">
+				{data.add.map((kind) => <MenuItem href={kind.href}>{kind.label}</MenuItem>)}
+			</Menu>
+		)}
 		{
 			data.activities.length === 0 ? (
-				<Empty
+				!canChange ? (
+					<Empty title="No activities yet" />
+				) : <Empty
 					title="Add this lesson's first activity"
 					description="A reading, a video, a link or a quiz. Users go through them in order."
 				>
@@ -65,7 +71,7 @@ const { course, lesson } = data;
 							<Badge slot="status" variant={activity.published ? "success" : "neutral"} data-state>
 								{activity.published ? "Published" : "Draft"}
 							</Badge>
-							<Menu slot="actions" label={`Actions for ${activity.title}`}>
+							{canChange && <Menu slot="actions" label={`Actions for ${activity.title}`}>
 								<MenuItem href={activity.href}>Edit</MenuItem>
 								<MenuItem
 									fields={{
@@ -89,8 +95,8 @@ const { course, lesson } = data;
 									Move down
 								</MenuItem>
 								<DeleteAction part="item" do="delete-activity" of={activity.id} />
-							</Menu>
-							<DeleteAction
+							</Menu>}
+							{canChange && <DeleteAction
 								slot="actions"
 								part="dialog"
 								do="delete-activity"
@@ -98,7 +104,7 @@ const { course, lesson } = data;
 								fields={{ id: activity.id }}
 								name={activity.title}
 								consequence="Progress users have made on it goes with it."
-							/>
+							/>}
 						</ItemRow>
 					))}
 				</ItemList>
