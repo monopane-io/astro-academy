@@ -99,6 +99,7 @@ import {
 	labStanding,
 	latestPracticeResult,
 	launchActivity,
+	launchProviderCourse,
 	listAgentKeys,
 	listAllOffers,
 	listEnrollments,
@@ -120,6 +121,7 @@ import {
 	startQuizAttempt,
 	startSingleSignOn,
 	submitQuiz,
+	syncProviderProgress,
 	verify,
 } from "./monopane";
 import { type ResultView, practiceStartHref, resultView } from "./practice";
@@ -915,7 +917,23 @@ export interface AcknowledgementView extends ActivityBase {
 	notice: string | null;
 }
 
+/**
+ * A course the academy licenses from a content provider (Go1): it plays in
+ * the provider's player, in a new window, and its completion comes back from
+ * the provider when the lesson is shown again.
+ */
+export interface ProviderView extends ActivityBase {
+	type: "provider";
+	/** The provider's name, for the words on the page. */
+	provider: string;
+	/** Whether it can be started: false in a preview, or when the provider withdrew it. */
+	startable: boolean;
+	/** Why it did not open, in words for the user. */
+	problem: string | null;
+}
+
 export type ActivityView =
+	| ProviderView
 	| ReadingView
 	| LinkView
 	| EmbedView
@@ -925,6 +943,28 @@ export type ActivityView =
 	| LabView
 	| PracticeView
 	| AcknowledgementView;
+
+/** Why a provider's course did not open, as the lesson page says it. */
+interface ProviderProblem {
+	kind: "withdrawn" | "not-connected" | "refused" | "unavailable";
+	text: string;
+}
+
+const PROVIDER_PROBLEMS: Record<ProviderProblem["kind"], string> = {
+	withdrawn:
+		"This course is no longer offered by its provider, so it cannot be started. What you did in it is kept.",
+	"not-connected":
+		"This course cannot be started at the moment. The academy's team has been told how to fix it.",
+	refused: "The provider would not open this course.",
+	unavailable: "The provider could not be reached. Try again in a moment.",
+};
+
+function providerProblem(kind: string | null, message: string | null): ProviderProblem | null {
+	if (!kind || !(kind in PROVIDER_PROBLEMS)) return null;
+	const known = kind as ProviderProblem["kind"];
+	const extra = known === "refused" && message ? ` It said: ${message.slice(0, 300)}` : "";
+	return { kind: known, text: `${PROVIDER_PROBLEMS[known]}${extra}` };
+}
 
 /** The kinds of activity a user marks done themselves, with "Mark as done". */
 const SELF_REPORTED = new Set(["reading", "external_link", "video", "embed"]);
@@ -987,6 +1027,7 @@ export function activityView(
 		changed: null,
 	},
 	preview = false,
+	providerProblems: Map<string, ProviderProblem> = new Map(),
 ): ActivityView | null {
 	const config = activity.config ?? {};
 	const base = { id: activity.id, title: activity.title, done: isDone(record) };
@@ -1105,6 +1146,20 @@ export function activityView(
 					: preview && drawsQuestions(config)
 						? "Each attempt draws its questions from these. The preview shows them all."
 						: null,
+		};
+	}
+	// `provider` is newer than some versions of the SDK's types.
+	if ((activity.type as string) === "provider") {
+		const name = config.provider === "go1" ? "Go1" : "the provider";
+		const refusal = providerProblems.get(activity.id) ?? null;
+		return {
+			...base,
+			type: "provider",
+			provider: name,
+			startable: !preview && refusal?.kind !== "withdrawn",
+			problem: preview
+				? `This course plays in ${name}'s player, only for someone enrolled in the course.`
+				: (refusal?.text ?? null),
 		};
 	}
 	// `scorm` is newer than some versions of the SDK's types.
@@ -1279,6 +1334,15 @@ export async function lessonPage(context: PageContext): Promise<PageResult<Lesso
 			const run = await runLabCheck(enrollment.id, activity.id, stepId);
 			if (run.ran) return respond(context.redirect(`${here}#${activity.id}`, 303));
 			refused = { activityId: activity.id, stepId, text: checkProblemText(run) };
+		} else if ((activity.type as string) === "provider") {
+			// "Start the course": a link to the provider's player that works
+			// once, asked for now. The form opens in a new window, which goes on
+			// to the player, or back to the lesson saying why it did not open.
+			const launched = await launchProviderCourse(enrollment.id, activity.id);
+			if ("url" in launched) return respond(context.redirect(launched.url, 303));
+			const query = new URLSearchParams({ problem: launched.problem, activity: activity.id });
+			if (launched.message) query.set("said", launched.message.slice(0, 300));
+			return respond(context.redirect(`${here}?${query}#${activity.id}`, 303));
 		} else if ((activity.type as string) === "acknowledgement") {
 			// The statement as the page showed it: Monopane records it if it is
 			// still the activity's, and says so if it changed meanwhile.
@@ -1362,6 +1426,19 @@ export async function lessonPage(context: PageContext): Promise<PageResult<Lesso
 		...embeds,
 	];
 
+	// What the user did in a provider's course, read back from the provider
+	// (they come back to this page from its player), before progress is read.
+	await Promise.all(
+		activities
+			.filter((activity) => (activity.type as string) === "provider")
+			.map((activity) => syncProviderProgress(enrollmentId, activity.id).catch(() => undefined)),
+	);
+	const asked = context.url.searchParams;
+	const providerProblems = new Map<string, ProviderProblem>();
+	const failed = providerProblem(asked.get("problem"), asked.get("said"));
+	const failedActivity = asked.get("activity");
+	if (failed && failedActivity) providerProblems.set(failedActivity, failed);
+
 	const progress = await progressByActivity(enrollment.id);
 	const states = await lessonStates(course.id, sections, progress);
 	// An attempt at each quiz not passed yet: its questions, or why it cannot
@@ -1426,6 +1503,8 @@ export async function lessonPage(context: PageContext): Promise<PageResult<Lesso
 					refused,
 					practices,
 					{ confirmed, changed: changedStatement },
+					false,
+					providerProblems,
 				),
 			)
 			.filter((view) => view !== null),

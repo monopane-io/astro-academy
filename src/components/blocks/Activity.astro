@@ -1,5 +1,6 @@
 ---
 import type { ActivityView } from "../../lib/pages";
+import Alert from "../ui/Alert.astro";
 import Button from "../ui/Button.astro";
 import TextLink from "../ui/TextLink.astro";
 import Acknowledgement from "./Acknowledgement.astro";
@@ -16,7 +17,9 @@ import VideoTranscript from "./VideoTranscript.astro";
 /**
  * One activity in a lesson, whatever its kind: a reading, a video, a link
  * (bare, or as a card with a button), an embedded page, a quiz, a SCORM
- * package, a lab, a practice task or an acknowledgement, with the button that
+ * package, a lab, a practice task, an acknowledgement or a course the academy
+ * licenses from a content provider (played in the provider's player, in a new
+ * window), with the button that
  * marks it done (a quiz, a package, a lab and a practice task say themselves
  * when they are done; an acknowledgement is done when its statement is
  * confirmed).
@@ -111,6 +114,38 @@ const tone = activity.done ? "success" : "neutral";
 				<ActivityHeader title={activity.title} state={activity.done ? "Done" : "Not done"} tone={tone} />
 				{activity.description && <p class="text-lg">{activity.description}</p>}
 				<ScormPlayer title={activity.title} player={activity.player} problem={activity.problem} />
+			</>
+		)
+	}
+
+	{
+		activity.type === "provider" && (
+			<>
+				<ActivityHeader title={activity.title} state={activity.done ? "Done" : "Not done"} tone={tone} />
+				<p class="text-lg">
+					This course plays in {activity.provider}'s player, in a new window. When you finish, come back
+					here: your progress is brought over when this page is shown again.
+				</p>
+				{activity.problem && (
+					<Alert variant="info" data-provider-problem>
+						{activity.problem}
+					</Alert>
+				)}
+				{activity.startable && (
+					<div class="flex flex-wrap items-center gap-3">
+						<form method="post" action={action} target="_blank" data-astro-reload>
+							<input type="hidden" name="activityId" value={activity.id} />
+							<Button size="lg" type="submit" disabled={preview}>
+								{activity.done ? "Open the course again" : "Start the course"}
+							</Button>
+						</form>
+						{!activity.done && (
+							<Button variant="ghost" size="lg" href={`${action}?progress=${activity.id}#${activity.id}`}>
+								I have finished: show my progress
+							</Button>
+						)}
+					</div>
+				)}
 			</>
 		)
 	}

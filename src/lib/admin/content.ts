@@ -58,7 +58,16 @@ interface ApiLesson {
 interface ApiActivity {
 	id: string;
 	title: string;
-	type: "reading" | "video" | "external_link" | "embed" | "quiz" | "scorm" | "lab" | "practice";
+	type:
+		| "reading"
+		| "video"
+		| "external_link"
+		| "embed"
+		| "quiz"
+		| "scorm"
+		| "lab"
+		| "practice"
+		| "provider";
 	config: Record<string, unknown>;
 	position: number;
 	status: Status;
@@ -639,12 +648,15 @@ export function inSentence(label: string): string {
  * from a lab provider) and a practice task (done on this site and graded by
  * the project's own backend) are made through Monopane's API or its
  * connector, not here: this area shows them, changes their titles, and keeps
- * their settings.
+ * their settings. So is a ready-made course's activity (a course licensed from
+ * a content provider, added under Ready-made courses): it keeps the course it
+ * plays.
  */
 const TYPE_LABELS = {
 	...Object.fromEntries(ACTIVITY_TYPES.map((type) => [type.value, type.label])),
 	lab: "Lab",
 	practice: "Practice task",
+	provider: "Ready-made course",
 } as Record<ActivityType, string>;
 
 /** The top of every page about one lesson. */
@@ -1212,7 +1224,7 @@ export function activityPage(context: PageContext): Promise<PageResult<ActivityD
 			const config =
 				activity.type === "quiz"
 					? { ...activity.config, passingThreshold: percentToFraction(form), ...quizLimits(form) }
-					: activity.type === "lab"
+					: activity.type === "lab" || activity.type === "provider"
 						? activity.config
 						: configFromForm(form, activity.type);
 			const added = activity.type === "reading" ? await readingFile(api, form, lessonId) : null;

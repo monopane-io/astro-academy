@@ -1,0 +1,120 @@
+---
+import Empty from "../../../components/blocks/Empty.astro";
+import Notice from "../../../components/blocks/Notice.astro";
+import PageHeader from "../../../components/blocks/PageHeader.astro";
+import Pager from "../../../components/blocks/Pager.astro";
+import Table from "../../../components/blocks/Table.astro";
+import TableFilters from "../../../components/blocks/TableFilters.astro";
+import Alert from "../../../components/ui/Alert.astro";
+import Badge from "../../../components/ui/Badge.astro";
+import Button from "../../../components/ui/Button.astro";
+import Admin from "../../../layouts/Admin.astro";
+import { mayChange } from "../../../lib/admin/pages";
+import { CATALOG_LANGUAGES, readyMadePage } from "../../../lib/admin/ready-made";
+
+const { response, data } = await readyMadePage(Astro);
+if (response) return response;
+const mayAdd = await mayChange(Astro, "project.content.write");
+---
+
+<Admin title="Ready-made courses" minutesLeft={data.minutesLeft}>
+	<Notice done={data.done} error={data.error} />
+	<PageHeader
+		title="Ready-made courses"
+		description="Courses your company licenses from Go1. Add one and it becomes one of your courses: enrol people, assign it and give certificates as for your own. It plays in Go1's player, and its completion comes back from Go1."
+	/>
+	{
+		data.connected && !mayAdd && (
+			<Alert class="mb-6" data-admin-read-only>
+				Your role in this project lets you look through these courses, not add them.
+			</Alert>
+		)
+	}
+
+	{
+		!data.connected ? (
+			<Empty
+				icon="inbox"
+				title="Go1 is not connected"
+				description="An owner or admin of the project connects Go1 with your company's own licence, in the Monopane console under Settings, Content. Your contract and price stay with Go1."
+			/>
+		) : (
+			<Table
+				label="Go1 courses"
+				columns={[
+					{ label: "Course" },
+					{ label: "Length", hide: true },
+					{ label: "Language", hide: true },
+					{ label: "" },
+				]}
+			>
+				<TableFilters
+					slot="toolbar"
+					search={{ name: "q", value: data.search, label: "Search Go1's courses", placeholder: "Search courses" }}
+					inputs={[{ name: "topic", label: "Topic", value: data.topic, type: "text", placeholder: "Topic, such as safety" }]}
+					filters={[
+						{
+							name: "language",
+							label: "Language",
+							value: data.language,
+							anyLabel: "Any language",
+							options: CATALOG_LANGUAGES,
+						},
+					]}
+					clearHref={data.clearHref}
+				/>
+				{data.courses.map((course) => (
+					<tr data-admin-ready-made={course.reference}>
+						<td class="max-w-md">
+							<span class="block font-medium">{course.title}</span>
+							{course.description && (
+								<span class="mt-0.5 line-clamp-2 block text-muted-foreground text-sm">{course.description}</span>
+							)}
+							<span class="mt-1 flex flex-wrap items-center gap-2 text-muted-foreground text-xs">
+								{course.kind && <Badge variant="neutral">{course.kind}</Badge>}
+								{course.publisher && <span>{course.publisher}</span>}
+								<span class="md:hidden">{[course.length, course.language].filter(Boolean).join(" · ")}</span>
+							</span>
+						</td>
+						<td class="hidden whitespace-nowrap text-muted-foreground text-sm md:table-cell">{course.length}</td>
+						<td class="hidden text-muted-foreground text-sm md:table-cell">{course.language}</td>
+						<td class="text-right">
+							{course.courseHref ? (
+								<Button size="sm" variant="ghost" href={course.courseHref} aria-label={`Added: open ${course.title}`}>
+									Added
+								</Button>
+							) : (
+								mayAdd && (
+									<form method="post">
+										<input type="hidden" name="do" value="add" />
+										<input type="hidden" name="reference" value={course.reference} />
+										<Button size="sm" variant="secondary" type="submit" aria-label={`Add ${course.title}`}>
+											Add
+										</Button>
+									</form>
+								)
+							)}
+						</td>
+					</tr>
+				))}
+				{data.courses.length === 0 && (
+					<Empty
+						slot="empty"
+						icon="search"
+						bare
+						title="No course matches"
+						description="Try other words, another topic or any language."
+					/>
+				)}
+				<Pager
+					slot="footer"
+					summary={data.summary}
+					firstHref={data.firstHref}
+					firstLabel="Back to the start"
+					nextHref={data.moreHref}
+					nextLabel="More"
+				/>
+			</Table>
+		)
+	}
+</Admin>

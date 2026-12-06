@@ -612,6 +612,58 @@ export async function launchActivity(enrollmentId: string, activityId: string): 
 	return { problem: code === "NO_PACKAGE" ? "no-package" : "unavailable" };
 }
 
+// --- Ready-made courses ---------------------------------------------------------
+//
+// A `provider` activity is a course the academy licenses from a content
+// provider (Go1) and added in the admin area. It plays in the provider's own
+// player, in a new window: Monopane hands out a link to it that works once,
+// for this user, and reads their completion back from the provider.
+
+/** The provider's player for this user, or why it cannot open. */
+export type ProviderLaunch =
+	| { url: string }
+	| { problem: "withdrawn" | "not-connected" | "refused" | "unavailable"; message: string | null };
+
+/** Asks Monopane for a link to the provider's player: it works once, so ask at each start. */
+export async function launchProviderCourse(
+	enrollmentId: string,
+	activityId: string,
+): Promise<ProviderLaunch> {
+	const result = await client.post<{ 201: { url: string; expiresAt: string } }, unknown, false>({
+		security: [{ scheme: "bearer", type: "http" }],
+		url: "/projects/{projectId}/enrollments/{enrollmentId}/activities/{activityId}/launch",
+		path: { projectId: project(), enrollmentId, activityId },
+	});
+	if (result.data?.url) return { url: result.data.url };
+	const error = (result.error as { error?: { code?: unknown; details?: unknown } } | undefined)
+		?.error;
+	const details = error?.details as { providerMessage?: unknown } | undefined;
+	const message = typeof details?.providerMessage === "string" ? details.providerMessage : null;
+	switch (error?.code) {
+		case "PROVIDER_COURSE_WITHDRAWN":
+			return { problem: "withdrawn", message: null };
+		case "CONTENT_CONNECTION_MISSING":
+		case "PROVIDER_CREDENTIAL_REFUSED":
+			return { problem: "not-connected", message: null };
+		case "PROVIDER_REFUSED":
+			return { problem: "refused", message };
+		default:
+			return { problem: "unavailable", message: null };
+	}
+}
+
+/** Reads the user's progress in a provider's course back from the provider, and records it. */
+export async function syncProviderProgress(
+	enrollmentId: string,
+	activityId: string,
+): Promise<void> {
+	await client.post<{ 200: { status: string } }, unknown, false>({
+		security: [{ scheme: "bearer", type: "http" }],
+		url: "/projects/{projectId}/enrollments/{enrollmentId}/activities/{activityId}/sync",
+		path: { projectId: project(), enrollmentId, activityId },
+	});
+}
+
 // --- Hands-on labs ------------------------------------------------------------
 //
 // A `lab` activity is work the user does in the real product. In `check` mode

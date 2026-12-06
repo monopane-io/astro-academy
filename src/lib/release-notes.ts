@@ -22,6 +22,7 @@ export const RELEASE_NOTES: readonly ReleaseNote[] = [
 	{
 		date: "2026-12-06",
 		changes: [
+			"Ready-made courses: add courses your company licenses from Go1 in a click. They play in Go1's player in a new window, and completion comes back here. An owner or admin first connects Go1 in the Monopane console.",
 			"Prices, on a course's page: owners and admins put a price on a published course, paid once or every month or year, and archive one to take it off sale, once Stripe is connected under Payments.",
 		],
 	},
