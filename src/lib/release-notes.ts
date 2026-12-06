@@ -22,6 +22,7 @@ export const RELEASE_NOTES: readonly ReleaseNote[] = [
 	{
 		date: "2026-12-05",
 		changes: [
+			"Payments, beside Orders: connect your own Stripe account to sell courses, see whether it can take payments, or disconnect it. Owners and admins do this here now, instead of in the Monopane console.",
 			"Single sign-on is now under People: let a client company's people sign in with their work account, send their IT administrator a set-up link, and let their directory add people and enrol its groups.",
 			"Reminder emails about required training are now set under Training, Reminders: turn them off or on, choose when they go, the name they come from and the address they link to.",
 			"Removing a domain that your Open Badges name now says how many badges stop verifying, and lets you remove it anyway if you mean to.",

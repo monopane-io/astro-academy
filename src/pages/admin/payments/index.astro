@@ -1,0 +1,114 @@
+---
+import Notice from "../../../components/blocks/Notice.astro";
+import PageHeader from "../../../components/blocks/PageHeader.astro";
+import Alert from "../../../components/ui/Alert.astro";
+import Badge from "../../../components/ui/Badge.astro";
+import Button from "../../../components/ui/Button.astro";
+import Card from "../../../components/ui/Card.astro";
+import TextLink from "../../../components/ui/TextLink.astro";
+import Admin from "../../../layouts/Admin.astro";
+import { PAYMENTS_PATH, paymentsPage } from "../../../lib/admin/payments";
+
+const { response, data } = await paymentsPage(Astro);
+if (response) return response;
+const { live, status, canChange } = data;
+const connected = status === "pending" || status === "ready";
+---
+
+<Admin title="Payments" minutesLeft={data.minutesLeft}>
+	<Notice done={data.done} error={data.error} />
+	<PageHeader
+		title="Payments"
+		description="Sell a course through your own Stripe account. Buyers pay on Stripe's page and the money goes straight to you: Monopane does not hold it and takes no part of it."
+	/>
+
+	{
+		data.cameBack && (
+			<Alert class="mb-6 max-w-form" variant={status === "ready" ? "success" : "info"} data-payments-came-back>
+				{data.cameBack}
+			</Alert>
+		)
+	}
+
+	{
+		data.disconnecting && (
+			<Card title="Disconnect Stripe?" class="mb-8 max-w-form" id="disconnect" data-payments-disconnect>
+				<p class="text-muted-foreground text-sm">
+					Courses with a price stay paid for, but nobody can buy them until an account is connected
+					again. The Stripe account stays yours, with its payments. Connecting again makes a new
+					account.
+				</p>
+				<form method="post" slot="footer" class="flex w-full flex-wrap justify-end gap-2">
+					<input type="hidden" name="do" value="disconnect" />
+					<input type="hidden" name="confirm" value="yes" />
+					<Button href={PAYMENTS_PATH}>Cancel</Button>
+					<Button variant="destructive" type="submit">Disconnect Stripe</Button>
+				</form>
+			</Card>
+		)
+	}
+
+	<Card title="Stripe" class="max-w-form" data-payments-status={status}>
+		<Badge
+			slot="actions"
+			variant={status === "ready" ? "success" : "neutral"}
+			dot
+			data-state={status}
+		>
+			{data.statusLabel}
+		</Badge>
+		<div class="flex flex-col gap-3 text-sm">
+			<p data-payments-mode={live ? "live" : "test"}>
+				{
+					live
+						? "This academy takes real payments."
+						: "This academy takes test payments here, on a Stripe test account of its own. No money moves."
+				}
+			</p>
+			<p class="text-muted-foreground">{data.explanation}</p>
+		</div>
+		{
+			status === "ready" || (canChange && status !== "not_available") ? (
+				<div slot="footer" class="flex w-full flex-wrap justify-end gap-2">
+					{status === "ready" && (
+						<Button href={data.dashboardUrl} target="_blank" rel="noreferrer">
+							Open Stripe
+						</Button>
+					)}
+					{canChange && connected && !data.disconnecting && (
+						<Button href={`${PAYMENTS_PATH}?disconnect`} data-payments-disconnect-link>
+							Disconnect
+						</Button>
+					)}
+					{canChange && (status === "not_connected" || status === "pending") && (
+						// The browser sends it, so it can follow on to Stripe's page.
+						<form method="post" data-astro-reload>
+							<input type="hidden" name="do" value="connect" />
+							<Button variant="primary" type="submit">
+								{status === "pending" ? "Continue with Stripe" : "Connect Stripe"}
+							</Button>
+						</form>
+					)}
+				</div>
+			) : null
+		}
+	</Card>
+
+	{
+		!canChange && (
+			<Alert class="mt-6 max-w-form" data-admin-read-only>
+				Only the academy's owners and admins can connect or disconnect Stripe.
+			</Alert>
+		)
+	}
+
+	{
+		status === "ready" && (
+			<p class="mt-6 max-w-prose text-muted-foreground text-sm">
+				Next, a course needs a price: whoever builds your academy puts one on a published course.
+				Its page then shows the price and a button to buy it, and what is bought appears under{" "}
+				<TextLink href="/admin/orders">Orders</TextLink>.
+			</p>
+		)
+	}
+</Admin>

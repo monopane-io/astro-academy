@@ -50,6 +50,17 @@ async function signIn(page: Page, next: string, person = BUYER) {
 	await expect(page).toHaveURL(new RegExp(`${next.replace(/[/]/g, "\\/")}$`));
 }
 
+/** Sign in to the admin area as the person who runs the project, landing on `path`. */
+async function adminSignIn(page: Page, path: string) {
+	await page.goto(path);
+	await expect(page).toHaveURL(new RegExp(`^${API_URL.replace(/[.]/g, "\\.")}/oauth/authorize`));
+	await page.getByLabel("Email").fill(EMAIL);
+	await page.getByLabel("Password").fill(PASSWORD);
+	await page.getByRole("button", { name: "Sign in" }).click();
+	await page.getByRole("button", { name: "Allow" }).click();
+	await expect(page).toHaveURL(new RegExp(`${path.replace(/[/]/g, "\\/")}$`));
+}
+
 test.describe.configure({ mode: "serial" });
 
 test.beforeAll(async ({ request }) => {
@@ -102,6 +113,50 @@ test.beforeAll(async ({ request }) => {
 	expect(offer.status, JSON.stringify(offer.body)).toBe(201);
 	expect(offer.body.purchasable).toBe(true);
 	canSell = true;
+});
+
+test("an admin disconnects Stripe and connects it again from the admin area, without the console", async ({
+	page,
+	request,
+}) => {
+	test.skip(!canSell, "MONOPANE_SETUP_API_KEY is not set, or the project cannot take payments");
+	test.skip(!EMAIL || !PASSWORD, "MONOPANE_ADMIN_EMAIL and MONOPANE_ADMIN_PASSWORD are not set");
+	await adminSignIn(page, "/admin/payments");
+	await expect(page.getByRole("heading", { level: 1 })).toHaveText("Payments");
+	await expect(
+		page.getByRole("navigation", { name: "Admin" }).getByRole("link", { name: "Payments" }),
+	).toHaveAttribute("aria-current", "page");
+	const stripe = page.locator("[data-payments-status]");
+	await expect(stripe).toHaveAttribute("data-payments-status", "ready");
+	await expect(stripe.locator("[data-state]")).toHaveText("Ready");
+	// The live site sells for real.
+	await expect(page.locator("[data-payments-mode]")).toHaveAttribute("data-payments-mode", "live");
+	await expect(page.locator("[data-admin-read-only]")).toHaveCount(0);
+
+	// Disconnecting asks first, on a page of its own; Cancel changes nothing.
+	await page.getByRole("link", { name: "Disconnect" }).click();
+	const question = page.locator("[data-payments-disconnect]");
+	await expect(question).toContainText("Disconnect Stripe?");
+	await question.getByRole("link", { name: "Cancel" }).click();
+	await expect(question).toHaveCount(0);
+	await page.getByRole("link", { name: "Disconnect" }).click();
+	await question.getByRole("button", { name: "Disconnect Stripe" }).click();
+	await expect(page.locator("[data-admin-done]")).toContainText("Stripe disconnected");
+	await expect(stripe).toHaveAttribute("data-payments-status", "not_connected");
+	const unpaid = await api(request, "GET", "/payments");
+	expect(unpaid.body.connected).toBe(false);
+
+	// Connecting goes to Stripe (here its stand-in) and comes back to this page.
+	await page.getByRole("button", { name: "Connect Stripe" }).click();
+	await page.getByRole("button", { name: "Finish setting up" }).click();
+	await expect(page).toHaveURL(/\/admin\/payments\?stripe=return$/);
+	await expect(page.locator("[data-payments-came-back]")).toHaveText(
+		"Stripe is connected and can take payments.",
+	);
+	await expect(stripe).toHaveAttribute("data-payments-status", "ready");
+	const paid = await api(request, "GET", "/payments");
+	expect(paid.body.ready).toBe(true);
+	expect(paid.body.stripeAccountId).not.toBe(unpaid.body.stripeAccountId);
 });
 
 test("a course with a price is bought, and the buyer comes back enrolled", async ({ page }) => {
@@ -222,14 +277,7 @@ test("an admin sees the order and refunds it; the buyer no longer has the course
 	test.skip(!canSell, "MONOPANE_SETUP_API_KEY is not set, or the project cannot take payments");
 	test.skip(!EMAIL || !PASSWORD, "MONOPANE_ADMIN_EMAIL and MONOPANE_ADMIN_PASSWORD are not set");
 
-	await page.goto("/admin/orders");
-	await expect(page).toHaveURL(new RegExp(`^${API_URL.replace(/[.]/g, "\\.")}/oauth/authorize`));
-	await page.getByLabel("Email").fill(EMAIL);
-	await page.getByLabel("Password").fill(PASSWORD);
-	await page.getByRole("button", { name: "Sign in" }).click();
-	await page.getByRole("button", { name: "Allow" }).click();
-
-	await expect(page).toHaveURL(/\/admin\/orders$/);
+	await adminSignIn(page, "/admin/orders");
 	await expect(page.getByRole("heading", { level: 1 })).toHaveText("Orders");
 	await expect(
 		page.getByRole("navigation", { name: "Admin" }).getByRole("link", { name: "Orders" }),
@@ -312,4 +360,25 @@ test("a course with a price in a learning path is shown as to buy, and bought fr
 	await expect(step.locator("[data-path-prices]")).toHaveCount(0);
 	await expect(page.getByRole("link", { name: /Start the next course|Continue/ })).toBeVisible();
 	await theirs.close();
+});
+
+test("Stripe is not disconnected while a subscription is still being paid through it", async ({
+	page,
+}) => {
+	test.skip(!canSell, "MONOPANE_SETUP_API_KEY is not set, or the project cannot take payments");
+	test.skip(!EMAIL || !PASSWORD, "MONOPANE_ADMIN_EMAIL and MONOPANE_ADMIN_PASSWORD are not set");
+	// The yearly course bought above is still being paid for.
+	await adminSignIn(page, "/admin/payments");
+	await page.getByRole("link", { name: "Disconnect" }).click();
+	await page
+		.locator("[data-payments-disconnect]")
+		.getByRole("button", { name: "Disconnect Stripe" })
+		.click();
+	await expect(page.locator("[data-admin-error]")).toContainText(
+		"Stripe cannot be disconnected while people are still paying for a subscription through it",
+	);
+	await expect(page.locator("[data-payments-status]")).toHaveAttribute(
+		"data-payments-status",
+		"ready",
+	);
 });
