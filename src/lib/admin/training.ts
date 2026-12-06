@@ -97,6 +97,7 @@ interface Page<T> {
 const trainingPath = "/admin/training";
 const assignmentsPath = `${trainingPath}/assignments`;
 const rulesPath = `${trainingPath}/rules`;
+const remindersPath = `${trainingPath}/reminders`;
 
 const longDate = (iso: string) =>
 	new Date(iso).toLocaleDateString("en-GB", { dateStyle: "long", timeZone: "UTC" });
@@ -121,12 +122,13 @@ export function stateTone(state: string): "neutral" | "success" | "destructive" 
 	return "neutral";
 }
 
-/** The three tabs of the training pages. */
-export function trainingTabs(current: "report" | "assignments" | "rules") {
+/** The four tabs of the training pages. */
+export function trainingTabs(current: "report" | "assignments" | "rules" | "reminders") {
 	return [
 		{ href: trainingPath, label: "Report", current: current === "report" },
 		{ href: assignmentsPath, label: "Assignments", current: current === "assignments" },
 		{ href: rulesPath, label: "Rules", current: current === "rules" },
+		{ href: remindersPath, label: "Reminders", current: current === "reminders" },
 	];
 }
 
@@ -683,6 +685,111 @@ export function newRulePage(context: PageContext): Promise<PageResult<NewRuleDat
 		return {
 			targets: await assignable(api),
 			values: result.typed ?? { who: "all", dueDays: "30" },
+			error: result.error,
+			minutesLeft: minutesLeft(session.expires),
+		};
+	});
+}
+
+// --- Reminders -----------------------------------------------------------------------
+
+interface ApiReminderSettings {
+	remindersEnabled: boolean;
+	daysBefore: number;
+	overdueEveryDays: number;
+	senderName: string | null;
+	academyUrl: string | null;
+	email: { perDay: number; sentToday: number; heldBackToday: number };
+}
+
+export interface RemindersData extends AdminPage {
+	/** What the form shows: what is stored, or what was typed in a refused form. */
+	values: {
+		remindersEnabled: boolean;
+		daysBefore: string;
+		overdueEveryDays: string;
+		senderName: string;
+		academyUrl: string;
+	};
+	/** The same, in words, for someone who may not change them. */
+	summary: { name: string; value: string }[];
+	limit: { perDay: number; sentToday: number; heldBackToday: number };
+}
+
+const plural = (count: number, one: string, many: string) => `${count} ${count === 1 ? one : many}`;
+
+/** A number of days from 1 to 60, from a form field. */
+function reminderDays(form: FormData, name: string, label: string): number {
+	const number = Number(text(form, name));
+	if (!Number.isInteger(number) || number < 1 || number > 60) {
+		throw new AdminRequestFailed(400, `${label} must be a whole number of days from 1 to 60.`);
+	}
+	return number;
+}
+
+/**
+ * Whether Monopane emails the people who must take a course before its due
+ * date, on it and while it is overdue; when; from which name; and which
+ * address the email links to. The day's limit of reminder emails is
+ * Monopane's, over every academy, and the page says what it held back.
+ * Owners and admins change these; everyone else sees them.
+ */
+export function remindersPage(context: PageContext): Promise<PageResult<RemindersData>> {
+	return signedIn(context, async (api, session) => {
+		const result = await handle(context, async (form) => {
+			if (text(form, "do") !== "save-reminders")
+				throw new AdminRequestFailed(400, "Nothing to do.");
+			const academyUrl = text(form, "academyUrl");
+			if (academyUrl && !/^https:\/\/\S+$/.test(academyUrl)) {
+				throw new AdminRequestFailed(400, "Give the academy's address as an https address.");
+			}
+			await api.send("PUT", "/assignment-settings", {
+				remindersEnabled: text(form, "remindersEnabled") === "on",
+				daysBefore: reminderDays(form, "daysBefore", "Days before the due date"),
+				overdueEveryDays: reminderDays(form, "overdueEveryDays", "Again while overdue"),
+				senderName: text(form, "senderName") || null,
+				academyUrl: academyUrl || null,
+			});
+			return go(context, remindersPath, "Saved. The next reminders go out with these settings.");
+		});
+		if (result instanceof Response) return result;
+		const stored = await api.get<ApiReminderSettings>("/assignment-settings");
+		const typed = result.typed;
+		const values = typed
+			? {
+					remindersEnabled: typed.remindersEnabled === "on",
+					daysBefore: typed.daysBefore ?? "",
+					overdueEveryDays: typed.overdueEveryDays ?? "",
+					senderName: typed.senderName ?? "",
+					academyUrl: typed.academyUrl ?? "",
+				}
+			: {
+					remindersEnabled: stored.remindersEnabled,
+					daysBefore: String(stored.daysBefore),
+					overdueEveryDays: String(stored.overdueEveryDays),
+					senderName: stored.senderName ?? "",
+					academyUrl: stored.academyUrl ?? "",
+				};
+		return {
+			values,
+			summary: [
+				{ name: "Email reminders", value: stored.remindersEnabled ? "On" : "Off" },
+				{
+					name: "Before the due date",
+					value: plural(stored.daysBefore, "day before", "days before"),
+				},
+				{
+					name: "Again while overdue",
+					value: `Every ${plural(stored.overdueEveryDays, "day", "days")}`,
+				},
+				{ name: "From", value: stored.senderName ?? "The academy's name" },
+				{
+					name: "Academy address",
+					value: stored.academyUrl ?? "The academy's own address",
+				},
+			],
+			limit: stored.email,
+			done: doneMessage(context),
 			error: result.error,
 			minutesLeft: minutesLeft(session.expires),
 		};

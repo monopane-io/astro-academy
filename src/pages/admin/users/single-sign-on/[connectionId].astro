@@ -1,0 +1,353 @@
+---
+import Facts from "../../../../components/blocks/Facts.astro";
+import FormCard from "../../../../components/blocks/FormCard.astro";
+import ItemList from "../../../../components/blocks/ItemList.astro";
+import ItemRow from "../../../../components/blocks/ItemRow.astro";
+import Notice from "../../../../components/blocks/Notice.astro";
+import PageHeader from "../../../../components/blocks/PageHeader.astro";
+import Section from "../../../../components/blocks/Section.astro";
+import Alert from "../../../../components/ui/Alert.astro";
+import Badge from "../../../../components/ui/Badge.astro";
+import Button from "../../../../components/ui/Button.astro";
+import Card from "../../../../components/ui/Card.astro";
+import Checkbox from "../../../../components/ui/Checkbox.astro";
+import Field from "../../../../components/ui/Field.astro";
+import Admin from "../../../../layouts/Admin.astro";
+import { PEOPLE_PATH, connectionPage } from "../../../../lib/admin/sso";
+
+const { response, data } = await connectionPage(Astro);
+if (response) return response;
+const { connection, canManage, setup, provider, shown, links, directory, groups, confirm, values } =
+	data;
+const here = Astro.url.pathname;
+---
+
+<Admin title={connection.name} minutesLeft={data.minutesLeft}>
+	<Notice done={data.done} error={data.error} />
+	<PageHeader
+		title={connection.name}
+		trail={[
+			{ href: PEOPLE_PATH, label: "People" },
+			{ href: data.ssoHref, label: "Single sign-on" },
+		]}
+		description={`${connection.kindLabel}. ${connection.domains} ${connection.lastSignIn}`}
+	>
+		<Badge slot="status" variant={connection.stateVariant} data-state={connection.state}>
+			{connection.stateLabel}
+		</Badge>
+		{
+			canManage && (
+				<Fragment slot="actions">
+					<form method="post">
+						<input type="hidden" name="do" value={connection.enabled ? "turn-off" : "turn-on"} />
+						<Button type="submit" variant="secondary" data-admin-sso-toggle>
+							{connection.enabled ? "Turn off" : "Turn on"}
+						</Button>
+					</form>
+					<Button href={data.removeHref} variant="ghost" data-admin-sso-remove-link>Remove</Button>
+				</Fragment>
+			)
+		}
+	</PageHeader>
+	{
+		!canManage && (
+			<Alert class="mb-6" data-admin-read-only>
+				Your role in this project lets you see this company's single sign-on, not change it.
+			</Alert>
+		)
+	}
+
+	{
+		shown && (
+			<Card
+				title="Copy it now: it is not shown again"
+				class="mb-8 max-w-form"
+				id="shown"
+				data-admin-sso-shown={shown.kind}
+			>
+				<div class="flex flex-col gap-6">
+					{shown.kind === "link" ? (
+						<>
+							<Field label="Set-up link" name="shownLink" value={shown.url} readonly code />
+							<p class="text-muted-foreground text-sm">
+								Send it to {connection.name}'s IT administrator. It works until {shown.until}, for
+								this company only.
+							</p>
+						</>
+					) : (
+						<>
+							{shown.baseUrl && (
+								<Field label="SCIM base URL" name="shownBaseUrl" value={shown.baseUrl} readonly code />
+							)}
+							<Field label="Secret Token" name="shownSecret" value={shown.value} readonly code />
+							<p class="text-muted-foreground text-sm">
+								Give both to {connection.name}'s IT administrator. Their directory sends the secret
+								with every change.
+							</p>
+						</>
+					)}
+				</div>
+			</Card>
+		)
+	}
+
+	{
+		confirm === "remove" && (
+			<Card title={`Remove ${connection.name}?`} class="mb-8 max-w-form" id="confirm" data-admin-sso-confirm="remove">
+				<p class="text-muted-foreground text-sm">
+					Their people sign in the academy's own way again, and any sign-in through their company
+					that has started ends. The people it added stay.
+				</p>
+				<form method="post" slot="footer" class="flex w-full flex-wrap justify-end gap-2">
+					<input type="hidden" name="do" value="remove-connection" />
+					<Button href={here}>Cancel</Button>
+					<Button variant="destructive" type="submit">Remove</Button>
+				</form>
+			</Card>
+		)
+	}
+	{
+		confirm === "directory-off" && (
+			<Card title="Turn directory sync off?" class="mb-8 max-w-form" id="confirm" data-admin-sso-confirm="directory-off">
+				<p class="text-muted-foreground text-sm">
+					Its secret stops working at once, and its groups and what they give are forgotten. The
+					people it added, and their enrolments, stay as they are.
+				</p>
+				<form method="post" slot="footer" class="flex w-full flex-wrap justify-end gap-2">
+					<input type="hidden" name="do" value="directory-off" />
+					<Button href={here}>Cancel</Button>
+					<Button variant="destructive" type="submit">Turn off</Button>
+				</form>
+			</Card>
+		)
+	}
+
+	<Section
+		title="For their IT administrator"
+		id="setup"
+		description="What their identity provider asks for about this academy. Send it to them, or send a set-up link below and they copy it themselves."
+	>
+		<Facts items={setup} stacked class="max-w-form" data-admin-sso-setup />
+	</Section>
+
+	{
+		links && (
+			<Section
+				title="Set-up link"
+				id="setup-link"
+				description="A link for their IT administrator to set up their side without an account: copy what is above, give theirs, try a sign-in, turn on directory sync if they want it, and finish. It works for seven days, for this company only, and never changes its name, its domains or whether it is on."
+			>
+				<div class="flex max-w-form flex-col gap-6">
+					<form method="post">
+						<input type="hidden" name="do" value="make-setup-link" />
+						<Button type="submit" variant="secondary">Make a set-up link</Button>
+					</form>
+					{links.length > 0 && (
+						<ItemList>
+							{links.map((link) => (
+								<ItemRow title={link.line} data-admin-sso-link={link.stateLabel}>
+									<Badge slot="status" variant={link.stateVariant}>{link.stateLabel}</Badge>
+									{link.pending && (
+										<form method="post" slot="actions">
+											<input type="hidden" name="do" value="revoke-setup-link" />
+											<input type="hidden" name="linkId" value={link.id} />
+											<Button type="submit" variant="ghost" size="sm">Revoke</Button>
+										</form>
+									)}
+								</ItemRow>
+							))}
+						</ItemList>
+					)}
+				</div>
+			</Section>
+		)
+	}
+
+	<Section title="Their identity provider" id="provider">
+		<div class="flex max-w-form flex-col gap-6">
+			{
+				provider ? (
+					<Facts items={provider} data-admin-sso-provider />
+				) : (
+					<p class="text-muted-foreground text-sm" data-admin-sso-provider="none">
+						{connection.kind === "saml"
+							? "Not set up yet: give their metadata below, or send their IT administrator a set-up link."
+							: "Not set up yet: give their issuer, client ID and client secret below, or send their IT administrator a set-up link."}
+					</p>
+				)
+			}
+			{
+				canManage && (
+					<FormCard do="save-provider">
+						{connection.kind === "saml" ? (
+							<>
+								<Field
+									label="Metadata URL"
+									name="metadataUrl"
+									type="url"
+									value={values.metadataUrl}
+									optional
+									code
+									placeholder="https://login.acme.com/saml/metadata"
+									hint="Where their identity provider publishes its metadata. Or paste it below."
+								/>
+								<Field
+									label="Metadata"
+									name="metadataXml"
+									as="textarea"
+									rows={5}
+									optional
+									code
+									hint="Their identity provider's metadata file, pasted in whole. Left empty, what is set stays."
+								/>
+								<Field
+									label="Attribute that names a person"
+									name="subjectAttribute"
+									value={values.subjectAttribute}
+									optional
+									code
+									hint="Only if what their provider names people by changes, or is an email address. Never change it once people have signed in."
+								/>
+							</>
+						) : (
+							<>
+								<Field label="Issuer" name="issuer" type="url" value={values.issuer} required code placeholder="https://login.acme.com" />
+								<Field label="Client ID" name="clientId" value={values.clientId} required code autocomplete="off" />
+								<Field
+									label="Client secret"
+									name="clientSecret"
+									type="password"
+									optional
+									autocomplete="new-password"
+									hint={provider ? "Left empty, the one kept stays." : "Kept encrypted, and never shown again."}
+								/>
+								<Field
+									label="Claim that names a person"
+									name="subjectClaim"
+									value={values.subjectClaim}
+									optional
+									code
+									autocomplete="off"
+									placeholder="sub"
+									hint="Usually left empty. For Microsoft Entra, oid, which directory sync can match. Never change it once people have signed in."
+								/>
+							</>
+						)}
+						<Button slot="actions" variant="primary" type="submit">Save</Button>
+					</FormCard>
+				)
+			}
+		</div>
+	</Section>
+
+	{
+		canManage && (
+			<Section title="Company and domains" id="company">
+				<FormCard do="save-company">
+					<Field label="Company" name="name" value={values.name} required maxlength="200" />
+					<Field
+						label="Email domains"
+						name="domains"
+						value={values.domains}
+						optional
+						placeholder="acme.com, acme.co.uk"
+						hint="Their people sign in only through their company. A domain belongs to one company."
+						autocomplete="off"
+						spellcheck="false"
+					/>
+					<Button slot="actions" variant="secondary" type="submit">Save</Button>
+				</FormCard>
+			</Section>
+		)
+	}
+
+	<Section title="Directory sync" id="directory" description={directory.summary}>
+		<div class="flex max-w-form flex-col gap-6" data-admin-sso-directory={directory.on ? "on" : "off"}>
+			{directory.facts.length > 0 && <Facts items={directory.facts} stacked data-admin-sso-directory-facts />}
+			{directory.activity.map((line) => <p class="text-muted-foreground text-sm">{line}</p>)}
+			{directory.refused && <Alert data-admin-sso-directory-refused>{directory.refused}</Alert>}
+			{
+				canManage && (
+					<div class="flex flex-wrap gap-2">
+						{directory.on ? (
+							<>
+								<form method="post">
+									<input type="hidden" name="do" value="directory-new-secret" />
+									<Button type="submit" variant="secondary">Make a new secret</Button>
+								</form>
+								<Button href={data.directoryOffHref} variant="ghost">Turn off directory sync</Button>
+							</>
+						) : (
+							<form method="post">
+								<input type="hidden" name="do" value="directory-on" />
+								<Button type="submit" variant="secondary">Turn on directory sync</Button>
+							</form>
+						)}
+					</div>
+				)
+			}
+			{
+				canManage && directory.on && (
+					<p class="text-muted-foreground text-sm">
+						A new secret is shown once. The one before keeps working for 24 hours, so their directory
+						can be given the new one first.
+					</p>
+				)
+			}
+		</div>
+	</Section>
+
+	{
+		directory.on && (
+			<Section
+				title="What their groups give"
+				id="groups"
+				description="The members of a group are enrolled in what it gives, paid courses included. Leaving the group drops what it gave; a completion, and anything enrolled by hand, stay."
+			>
+				{groups.length === 0 ? (
+					<p class="text-muted-foreground text-sm" data-admin-sso-groups="none">
+						Their directory has sent no groups yet. Once their IT administrator sends some, they are
+						listed here.
+					</p>
+				) : canManage ? (
+					<FormCard do="map-groups">
+						{groups.map((group) => (
+							<fieldset class="flex flex-col gap-3" data-admin-sso-group={group.name}>
+								<legend class="mb-2 font-medium text-sm">
+									{group.name} <span class="font-normal text-muted-foreground">({group.members})</span>
+								</legend>
+								<input type="hidden" name="group" value={group.id} />
+								{group.options.length === 0 ? (
+									<p class="text-muted-foreground text-sm">There are no courses or paths to give yet.</p>
+								) : (
+									group.options.map((option) => (
+										<Checkbox
+											label={option.label}
+											name={`give:${group.id}`}
+											value={option.value}
+											checked={option.checked}
+										/>
+									))
+								)}
+							</fieldset>
+						))}
+						<Button slot="actions" variant="primary" type="submit">Save</Button>
+					</FormCard>
+				) : (
+					<ItemList>
+						{groups.map((group) => {
+							const given = group.options.filter((option) => option.checked).map((option) => option.label);
+							return (
+								<ItemRow
+									title={`${group.name} (${group.members})`}
+									meta={given.length > 0 ? `Gives ${given.join(", ")}` : "Gives nothing"}
+									data-admin-sso-group={group.name}
+								/>
+							);
+						})}
+					</ItemList>
+				)}
+			</Section>
+		)
+	}
+</Admin>

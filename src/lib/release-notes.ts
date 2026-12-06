@@ -22,6 +22,8 @@ export const RELEASE_NOTES: readonly ReleaseNote[] = [
 	{
 		date: "2026-12-05",
 		changes: [
+			"Single sign-on is now under People: let a client company's people sign in with their work account, send their IT administrator a set-up link, and let their directory add people and enrol its groups.",
+			"Reminder emails about required training are now set under Training, Reminders: turn them off or on, choose when they go, the name they come from and the address they link to.",
 			"Removing a domain that your Open Badges name now says how many badges stop verifying, and lets you remove it anyway if you mean to.",
 			"Someone whose role lets them only look sees every admin page without buttons and forms they cannot use, and a line saying so.",
 			"The admin area speaks plainly everywhere: the editor's switch is now called Plain text, and a change that cannot be made says why. It works better from the keyboard too.",

@@ -218,5 +218,38 @@ test("a user sees required training first and confirms an acknowledgement; an ad
 		.getByRole("button", { name: "Delete", exact: true })
 		.click();
 	await expect(page.locator(`[data-admin-rule="Team ${stamp}"]`)).toHaveCount(0);
+
+	// Reminders: turned off with a sender's name, saved without script, then back on.
+	// The switch's box is hidden behind its drawing: its label is what is pressed.
+	await page.getByRole("link", { name: "Reminders", exact: true }).click();
+	await expect(page).toHaveURL(/\/admin\/training\/reminders$/);
+	await expect(page.locator("[data-reminder-limit]")).toContainText("a day over all of Monopane");
+	const reminders = page.locator("[data-reminders-form]");
+	const enabled = reminders.getByRole("switch", { name: /Email reminders/ });
+	await expect(enabled).toBeChecked();
+	await reminders.getByText("Email reminders", { exact: true }).click();
+	await expect(enabled).not.toBeChecked();
+	await reminders.getByLabel("From").fill(`Training team ${stamp}`);
+	await reminders.getByLabel("Days before the due date").fill("5");
+	await reminders.getByRole("button", { name: "Save" }).click();
+	await expect(page.locator("[data-admin-done]")).toContainText("Saved");
+	await expect(enabled).not.toBeChecked();
+	await expect(reminders.getByLabel("From")).toHaveValue(`Training team ${stamp}`);
+	await expect(reminders.getByLabel("Days before the due date")).toHaveValue("5");
+	// A day count Monopane would refuse is said in the form, with what was typed kept.
+	await reminders.getByLabel("Days before the due date").fill("61");
+	await reminders.getByLabel("Days before the due date").evaluate((input) => {
+		input.removeAttribute("max");
+	});
+	await reminders.getByRole("button", { name: "Save" }).click();
+	await expect(page.locator("[data-admin-error]")).toContainText("from 1 to 60");
+	await expect(reminders.getByLabel("Days before the due date")).toHaveValue("61");
+	await reminders.getByText("Email reminders", { exact: true }).click();
+	await expect(enabled).toBeChecked();
+	await reminders.getByLabel("From").fill("");
+	await reminders.getByLabel("Days before the due date").fill("7");
+	await reminders.getByRole("button", { name: "Save" }).click();
+	await expect(page.locator("[data-admin-done]")).toContainText("Saved");
+	await expect(enabled).toBeChecked();
 	await adminContext.close();
 });

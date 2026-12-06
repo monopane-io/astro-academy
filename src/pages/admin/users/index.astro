@@ -5,14 +5,19 @@ import PageHeader from "../../../components/blocks/PageHeader.astro";
 import Pager from "../../../components/blocks/Pager.astro";
 import Table from "../../../components/blocks/Table.astro";
 import TableFilters from "../../../components/blocks/TableFilters.astro";
+import Tabs from "../../../components/blocks/Tabs.astro";
 import Avatar from "../../../components/ui/Avatar.astro";
 import Badge from "../../../components/ui/Badge.astro";
 import Button from "../../../components/ui/Button.astro";
 import Admin from "../../../layouts/Admin.astro";
+import { mayChange } from "../../../lib/admin/pages";
+import { peopleTabs } from "../../../lib/admin/sso";
 import { ENROLLMENT_STATES, usersPage } from "../../../lib/admin/users";
 
 const { response, data } = await usersPage(Astro);
 if (response) return response;
+// How a client company's people sign in (single sign-on), for whoever may see it.
+const seesSso = await mayChange(Astro, "project.sso.read");
 ---
 
 <Admin title="People" minutesLeft={data.minutesLeft}>
@@ -30,6 +35,7 @@ if (response) return response;
 			)
 		}
 	</PageHeader>
+	{seesSso && <Tabs label="People" items={peopleTabs(Astro.url.pathname)} />}
 
 	<Table
 		label="People"

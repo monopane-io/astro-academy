@@ -22,7 +22,8 @@ import { unplainWords } from "../../src/lib/admin/plain-words";
  *
  * It needs MONOPANE_ADMIN_* and MONOPANE_VIEWER_* (EMAIL and PASSWORD), or
  * it is skipped, and MONOPANE_PROJECT_ID and MONOPANE_SETUP_API_KEY, to add
- * an LMS platform and a dispatch to look at (and remove them after).
+ * an LMS platform, a dispatch and a company's single sign-on to look at (and
+ * remove them after).
  * TEMPLATE_SITE_URL adds the Settings pages of the academy run as a template.
  */
 
@@ -309,9 +310,11 @@ test.describe("the admin area, to WCAG 2.2 AA and in plain words", () => {
 	);
 	test.describe.configure({ mode: "serial" });
 
-	// An LMS platform and a dispatch, whose pages only show when there is one.
+	// An LMS platform, a dispatch and a company's single sign-on (with its
+	// directory sync on), whose pages only show when there is one.
 	let platformId = "";
 	let dispatchId = "";
+	let connectionId = "";
 	// A quiz, where the walk starts too: its questions are a kind of page only
 	// a quiz links to, and a project with many lessons hides them deep down.
 	let quiz = "";
@@ -350,10 +353,19 @@ test.describe("the admin area, to WCAG 2.2 AA and in plain words", () => {
 				ltiPlatformId: null,
 			})
 		).id;
+		connectionId = (
+			await api<{ id: string }>(request, "POST", "/sso/connections", {
+				name: "Head office",
+				kind: "saml",
+				domains: [`head-office-${Date.now().toString(36)}.example.com`],
+			})
+		).id;
+		await api(request, "POST", `/sso/connections/${connectionId}/directory`, {});
 	});
 	test.afterAll(async ({ request }) => {
 		if (dispatchId) await api(request, "DELETE", `/dispatches/${dispatchId}`);
 		if (platformId) await api(request, "DELETE", `/lti/platforms/${platformId}`);
+		if (connectionId) await api(request, "DELETE", `/sso/connections/${connectionId}`);
 	});
 
 	test("as an owner: every page", async ({ browser }) => {

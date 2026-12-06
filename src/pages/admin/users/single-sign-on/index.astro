@@ -1,0 +1,94 @@
+---
+import Empty from "../../../../components/blocks/Empty.astro";
+import FormCard from "../../../../components/blocks/FormCard.astro";
+import ItemList from "../../../../components/blocks/ItemList.astro";
+import ItemRow from "../../../../components/blocks/ItemRow.astro";
+import Notice from "../../../../components/blocks/Notice.astro";
+import PageHeader from "../../../../components/blocks/PageHeader.astro";
+import Section from "../../../../components/blocks/Section.astro";
+import Tabs from "../../../../components/blocks/Tabs.astro";
+import Alert from "../../../../components/ui/Alert.astro";
+import Badge from "../../../../components/ui/Badge.astro";
+import Button from "../../../../components/ui/Button.astro";
+import Field from "../../../../components/ui/Field.astro";
+import RadioGroup from "../../../../components/ui/RadioGroup.astro";
+import Admin from "../../../../layouts/Admin.astro";
+import { connectionsPage, peopleTabs } from "../../../../lib/admin/sso";
+
+const { response, data } = await connectionsPage(Astro);
+if (response) return response;
+const { connections, canManage, values } = data;
+---
+
+<Admin title="Single sign-on" minutesLeft={data.minutesLeft}>
+	<Notice done={data.done} error={data.error} />
+	<PageHeader
+		title="People"
+		description="The people of a client company sign in through their company's own sign-in (its identity provider), by SAML or OpenID Connect. Add one connection per company, with the email domains it serves: those people are sent there, and never get a sign-in email."
+	/>
+	<Tabs label="People" items={peopleTabs(Astro.url.pathname)} />
+	{
+		!canManage && (
+			<Alert class="mb-6" data-admin-read-only>
+				Your role in this project lets you see single sign-on, not change it.
+			</Alert>
+		)
+	}
+
+	<Section title="Companies" id="connections">
+		{
+			connections.length === 0 ? (
+				<Empty
+					icon="users"
+					title="No connections yet"
+					description="Everyone signs in the academy's own way until a company's sign-in is connected here."
+				/>
+			) : (
+				<ItemList>
+					{connections.map((connection) => (
+						<ItemRow
+							title={connection.name}
+							href={connection.href}
+							meta={connection.summary}
+							data-admin-sso-connection={connection.name}
+						>
+							<Badge slot="status" variant={connection.stateVariant} data-state={connection.state}>
+								{connection.stateLabel}
+							</Badge>
+						</ItemRow>
+					))}
+				</ItemList>
+			)
+		}
+	</Section>
+
+	{canManage && <Section
+		title="Add a company"
+		id="new-connection"
+		description="Their identity provider's side can come later, from them: you get what to give their IT administrator, or a link that lets them do it themselves."
+	>
+		<FormCard do="add-connection">
+			<Field label="Company" name="name" value={values.name} required maxlength="200" placeholder="Acme Corp" />
+			<RadioGroup
+				label="How their sign-in works"
+				name="kind"
+				value={values.kind}
+				options={[
+					{ value: "saml", label: "SAML", hint: "Okta, Microsoft Entra, Google Workspace and most others." },
+					{ value: "oidc", label: "OpenID Connect", hint: "When their IT administrator asks for it." },
+				]}
+			/>
+			<Field
+				label="Email domains"
+				name="domains"
+				value={values.domains}
+				optional
+				placeholder="acme.com, acme.co.uk"
+				hint="Their people sign in only through their company. A domain belongs to one company."
+				autocomplete="off"
+				spellcheck="false"
+			/>
+			<Button slot="actions" variant="primary" type="submit">Add company</Button>
+		</FormCard>
+	</Section>}
+</Admin>

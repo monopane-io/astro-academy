@@ -48,6 +48,12 @@ describe("unplainWords (the admin area's plain words, #467)", () => {
 					"Client ID",
 					"Deployment IDs",
 					"Access token URL",
+					// What a company's identity provider and directory ask for (single sign-on).
+					"Entity ID",
+					"ACS URL",
+					"Redirect URI",
+					"SCIM base URL",
+					"Secret Token",
 					"Tokyo office, Scoped training, Identify the risks, Nancy's team",
 					"Due 12 March at 10:30",
 					"Reference: demo:ada-1796484085541@example.com",

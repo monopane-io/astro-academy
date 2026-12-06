@@ -1,0 +1,102 @@
+---
+import Facts from "../../../components/blocks/Facts.astro";
+import FormCard from "../../../components/blocks/FormCard.astro";
+import Notice from "../../../components/blocks/Notice.astro";
+import PageHeader from "../../../components/blocks/PageHeader.astro";
+import Tabs from "../../../components/blocks/Tabs.astro";
+import Alert from "../../../components/ui/Alert.astro";
+import Button from "../../../components/ui/Button.astro";
+import Field from "../../../components/ui/Field.astro";
+import Toggle from "../../../components/ui/Toggle.astro";
+import Admin from "../../../layouts/Admin.astro";
+import { mayChange } from "../../../lib/admin/pages";
+import { remindersPage, trainingTabs } from "../../../lib/admin/training";
+
+/** Whether Monopane emails people about the training they must take, when, and from which name. */
+const { response, data } = await remindersPage(Astro);
+if (response) return response;
+const canManage = await mayChange(Astro, "project.assignment_settings.manage");
+const { values, limit } = data;
+---
+
+<Admin title="Reminders" minutesLeft={data.minutesLeft}>
+	<Notice done={data.done} error={data.error} />
+	<PageHeader
+		title="Training"
+		description="When a course or path is required of someone, Monopane emails them before it is due, on the day, and while it is overdue: one email a day at most, listing everything due."
+	/>
+	<Tabs label="Training" items={trainingTabs("reminders")} />
+
+	{
+		canManage ? (
+			<FormCard do="save-reminders" data-reminders-form>
+				<Toggle
+					label="Email reminders"
+					name="remindersEnabled"
+					checked={values.remindersEnabled}
+					hint="Off: no reminder email goes. Your other tools are still told, if you connected them."
+				/>
+				<Field
+					label="Days before the due date"
+					name="daysBefore"
+					type="number"
+					value={values.daysBefore}
+					required
+					min="1"
+					max="60"
+					narrow
+				/>
+				<Field
+					label="Again while overdue, every so many days"
+					name="overdueEveryDays"
+					type="number"
+					value={values.overdueEveryDays}
+					required
+					min="1"
+					max="60"
+					narrow
+				/>
+				<Field
+					label="From"
+					name="senderName"
+					value={values.senderName}
+					optional
+					maxlength="100"
+					hint="The name the email comes from. Empty: the academy's name. The address is Monopane's sending address."
+				/>
+				<Field
+					label="Academy address"
+					name="academyUrl"
+					type="url"
+					value={values.academyUrl}
+					optional
+					placeholder="https://learn.example.com"
+					spellcheck="false"
+					hint="Where the email sends people. Empty: the academy's own domain, or its monopane.dev address."
+				/>
+				<Button slot="actions" type="submit" variant="primary">Save</Button>
+			</FormCard>
+		) : (
+			<>
+				<Alert class="mb-6" data-admin-read-only>
+					Only the academy's owners and admins can change its reminders. This is how they are set up
+					now.
+				</Alert>
+				<Facts class="max-w-form" title="Reminders" items={data.summary} data-reminders-summary />
+			</>
+		)
+	}
+
+	<p class="mt-6 max-w-form text-muted-foreground text-sm" data-reminder-limit>
+		Reminder emails are limited to {limit.perDay} a day over all of Monopane; {limit.sentToday} went
+		today. Past the limit, the day's other reminders are not emailed.
+	</p>
+	{
+		limit.heldBackToday > 0 && (
+			<p class="mt-1 max-w-form font-medium text-sm" data-held-back>
+				{limit.heldBackToday} {limit.heldBackToday === 1 ? "reminder was" : "reminders were"} not
+				emailed today because of the limit.
+			</p>
+		)
+	}
+</Admin>
