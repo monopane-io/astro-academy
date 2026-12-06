@@ -82,6 +82,7 @@ import {
 	type Progress,
 	type QuizAttempt,
 	type QuizRefusal,
+	type TeamMember,
 	acknowledge,
 	acknowledgedAt,
 	completeActivity,
@@ -105,6 +106,7 @@ import {
 	listEnrollments,
 	listLessonActivities,
 	listMyAssignments,
+	listMyTeam,
 	listOffers,
 	listPathEnrollments,
 	listPublishedCourses,
@@ -1561,6 +1563,8 @@ export interface MyLearningPage {
 	paths: LearningPathItem[];
 	inProgress: LearningItem[];
 	completed: LearningItem[];
+	/** Someone reports to the user: their team's page is linked. */
+	managesSomeone: boolean;
 }
 
 export async function myLearningPage(context: PageContext): Promise<PageResult<MyLearningPage>> {
@@ -1568,12 +1572,13 @@ export async function myLearningPage(context: PageContext): Promise<PageResult<M
 	if (!user) return respond(context.redirect(signInUrl("/my-learning")));
 
 	const withPaths = context.locals.settings.features.paths;
-	const [enrollments, courses, pathEnrollments, paths, assignments] = await Promise.all([
+	const [enrollments, courses, pathEnrollments, paths, assignments, someone] = await Promise.all([
 		listEnrollments(user.userId),
 		listPublishedCourses(),
 		withPaths ? listPathEnrollments(user.userId) : Promise.resolve([]),
 		withPaths ? listPublishedPaths() : Promise.resolve([]),
 		listMyAssignments(user.userId).catch((): Assignment[] => []),
+		listMyTeam(user.userId, 1).catch((): TeamMember[] => []),
 	]);
 	// A course that has since been unpublished drops off the list; its progress is kept in Monopane.
 	const items = (
@@ -1633,7 +1638,135 @@ export async function myLearningPage(context: PageContext): Promise<PageResult<M
 			(item) => item.course.enrolled !== "completed" && !required.has(item.course.href),
 		),
 		completed: items.filter((item) => item.course.enrolled === "completed"),
+		managesSomeone: someone.length > 0,
 	});
+}
+
+// --- A manager's team ---------------------------------------------------------
+
+/** One course or required training of a person on the team. */
+export interface TeamRow {
+	title: string;
+	href: string;
+	/** "Due 3 March 2026", "Overdue since ...", "2 of 5 activities done". */
+	meta: string;
+	/** "Overdue", "Done", "To do"; null for a course that is only taken. */
+	state: string | null;
+	tone: "neutral" | "destructive";
+	progress: { done: number; total: number } | null;
+}
+
+export interface TeamPerson {
+	name: string;
+	/** Their job title and department, where the company says. */
+	about: string | null;
+	/** "1 overdue", "Up to date", "Nothing assigned yet". */
+	standing: string;
+	behind: boolean;
+	rows: TeamRow[];
+}
+
+export interface MyTeamPage {
+	people: TeamPerson[];
+	/** How many of them are behind on required training. */
+	behind: number;
+}
+
+const TEAM_STATES = {
+	assigned: "To do",
+	overdue: "Overdue",
+	expired: "Expired",
+	completed: "Done",
+	excused: "Excused",
+} as const;
+
+/**
+ * `/my-learning/team`: the people who report to the signed-in user, from
+ * what the company's HR system or directory says of their manager, and how
+ * each stands with their required training and their courses. Nothing else
+ * of theirs. Someone who manages no one is sent back to My learning.
+ */
+export async function myTeamPage(context: PageContext): Promise<PageResult<MyTeamPage>> {
+	const { user } = context.locals;
+	if (!user) return respond(context.redirect(signInUrl("/my-learning/team")));
+	const withPaths = context.locals.settings.features.paths;
+	const [team, courses, paths] = await Promise.all([
+		listMyTeam(user.userId, 500).catch((): TeamMember[] => []),
+		listPublishedCourses(),
+		withPaths ? listPublishedPaths() : Promise.resolve([]),
+	]);
+	if (team.length === 0) return respond(context.redirect("/my-learning"));
+	const people = team.map((member): TeamPerson => {
+		const required = new Set<string>();
+		const training = member.assignments.flatMap((assignment): TeamRow[] => {
+			if (assignment.state === "withdrawn") return [];
+			const course = courses.find((c) => c.id === assignment.courseId);
+			const path = paths.find((p) => p.id === assignment.pathId);
+			if (!course && !path) return [];
+			if (course) required.add(course.id);
+			const due = longDate(assignment.dueAt);
+			const meta =
+				assignment.state === "completed"
+					? `Completed on ${longDate(assignment.completedAt ?? assignment.dueAt)}`
+					: assignment.state === "overdue"
+						? `Overdue since ${due}`
+						: assignment.state === "expired"
+							? `Expired on ${due}`
+							: assignment.state === "excused"
+								? "Excused"
+								: `Due ${due}`;
+			return [
+				{
+					title: course?.title ?? path?.title ?? assignment.title ?? "",
+					href: course ? `/courses/${course.slug}` : pathHref(path as Path),
+					meta,
+					state: TEAM_STATES[assignment.state],
+					tone:
+						assignment.state === "overdue" || assignment.state === "expired"
+							? "destructive"
+							: "neutral",
+					progress: null,
+				},
+			];
+		});
+		const taking = member.enrollments.flatMap((enrollment): TeamRow[] => {
+			const course = courses.find((c) => c.id === enrollment.courseId);
+			if (!course || required.has(course.id)) return [];
+			const { completed, total } = enrollment.progress;
+			return [
+				{
+					title: course.title,
+					href: `/courses/${course.slug}`,
+					meta:
+						enrollment.status === "completed" && enrollment.completedAt
+							? `Completed on ${longDate(enrollment.completedAt)}`
+							: `${completed} of ${total} activities done`,
+					state: null,
+					tone: "neutral",
+					progress: { done: completed, total },
+				},
+			];
+		});
+		const late = member.assignments.filter((a) => a.state === "overdue" || a.state === "expired");
+		const open = member.assignments.filter((a) => a.state === "assigned");
+		return {
+			name: member.displayName ?? member.email ?? "Someone",
+			about: [member.title, member.department].filter(Boolean).join(", ") || null,
+			standing:
+				late.length > 0
+					? `${late.length} overdue`
+					: open.length > 0
+						? `${open.length} to do`
+						: training.length > 0
+							? "Up to date"
+							: "No required training",
+			behind: late.length > 0,
+			rows: [...training, ...taking],
+		};
+	});
+	// Whoever is behind comes first, then by name.
+	people.sort((a, b) => Number(b.behind) - Number(a.behind) || a.name.localeCompare(b.name));
+	return page({ people, behind: people.filter((person) => person.behind).length });
 }
 
 const TRAINING_STATES = { assigned: "To do", overdue: "Overdue", expired: "Expired" } as const;

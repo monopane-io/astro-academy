@@ -1,0 +1,133 @@
+---
+import Empty from "../../../components/blocks/Empty.astro";
+import Facts from "../../../components/blocks/Facts.astro";
+import FormCard from "../../../components/blocks/FormCard.astro";
+import Notice from "../../../components/blocks/Notice.astro";
+import PageHeader from "../../../components/blocks/PageHeader.astro";
+import Section from "../../../components/blocks/Section.astro";
+import Table from "../../../components/blocks/Table.astro";
+import Alert from "../../../components/ui/Alert.astro";
+import Button from "../../../components/ui/Button.astro";
+import Field from "../../../components/ui/Field.astro";
+import Admin from "../../../layouts/Admin.astro";
+import { detailsPage } from "../../../lib/admin/work";
+
+/**
+ * People's work details from a spreadsheet saved as CSV: department, job
+ * title, location, manager and the like. The file is checked first and the
+ * page lists what it would change; nothing changes until "Make these
+ * changes", which does exactly what was listed.
+ */
+const { response, data } = await detailsPage(Astro);
+if (response) return response;
+const { check, outcome } = data;
+---
+
+<Admin title="Update details from a file" minutesLeft={data.minutesLeft}>
+	<Notice done={data.done} error={data.error} />
+	<PageHeader
+		title="Update details from a file"
+		trail={[{ href: "/admin/users", label: "People" }]}
+		description="Departments, job titles, locations, start dates and managers, from your HR system's export. The file is checked first: nothing changes until you have seen what will."
+	/>
+
+	{
+		outcome && (
+			<Section title={outcome.running ? "Under way" : "Done"} id="outcome">
+				{outcome.running ? (
+					<Alert class="mb-4" data-details-running>
+						<span class="block">This is a large file: the changes are being made now and take a minute or two.</span>
+					</Alert>
+				) : (
+					<Facts items={outcome.counts} data-details-outcome />
+				)}
+				<p class="mt-4">
+					<Button href="/admin/users" variant="primary">See everyone</Button>
+				</p>
+			</Section>
+		)
+	}
+
+	{
+		check && (
+			<Section title="What this file would change" id="check" description="Nothing has changed yet.">
+				<Facts items={check.counts} data-details-check />
+				{check.ignored.length > 0 && (
+					<p class="mt-4 text-muted-foreground text-sm" data-details-ignored>
+						{`Columns left alone: ${check.ignored.join(", ")}. They are not read or kept.`}
+					</p>
+				)}
+				{check.lines.length > 0 && (
+					<div class="mt-6">
+					<Table
+						label="Lines of the file"
+						columns={[{ label: "Line", align: "right" }, { label: "Person" }, { label: "What happens" }]}
+					>
+						{check.lines.map((line) => (
+							<tr data-details-line={line.line}>
+								<td class="whitespace-nowrap text-right tabular-nums text-muted-foreground">{line.line}</td>
+								<td class="break-words">{line.who}</td>
+								<td>
+									{line.refused ? (
+										<span class="text-destructive" data-state="refused">{line.what}</span>
+									) : (
+										line.what
+									)}
+								</td>
+							</tr>
+						))}
+					</Table>
+					</div>
+				)}
+				{check.more > 0 && <p class="mt-2 text-muted-foreground text-sm">{`And ${check.more} more lines.`}</p>}
+				{check.changes ? (
+					<form method="post" class="mt-6 flex flex-wrap gap-3" data-apply-details>
+						<input type="hidden" name="do" value="apply-details" />
+						<input type="hidden" name="plan" value={check.plan} />
+						<input type="hidden" name="csv" value={check.csv} />
+						<Button variant="primary" type="submit">Make these changes</Button>
+						<Button href="/admin/users/details" variant="ghost">Start again</Button>
+					</form>
+				) : (
+					<p class="mt-6">Nothing to change: everyone is up to date, or no line can be done.</p>
+				)}
+			</Section>
+		)
+	}
+
+	{
+		!check && !outcome && (data.canChange ? (
+			<FormCard do="check-details" upload data-check-details>
+				<Field
+					label="CSV file"
+					name="file"
+					type="file"
+					accept=".csv,text/csv"
+					required
+					hint={data.adds
+						? "Up to 10,000 people. Someone not here yet is added."
+						: "Up to 10,000 people, who are here already: people sign in here through their own company or product."}
+				/>
+				<Fragment slot="actions">
+					<Button href="/admin/users" variant="ghost">Cancel</Button>
+					<Button variant="primary" type="submit">Check the file</Button>
+				</Fragment>
+			</FormCard>
+		) : (
+			<Empty icon="users" title="You cannot change people here" description={data.whyNot}>
+				<Button href="/admin/users">Back to people</Button>
+			</Empty>
+		))
+	}
+
+	<Section
+		title="The columns"
+		id="example"
+		description="The first line names the columns, in any order; each line after it is one person. A person is found by email address. An empty cell leaves that detail as it is; a dash (-) clears it. Other columns are left alone."
+	>
+		<pre class="overflow-x-auto rounded-lg bg-muted p-4 font-mono text-sm" tabindex="0" aria-label="An example file"><code>email,name,department,title,location,start date,manager
+ada@example.com,Ada Lovelace,Engineering,Engineer,Germany,2026-01-05,grace@example.com
+grace@example.com,Grace Hopper,Engineering,Director,Germany,2025-06-01,</code></pre>
+		<p class="mt-3 text-muted-foreground text-sm">Also: employee number and cost center. A manager is named by their email address or employee number.</p>
+	</Section>
+</Admin>

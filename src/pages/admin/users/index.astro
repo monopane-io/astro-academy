@@ -27,15 +27,24 @@ const seesSso = await mayChange(Astro, "project.sso.read");
 		description="Everyone who can sign in to the academy, and how each is doing. Open someone to enrol them, drop a course or end their access."
 	>
 		{
-			data.canAdd && (
+			data.canUpdate && (
 				<Fragment slot="actions">
-					<Button href="/admin/users/import" variant="secondary">Upload a list</Button>
-					<Button href="/admin/users/new" variant="primary">Add a person</Button>
+					<Button href="/admin/users/details" variant="secondary" data-details-link>Update details</Button>
+					{data.canAdd && <Button href="/admin/users/import" variant="secondary">Upload a list</Button>}
+					{data.canAdd && <Button href="/admin/users/new" variant="primary">Add a person</Button>}
 				</Fragment>
 			)
 		}
 	</PageHeader>
 	{seesSso && <Tabs label="People" items={peopleTabs(Astro.url.pathname)} />}
+	{
+		data.team && (
+			<p class="mb-4 text-muted-foreground text-sm" data-team-of={data.team.name}>
+				Showing the people who report to {data.team.name}.{" "}
+				<a class="font-medium text-primary hover:underline" href={data.team.clearHref}>Show everyone</a>
+			</p>
+		)
+	}
 
 	<Table
 		label="People"
@@ -51,6 +60,10 @@ const seesSso = await mayChange(Astro, "project.sso.read");
 			filters={[
 				{ name: "course", label: "Course", value: data.course, anyLabel: "Any course", options: data.courses },
 				{ name: "status", label: "Enrolment", value: data.status, anyLabel: "Any enrolment", options: ENROLLMENT_STATES },
+			]}
+			inputs={[
+				{ name: "department", label: "Department", value: data.department, type: "text", placeholder: "Department" },
+				{ name: "location", label: "Location", value: data.location, type: "text", placeholder: "Location" },
 			]}
 			keep={data.keep}
 			clearHref={data.clearHref}

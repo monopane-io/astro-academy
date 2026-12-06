@@ -1094,6 +1094,94 @@ test("an admin adds people, uploads a list, enrols and drops them, and ends acce
 	await expect(page).toHaveURL(/\/admin\/courses\/crs_[^/]+\/lessons\/lsn_/);
 });
 
+test("an admin updates work details from a file, checked first, and a manager sees their team (#455)", async ({
+	page,
+	browser,
+}) => {
+	test.skip(!EMAIL || !PASSWORD, "MONOPANE_ADMIN_EMAIL and MONOPANE_ADMIN_PASSWORD are not set");
+	test.setTimeout(120_000);
+	const stamp = Date.now();
+	const boss = `boss.${stamp}@example.com`;
+	const hire = `hire.${stamp}@example.com`;
+	const department = `Engineering ${stamp}`;
+	const heading = page.getByRole("heading", { level: 1 });
+	await signInAsAdmin(page);
+
+	// --- The file is checked first: what it would do, line by line -----------
+	await page.getByRole("link", { name: "People", exact: true }).click();
+	await page.locator("[data-details-link]").click();
+	await expect(heading).toHaveText("Update details from a file");
+	await page.getByLabel("CSV file").setInputFiles({
+		name: "hr.csv",
+		mimeType: "text/csv",
+		buffer: Buffer.from(
+			[
+				"email,name,department,title,location,start date,manager,salary",
+				`${boss},Grace Boss,${department},Director,Germany,2025-06-01,,100000`,
+				`${hire},Ada Hire,${department},Engineer,Germany,2026-01-05,${boss},90000`,
+				`nobody.${stamp}@example.com,Nobody,${department},,,2026-02-30,,1`,
+			].join("\n"),
+		),
+	});
+	await page.getByRole("button", { name: "Check the file" }).click();
+	const check = page.locator("[data-details-check]");
+	await expect(check).toContainText("Added");
+	await expect(check).toContainText("Cannot be done");
+	await expect(page.locator("[data-details-ignored]")).toContainText("salary");
+	await expect(page.locator("[data-details-line='4']")).toContainText("Start date is not a day");
+	await expect(page.locator("[data-details-line='3']")).toContainText("Adds them");
+	// Nothing has changed yet.
+	const before = await fromApi<{ data: unknown[] }>(
+		page.request,
+		`/users?q=${encodeURIComponent(hire)}`,
+	);
+	expect(before.data).toHaveLength(0);
+
+	await page.getByRole("button", { name: "Make these changes" }).click();
+	await expect(page.locator("[data-details-outcome]")).toContainText("Added");
+	const made = await fromApi<{ data: { department: string; managerId: string | null }[] }>(
+		page.request,
+		`/users?q=${encodeURIComponent(hire)}`,
+	);
+	expect(made.data[0]?.department).toBe(department);
+	expect(made.data[0]?.managerId).toBeTruthy();
+
+	// --- The people list narrowed by department; a person's work and team -----
+	await page.goto(`/admin/users?department=${encodeURIComponent(department)}`);
+	await expect(page.locator("[data-admin-user]")).toHaveCount(2);
+	await page.getByRole("link", { name: "Grace Boss" }).click();
+	await expect(page.locator("[data-admin-user-work]")).toContainText("Director");
+	await page.locator("[data-admin-user-team]").click();
+	await expect(page.locator("[data-team-of]")).toContainText("Grace Boss");
+	await expect(page.locator("[data-admin-user]")).toHaveCount(1);
+	await page.getByRole("link", { name: "Ada Hire" }).click();
+	await expect(page.locator("[data-admin-user-work]")).toContainText("Grace Boss");
+	await page.locator("[data-edit-work]").click();
+	await expect(heading).toHaveText("Work details");
+	await expect(page.getByLabel("Manager's email address")).toHaveValue(boss);
+	await page.getByLabel("Job title").fill("Senior engineer");
+	await page.getByRole("button", { name: "Save", exact: true }).click();
+	await expect(page.locator("[data-admin-done]")).toHaveText("Work details saved");
+	await expect(page.locator("[data-admin-user-work]")).toContainText("Senior engineer");
+
+	// --- The manager signs in and sees their team, and no one else's ---------
+	const context = await browser.newContext();
+	const manager = await context.newPage();
+	await manager.goto("/sign-in?next=%2Fmy-learning");
+	await manager.getByLabel("Your name").fill("Grace Boss");
+	await manager.getByLabel("Email address").fill(boss);
+	await manager.getByRole("button", { name: "Sign in" }).click();
+	await expect(manager).toHaveURL(/\/my-learning$/);
+	await manager.locator("[data-team-link]").click();
+	await expect(manager.getByRole("heading", { level: 1 })).toHaveText("My team");
+	await expect(manager.locator("[data-team-member]")).toHaveCount(1);
+	await expect(manager.locator("[data-team-member]")).toHaveAttribute(
+		"data-team-member",
+		"Ada Hire",
+	);
+	await context.close();
+});
+
 test("a viewer sees people and reports, and changes nothing (#463)", async ({ page }) => {
 	test.skip(
 		!VIEWER_EMAIL || !VIEWER_PASSWORD,

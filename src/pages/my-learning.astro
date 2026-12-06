@@ -115,6 +115,20 @@ const { training, paths, inProgress, completed } = data;
 		)
 	}
 
+	{
+		data.managesSomeone && (
+			<Section
+				title="Your team"
+				description="See how the people who report to you are doing with their required training and their courses."
+				id="team"
+			>
+				<Button variant="secondary" href="/my-learning/team" data-team-link>
+					See your team
+				</Button>
+			</Section>
+		)
+	}
+
 	{Astro.locals.settings.features.userConnector && (
 	<Section
 		title="Learn with your AI agent"

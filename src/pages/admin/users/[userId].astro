@@ -80,7 +80,32 @@ const facts = [
 	}
 
 	<Split>
-		<Facts slot="aside" title="About" stacked items={facts} data-admin-user-facts />
+		<div slot="aside" class="flex flex-col gap-6">
+			<Facts title="About" stacked items={facts} data-admin-user-facts />
+			<div id="work" class="flex flex-col gap-3" data-admin-user-work>
+				{
+					data.work.facts.length > 0 ? (
+						<Facts title="Work" stacked items={data.work.facts} />
+					) : (
+						<p class="text-muted-foreground text-sm">No work details yet: department, job title, manager and the like.</p>
+					)
+				}
+				{
+					data.work.team && (
+						<Button href={data.work.team.href} variant="secondary" data-admin-user-team>
+							{`Their team (${data.work.team.count})`}
+						</Button>
+					)
+				}
+				{
+					data.canChange && (
+						<Button href={data.work.editHref} variant="secondary" data-edit-work>
+							Change work details
+						</Button>
+					)
+				}
+			</div>
+		</div>
 
 	<Section title="Courses" id="courses">
 		{

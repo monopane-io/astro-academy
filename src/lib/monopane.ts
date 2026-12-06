@@ -1221,6 +1221,58 @@ export async function listMyAssignments(userId: string): Promise<Assignment[]> {
 	return result.data?.data ?? [];
 }
 
+/** A course one of the user's direct reports is enrolled in, and how far they are. */
+export interface TeamEnrollment {
+	courseId: string;
+	status: "active" | "completed" | "dropped";
+	completedAt: string | null;
+	progress: { completed: number; total: number };
+}
+
+/**
+ * One of the user's direct reports, as a manager may see them: who they are,
+ * their required training and their courses. Nothing else of theirs.
+ */
+export interface TeamMember {
+	id: string;
+	displayName: string | null;
+	email: string | null;
+	title: string | null;
+	department: string | null;
+	deactivated: boolean;
+	assignments: Assignment[];
+	enrollments: TeamEnrollment[];
+}
+
+/**
+ * The people whose manager is this user, from what the company's HR system
+ * or directory says. Empty for someone who manages no one, and when the
+ * Monopane this site uses is too old to know managers. `limit` 1 only asks
+ * whether there is anyone.
+ */
+export async function listMyTeam(userId: string, limit = 100): Promise<TeamMember[]> {
+	const members: TeamMember[] = [];
+	let cursor: string | undefined;
+	do {
+		const result = await client.get<
+			{ 200: { data: TeamMember[]; nextCursor: string | null; hasMore: boolean } },
+			unknown,
+			false
+		>({
+			security: bearer,
+			url: "/projects/{projectId}/users/{userId}/reports",
+			path: { projectId: project(), userId },
+			query: { limit: Math.min(limit, 100), ...(cursor ? { cursor } : {}) },
+		});
+		const page = result.data;
+		if (!page) return members;
+		members.push(...page.data);
+		cursor =
+			page.hasMore && page.nextCursor && members.length < limit ? page.nextCursor : undefined;
+	} while (cursor);
+	return members.slice(0, limit);
+}
+
 /**
  * Records that the user confirmed an acknowledgement's statement, exactly as
  * the page showed it. `changed`: the statement is not the one shown any more.

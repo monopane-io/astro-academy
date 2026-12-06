@@ -8,7 +8,7 @@ What is in it:
 
 - A catalogue of course tiles with cover images, topics and durations, and a filter by topic
 - Course pages with progress, a lesson player with the curriculum alongside, readings, videos, links and quizzes
-- A "My learning" page, with "Connect your agent": a key for the user's own AI agent to be taught the courses here
+- A "My learning" page, with "Connect your agent": a key for the user's own AI agent to be taught the courses here, and, for a manager, "My team": how the people who report to them stand with their required training and courses
 - A printable certificate and a public page for checking one, where it can be added to a LinkedIn profile
 - Sign-in that works on the first deploy (demo mode), and email magic links for real use
 - A demo course, so there is something to click through straight away
@@ -401,6 +401,8 @@ What to know before you sell:
 - **People.** Everyone who can sign in, to search by name, email or reference and to order by name or by when they joined; then the courses and paths each is enrolled in, how far along they are, and what they did lately.
   - "Add a person" adds someone before they ever sign in, with their name and email address, optionally enrolled in a course or path and invited by email (a link that signs them in once, within 7 days). They are the same person when they sign in with that address.
   - "Upload a list" adds many from a spreadsheet saved as CSV, its first line naming the columns (`email`, and `name` or `first name` and `last name`), up to 500 a file, optionally all enrolled in a course or path. Every line is checked first: a file with a problem adds nobody and names each line to fix. Afterwards the page says who was added, who was there already, and any line not done.
+  - "Update details" brings in what your HR system knows of people (department, job title, location, employee number, cost center, start date and manager) from its export saved as CSV, up to 10,000 people a file. The file is checked first and the page lists, line by line, what it would add, change or cannot do; "Make these changes" does exactly that, or nothing if someone changed in between. People are found by email address; columns it does not know (a salary, say) are left alone and not kept. Where people sign in elsewhere, a file only updates the people already here. A company with a directory sends these through directory sync instead.
+  - On a person's page: their work details, who they report to and "Their team"; "Change work details" sets them one at a time, the manager by email address. The people list filters by department and location.
   - On a person's page: enrol them in a course or path, drop a course (their progress is kept, and "Enrol again" brings it back), send an invitation, and "End their access": they are signed out within a few minutes and cannot sign in again, their records kept, until "Let them sign in again".
   - For a quiz that limits attempts (set under "Attempts allowed" and "Wait after a failed attempt" in the quiz editor), a person's page shows the attempts they used, and "Reset attempts" gives them all back: their next try is the first again, with no wait.
   - People are added ahead only where this site signs them in itself (an emailed link, or demo sign-in). With `AUTH_MODE` `jwt` or `oidc`, or a company's single sign-on, they appear the first time they sign in.

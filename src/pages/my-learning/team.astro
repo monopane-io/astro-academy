@@ -1,0 +1,49 @@
+---
+import LearningList from "../../components/blocks/LearningList.astro";
+import LearningRow from "../../components/blocks/LearningRow.astro";
+import PageIntro from "../../components/blocks/PageIntro.astro";
+import ProgressRing from "../../components/ui/ProgressRing.astro";
+import Base from "../../layouts/Base.astro";
+import { myTeamPage } from "../../lib/pages";
+
+/**
+ * A manager's own page: the people who report to them, as the company's HR
+ * system or directory says, and how each stands with their required training
+ * and their courses. Whoever is behind comes first.
+ */
+const { response, data } = await myTeamPage(Astro);
+if (response) return response;
+const { people, behind } = data;
+const count = people.length === 1 ? "One person reports" : `${people.length} people report`;
+---
+
+<Base title="My team">
+	<PageIntro
+		title="My team"
+		back={{ href: "/my-learning", label: "My learning" }}
+		text={`${count} to you. ${behind === 0 ? "Nobody is behind on required training." : `${behind} ${behind === 1 ? "is" : "are"} behind on required training.`}`}
+	/>
+
+	{
+		people.map((person) => (
+			<LearningList title={person.about ? `${person.name}, ${person.about}` : person.name} data-team-member={person.name}>
+				{person.rows.length === 0 ? (
+					<li class="text-muted-foreground">{person.standing}. Not enrolled in anything yet.</li>
+				) : (
+					person.rows.map((row) => (
+						<LearningRow
+							title={row.title}
+							href={row.href}
+							meta={row.meta}
+							state={row.state}
+							tone={row.tone}
+							data-team-row={row.state ?? "course"}
+						>
+							{row.progress && <ProgressRing slot="lead" value={row.progress.done} max={row.progress.total} />}
+						</LearningRow>
+					))
+				)}
+			</LearningList>
+		))
+	}
+</Base>

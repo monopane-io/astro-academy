@@ -63,6 +63,15 @@ function signInMode(context: PageContext): AuthMode {
  * decides their reference from their address (email link, or demo), and,
  * run from a template, the email link is on.
  */
+/**
+ * What this site's own sign-in puts before a person's address to name them
+ * (`email:`), so a person added from a file is the one who signs in; null
+ * where the site cannot know it before they sign in.
+ */
+export function emailReferencePrefix(context: PageContext): string | null {
+	return referenceForEmail(signInMode(context), "");
+}
+
 export function canAddAhead(context: PageContext): boolean {
 	const mode = signInMode(context);
 	if (referenceForEmail(mode, "a@b.c") === null) return false;

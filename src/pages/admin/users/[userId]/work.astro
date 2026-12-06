@@ -1,0 +1,68 @@
+---
+import Empty from "../../../../components/blocks/Empty.astro";
+import FormCard from "../../../../components/blocks/FormCard.astro";
+import Notice from "../../../../components/blocks/Notice.astro";
+import PageHeader from "../../../../components/blocks/PageHeader.astro";
+import Button from "../../../../components/ui/Button.astro";
+import Field from "../../../../components/ui/Field.astro";
+import Admin from "../../../../layouts/Admin.astro";
+import { workPage } from "../../../../lib/admin/work";
+
+/** One person's work details: what the company's HR system knows of them, and their manager. */
+const { response, data } = await workPage(Astro);
+if (response) return response;
+const { values } = data;
+const back = `/admin/users/${data.userId}`;
+---
+
+<Admin title={`Work details: ${data.name}`} minutesLeft={data.minutesLeft}>
+	<Notice done={data.done} error={data.error} />
+	<PageHeader
+		title="Work details"
+		trail={[
+			{ href: "/admin/users", label: "People" },
+			{ href: back, label: data.name },
+		]}
+		description="What the company knows of this person's work. Required training can follow it, and a manager sees their team's training. Leave a field empty to clear it."
+	/>
+	{
+		data.canChange ? (
+			<FormCard do="save-work" data-work-form>
+				<Field label="Department" name="department" value={values.department} optional autocomplete="off" />
+				<Field label="Job title" name="title" value={values.title} optional autocomplete="off" />
+				<Field
+					label="Location"
+					name="location"
+					value={values.location}
+					optional
+					autocomplete="off"
+					hint="A country, a city or an office, as your company names it."
+				/>
+				<Field label="Employee number" name="employeeNumber" value={values.employeeNumber} optional autocomplete="off" />
+				<Field label="Cost center" name="costCenter" value={values.costCenter} optional autocomplete="off" />
+				<Field label="Start date" name="startDate" type="date" value={values.startDate} optional />
+				<Field
+					label="Manager's email address"
+					name="manager"
+					type="email"
+					value={values.manager}
+					optional
+					autocomplete="off"
+					hint="Someone in the academy. They see this person's required training and progress on their own page."
+				/>
+				<Fragment slot="actions">
+					<Button href={back} variant="ghost">Cancel</Button>
+					<Button variant="primary" type="submit">Save</Button>
+				</Fragment>
+			</FormCard>
+		) : (
+			<Empty
+				icon="users"
+				title="You cannot change people here"
+				description="Your role in this project lets you see people, not change them."
+			>
+				<Button href={back}>Back to {data.name}</Button>
+			</Empty>
+		)
+	}
+</Admin>

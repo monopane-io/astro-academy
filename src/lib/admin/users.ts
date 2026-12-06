@@ -19,12 +19,9 @@ import {
 	personAction,
 } from "./people";
 import { plainReference } from "./plain-words";
+import { type WorkFacts, type WorkUser, managerNamed, workFacts } from "./work";
 
-interface ApiUser {
-	id: string;
-	externalId: string;
-	displayName: string | null;
-	email: string | null;
+interface ApiUser extends WorkUser {
 	/** When they were deactivated; null while active. Older Monopanes leave it out. */
 	deactivatedAt?: string | null;
 	createdAt: string;
@@ -106,6 +103,11 @@ export interface UsersData {
 	/** The course and the enrolment state the list is narrowed to; empty for none. */
 	course: string;
 	status: string;
+	/** The department and location the list is narrowed to, as typed; empty for none. */
+	department: string;
+	location: string;
+	/** Narrowed to whoever reports to this person: their name and how to see everyone again. */
+	team: { name: string; clearHref: string } | null;
 	/** The courses to narrow the list to. */
 	courses: { value: string; label: string }[];
 	/** The order, carried through the filter form. */
@@ -123,6 +125,8 @@ export interface UsersData {
 	summary: string;
 	/** People can be added and uploaded here by this person. */
 	canAdd: boolean;
+	/** This person may change people's details (from a file, on their pages). */
+	canUpdate: boolean;
 	/** Why people are added when they first sign in, where they cannot be added here. */
 	addedLater: string | null;
 	done?: string;
@@ -134,11 +138,14 @@ const nameOf = (user: ApiUser) => user.displayName ?? user.email ?? plainReferen
 const SORTS = ["-createdAt", "createdAt", "displayName", "-displayName"] as const;
 type Sort = (typeof SORTS)[number];
 
-/** What narrows the users list: a search, a course, an enrolment state. */
+/** What narrows the users list: a search, a course, an enrolment state, work details. */
 interface Narrowing {
 	search: string;
 	course: string;
 	status: string;
+	department?: string;
+	location?: string;
+	manager?: string;
 }
 
 /** The enrolment states a list can be narrowed to, as the API names them. */
@@ -154,6 +161,9 @@ function usersHref(narrowing: Narrowing, sort: Sort, after?: string): string {
 	if (narrowing.search) params.set("q", narrowing.search);
 	if (narrowing.course) params.set("course", narrowing.course);
 	if (narrowing.status) params.set("status", narrowing.status);
+	if (narrowing.department) params.set("department", narrowing.department);
+	if (narrowing.location) params.set("location", narrowing.location);
+	if (narrowing.manager) params.set("manager", narrowing.manager);
 	if (sort !== "-createdAt") params.set("sort", sort);
 	if (after) params.set("after", after);
 	const query = params.toString();
@@ -173,15 +183,21 @@ export function usersPage(context: PageContext): Promise<PageResult<UsersData>> 
 		const status = ENROLLMENT_STATES.some((known) => known.value === askedStatus)
 			? askedStatus
 			: "";
-		const narrowing = { search, course, status };
-		const narrowed = Boolean(search || course || status);
-		const may = await permissionsOf(api);
+		const department = (asked.get("department") ?? "").trim().slice(0, 200);
+		const location = (asked.get("location") ?? "").trim().slice(0, 200);
+		const manager = (asked.get("manager") ?? "").trim().slice(0, 100);
+		const narrowing = { search, course, status, department, location, manager };
+		const narrowed = Boolean(search || course || status || department || location || manager);
+		const [may, managerName] = await Promise.all([permissionsOf(api), managerNamed(api, manager)]);
 		const page = await api.get<Page<ApiUser>>("/users", {
 			limit: PAGE_SIZE,
 			cursor,
 			q: search || undefined,
 			courseId: course || undefined,
 			enrollmentStatus: status || undefined,
+			department: department || undefined,
+			location: location || undefined,
+			managerId: manager || undefined,
 			sort: sort === "-createdAt" ? undefined : sort,
 		});
 		const shown = page.data.length;
@@ -200,8 +216,19 @@ export function usersPage(context: PageContext): Promise<PageResult<UsersData>> 
 			search,
 			course,
 			status,
+			department,
+			location,
+			team: manager
+				? {
+						name: managerName ?? "Someone",
+						clearHref: usersHref({ ...narrowing, manager: "" }, sort),
+					}
+				: null,
 			courses: courses.map((known) => ({ value: known.id, label: known.title })),
-			keep: (sort === "-createdAt" ? {} : { sort }) as Record<string, string>,
+			keep: {
+				...(sort === "-createdAt" ? {} : { sort }),
+				...(manager ? { manager } : {}),
+			} as Record<string, string>,
 			clearHref: narrowed ? usersHref({ search: "", course: "", status: "" }, sort) : null,
 			narrowed,
 			sort: {
@@ -229,6 +256,7 @@ export function usersPage(context: PageContext): Promise<PageResult<UsersData>> 
 						? `The first ${shown}`
 						: `${shown} in all`,
 			canAdd: may.has("project.users.write") && canAddAhead(context),
+			canUpdate: may.has("project.users.write"),
 			addedLater: canAddAhead(context) ? null : addedWhenTheySignIn(context),
 			done: doneMessage(context),
 			minutesLeft: minutesLeft(session.expires),
@@ -294,6 +322,8 @@ export interface UserData {
 		/** "Deactivated on 4 December 2026"; null while they can sign in. */
 		deactivated: string | null;
 	};
+	/** Their department, job title, manager, ... and who reports to them. */
+	work: WorkFacts;
 	/** This person may enrol, drop, deactivate and invite. */
 	canChange: boolean;
 	/** An invitation can be emailed to them. */
@@ -427,12 +457,13 @@ export function userPage(context: PageContext): Promise<PageResult<UserData>> {
 			return go(context, here, quiz ? `Attempts reset for ${quiz}` : "Attempts reset", "attempts");
 		});
 		if (result instanceof Response) return result;
-		const [enrollments, courses, pathEnrollments, paths, may] = await Promise.all([
+		const [enrollments, courses, pathEnrollments, paths, may, work] = await Promise.all([
 			api.all<ApiEnrollment>(`/users/${userId}/enrollments`, { include: "progress" }),
 			api.all<ApiCourse>("/courses"),
 			api.all<ApiPathEnrollment>(`/users/${userId}/path-enrollments`),
 			api.all<ApiCourse>("/paths"),
 			permissionsOf(api),
+			workFacts(api, user),
 		]);
 		const canChange = may.has("project.users.write") && may.has("project.enrollments.write");
 		const pathTitles = new Map(paths.map((path) => [path.id, path.title]));
@@ -520,6 +551,7 @@ export function userPage(context: PageContext): Promise<PageResult<UserData>> {
 				joinedOn: longDate(user.createdAt),
 				deactivated: user.deactivatedAt ? `Deactivated on ${longDate(user.deactivatedAt)}` : null,
 			},
+			work,
 			canChange,
 			canInvite: canChange && canInvite(context) && Boolean(user.email),
 			targets: canChange ? await enrollable(api) : [],
