@@ -219,6 +219,30 @@ test("a user sees required training first and confirms an acknowledgement; an ad
 		.click();
 	await expect(page.locator(`[data-admin-rule="Team ${stamp}"]`)).toHaveCount(0);
 
+	// A rule by work details, due within 30 days of each person's start date, then deleted.
+	await page.getByRole("link", { name: "New rule" }).first().click();
+	await page.getByLabel("Rule name").fill(`Starters ${stamp}`);
+	await page.getByLabel("Course or path").selectOption({ label: third.title });
+	await page.getByLabel("By work details").check();
+	await page
+		.getByLabel("Work detail (optional)", { exact: true })
+		.selectOption({ label: "Department" });
+	await page.getByLabel("Work detail value").fill(`Dept ${stamp}`);
+	await page.getByLabel("Due within (days)").fill("30");
+	await page.getByLabel("Count from each person's start date").check();
+	await page.getByRole("button", { name: "Make rule" }).click();
+	await expect(page).toHaveURL(/\/admin\/training\/rules/);
+	const starters = page.locator(`[data-admin-rule="Starters ${stamp}"]`);
+	await expect(starters).toContainText(`Everyone whose department is Dept ${stamp}`);
+	await expect(starters).toContainText("Within 30 days of starting");
+	await starters.getByLabel(`Actions for the rule Starters ${stamp}`).click();
+	await page.getByRole("button", { name: "Delete rule" }).click();
+	await page
+		.getByRole("alertdialog", { name: `Delete the rule Starters ${stamp}?` })
+		.getByRole("button", { name: "Delete", exact: true })
+		.click();
+	await expect(page.locator(`[data-admin-rule="Starters ${stamp}"]`)).toHaveCount(0);
+
 	// Reminders: turned off with a sender's name, saved without script, then back on.
 	// The switch's box is hidden behind its drawing: its label is what is pressed.
 	await page.getByRole("link", { name: "Reminders", exact: true }).click();

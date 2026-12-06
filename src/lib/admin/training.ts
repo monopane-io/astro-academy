@@ -54,12 +54,14 @@ interface ApiRule {
 	audience:
 		| { kind: "all" }
 		| { kind: "metadata"; key: string; value: string | number | boolean }
-		| { kind: "group"; groupId: string };
+		| { kind: "group"; groupId: string }
+		| { kind: "hr"; field: WorkField; value: string };
 	courseId: string | null;
 	pathId: string | null;
 	title: string | null;
 	dueAt: string | null;
 	dueDays: number | null;
+	dueFrom: "assigned" | "startDate" | null;
 	recurrenceMonths: number | null;
 }
 interface ApiSummary {
@@ -163,8 +165,22 @@ const groupOptions = (groups: DirectoryGroup[]) =>
 		label: `${group.displayName} (${group.members} ${group.members === 1 ? "person" : "people"})`,
 	}));
 
-/** Who a rule reaches, in words. */
-function audienceText(audience: ApiRule["audience"], groups: DirectoryGroup[] = []): string {
+/** The work details a rule can reach people by, and how a page names them. */
+type WorkField = "department" | "location" | "title" | "costCenter" | "managerId";
+const WORK_FIELDS: Record<WorkField, string> = {
+	department: "department",
+	location: "location",
+	title: "job title",
+	costCenter: "cost center",
+	managerId: "manager",
+};
+
+/** Who a rule reaches, in words. `managers` names the managers it names. */
+function audienceText(
+	audience: ApiRule["audience"],
+	groups: DirectoryGroup[] = [],
+	managers: Map<string, string> = new Map(),
+): string {
 	if (audience.kind === "all") return "Everyone";
 	if (audience.kind === "group") {
 		const group = groups.find((g) => g.groupId === audience.groupId);
@@ -172,7 +188,34 @@ function audienceText(audience: ApiRule["audience"], groups: DirectoryGroup[] = 
 			? `Everyone in ${group.displayName}`
 			: "Everyone in a directory group that was deleted";
 	}
+	if (audience.kind === "hr") {
+		if (audience.field === "managerId") {
+			return `Everyone who reports to ${managers.get(audience.value) ?? "a person who was deleted"}`;
+		}
+		return `Everyone whose ${WORK_FIELDS[audience.field]} is ${audience.value}`;
+	}
 	return `Everyone whose ${audience.key} is ${String(audience.value)}`;
+}
+
+/** The managers the rules name, by their names, for `audienceText`. */
+async function managerNames(
+	api: Parameters<Parameters<typeof signedIn>[1]>[0],
+	rules: ApiRule[],
+): Promise<Map<string, string>> {
+	const names = new Map<string, string>();
+	for (const rule of rules) {
+		const { audience } = rule;
+		if (audience.kind !== "hr" || audience.field !== "managerId" || names.has(audience.value)) {
+			continue;
+		}
+		try {
+			const user = await api.get<ApiUser>(`/users/${encodeURIComponent(audience.value)}`);
+			names.set(audience.value, user.displayName ?? user.email ?? "a person without a name");
+		} catch {
+			// Deleted: audienceText says so.
+		}
+	}
+	return names;
 }
 
 /** "Every 12 months", or "Once". */
@@ -218,6 +261,20 @@ function whole(form: FormData, name: string, label: string): number | undefined 
 	return number;
 }
 
+/** The person an address or reference names: the exact one, or the one person a search finds. */
+async function findPerson(
+	api: Parameters<Parameters<typeof signedIn>[1]>[0],
+	name: string,
+): Promise<ApiUser | undefined> {
+	const page = await api.get<Page<ApiUser>>("/users", { q: name, limit: 5 });
+	// The person whose address or reference it is; else the one person the
+	// search finds (a reference that holds the address, as demo:<email>).
+	const exact = page.data.find(
+		(user) => user.email?.toLowerCase() === name.toLowerCase() || user.externalId === name,
+	);
+	return exact ?? (page.data.length === 1 ? page.data[0] : undefined);
+}
+
 /** Who to assign to, from the form: everyone, a group, or people named one per line. */
 async function audienceFromForm(
 	api: Parameters<Parameters<typeof signedIn>[1]>[0],
@@ -225,6 +282,26 @@ async function audienceFromForm(
 ): Promise<{ audience: ApiRule["audience"] } | { userIds: string[]; unknown: string[] }> {
 	const who = text(form, "who");
 	if (who === "all") return { audience: { kind: "all" } };
+	if (who === "work") {
+		const field = text(form, "workField") as WorkField;
+		const value = text(form, "workValue");
+		if (!(field in WORK_FIELDS)) throw new AdminRequestFailed(400, "Choose a work detail.");
+		if (!value) {
+			throw new AdminRequestFailed(
+				400,
+				field === "managerId"
+					? "Give the manager's email address."
+					: `Give the ${WORK_FIELDS[field]}, such as Finance.`,
+			);
+		}
+		if (field === "managerId") {
+			const manager = await findPerson(api, value);
+			if (!manager)
+				throw new AdminRequestFailed(400, `No user has the address or reference ${value}.`);
+			return { audience: { kind: "hr", field, value: manager.id } };
+		}
+		return { audience: { kind: "hr", field, value } };
+	}
 	if (who === "directory") {
 		const groupId = text(form, "directoryGroup");
 		if (!groupId) throw new AdminRequestFailed(400, "Choose a directory group.");
@@ -245,14 +322,7 @@ async function audienceFromForm(
 	const userIds: string[] = [];
 	const unknown: string[] = [];
 	for (const name of named) {
-		const page = await api.get<Page<ApiUser>>("/users", { q: name, limit: 5 });
-		// The person whose address or reference it is; else the one person the
-		// search finds (a reference that holds the address, as demo:<email>).
-		const exact = page.data.find(
-			(user) => user.email?.toLowerCase() === name.toLowerCase() || user.externalId === name,
-		);
-		const only = page.data.length === 1 ? page.data[0] : undefined;
-		const found = exact ?? only;
+		const found = await findPerson(api, name);
 		if (found) userIds.push(found.id);
 		else unknown.push(name);
 	}
@@ -680,15 +750,16 @@ export function rulesPage(context: PageContext): Promise<PageResult<RulesData>> 
 		const groups = rules.some((rule) => rule.audience.kind === "group")
 			? await directoryGroups(api)
 			: [];
+		const managers = await managerNames(api, rules);
 		return {
 			rules: rules.map((rule) => ({
 				id: rule.id,
-				name: rule.name ?? audienceText(rule.audience, groups),
+				name: rule.name ?? audienceText(rule.audience, groups, managers),
 				title: rule.title ?? "A course that was deleted",
-				who: audienceText(rule.audience, groups),
+				who: audienceText(rule.audience, groups, managers),
 				due: rule.dueAt
 					? `By ${longDate(rule.dueAt)}`
-					: `Within ${rule.dueDays} ${rule.dueDays === 1 ? "day" : "days"}`,
+					: `Within ${rule.dueDays} ${rule.dueDays === 1 ? "day" : "days"}${rule.dueFrom === "startDate" ? " of starting" : ""}`,
 				repeats: recurrenceText(rule.recurrenceMonths),
 				href: `${assignmentsPath}?target=${rule.courseId ? `course:${rule.courseId}` : `path:${rule.pathId}`}`,
 			})),
@@ -713,7 +784,7 @@ export function newRulePage(context: PageContext): Promise<PageResult<NewRuleDat
 			const dueDays = whole(form, "dueDays", "Due within");
 			if (dueDays === undefined)
 				throw new AdminRequestFailed(400, "Say within how many days it is due.");
-			const who = ["group", "directory"].includes(text(form, "who"))
+			const who = ["group", "directory", "work"].includes(text(form, "who"))
 				? await audienceFromForm(api, form)
 				: { audience: { kind: "all" as const } };
 			if (!("audience" in who)) throw new AdminRequestFailed(400, "Choose who the rule reaches.");
@@ -723,6 +794,7 @@ export function newRulePage(context: PageContext): Promise<PageResult<NewRuleDat
 				audience: who.audience,
 				...target,
 				dueDays,
+				...(text(form, "fromStart") === "on" ? { dueFrom: "startDate" } : {}),
 				...(recurrenceMonths ? { recurrenceMonths } : {}),
 			});
 			return go(context, rulesPath, "Rule made. Everyone it reaches is assigned.");

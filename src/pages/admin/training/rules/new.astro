@@ -4,6 +4,7 @@ import FormCard from "../../../../components/blocks/FormCard.astro";
 import Notice from "../../../../components/blocks/Notice.astro";
 import PageHeader from "../../../../components/blocks/PageHeader.astro";
 import Button from "../../../../components/ui/Button.astro";
+import Checkbox from "../../../../components/ui/Checkbox.astro";
 import Field from "../../../../components/ui/Field.astro";
 import RadioGroup from "../../../../components/ui/RadioGroup.astro";
 import Admin from "../../../../layouts/Admin.astro";
@@ -53,12 +54,21 @@ const canManage = await mayChange(Astro, "project.assignments.manage");
 			value={values.who ?? "all"}
 			options={[
 				{ value: "all", label: "Everyone", hint: "Every user of the academy, and each new one." },
+				{ value: "work", label: "By work details", hint: "Everyone in a department, a location, a job title or a cost center, or who reports to one manager." },
 				{ value: "group", label: "A group", hint: "Everyone with a field set to a value, such as department: Finance." },
 				...(data.groups.length > 0
 					? [{ value: "directory", label: "A directory group", hint: "Everyone your company directory has in a group, such as Finance." }]
 					: []),
 			]}
 		/>
+		<Field label="Work detail" name="workField" as="select" optional narrow>
+			<option value="department" selected={values.workField === "department"}>Department</option>
+			<option value="location" selected={values.workField === "location"}>Location</option>
+			<option value="title" selected={values.workField === "title"}>Job title</option>
+			<option value="costCenter" selected={values.workField === "costCenter"}>Cost center</option>
+			<option value="managerId" selected={values.workField === "managerId"}>Manager</option>
+		</Field>
+		<Field label="Work detail value" name="workValue" value={values.workValue} optional narrow hint="Finance, or for a manager their email address." />
 		<Field label="Group field" name="groupKey" value={values.groupKey} optional narrow hint="The name of the field in your users' data: department." />
 		<Field label="Group value" name="groupValue" value={values.groupValue} optional narrow hint="Finance" />
 		{data.groups.length > 0 && (
@@ -72,7 +82,8 @@ const canManage = await mayChange(Astro, "project.assignments.manage");
 				}
 			</Field>
 		)}
-		<Field label="Due within (days)" name="dueDays" type="number" min="0" max="3650" value={values.dueDays} required narrow hint="Counted from the day each person is assigned." />
+		<Field label="Due within (days)" name="dueDays" type="number" min="0" max="3650" value={values.dueDays} required narrow hint="Counted from the day each person is assigned, or from their start date below." />
+		<Checkbox label="Count from each person's start date: within this many days of starting" name="fromStart" checked={values.fromStart === "on"} />
 		<Field
 			label="Repeat every (months)"
 			name="recurrenceMonths"

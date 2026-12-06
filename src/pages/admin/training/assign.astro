@@ -49,6 +49,7 @@ const canManage = await mayChange(Astro, "project.assignments.manage");
 			value={values.who ?? "people"}
 			options={[
 				{ value: "people", label: "These people", hint: "Named one per line below." },
+				{ value: "work", label: "By work details", hint: "Everyone in a department, a location, a job title or a cost center, or who reports to one manager." },
 				{ value: "group", label: "A group", hint: "Everyone with a field set to a value, such as department: Finance." },
 				...(data.groups.length > 0
 					? [{ value: "directory", label: "A directory group", hint: "Everyone your company directory has in a group, such as Finance." }]
@@ -57,6 +58,14 @@ const canManage = await mayChange(Astro, "project.assignments.manage");
 			]}
 		/>
 		<Field label="Email addresses or references" name="people" as="textarea" rows={4} value={values.people} optional />
+		<Field label="Work detail" name="workField" as="select" optional narrow>
+			<option value="department" selected={values.workField === "department"}>Department</option>
+			<option value="location" selected={values.workField === "location"}>Location</option>
+			<option value="title" selected={values.workField === "title"}>Job title</option>
+			<option value="costCenter" selected={values.workField === "costCenter"}>Cost center</option>
+			<option value="managerId" selected={values.workField === "managerId"}>Manager</option>
+		</Field>
+		<Field label="Work detail value" name="workValue" value={values.workValue} optional narrow hint="Finance, or for a manager their email address." />
 		<Field label="Group field" name="groupKey" value={values.groupKey} optional narrow hint="The name of the field in your users' data: department." />
 		<Field label="Group value" name="groupValue" value={values.groupValue} optional narrow hint="Finance" />
 		{data.groups.length > 0 && (
