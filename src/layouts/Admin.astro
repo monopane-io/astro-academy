@@ -1,7 +1,9 @@
 ---
 import AdminNav from "../components/blocks/AdminNav.astro";
 import Notice from "../components/blocks/Notice.astro";
+import PageSkeleton from "../components/blocks/PageSkeleton.astro";
 import { resendNotice } from "../lib/admin/pages";
+import { ADMIN_SKELETONS } from "../lib/skeleton";
 import Document from "./Document.astro";
 
 /**
@@ -27,6 +29,7 @@ const resend = resendNotice(Astro.url);
 		{resend && <Notice error={resend} />}
 		<slot />
 	</main>
+	{ADMIN_SKELETONS.map((kind) => <PageSkeleton kind={kind} template />)}
 	<script>
 		// The visual editor over every <Field as="textarea" rich>. Delete this
 		// line to turn it off: the text boxes then take Markdown, as without

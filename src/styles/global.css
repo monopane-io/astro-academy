@@ -447,6 +447,42 @@ html:has(.drawer:popover-open) {
 	animation-duration: 140ms;
 }
 
+/*
+ * A press answered at once while the next page is on its way
+ * (src/layouts/Document.astro): the pointer says the page is busy, the link
+ * pressed dims, and the page gives way to the shape of the page coming
+ * (PageSkeleton) or, for the same page again, dims after a moment.
+ */
+html[data-navigating] {
+	cursor: progress;
+}
+
+[data-pressed] {
+	opacity: 0.6;
+}
+
+main[data-loading-page] > :not([data-page-skeleton-shape]) {
+	display: none;
+}
+
+/* As max-w-prose and max-w-page on Base's column. */
+main[data-loading-width="prose"] {
+	max-width: 65ch;
+}
+
+main[data-loading-width="page"] {
+	max-width: var(--container-page);
+}
+
+body:has(main[data-loading-page]) [data-page-band] {
+	display: none;
+}
+
+main[data-refreshing] {
+	opacity: 0.55;
+	transition: opacity 0.15s ease-out 0.1s;
+}
+
 /* A thin line across the top while the next page is on its way. */
 .loading-bar {
 	@apply pointer-events-none fixed top-0 left-0 z-50 h-0.5 w-full origin-left scale-x-0 bg-primary opacity-0;

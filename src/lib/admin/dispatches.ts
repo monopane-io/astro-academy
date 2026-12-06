@@ -60,7 +60,7 @@ interface ApiDispatch {
 	lastLaunchAt: string | null;
 	/** The LMS that launches it through LTI 1.3, if any. */
 	lti: { issuer: string } | null;
-	/** The project's LMS platform that offers it instead, if any. */
+	/** The project's LTI platform that offers it instead, if any. */
 	ltiPlatformId: string | null;
 }
 
@@ -84,7 +84,7 @@ export interface DispatchRow {
 export interface DispatchesData extends AdminPage {
 	course: CourseHead;
 	dispatches: DispatchRow[];
-	/** The project's LMS platforms a new dispatch may be offered on. */
+	/** The project's LTI platforms a new dispatch may be offered on. */
 	platforms: { id: string; name: string }[];
 	platformsHref: string;
 	values: Record<string, string>;
@@ -116,7 +116,7 @@ function summary(dispatch: ApiDispatch, platforms: Map<string, string>): string 
 			: `opened ${dispatch.launchCount} ${dispatch.launchCount === 1 ? "time" : "times"}, last on ${longDate(dispatch.lastLaunchAt)}`;
 	const ends = dispatch.expiresAt ? `ends ${longDate(dispatch.expiresAt)}` : null;
 	const lti = dispatch.ltiPlatformId
-		? `offered by ${platforms.get(dispatch.ltiPlatformId) ?? "an LMS platform"}`
+		? `offered by ${platforms.get(dispatch.ltiPlatformId) ?? "an LTI platform"}`
 		: dispatch.lti
 			? "LTI 1.3"
 			: null;
@@ -290,7 +290,7 @@ export async function dispatchPackage(context: PageContext): Promise<Response> {
  * signs who each person is at every launch, and receives their grade. What
  * a dispatch's LTI page does (/admin/courses/<id>/dispatches/<dispatchId>/lti).
  * The LMS is registered for this dispatch alone, or is one of the project's
- * LMS platforms that offers the course. Either way, the page lists the LMS
+ * LTI platforms that offers the course. Either way, the page lists the LMS
  * courses it was launched or placed from and, for one, who is in it and who
  * has opened the course: read from that LMS when asked, and kept nowhere.
  */
@@ -355,7 +355,7 @@ export interface DispatchLtiData extends AdminPage {
 	course: CourseHead;
 	dispatch: { id: string; name: string };
 	dispatchesHref: string;
-	/** The project's LMS platform that offers the course, if one does. */
+	/** The project's LTI platform that offers the course, if one does. */
 	platform: { name: string; href: string; grades: string } | null;
 	/** The platforms it may be offered on instead: only while it has no registration of its own. */
 	offerOn: { id: string; name: string }[];

@@ -20,26 +20,26 @@ const canManage = await mayChange(Astro, "project.dispatches.manage");
 const { platforms, values } = data;
 ---
 
-<Admin title="LMS platforms" minutesLeft={data.minutesLeft}>
+<Admin title="LTI platforms" minutesLeft={data.minutesLeft}>
 	<Notice done={data.done} error={data.error} />
 	<PageHeader
-		title="LMS platforms"
+		title="LTI platforms"
 		description="Another LMS registered here once, through LTI 1.3. Its teachers add any course it offers to their own courses from their content selection, and each person is launched and graded there."
 	/>
 	{
 		!canManage && (
 			<Alert class="mb-6" data-admin-read-only>
-				Your role in this project lets you see the LMS platforms, not add or change them.
+				Your role in this project lets you see the LTI platforms, not add or change them.
 			</Alert>
 		)
 	}
 
-	<Section title="Registered LMSs" id="platforms">
+	<Section title="Registered platforms" id="platforms">
 		{
 			platforms.length === 0 ? (
 				<Empty
 					icon="send"
-					title="No LMS platforms yet"
+					title="No LTI platforms yet"
 					description={canManage ? "Add one below for a client's or a partner's LMS, then offer courses on it from each course's Dispatches tab." : undefined}
 				/>
 			) : (
@@ -65,7 +65,7 @@ const { platforms, values } = data;
 		}
 	</Section>
 
-	{canManage && <Section title="Add an LMS platform" id="new-platform">
+	{canManage && <Section title="Add an LTI platform" id="new-platform">
 		<FormCard do="add-platform">
 			<Field
 				label="Name"

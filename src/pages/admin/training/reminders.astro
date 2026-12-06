@@ -22,10 +22,10 @@ const { values, limit } = data;
 <Admin title="Reminders" minutesLeft={data.minutesLeft}>
 	<Notice done={data.done} error={data.error} />
 	<PageHeader
-		title="Training"
+		title="Required training"
 		description="When a course or path is required of someone, Monopane emails them before it is due, on the day, and while it is overdue: one email a day at most, listing everything due."
 	/>
-	<Tabs label="Training" items={trainingTabs("reminders")} />
+	<Tabs label="Required training" items={trainingTabs("reminders")} />
 
 	{
 		canManage ? (

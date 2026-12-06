@@ -17,10 +17,10 @@ if (response) return response;
 const mayAdd = await mayChange(Astro, "project.content.write");
 ---
 
-<Admin title="Ready-made courses" minutesLeft={data.minutesLeft}>
+<Admin title="Content library" minutesLeft={data.minutesLeft}>
 	<Notice done={data.done} error={data.error} />
 	<PageHeader
-		title="Ready-made courses"
+		title="Content library"
 		description="Courses your company licenses from Go1. Add one and it becomes one of your courses: enrol people, assign it and give certificates as for your own. It plays in Go1's player, and its completion comes back from Go1."
 	/>
 	{

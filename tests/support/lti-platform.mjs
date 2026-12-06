@@ -3,7 +3,7 @@ import { createServer, get as httpGet } from "node:http";
 
 /**
  * A stand-in for another LMS that launches courses through LTI 1.3, for the
- * admin test of LMS platforms (tests/e2e/admin.spec.ts). Monopane only calls
+ * admin test of LTI platforms (tests/e2e/admin.spec.ts). Monopane only calls
  * public https addresses; the API that test runs against is started with
  * LTI_LOCAL_PLATFORM naming this server's origin, which lets it through.
  *

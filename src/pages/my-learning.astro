@@ -55,7 +55,7 @@ const { training, paths, inProgress, completed } = data;
 
 	{
 		paths.length > 0 && (
-			<LearningList title="Paths" data-paths>
+			<LearningList title="Learning paths" data-paths>
 				{paths.map((path) => (
 					<LearningRow title={path.title} href={path.href} meta={path.meta}>
 						<ProgressRing slot="lead" value={path.progress.done} max={path.progress.total} />

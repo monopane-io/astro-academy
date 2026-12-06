@@ -1,5 +1,5 @@
 /**
- * The project's LMS platforms: what the LMS platforms page does
+ * The project's LTI platforms: what the LTI platforms page does
  * (/admin/platforms, and /admin/platforms/<id> for one).
  *
  * A platform is another LMS registered with the project once, through LTI

@@ -7,7 +7,13 @@ import { brandFromSettings, mergeBrand, toBrand } from "./lib/brand";
 import { withPageCaching } from "./lib/caching";
 import { type Config, SetupError, readConfig } from "./lib/config";
 import { contentOrigin, frameSourcePolicy } from "./lib/frames";
-import { checkApiKey, configure, readBranding, readTemplateSettings } from "./lib/monopane";
+import {
+	checkApiKey,
+	configure,
+	keepAlive,
+	readBranding,
+	readTemplateSettings,
+} from "./lib/monopane";
 import { ACCESS_ENDED, SIGNED_OUT_PATH } from "./lib/pages";
 import { sessionCookieName } from "./lib/session";
 import { brandOf, codeSettings, fileSettings, templateSettings } from "./lib/settings";
@@ -32,8 +38,25 @@ export const onRequest = defineMiddleware(async (context, next) => {
 	let config: Config;
 	try {
 		config = readConfig(env as unknown as Record<string, unknown>);
-		configure(config);
-		await checkApiKey();
+	} catch (error) {
+		if (error instanceof SetupError) return setupProblem(error.problems);
+		throw error;
+	}
+	configure(config);
+	// A read that outlives the reply (a kept answer refreshed behind it,
+	// lib/monopane.ts) is finished before the Worker stops.
+	keepAlive((promise) => context.locals.cfContext?.waitUntil(promise));
+
+	// The key check, the look and who is signed in do not depend on one
+	// another, so they are asked for at the same time: a page waits for the
+	// slowest of them, not for all of them in a row.
+	const keyChecked = checkApiKey();
+	const look = config.template ? readTemplateSettings(config.preview) : readBranding();
+	const signedInNow = currentUser(context.cookies, context.url, config);
+	// If the key check fails, the others are not waited for.
+	signedInNow.catch(() => {});
+	try {
+		await keyChecked;
 	} catch (error) {
 		if (error instanceof SetupError) return setupProblem(error.problems);
 		throw error;
@@ -49,12 +72,12 @@ export const onRequest = defineMiddleware(async (context, next) => {
 	const fromSettings = brandFromSettings(env as unknown as Record<string, unknown>);
 	let brand = fromSettings;
 	if (config.template) {
-		const raw = await readTemplateSettings(config.preview);
+		const raw = await look;
 		brand = mergeBrand(fromSettings, toBrand(brandOf(raw)));
 		context.locals.settings = templateSettings(config.template, raw);
 	} else {
 		const fromFile = mergeBrand(toBrand(brandOf(OWN_SETTINGS)), fromSettings);
-		brand = mergeBrand(fromFile, await readBranding());
+		brand = mergeBrand(fromFile, (await look) as Awaited<ReturnType<typeof readBranding>>);
 		context.locals.settings = OWN_SETTINGS
 			? fileSettings(OWN_SETTINGS, config.tagline)
 			: codeSettings(config.tagline);
@@ -65,7 +88,7 @@ export const onRequest = defineMiddleware(async (context, next) => {
 		...(brand.name ? { siteName: brand.name } : {}),
 		tagline: context.locals.settings.text ?? "",
 	};
-	const signedIn = await currentUser(context.cookies, context.url, config);
+	const signedIn = await signedInNow;
 	context.locals.user = signedIn.user;
 	// Deactivated while signed in: the next page says their access has ended.
 	if (

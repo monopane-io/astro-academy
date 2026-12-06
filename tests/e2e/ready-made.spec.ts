@@ -1,10 +1,10 @@
 import { expect, test } from "@playwright/test";
 
 /**
- * Ready-made courses. The project is connected to Go1 with a credential
+ * The content library. The project is connected to Go1 with a credential
  * through Monopane's API (here the project's setup key; in a real academy an
  * owner or admin does it in the Monopane console). An admin finds a course
- * in Go1's catalogue under Ready-made courses and adds it; it is published
+ * in Go1's catalogue under Content library and adds it; it is published
  * through the API; a user starts it, which opens Go1's player in a new
  * window, finishes it there, comes back, and the lesson shows it done.
  *
@@ -33,7 +33,7 @@ async function api(method: string, path: string, body?: unknown) {
 	return json as Record<string, unknown> & { id: string };
 }
 
-test("an admin adds a ready-made course, and a user plays it in Go1's player and finishes it", async ({
+test("an admin adds a course from the content library, and a user plays it in Go1's player and finishes it", async ({
 	page,
 	browser,
 }) => {
@@ -59,8 +59,8 @@ test("an admin adds a ready-made course, and a user plays it in Go1's player and
 	await page.getByRole("button", { name: "Sign in" }).click();
 	await page.getByRole("button", { name: "Allow" }).click();
 	await expect(page).toHaveURL(/\/admin$/);
-	await page.getByRole("link", { name: "Ready-made courses" }).first().click();
-	await expect(page.getByRole("heading", { level: 1 })).toHaveText("Ready-made courses");
+	await page.getByRole("link", { name: "Content library" }).first().click();
+	await expect(page.getByRole("heading", { level: 1 })).toHaveText("Content library");
 	await page.getByLabel("Search Go1's courses").fill("safety");
 	await page.getByLabel("Search Go1's courses").press("Enter");
 	const row = page.locator('[data-admin-ready-made="3101"]');

@@ -42,7 +42,7 @@ const { course, dispatch, platform, offerOn, tool, registered, link, lmsCourses,
 			<Section
 				title={`LTI 1.3 for ${dispatch.name}`}
 				id="lti"
-				description="An LMS platform offers this course: its teachers add it to their own courses from their content selection, and it launches only from there. Their LMS signs who each person is, and receives each person's grade."
+				description="An LTI platform offers this course: its teachers add it to their own courses from their content selection, and it launches only from there. Their LMS signs who each person is, and receives each person's grade."
 			>
 				<div class="grid gap-6">
 					<Facts
@@ -84,12 +84,12 @@ const { course, dispatch, platform, offerOn, tool, registered, link, lmsCourses,
 	{
 		canManage && offerOn.length > 0 && (
 			<Section
-				title="Or offer it on an LMS platform"
+				title="Or offer it on an LTI platform"
 				id="offer"
 				description="If their LMS is registered with this academy already, its teachers can add the course from their content selection. Nothing to set up there."
 			>
 				<FormCard do="offer-on-platform" data-admin-lti-offer>
-					<Field label="LMS platform" name="ltiPlatformId" as="select" required>
+					<Field label="LTI platform" name="ltiPlatformId" as="select" required>
 						{offerOn.map((option) => (
 							<option value={option.id}>{option.name}</option>
 						))}

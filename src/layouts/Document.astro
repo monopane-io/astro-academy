@@ -61,20 +61,108 @@ const style = (brand && brandStyle(brand)) || undefined;
 		</div>
 		<slot />
 		<script>
-			// The client router fetches the next page and swaps it in. Two things
-			// make that feel right: a line across the top while a page is on its
-			// way, and staying put when a form marked data-stay was sent (marking an
-			// activity as done should not move the page).
+			import { prefetch } from "astro:prefetch";
+			import { type SkeletonKind, WIDE_SKELETONS, skeletonFor } from "../lib/skeleton";
+
+			// A link's page is fetched ahead while the pointer rests on it
+			// (astro.config.mjs). A finger never rests, so on a touch screen it is
+			// fetched from the moment the finger comes down, a little before the tap.
+			document.addEventListener(
+				"touchstart",
+				(event) => {
+					const link = event.target instanceof Element ? event.target.closest("a[href]") : null;
+					if (!(link instanceof HTMLAnchorElement)) return;
+					if (link.target && link.target !== "_self") return;
+					if (link.hasAttribute("download") || link.hasAttribute("data-astro-reload")) return;
+					if (link.dataset.astroPrefetch === "false") return;
+					prefetch(link.href, { ignoreSlowConnection: true });
+				},
+				{ passive: true },
+			);
+
+			// The client router fetches the next page and swaps it in. While it is
+			// on its way the page answers the press at once (well inside the tenth
+			// of a second that still feels instant):
+			// - the link pressed shows it was pressed, and a link in a navigation
+			//   becomes the current one;
+			// - a line runs across the top;
+			// - the page itself gives way to the shape of the page coming, in grey
+			//   (PageSkeleton, chosen by lib/skeleton.ts), or, for the same page
+			//   again (a topic, a filter, the next page of a table), what is there
+			//   dims.
+			// A form marked data-stay (marking an activity as done) keeps the page
+			// where it is instead: its button shows it is busy.
 			const bar = () => document.querySelector<HTMLElement>("[data-loading-bar]");
+			const main = () => document.querySelector<HTMLElement>("main#main");
 			let timer: ReturnType<typeof setTimeout> | undefined;
 			let stay: { path: string; top: number } | null = null;
 
+			// A page fetched ahead arrives within a few frames; the shape waits this
+			// long so such a page is not covered and uncovered in a blink.
+			const SKELETON_AFTER_MS = 60;
+
+			function showShape(kind: SkeletonKind, scrollTop: boolean): void {
+				const page = main();
+				const shape = document
+					.querySelector<HTMLTemplateElement>(`template[data-page-skeleton="${kind}"]`)
+					?.content.firstElementChild?.cloneNode(true);
+				if (!page || !(shape instanceof HTMLElement)) return;
+				page.querySelector("[data-page-skeleton-shape]")?.remove();
+				page.prepend(shape);
+				page.dataset.loadingPage = kind;
+				// A user page's column is as wide as the page coming; the admin area's is always the same.
+				if (!kind.startsWith("admin-")) {
+					page.dataset.loadingWidth = WIDE_SKELETONS.has(kind) ? "page" : "prose";
+				}
+				if (scrollTop) scrollTo({ top: 0, behavior: "instant" });
+			}
+
+			/** Back as it was: a page kept by the browser and shown again, or a press that went nowhere. */
+			function settle(): void {
+				clearTimeout(timer);
+				bar()?.removeAttribute("data-loading");
+				document.documentElement.removeAttribute("data-navigating");
+				const page = main();
+				page?.querySelector("[data-page-skeleton-shape]")?.remove();
+				page?.removeAttribute("data-loading-page");
+				page?.removeAttribute("data-loading-width");
+				page?.removeAttribute("data-refreshing");
+				page?.removeAttribute("aria-busy");
+				for (const pressed of document.querySelectorAll("[data-pressed]")) {
+					pressed.removeAttribute("data-pressed");
+				}
+			}
+
 			document.addEventListener("astro:before-preparation", (event) => {
+				settle();
 				const form = event.formData && event.sourceElement?.closest("form[data-stay]");
 				stay = form ? { path: location.pathname, top: scrollY } : null;
-				clearTimeout(timer);
-				// Most pages arrive before anyone would notice; only show it for the rest.
-				timer = setTimeout(() => bar()?.setAttribute("data-loading", ""), 120);
+				document.documentElement.setAttribute("data-navigating", "");
+				bar()?.setAttribute("data-loading", "");
+
+				const link = event.sourceElement?.closest("a");
+				if (link) {
+					link.setAttribute("data-pressed", "");
+					const nav = link.closest("nav");
+					if (nav) {
+						for (const current of nav.querySelectorAll("a[aria-current]")) {
+							current.removeAttribute("aria-current");
+						}
+						link.setAttribute("aria-current", "page");
+					}
+				}
+
+				// A form sent to change something: its busy button says enough.
+				if (event.formData && !(event.sourceElement?.closest("form")?.method === "get")) return;
+				main()?.setAttribute("aria-busy", "true");
+				if (event.to.pathname === event.from.pathname) {
+					main()?.setAttribute("data-refreshing", "");
+					return;
+				}
+				const kind = skeletonFor(event.to.pathname);
+				if (!kind) return;
+				const scrollTop = event.navigationType !== "traverse";
+				timer = setTimeout(() => showShape(kind, scrollTop), SKELETON_AFTER_MS);
 			});
 
 			// The server answers such a form by pointing at the activity (#id), which
@@ -84,15 +172,17 @@ const style = (brand && brandStyle(brand)) || undefined;
 			});
 
 			document.addEventListener("astro:after-swap", () => {
+				clearTimeout(timer);
 				if (stay && stay.path === location.pathname) {
 					scrollTo({ top: stay.top, behavior: "instant" });
 				}
 				stay = null;
 			});
 
-			document.addEventListener("astro:page-load", () => {
-				clearTimeout(timer);
-				bar()?.removeAttribute("data-loading");
+			document.addEventListener("astro:page-load", settle);
+			// Back to a page the browser kept as it was left, skeleton and all.
+			window.addEventListener("pageshow", (event) => {
+				if (event.persisted) settle();
 			});
 
 			// A button with data-dialog-open opens the <dialog> it names.

@@ -648,15 +648,15 @@ export function inSentence(label: string): string {
  * from a lab provider) and a practice task (done on this site and graded by
  * the project's own backend) are made through Monopane's API or its
  * connector, not here: this area shows them, changes their titles, and keeps
- * their settings. So is a ready-made course's activity (a course licensed from
- * a content provider, added under Ready-made courses): it keeps the course it
+ * their settings. So is a library course's activity (a course licensed from
+ * a content provider, added from the Content library): it keeps the course it
  * plays.
  */
 const TYPE_LABELS = {
 	...Object.fromEntries(ACTIVITY_TYPES.map((type) => [type.value, type.label])),
 	lab: "Lab",
 	practice: "Practice task",
-	provider: "Ready-made course",
+	provider: "Library course",
 } as Record<ActivityType, string>;
 
 /** The top of every page about one lesson. */

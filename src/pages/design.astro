@@ -16,6 +16,7 @@ import LearningRow from "../components/blocks/LearningRow.astro";
 import LinkCard from "../components/blocks/LinkCard.astro";
 import Message from "../components/blocks/Message.astro";
 import Objectives from "../components/blocks/Objectives.astro";
+import PageSkeleton from "../components/blocks/PageSkeleton.astro";
 import Pager from "../components/blocks/Pager.astro";
 import Section from "../components/blocks/Section.astro";
 import Stats from "../components/blocks/Stats.astro";
@@ -48,6 +49,7 @@ import Toggle from "../components/ui/Toggle.astro";
 import Tooltip from "../components/ui/Tooltip.astro";
 import Document from "../layouts/Document.astro";
 import type { CourseCard, CoursePage } from "../lib/pages";
+import { ADMIN_SKELETONS, USER_SKELETONS } from "../lib/skeleton";
 
 // Every component in every variant, on one page, to look the system over.
 // It exists only while developing (npm run dev); a built site answers 404.
@@ -287,6 +289,19 @@ const designPath: PathPage = {
 					<Skeleton class="h-3 w-2/3" />
 				</div>
 			</div>
+		</div>
+	</Section>
+
+	<Section title="While a page loads" description="PageSkeleton (reference: Next.js loading UI, a route's skeleton shown at once; shadcn/ui skeleton): the shape of the page coming, shown in place of the page the moment a link is followed. One per kind of page.">
+		<div class="flex flex-col gap-10">
+			{[...USER_SKELETONS, ...ADMIN_SKELETONS].map((kind) => (
+				<div>
+					<p class="mb-3 text-label">{kind}</p>
+					<div class="rounded-lg border border-border border-dashed p-4 sm:p-6">
+						<PageSkeleton kind={kind} />
+					</div>
+				</div>
+			))}
 		</div>
 	</Section>
 

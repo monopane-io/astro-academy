@@ -1,7 +1,7 @@
 ---
 import { cx } from "../../lib/ui";
 
-/** A grey shape standing in for something that has not arrived yet. Size it with classes. */
+/** A grey shape standing in for something that has not arrived yet. Size it with classes (and round it with one, rounded-md otherwise). */
 interface Props {
 	class?: string;
 }
@@ -9,4 +9,4 @@ interface Props {
 const { class: extra } = Astro.props;
 ---
 
-<span class={cx("block animate-pulse motion-reduce:animate-none rounded-md bg-muted", extra)} aria-hidden="true"></span>
+<span class={cx("block animate-pulse motion-reduce:animate-none bg-muted", !extra?.includes("rounded") && "rounded-md", extra)} aria-hidden="true"></span>

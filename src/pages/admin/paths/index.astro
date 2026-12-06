@@ -15,9 +15,9 @@ if (response) return response;
 const canChange = await mayChange(Astro, "project.content.write");
 ---
 
-<Admin title="Paths" minutesLeft={data.minutesLeft}>
+<Admin title="Learning paths" minutesLeft={data.minutesLeft}>
 	<Notice done={data.done} />
-	<PageHeader title="Paths">
+	<PageHeader title="Learning paths">
 		{canChange && <Button slot="actions" variant="primary" href="/admin/paths/new">Create path</Button>}
 	</PageHeader>
 	{
@@ -45,7 +45,7 @@ const canChange = await mayChange(Astro, "project.content.write");
 			)
 		) : (
 			<Table
-				label="Paths"
+				label="Learning paths"
 				columns={[
 					{ label: "Path" },
 					{ label: "Status" },

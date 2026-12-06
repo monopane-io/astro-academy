@@ -4,8 +4,9 @@ import Icon from "../ui/Icon.astro";
 
 /**
  * What the admin navigation holds, top to bottom: the academy's name, the
- * parts of the admin area, the ways out, and who is signed in. AdminNav shows
- * it as a column in a wide window and inside a drawer in a narrow one.
+ * parts of the admin area in named groups, the ways out, and who is signed
+ * in. AdminNav shows it as a column in a wide window and inside a drawer in a
+ * narrow one.
  */
 interface Props {
 	minutesLeft: number;
@@ -14,75 +15,51 @@ interface Props {
 const { minutesLeft } = Astro.props;
 const { config, admin } = Astro.locals;
 const path = Astro.url.pathname;
-const sections = [
-	{ href: "/admin", label: "Overview", icon: "dashboard" as const, current: path === "/admin" },
+const at = (href: string) => path === href || path.startsWith(`${href}/`);
+/**
+ * The parts of the admin area, in groups named as other learning systems name
+ * them: what is taught, who learns it, what is sold, and how the academy is
+ * set up. Overview stands alone above them.
+ */
+const overview = {
+	href: "/admin",
+	label: "Overview",
+	icon: "dashboard" as const,
+	current: path === "/admin",
+};
+const groups = [
 	{
-		href: "/admin/courses",
-		label: "Courses",
-		icon: "book" as const,
-		current: path.startsWith("/admin/courses"),
+		label: "Content",
+		items: [
+			{ href: "/admin/courses", label: "Courses", icon: "book" as const },
+			{ href: "/admin/paths", label: "Learning paths", icon: "graduation" as const },
+			{ href: "/admin/ready-made", label: "Content library", icon: "inbox" as const },
+			{ href: "/admin/files", label: "Files", icon: "image" as const },
+		],
 	},
 	{
-		href: "/admin/ready-made",
-		label: "Ready-made courses",
-		icon: "inbox" as const,
-		current: path.startsWith("/admin/ready-made"),
+		label: "Learners",
+		items: [
+			{ href: "/admin/users", label: "People", icon: "users" as const },
+			{ href: "/admin/training", label: "Required training", icon: "clipboard" as const },
+			{ href: "/admin/reports", label: "Reports", icon: "chart" as const },
+		],
 	},
 	{
-		href: "/admin/paths",
-		label: "Paths",
-		icon: "graduation" as const,
-		current: path.startsWith("/admin/paths"),
+		label: "Sales",
+		items: [
+			{ href: "/admin/orders", label: "Orders", icon: "receipt" as const },
+			{ href: "/admin/payments", label: "Payments", icon: "credit-card" as const },
+		],
 	},
 	{
-		href: "/admin/training",
-		label: "Training",
-		icon: "clipboard" as const,
-		current: path.startsWith("/admin/training"),
+		label: "Setup",
+		items: [
+			{ href: "/admin/platforms", label: "LTI platforms", icon: "send" as const },
+			{ href: "/admin/settings", label: "Settings", icon: "settings" as const },
+		],
 	},
-	{
-		href: "/admin/users",
-		label: "People",
-		icon: "users" as const,
-		current: path.startsWith("/admin/users"),
-	},
-	{
-		href: "/admin/reports",
-		label: "Reports",
-		icon: "chart" as const,
-		current: path.startsWith("/admin/reports"),
-	},
-	{
-		href: "/admin/files",
-		label: "Files",
-		icon: "image" as const,
-		current: path.startsWith("/admin/files"),
-	},
-	{
-		href: "/admin/orders",
-		label: "Orders",
-		icon: "receipt" as const,
-		current: path.startsWith("/admin/orders"),
-	},
-	{
-		href: "/admin/payments",
-		label: "Payments",
-		icon: "credit-card" as const,
-		current: path.startsWith("/admin/payments"),
-	},
-	{
-		href: "/admin/platforms",
-		label: "LMS platforms",
-		icon: "send" as const,
-		current: path.startsWith("/admin/platforms"),
-	},
-	{
-		href: "/admin/settings",
-		label: "Settings",
-		icon: "settings" as const,
-		current: path.startsWith("/admin/settings"),
-	},
-];
+].map((group) => ({ ...group, items: group.items.map((i) => ({ ...i, current: at(i.href) })) }));
 const item =
 	"group/item flex max-h-9 w-full items-center rounded-md p-2 font-semibold text-muted-foreground text-sm transition-colors hover:bg-muted hover:text-foreground aria-[current=page]:bg-muted aria-[current=page]:text-foreground";
 const left = `Signed in for ${minutesLeft} more ${minutesLeft === 1 ? "minute" : "minutes"}`;
@@ -93,19 +70,34 @@ const left = `Signed in for ${minutesLeft} more ${minutesLeft === 1 ? "minute" :
 		{config.siteName}
 		<span class="ml-1 font-medium text-muted-foreground text-sm">Admin</span>
 	</p>
-	<nav aria-label="Admin">
-		<ul class="flex flex-col px-4 pt-5">
-			{
-				sections.map((section) => (
-					<li class="py-px">
-						<a class={item} href={section.href} aria-current={section.current ? "page" : undefined}>
-							<Icon name={section.icon} size="lg" class="mr-2 opacity-70" />
-							<span class="flex-1 truncate">{section.label}</span>
-						</a>
-					</li>
-				))
-			}
+	<nav aria-label="Admin" class="flex flex-col gap-5 px-4 pt-5">
+		<ul class="flex flex-col">
+			<li class="py-px">
+				<a class={item} href={overview.href} aria-current={overview.current ? "page" : undefined}>
+					<Icon name={overview.icon} size="lg" class="mr-2 opacity-70" />
+					<span class="flex-1 truncate">{overview.label}</span>
+				</a>
+			</li>
 		</ul>
+		{
+			groups.map((group) => (
+				<div data-admin-nav-group={group.label}>
+					<p class="px-2 pb-1 text-label" aria-hidden="true">
+						{group.label}
+					</p>
+					<ul class="flex flex-col" aria-label={group.label}>
+						{group.items.map((section) => (
+							<li class="py-px">
+								<a class={item} href={section.href} aria-current={section.current ? "page" : undefined}>
+									<Icon name={section.icon} size="lg" class="mr-2 opacity-70" />
+									<span class="flex-1 truncate">{section.label}</span>
+								</a>
+							</li>
+						))}
+					</ul>
+				</div>
+			))
+		}
 	</nav>
 </div>
 <div class="mt-auto flex flex-col gap-3 px-4 py-4 lg:py-5">

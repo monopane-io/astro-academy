@@ -1,5 +1,5 @@
 /**
- * Ready-made courses, for the admin area: the catalogue of a content
+ * Content library, for the admin area: the catalogue of a content
  * provider the academy licenses (Go1), searched by words, topic and
  * language a page at a time, and a course added from it. Connecting the
  * provider with the company's own credential is done by an owner or admin in

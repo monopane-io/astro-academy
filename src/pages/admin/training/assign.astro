@@ -21,7 +21,7 @@ const canManage = await mayChange(Astro, "project.assignments.manage");
 	<Notice error={data.error} />
 	<PageHeader
 		title="Assign training"
-		trail={[{ href: "/admin/training", label: "Training" }]}
+		trail={[{ href: "/admin/training", label: "Required training" }]}
 		description="Someone not enrolled yet is enrolled, past a course's price. Someone who has it already keeps what they have."
 	/>
 	{!canManage && (

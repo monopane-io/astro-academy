@@ -25,7 +25,7 @@ const { platform, tool, registered, link, values } = data;
 	<Notice done={data.done} error={data.error} />
 	<PageHeader
 		title={platform.name}
-		trail={[{ href: data.platformsHref, label: "LMS platforms" }]}
+		trail={[{ href: data.platformsHref, label: "LTI platforms" }]}
 		description={data.offers}
 	>
 		<Badge
@@ -53,7 +53,7 @@ const { platform, tool, registered, link, values } = data;
 	{
 		!canManage && (
 			<Alert class="mb-6" data-admin-read-only>
-				Your role in this project lets you see this LMS platform, not change it.
+				Your role in this project lets you see this LTI platform, not change it.
 			</Alert>
 		)
 	}

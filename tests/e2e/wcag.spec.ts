@@ -22,7 +22,7 @@ import { unplainWords } from "../../src/lib/admin/plain-words";
  *
  * It needs MONOPANE_ADMIN_* and MONOPANE_VIEWER_* (EMAIL and PASSWORD), or
  * it is skipped, and MONOPANE_PROJECT_ID and MONOPANE_SETUP_API_KEY, to add
- * an LMS platform, a dispatch and a company's single sign-on to look at (and
+ * an LTI platform, a dispatch and a company's single sign-on to look at (and
  * remove them after).
  * TEMPLATE_SITE_URL adds the Settings pages of the academy run as a template.
  */
@@ -310,7 +310,7 @@ test.describe("the admin area, to WCAG 2.2 AA and in plain words", () => {
 	);
 	test.describe.configure({ mode: "serial" });
 
-	// An LMS platform, a dispatch and a company's single sign-on (with its
+	// An LTI platform, a dispatch and a company's single sign-on (with its
 	// directory sync on), whose pages only show when there is one.
 	let platformId = "";
 	let dispatchId = "";

@@ -59,7 +59,12 @@ export const REQUIRED_SCOPES = [
  */
 const CONTENT_CACHE_SECONDS = 30;
 
-/** The brand is read far more often than it changes, but a change should show at once. */
+/**
+ * The brand is read far more often than it changes, but a change should show
+ * at once: it is kept this long, and then waited for, never shown past its
+ * time. A copy of the site that did not make the change (a template's
+ * preview, another Worker) has nothing to tell it the change was made.
+ */
 const BRAND_CACHE_SECONDS = 5;
 
 // A signed-in visitor's reads carry their bookmark, and every answer's is
@@ -77,7 +82,45 @@ client.interceptors.response.use((response, request) => {
 
 let configured: Config | null = null;
 let keyChecked: Promise<void> | null = null;
-const cache = new Map<string, { expires: number; value: Promise<unknown> }>();
+/**
+ * A kept answer: used as it is until `fresh`, and after that, until `stale`,
+ * still used at once while a new one is read behind it.
+ */
+interface Kept {
+	fresh: number;
+	stale: number;
+	value: Promise<unknown>;
+	/** The answer arrived (a failed read is not kept at all). */
+	ready: boolean;
+	/** When the read of a new answer started; 0 when none is being read. */
+	refreshing: number;
+}
+const cache = new Map<string, Kept>();
+
+/**
+ * How long past its time a kept answer may still be shown while a new one is
+ * read: a visitor then never waits for content or the look to be read again,
+ * and a change made in Monopane shows from the page after the one that saw it.
+ */
+const STALE_SECONDS = 300;
+
+/**
+ * A read behind the reply that has not finished in this long is taken as
+ * lost (the request it ran under was cut short), and the next visitor
+ * starts another.
+ */
+const REFRESH_GIVE_UP_MS = 10_000;
+
+/** For what must show a change on the next page: kept a while, never past it. */
+const NEVER_STALE = 0;
+
+/** Keeps the Worker running until a read finished behind the reply is in. */
+let waitUntil: (promise: Promise<unknown>) => void = () => {};
+
+/** How to keep a read going after the reply is sent. Set once per request by the middleware. */
+export function keepAlive(hold: (promise: Promise<unknown>) => void): void {
+	waitUntil = hold;
+}
 
 /** Point the SDK at this deployment's project. Called once per request by the middleware. */
 export function configure(config: Config): void {
@@ -114,22 +157,92 @@ function project(): string {
 	return configured.projectId;
 }
 
-/** Remember the answer to a content question for a short while, for every visitor. */
-function cached<T>(
+/**
+ * Remember the answer to a content question for a short while, for every
+ * visitor. Once that while is over the answer is still given, at once, for
+ * up to STALE_SECONDS more, while a new one is read for the next visitor
+ * (stale-while-revalidate): only the first read, or one after a long quiet
+ * spell, is waited for.
+ */
+export function cached<T>(
 	key: string,
 	load: () => Promise<T>,
 	seconds = CONTENT_CACHE_SECONDS,
+	staleSeconds = STALE_SECONDS,
 ): Promise<T> {
 	const scope = `${project()}|${configured?.environment}|${key}`;
+	const now = Date.now();
 	const hit = cache.get(scope);
-	if (hit && hit.expires > Date.now()) return hit.value as Promise<T>;
+	if (hit && hit.fresh > now) return hit.value as Promise<T>;
+	if (hit?.ready && hit.stale > now) {
+		if (now - hit.refreshing > REFRESH_GIVE_UP_MS) refresh(scope, hit, load, seconds, staleSeconds);
+		return hit.value as Promise<T>;
+	}
+	return remember(scope, load, seconds, staleSeconds);
+}
+
+function remember<T>(
+	scope: string,
+	load: () => Promise<T>,
+	seconds: number,
+	staleSeconds: number,
+): Promise<T> {
 	// Kept for every visitor, so read without anyone's bookmark: such a read
 	// may be answered from Monopane's own cache of the site's content.
 	const value = asNobody(load);
-	cache.set(scope, { expires: Date.now() + seconds * 1000, value });
-	// A failed request is not worth remembering.
-	value.catch(() => cache.delete(scope));
+	const now = Date.now();
+	const kept: Kept = {
+		fresh: now + seconds * 1000,
+		stale: now + (seconds + staleSeconds) * 1000,
+		value,
+		ready: false,
+		refreshing: 0,
+	};
+	cache.set(scope, kept);
+	value.then(
+		() => {
+			kept.ready = true;
+		},
+		// A failed request is not worth remembering.
+		() => {
+			if (cache.get(scope) === kept) cache.delete(scope);
+		},
+	);
 	return value;
+}
+
+/** Read a kept answer again behind the reply; the old one stays if this fails. */
+function refresh<T>(
+	scope: string,
+	old: Kept,
+	load: () => Promise<T>,
+	seconds: number,
+	staleSeconds: number,
+): void {
+	old.refreshing = Date.now();
+	const value = asNobody(load);
+	const done = value.then(
+		() => {
+			// Not if forgetContent() cleared it meanwhile, or another read replaced it.
+			if (cache.get(scope) !== old) return;
+			const now = Date.now();
+			cache.set(scope, {
+				fresh: now + seconds * 1000,
+				stale: now + (seconds + staleSeconds) * 1000,
+				value,
+				ready: true,
+				refreshing: 0,
+			});
+		},
+		() => {
+			old.refreshing = 0;
+		},
+	);
+	try {
+		waitUntil(done);
+	} catch {
+		// The request that set it has finished; the read carries on regardless.
+	}
 }
 
 interface Page<T> {
@@ -612,7 +725,7 @@ export async function launchActivity(enrollmentId: string, activityId: string): 
 	return { problem: code === "NO_PACKAGE" ? "no-package" : "unavailable" };
 }
 
-// --- Ready-made courses ---------------------------------------------------------
+// --- Content library ---------------------------------------------------------
 //
 // A `provider` activity is a course the academy licenses from a content
 // provider (Go1) and added in the admin area. It plays in the provider's own
@@ -1059,6 +1172,7 @@ export function readBranding(): Promise<Brand> {
 			}
 		},
 		BRAND_CACHE_SECONDS,
+		NEVER_STALE,
 	);
 }
 
@@ -1066,8 +1180,8 @@ export function readBranding(): Promise<Brand> {
 
 /**
  * The academy's settings when Monopane runs it from a template
- * (src/lib/settings.ts): read on every request and kept only a few seconds,
- * as the branding is, so a change in the admin area shows on the next page.
+ * (src/lib/settings.ts): kept as the branding is. A change made in the admin
+ * area clears what is kept (`forgetContent`), so it shows on the next page.
  * With `preview`, their draft. The answer as Monopane gives it; the caller
  * checks every value. Null when it cannot be read: the academy then keeps
  * its defaults rather than failing.
@@ -1094,6 +1208,7 @@ export function readTemplateSettings(preview: boolean): Promise<unknown | null> 
 			}
 		},
 		BRAND_CACHE_SECONDS,
+		NEVER_STALE,
 	);
 }
 

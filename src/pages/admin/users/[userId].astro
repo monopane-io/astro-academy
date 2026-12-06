@@ -214,8 +214,8 @@ const facts = [
 
 	{
 		data.paths.length > 0 && (
-			<Section title="Paths" id="paths">
-				<Table label="Paths" columns={[{ label: "Path" }, { label: "Status" }, { label: "Enrolled", align: "right", hide: true }]}>
+			<Section title="Learning paths" id="paths">
+				<Table label="Learning paths" columns={[{ label: "Path" }, { label: "Status" }, { label: "Enrolled", align: "right", hide: true }]}>
 					{data.paths.map((path) => (
 						<tr data-admin-path-enrollment={path.title}>
 							<td>

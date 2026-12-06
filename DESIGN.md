@@ -291,6 +291,29 @@ layer and add it here and on `/design`.
 - `Banner`: one line across the top of the site. `DemoNotice` is the one for
   demo sign-in; `PreviewBanner` the one over a preview as a learner in the
   admin area (what it is, that nothing is saved, the way back).
+- `PageSkeleton`: the shape of a page in grey, one per kind of page
+  (`catalogue`, `course`, `lesson`, `learning`, `page`, `admin-list`,
+  `admin-item`, `admin-form`). You never place it: the layouts carry every
+  shape, and the moment a link is followed the page gives way to the shape of
+  the page coming (`skeletonFor` in `src/lib/skeleton.ts` picks it from the
+  address), until it arrives. A new kind of page whose shape is none of these
+  gets its own kind there and here.
+
+### Answering a press at once
+
+Every press shows something within a tenth of a second, before the server
+answers (`src/layouts/Document.astro`):
+
+- A link pressed dims, and a link in a navigation becomes the current one.
+- A line runs across the top, and the pointer shows the page is busy.
+- Following a link to another page shows that page's `PageSkeleton`.
+  Following one to the same page (a topic, a filter, the next page of a
+  table) dims what is there instead.
+- A form's button turns busy and cannot be pressed again. A form marked
+  `data-stay` keeps the page where it is.
+
+Never a spinner over the page, and never a page that sits still while the
+next one is on its way.
 
 ### Blocks for the admin area
 
@@ -302,6 +325,14 @@ package's zip, sent from the browser straight to Monopane, then checked
 there), `PreviewBanner`. A course's cover and a reading's picture or PDF
 are sent with `upload` too (`src/lib/admin/upload.ts`): the site's server
 passes the file on to Monopane, which checks it and keeps it.
+
+The admin menu (`AdminNavBody`) is Overview, then four groups, each under a
+quiet `text-label` name in sentence case: Content, Learners, Sales, Setup. A
+new admin page joins the group it belongs to, never the end of the list, and
+no group grows past five. Each part is named as other learning systems and
+the standards name it, so someone who has run one finds it: Learning paths,
+Content library, Required training, LTI platforms (LTI 1.3 calls the other
+LMS the platform), Dispatches. A page's title is its menu name.
 
 A preview as a learner (`/admin/courses/<id>/preview`) is drawn with the user
 pages' own layouts and blocks, so it looks exactly as a learner's page does;

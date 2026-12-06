@@ -39,7 +39,7 @@ const canManage = await mayChange(Astro, "project.dispatches.manage");
 	<Section
 		title="In other learning systems"
 		id="dispatches"
-		description="A dispatch sends this course to a client's or a partner's LMS as a small SCORM package, or their LMS launches it through LTI 1.3, on its own or as one of your LMS platforms. The course still plays from here: a change reaches every LMS at once, and turning a dispatch off stops it there. Each person it sends becomes a user of this academy."
+		description="A dispatch sends this course to a client's or a partner's LMS as a small SCORM package, or their LMS launches it through LTI 1.3, on its own or as one of your LTI platforms. The course still plays from here: a change reaches every LMS at once, and turning a dispatch off stops it there. Each person it sends becomes a user of this academy."
 	>
 		{
 			dispatches.length === 0 ? (
@@ -131,7 +131,7 @@ const canManage = await mayChange(Astro, "project.dispatches.manage");
 						label="How it reaches their LMS"
 						name="ltiPlatformId"
 						as="select"
-						hint="A package to load into their LMS, or offered on one of your LMS platforms, whose teachers add it from their content selection."
+						hint="A package to load into their LMS, or offered on one of your LTI platforms, whose teachers add it from their content selection."
 					>
 						<option value="" selected={!values.ltiPlatformId}>A package</option>
 						{data.platforms.map((platform) => (

@@ -75,7 +75,7 @@ const columns = (first: string) => [
 
 	{
 		data.paths.length > 0 && (
-			<Section title="Paths" id="paths">
+			<Section title="Learning paths" id="paths">
 				<Table label="Completions by path" columns={columns("Path")}>
 					{data.paths.map((path) => (
 						<tr data-report-path={path.title}>

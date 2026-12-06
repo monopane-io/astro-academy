@@ -528,7 +528,7 @@ test("an admin makes a learning path, orders its courses and publishes it", asyn
 	await signInAsAdmin(page);
 	await page
 		.getByRole("navigation", { name: "Admin" })
-		.getByRole("link", { name: "Paths" })
+		.getByRole("link", { name: "Learning paths" })
 		.click();
 	await page.getByRole("link", { name: "Create path" }).first().click();
 	await expect(heading).toHaveText("New path");
@@ -703,13 +703,13 @@ test("an admin sets a dispatch up for LTI 1.3, makes a registration link, and re
 });
 
 /**
- * An LMS registered once for the project (an LMS platform), with a stand-in
+ * An LMS registered once for the project (an LTI platform), with a stand-in
  * LMS on this machine (tests/support/lti-platform.mjs): Monopane calls only
  * public https addresses, and the API this runs against lets the stand-in's
  * origin through when started with LTI_LOCAL_PLATFORM naming it. Without
  * that setting the test skips itself, unless LTI_TEST=required (CI).
  */
-test("an admin adds an LMS platform, offers a course on it, and sees who has not opened it", async ({
+test("an admin adds an LTI platform, offers a course on it, and sees who has not opened it", async ({
 	page,
 	browser,
 }) => {
@@ -733,10 +733,10 @@ test("an admin adds an LMS platform, offers a course on it, and sees who has not
 		const done = page.locator("[data-admin-done]");
 		const row = page.locator(`[data-admin-dispatch="${name}"]`);
 
-		// Added on the LMS platforms page, then registered with what the LMS gave.
+		// Added on the LTI platforms page, then registered with what the LMS gave.
 		await signInAsAdmin(page);
 		await page.goto("/admin/platforms");
-		await expect(page.getByRole("heading", { level: 1 })).toHaveText("LMS platforms");
+		await expect(page.getByRole("heading", { level: 1 })).toHaveText("LTI platforms");
 		await page.getByLabel("Name", { exact: true }).fill(platform);
 		await page.getByRole("button", { name: "Add platform" }).click();
 		await expect(done).toContainText("Platform added");

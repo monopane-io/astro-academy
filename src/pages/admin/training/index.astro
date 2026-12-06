@@ -19,16 +19,16 @@ const grouped = data.group !== "";
 const canManage = await mayChange(Astro, "project.assignments.manage");
 ---
 
-<Admin title="Training" minutesLeft={data.minutesLeft}>
+<Admin title="Required training" minutesLeft={data.minutesLeft}>
 	<Notice done={data.done} error={data.error} />
 	<PageHeader
-		title="Training"
+		title="Required training"
 		description={`The courses and paths people must take, and where each person stands, as of ${data.asOf}.`}
 	>
 		<Button slot="actions" variant="secondary" href={data.csvHref} data-training-csv>Download CSV</Button>
 		{canManage && <Button slot="actions" variant="primary" href="/admin/training/assign">Assign training</Button>}
 	</PageHeader>
-	<Tabs label="Training" items={trainingTabs("report")} />
+	<Tabs label="Required training" items={trainingTabs("report")} />
 	{
 		!canManage && (
 			<Alert class="mb-6" data-admin-read-only>

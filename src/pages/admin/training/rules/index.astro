@@ -20,10 +20,10 @@ const canManage = await mayChange(Astro, "project.assignments.manage");
 
 <Admin title="Rules" minutesLeft={data.minutesLeft}>
 	<Notice done={data.done} error={data.error} />
-	<PageHeader title="Training" description="A rule assigns a course or path to everyone in a group, and to each person who joins it. Someone who leaves keeps what they completed.">
+	<PageHeader title="Required training" description="A rule assigns a course or path to everyone in a group, and to each person who joins it. Someone who leaves keeps what they completed.">
 		{canManage && <Button slot="actions" variant="primary" href="/admin/training/rules/new">New rule</Button>}
 	</PageHeader>
-	<Tabs label="Training" items={trainingTabs("rules")} />
+	<Tabs label="Required training" items={trainingTabs("rules")} />
 	{
 		!canManage && (
 			<Alert class="mb-6" data-admin-read-only>

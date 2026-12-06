@@ -153,9 +153,9 @@ test("a user sees required training first and confirms an acknowledgement; an ad
 	const adminContext = await browser.newContext();
 	const page = await adminContext.newPage();
 	await signInAsAdmin(page);
-	await page.getByRole("link", { name: "Training", exact: true }).first().click();
+	await page.getByRole("link", { name: "Required training", exact: true }).first().click();
 	await expect(page).toHaveURL(/\/admin\/training$/);
-	await expect(page.getByRole("heading", { level: 1 })).toHaveText("Training");
+	await expect(page.getByRole("heading", { level: 1 })).toHaveText("Required training");
 	const policyRow = page.locator(`[data-training-row="${policy.title}"]`);
 	await expect(policyRow.locator("[data-on-time]")).toHaveText("1");
 	const safetyRow = page.locator(`[data-training-row="${safety.title}"]`);
