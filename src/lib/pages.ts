@@ -345,6 +345,26 @@ export function outline(
 	}));
 }
 
+/**
+ * Where a user stands in a course they are enrolled in: activities done and
+ * to do, and the lesson "Continue" opens.
+ */
+async function standing(
+	course: Course,
+	enrollmentId: string,
+): Promise<{ progress: LessonState; nextHref: string | null }> {
+	const [sections, done] = await Promise.all([
+		getOutline(course.id),
+		progressByActivity(enrollmentId),
+	]);
+	const states = await lessonStates(course.id, sections, done);
+	const next = nextLesson(
+		sections.flatMap((section) => section.lessons),
+		states,
+	);
+	return { progress: totals(states), nextHref: next ? `/courses/${course.slug}/${next.id}` : null };
+}
+
 /** The first lesson with something left to do, else the first lesson. */
 function nextLesson(lessons: Lesson[], states: Map<string, LessonState>): Lesson | undefined {
 	return (
@@ -365,7 +385,12 @@ export interface HomePage {
 	courses: CourseCard[];
 	/** A course set above the others: the first with the topic "Featured". Null when narrowed to a topic. */
 	featured: CourseCard | null;
-	/** The courses the signed-in user is part-way through. */
+	/**
+	 * The course the signed-in user worked on last, of those they are
+	 * part-way through: shown in the header, with Continue.
+	 */
+	current: { title: string; href: string; nextHref: string; progress: LessonState } | null;
+	/** The other courses the signed-in user is part-way through. */
 	continuing: { title: string; href: string }[];
 	/** Every course as a step on a path, with where the signed-in user stands on each. */
 	path: { title: string; href: string; state: "todo" | "started" | "done" }[];
@@ -427,7 +452,24 @@ export async function homePage(context: PageContext): Promise<PageResult<HomePag
 	const completed = cards.filter((card) => card.enrolled === "completed").length;
 	const count = `${cards.length} ${cards.length === 1 ? "course" : "courses"}`;
 	const withPaths = tag === null && features.paths;
-	const [paths, pathEnrollments] = wanted === null ? pathsIfNoTopic : await pathsFor(withPaths);
+	// The course in the header: the one in progress whose enrollment changed last.
+	const inProgress = enrollments
+		.filter((e) => e.status === "active" && courses.some((c) => c.id === e.courseId))
+		.sort((a, b) => String(b.updatedAt).localeCompare(String(a.updatedAt)))[0];
+	const currentCourse = inProgress && courses.find((c) => c.id === inProgress.courseId);
+	const [[paths, pathEnrollments], currentStanding] = await Promise.all([
+		wanted === null ? pathsIfNoTopic : pathsFor(withPaths),
+		inProgress && currentCourse ? standing(currentCourse, inProgress.id) : null,
+	]);
+	const current =
+		currentCourse && currentStanding
+			? {
+					title: currentCourse.title,
+					href: `/courses/${currentCourse.slug}`,
+					nextHref: currentStanding.nextHref ?? `/courses/${currentCourse.slug}`,
+					progress: currentStanding.progress,
+				}
+			: null;
 	return page({
 		tag,
 		catalog: features.catalog,
@@ -439,8 +481,9 @@ export async function homePage(context: PageContext): Promise<PageResult<HomePag
 		})),
 		pathCaption: user ? `${completed} of ${count} completed` : count,
 		featured,
+		current,
 		continuing: cards
-			.filter((card) => card.enrolled === "active")
+			.filter((card) => card.enrolled === "active" && card.href !== current?.href)
 			.map((card) => ({ title: card.title, href: card.href })),
 		filters:
 			tags.length === 0
@@ -1609,23 +1652,13 @@ export async function myLearningPage(context: PageContext): Promise<PageResult<M
 			enrollments.map(async (enrollment): Promise<LearningItem | null> => {
 				const course = courses.find((c) => c.id === enrollment.courseId);
 				if (!course) return null;
-				const sections = await getOutline(course.id);
-				const states = await lessonStates(
-					course.id,
-					sections,
-					await progressByActivity(enrollment.id),
-				);
-				const progress = totals(states);
-				const next = nextLesson(
-					sections.flatMap((section) => section.lessons),
-					states,
-				);
+				const { progress, nextHref } = await standing(course, enrollment.id);
 				return {
 					course: courseCard(course, { status: enrollment.status }),
 					// `source` is newer than some versions of the SDK's types.
 					purchased: (enrollment as { source?: string }).source === "purchase",
 					progress,
-					nextHref: next ? `/courses/${course.slug}/${next.id}` : null,
+					nextHref,
 					started: progress.done > 0,
 					completedOn: enrollment.completedAt ? longDate(enrollment.completedAt) : null,
 					certificateHref: `/courses/${course.slug}/complete`,

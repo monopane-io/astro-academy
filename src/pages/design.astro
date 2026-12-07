@@ -8,6 +8,7 @@ import CourseAction from "../components/blocks/CourseAction.astro";
 import CourseGrid from "../components/blocks/CourseGrid.astro";
 import CoursePath from "../components/blocks/CoursePath.astro";
 import CredentialShare from "../components/blocks/CredentialShare.astro";
+import CurrentCourse from "../components/blocks/CurrentCourse.astro";
 import Empty from "../components/blocks/Empty.astro";
 import Facts from "../components/blocks/Facts.astro";
 import FeaturedCourse from "../components/blocks/FeaturedCourse.astro";
@@ -498,6 +499,14 @@ const designPath: PathPage = {
 			<Message title="Page not found" text="There is nothing at this address.">
 				<Button variant="primary">See all courses</Button>
 			</Message>
+		</div>
+	</Section>
+
+	<Section title="The course in the home page's header" description="Ours, on the shadcn/ui card (CurrentCourse): what a signed-in user worked on last, with the page's one Continue. Beside the name from md up, under it on a phone.">
+		<div class="max-w-sm">
+			<CurrentCourse
+				course={{ title: "A tour of this academy", href: "#", nextHref: "#", progress: { done: 3, total: 6 } }}
+			/>
 		</div>
 	</Section>
 

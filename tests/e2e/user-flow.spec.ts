@@ -86,8 +86,9 @@ test("a signed-out visitor can browse, and is asked to sign in for a lesson", as
 	watch(page);
 	await page.goto("/");
 	await expect(page.getByRole("heading", { level: 2, name: "Courses" })).toBeVisible();
-	// "My learning" is for signed-in users.
+	// "My learning" is for signed-in users, and so is the course in the header.
 	await expect(page.getByRole("link", { name: "My learning" })).toHaveCount(0);
+	await expect(page.locator("[data-continue]")).toHaveCount(0);
 	await expect(
 		page.locator("[data-course-tile]").getByRole("link", { name: "A tour of this academy" }),
 	).toBeVisible();
@@ -259,6 +260,12 @@ test("the user flow, from sign-in to a verified credential", async ({ page, brow
 	const tourTile = page.locator("[data-course-tile]").filter({ hasText: "A tour of this academy" });
 	await expect(tourTile.locator("[data-course-progress]")).toHaveText("3 of 6 done");
 	await expect(tourTile.getByRole("progressbar")).toHaveAttribute("aria-valuenow", "50");
+	// The header holds it as well, with Continue to the first lesson not finished.
+	const current = page.locator("[data-continue]");
+	await expect(current.getByRole("heading", { level: 2 })).toHaveText("A tour of this academy");
+	await expect(current.locator("[data-course-progress]")).toHaveText("3 of 6 activities done");
+	await current.getByRole("link", { name: "Continue" }).click();
+	await expect(page.getByRole("heading", { level: 1 })).toHaveText("Quizzes");
 	await page.goto("/my-learning");
 	// "Continue" goes to the first lesson that is not finished.
 	await inProgress.getByRole("link", { name: "Continue" }).click();
@@ -362,11 +369,14 @@ test("the user flow, from sign-in to a verified credential", async ({ page, brow
 		"href",
 		`${COURSE}/complete`,
 	);
-	// The home page marks it too.
+	// The home page marks it too, and its header no longer offers it.
 	await page.goto("/");
 	await expect(
 		page.locator("[data-course-tile]").filter({ hasText: "A tour of this academy" }),
 	).toContainText("Completed");
+	await expect(
+		page.locator("[data-continue]").filter({ hasText: "A tour of this academy" }),
+	).toHaveCount(0);
 
 	// --- Anyone can verify it, signed out ------------------------------------
 	const stranger = await browser.newContext();

@@ -28,7 +28,7 @@
  * in light and dark, with readable text on top.
  */
 :root {
-	--brand: #2f4bdb; /* your main colour: buttons, links, progress */
+	--brand: #0e6b5c; /* your main colour: buttons, links, progress */
 	--brand-font: "Schibsted Grotesk Variable"; /* load another face above to change it */
 	--brand-radius: 0.5rem; /* corners: 0 for square, 1rem for soft */
 	--brand-tint: 0.006; /* how much of the brand's hue the greys carry (never more than it has); 0 for neutral grey */

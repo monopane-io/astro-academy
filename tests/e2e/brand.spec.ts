@@ -25,7 +25,7 @@ const BRANDS = {
 	"light blue": "#00a3ff",
 	red: "#e4002b",
 	"mid grey": "#7a7a7a",
-	default: "#2f4bdb",
+	default: "#0e6b5c",
 	"dark navy": "#0b1f4d",
 };
 
@@ -133,9 +133,9 @@ test.describe("the colours worked out from the brand", () => {
 			<a data-link class="text-primary" href="#">A link</a><div data-bar style="background-color: var(--color-primary)"></div></body></html>`,
 		);
 		const shown = await colours(page);
-		// #2f4bdb, give or take the rounding of a colour worked out in oklch.
+		// #0e6b5c, give or take the rounding of a colour worked out in oklch.
 		shown.button.forEach((channel, i) => {
-			expect(Math.abs(channel - ([47, 75, 219][i] ?? 0))).toBeLessThanOrEqual(1);
+			expect(Math.abs(channel - ([14, 107, 92][i] ?? 0))).toBeLessThanOrEqual(1);
 		});
 		expect(shown.buttonText).toEqual([255, 255, 255]);
 	});

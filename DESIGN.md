@@ -174,9 +174,11 @@ Fix what you find before you describe the work. Then run `npm run check`,
   Things that float or sit inside a surface (alerts, dialogs, toasts, empty
   states) `rounded-lg`. Surfaces (cards, tables, tiles) `rounded-xl`. Badges,
   tags and avatars `rounded-full`.
-- **Surfaces.** One recipe, `surface` in `src/lib/ui.ts`: a border, the card
-  colour, a small shadow, 24px inside. Controls carry `shadow-xs`, menus
-  `shadow-md`, dialogs and toasts `shadow-lg`. Nothing else has a shadow.
+- **Surfaces.** One recipe, `surface` in `src/lib/ui.ts`: a border on the
+  card colour, flat, 24px inside. A surface never casts a shadow; only what
+  floats over the page does: menus `shadow-md`, dialogs and toasts
+  `shadow-lg`. Controls keep a hairline `shadow-xs`. A `Card`'s title is
+  `text-subheading`.
 - **Sizes.** Controls are 36px high, small ones 32px, large ones 40px. `sm`
   in rows, `md` in forms and headers, `lg` for the one thing a user page asks
   for.
@@ -346,7 +348,11 @@ the buttons a learner would press, turned off.
 
 ### Blocks for the user pages
 
-`SiteHeader`, `SiteFooter`, `Hero`, `PageIntro`, `CoursePath`, `Continue`,
+`SiteHeader`, `SiteFooter`, `Hero` (the name and line; its `aside` slot
+holds `CurrentCourse` for a signed-in user, the course they worked on last
+with its progress and Continue, the home page's one primary action, which
+stacks under the name on a phone), `PageIntro`, `CoursePath`, `Continue` (the
+other courses in progress, under the header, with secondary buttons),
 `FeaturedCourse`, `CourseGrid`, `CourseTile` (a paid course shows its price,
 "From ..." with several, or "Purchased" once bought), `CourseAction`,
 `CourseOutline`, `Objectives` (what a course or lesson teaches: a quiet

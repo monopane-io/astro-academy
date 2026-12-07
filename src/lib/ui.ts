@@ -57,8 +57,8 @@ const choice =
 export const checkbox = `${choice} rounded-[4px] checked:border-brand checked:bg-brand before:size-3 before:bg-brand-foreground before:[clip-path:polygon(14%_44%,0_65%,50%_100%,100%_16%,80%_0%,43%_62%)]`;
 export const radio = `${choice} rounded-full before:size-2 before:rounded-full before:bg-brand`;
 
-/** The one recipe for a surface that holds something: a card, a list, a tile. */
-export const surface = "rounded-xl border border-border bg-card shadow-sm";
+/** The one recipe for a surface that holds something: a card, a list, a tile. Flat: a border, no shadow. */
+export const surface = "rounded-xl border border-border bg-card";
 
 /** A stable id for a field made from its name, so a label can point at it. */
 export function fieldId(name: string, suffix = ""): string {

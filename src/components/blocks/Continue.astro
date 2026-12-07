@@ -2,7 +2,11 @@
 import Button from "../ui/Button.astro";
 import LearningRow from "./LearningRow.astro";
 
-/** For a signed-in user on the home page: the courses they are part-way through. */
+/**
+ * For a signed-in user on the home page: the other courses they are
+ * part-way through. The one they worked on last is in the header
+ * (CurrentCourse), with the page's main Continue; these are secondary.
+ */
 interface Props {
 	courses: { title: string; href: string }[];
 }
@@ -10,13 +14,13 @@ interface Props {
 const { courses } = Astro.props;
 ---
 
-<section class="mb-12" aria-labelledby="continue" data-continue>
-	<h2 class="text-heading" id="continue">Continue where you left off</h2>
+<section class="mb-12" aria-labelledby="continue" data-continue-more>
+	<h2 class="text-heading" id="continue">Also in progress</h2>
 	<ul class="mt-4 grid gap-3 sm:grid-cols-2">
 		{
 			courses.map((course) => (
 				<LearningRow title={course.title} href={course.href}>
-					<Button slot="action" variant="primary" href={course.href}>
+					<Button slot="action" variant="secondary" href={course.href}>
 						Continue
 					</Button>
 				</LearningRow>

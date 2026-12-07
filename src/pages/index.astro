@@ -2,6 +2,7 @@
 import Continue from "../components/blocks/Continue.astro";
 import CourseGrid from "../components/blocks/CourseGrid.astro";
 import CoursePath from "../components/blocks/CoursePath.astro";
+import CurrentCourse from "../components/blocks/CurrentCourse.astro";
 import FeaturedCourse from "../components/blocks/FeaturedCourse.astro";
 import Hero from "../components/blocks/Hero.astro";
 import LearningList from "../components/blocks/LearningList.astro";
@@ -19,6 +20,7 @@ if (response) return response;
 <Base title={config.siteName} description={config.tagline} wide>
 	<Hero slot="band" title={settings.heading ?? config.siteName} text={config.tagline}>
 		{data.path.length > 1 && <CoursePath steps={data.path} caption={data.pathCaption} />}
+		{data.current && <CurrentCourse slot="aside" course={data.current} />}
 	</Hero>
 
 	{data.continuing.length > 0 && <Continue courses={data.continuing} />}
@@ -55,7 +57,7 @@ if (response) return response;
 	</Fragment>
 	)}
 	{
-		!data.catalog && data.continuing.length === 0 && (
+		!data.catalog && !data.current && (
 			<Alert variant="info" data-no-catalog>
 				{Astro.locals.user
 					? "Your courses appear here once you are enrolled in one."
