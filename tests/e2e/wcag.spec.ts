@@ -22,8 +22,10 @@ import { unplainWords } from "../../src/lib/admin/plain-words";
  *
  * It needs MONOPANE_ADMIN_* and MONOPANE_VIEWER_* (EMAIL and PASSWORD), or
  * it is skipped, and MONOPANE_PROJECT_ID and MONOPANE_SETUP_API_KEY, to add
- * an LTI platform, a dispatch and a company's single sign-on to look at (and
- * remove them after).
+ * what some pages need to show (a person with an assignment, an LTI
+ * platform, a dispatch, a company's single sign-on, an access code). They
+ * are left in place: the project is a throwaway one, and a walk running
+ * beside another (`--workers=2`) may be on their pages.
  * TEMPLATE_SITE_URL adds the Settings pages of the academy run as a template.
  *
  * Local admins (people of the academy given a role in its admin area, who
@@ -247,8 +249,11 @@ async function check(
 		for (const scheme of SCHEMES) {
 			await page.emulateMedia({ colorScheme: scheme });
 			// A frame holds someone else's page (a video service's player, a course's
-			// package): what is in it is theirs, not the admin area's.
+			// package): what is in it is theirs, not the admin area's. Only what
+			// fails comes back: what passes is most of axe's answer, and slow to
+			// send. (`options` replaces what `withTags` sets, so it comes first.)
 			const results = await new AxeBuilder({ page })
+				.options({ resultTypes: ["violations"] })
 				.withTags(WCAG_22_AA)
 				.exclude("iframe")
 				.analyze();
@@ -272,12 +277,23 @@ const linksIn = (html: string) =>
 	[...html.matchAll(/href="(\/admin[^"#]*)/g)].map((m) => (m[1] as string).replace(/&amp;/g, "&"));
 
 /**
+ * The address of each kind of page the owner's walk checked: the walks after
+ * it in the same worker (the viewer's) start there too, so they reach every
+ * kind without reading pages for their links (a viewer is shown no link to a
+ * form, so their walk alone never reaches some kinds, and read hundreds of
+ * pages looking). Empty where the owner's walk has not run in this worker:
+ * a walk then finds its way by links alone.
+ */
+const ADDRESSES = new Map<string, string>();
+
+/**
  * From the Overview along every link, the first page of each kind checked.
  * Every admin page asks Monopane several things, and Monopane allows a
  * token so many requests a minute, so the walk goes to a kind of page not
  * seen yet first, reads at most 25 pages of a kind for their links (the
  * first course may have no modules; another has), and stops once it has
- * seen every kind.
+ * seen every kind. It starts at the pages the owner's walk checked too
+ * (`ADDRESSES`), when there are some.
  */
 async function walk(
 	signedIn: Page,
@@ -286,10 +302,12 @@ async function walk(
 	keys = true,
 ) {
 	let page = signedIn;
+	const began = Date.now();
+	let reads = 0;
 	const seen = new Map<string, string>(); // kind -> the address checked
 	const read = new Map<string, number>();
 	const visited = new Set<string>();
-	const queue = [...start];
+	const queue = [...start, ...ADDRESSES.values()];
 	const findings: Finding[] = [];
 	const site = page.url();
 	while (queue.length > 0 && seen.size < KINDS.length) {
@@ -303,6 +321,7 @@ async function walk(
 			// token's 1000 requests a minute, which the site shows as a 500: pace it.
 			if (!keys) await page.waitForTimeout(400);
 			if (seen.has(kind)) {
+				reads += 1;
 				const response = await page.request.get(new URL(path, site).href);
 				expect(response.status(), `${path} answered`).toBeLessThan(400);
 				return response.text();
@@ -330,6 +349,10 @@ async function walk(
 			else queue.push(link);
 		}
 	}
+	// In the log, so a walk that grows slow shows where its time goes.
+	console.log(
+		`${seen.size} of ${KINDS.length} kinds of page checked, ${reads} more read for their links, in ${Math.round((Date.now() - began) / 1000)} s`,
+	);
 	return { seen, findings };
 }
 
@@ -347,80 +370,84 @@ async function api<T>(request: APIRequestContext, method: string, path: string, 
 	return (response.status() === 204 ? undefined : await response.json()) as T;
 }
 
+// For every walk below: a person with a course assigned to them, an LTI
+// platform, a dispatch, a company's single sign-on (with its directory sync
+// on) and an access code, whose pages only show when there is one. The
+// project may have only what `npm run seed` made.
+const STAMP = `${Date.now().toString(36)}-${process.pid}`;
+// A quiz, where the walk starts too: its questions are a kind of page only
+// a quiz links to, and a project with many lessons hides them deep down.
+let quiz = "";
+test.beforeAll(async ({ request }) => {
+	if (!OWNER[0] || !KEY) return;
+	const courses = await api<{ data: { id: string; slug: string; status: string }[] }>(
+		request,
+		"GET",
+		"/courses?limit=100",
+	);
+	const course = courses.data.find((c) => c.status === "published") ?? courses.data[0];
+	const tour = courses.data.find((c) => c.slug === "academy-tour");
+	if (tour) {
+		const base = `/courses/${tour.id}`;
+		const lessons = await api<{ data: { id: string }[] }>(request, "GET", `${base}/lessons`);
+		for (const lesson of lessons.data) {
+			const activities = await api<{ data: { id: string; type: string }[] }>(
+				request,
+				"GET",
+				`${base}/lessons/${lesson.id}/activities`,
+			);
+			const found = activities.data.find((a) => a.type === "quiz");
+			if (found) quiz = `/admin${base}/lessons/${lesson.id}/activities/${found.id}`;
+			if (quiz) break;
+		}
+	}
+	await api(request, "POST", "/lti/platforms", { name: "Head office LMS" });
+	await api(request, "POST", "/dispatches", {
+		courseId: course?.id,
+		name: "Head office",
+		maxUsers: null,
+		expiresAt: null,
+		allowedOrigins: [],
+		ltiPlatformId: null,
+	});
+	const connectionId = (
+		await api<{ id: string }>(request, "POST", "/sso/connections", {
+			name: "Head office",
+			kind: "saml",
+			domains: [`head-office-${STAMP}.example.com`],
+		})
+	).id;
+	await api(request, "POST", `/sso/connections/${connectionId}/directory`, {});
+	await api(request, "POST", "/access-codes", {
+		courseId: course?.id,
+		name: "Head office",
+		kind: "single_use",
+		count: 2,
+	});
+	const userId = (
+		await api<{ id: string }>(request, "POST", "/users", {
+			externalId: `wcag-${STAMP}`,
+			email: `head-office-${STAMP}@example.com`,
+			displayName: "Head office person",
+		})
+	).id;
+	await api(request, "POST", "/assignments", {
+		courseId: course?.id,
+		userIds: [userId],
+		dueDays: 7,
+	});
+});
+// The two groups below may run side by side, given two workers
+// (`--workers=2`): each worker makes its own of the above. Each group's
+// walks run in order, in one worker.
+test.describe.configure({ mode: "parallel" });
+
 test.describe("the admin area, to WCAG 2.2 AA and in plain words", () => {
 	test.skip(
 		!OWNER[0] || !VIEWER[0] || !KEY,
 		"MONOPANE_ADMIN_*, MONOPANE_VIEWER_* or the project's key are not set",
 	);
 	test.describe.configure({ mode: "serial" });
-
-	// An LTI platform, a dispatch, a company's single sign-on (with its
-	// directory sync on) and an access code, whose pages only show when there is one.
-	let platformId = "";
-	let dispatchId = "";
-	let connectionId = "";
-	let accessCodeId = "";
-	// A quiz, where the walk starts too: its questions are a kind of page only
-	// a quiz links to, and a project with many lessons hides them deep down.
-	let quiz = "";
-	test.beforeAll(async ({ request }) => {
-		const courses = await api<{ data: { id: string; slug: string; status: string }[] }>(
-			request,
-			"GET",
-			"/courses?limit=100",
-		);
-		const course = courses.data.find((c) => c.status === "published") ?? courses.data[0];
-		const tour = courses.data.find((c) => c.slug === "academy-tour");
-		if (tour) {
-			const base = `/courses/${tour.id}`;
-			const lessons = await api<{ data: { id: string }[] }>(request, "GET", `${base}/lessons`);
-			for (const lesson of lessons.data) {
-				const activities = await api<{ data: { id: string; type: string }[] }>(
-					request,
-					"GET",
-					`${base}/lessons/${lesson.id}/activities`,
-				);
-				const found = activities.data.find((a) => a.type === "quiz");
-				if (found) quiz = `/admin${base}/lessons/${lesson.id}/activities/${found.id}`;
-				if (quiz) break;
-			}
-		}
-		platformId = (
-			await api<{ id: string }>(request, "POST", "/lti/platforms", { name: "Head office LMS" })
-		).id;
-		dispatchId = (
-			await api<{ id: string }>(request, "POST", "/dispatches", {
-				courseId: course?.id,
-				name: "Head office",
-				maxUsers: null,
-				expiresAt: null,
-				allowedOrigins: [],
-				ltiPlatformId: null,
-			})
-		).id;
-		connectionId = (
-			await api<{ id: string }>(request, "POST", "/sso/connections", {
-				name: "Head office",
-				kind: "saml",
-				domains: [`head-office-${Date.now().toString(36)}.example.com`],
-			})
-		).id;
-		await api(request, "POST", `/sso/connections/${connectionId}/directory`, {});
-		accessCodeId = (
-			await api<{ id: string }>(request, "POST", "/access-codes", {
-				courseId: course?.id,
-				name: "Head office",
-				kind: "single_use",
-				count: 2,
-			})
-		).id;
-	});
-	test.afterAll(async ({ request }) => {
-		if (dispatchId) await api(request, "DELETE", `/dispatches/${dispatchId}`);
-		if (platformId) await api(request, "DELETE", `/lti/platforms/${platformId}`);
-		if (connectionId) await api(request, "DELETE", `/sso/connections/${connectionId}`);
-		if (accessCodeId) await api(request, "DELETE", `/access-codes/${accessCodeId}`);
-	});
 
 	test("as an owner: every page", async ({ browser }) => {
 		test.setTimeout(900_000);
@@ -431,6 +458,7 @@ test.describe("the admin area, to WCAG 2.2 AA and in plain words", () => {
 			"/admin/courses?q=leaves",
 			...(quiz ? [quiz] : []),
 		]);
+		for (const [kind, path] of seen) ADDRESSES.set(kind, path);
 		if (TEMPLATE_SITE) {
 			// Settings, on the academy run as a template (elsewhere they say it is not one).
 			const template = await signIn(browser, OWNER, TEMPLATE_SITE);
@@ -472,12 +500,11 @@ test.describe("the admin area, as local admins who have no Monopane account", ()
 			role: "Viewer",
 		},
 	};
-	let connectionId = "";
-
 	test.beforeAll(async ({ request, browser }) => {
 		if (!PROVIDER) throw new Error("SSO_TEST=required, but SSO_PROVIDER_URL is not set");
-		// Their company's sign-in, and each of them as it names them.
-		connectionId = (
+		// Their company's sign-in, and each of them as it names them (left in
+		// place, as the file's own are).
+		const connectionId = (
 			await api<{ id: string }>(request, "POST", "/sso/connections", {
 				name: "Local admins' company (test)",
 				kind: "oidc",
@@ -502,9 +529,6 @@ test.describe("the admin area, as local admins who have no Monopane account", ()
 			await expect(owner.locator(`[data-admin-local-admin="${person.email}"]`)).toBeVisible();
 		}
 		await owner.context().close();
-	});
-	test.afterAll(async ({ request }) => {
-		if (connectionId) await api(request, "DELETE", `/sso/connections/${connectionId}`);
 	});
 
 	/** Signs in at /admin with a work email, through their company's sign-in. */

@@ -13,10 +13,9 @@ export default defineConfig({
 	// On CI the site and the API share a runner with other jobs, and the API
 	// can stall for several seconds at a time (up to 9 s seen, #443). The
 	// defaults (5 s per assertion, 30 s per test) then fail a sound change, so
-	// CI waits longer: three starter jobs at once make the user flow take
-	// past 90 s (2026-12-07, until #635). A test that needs more still sets
-	// its own.
-	...(process.env.CI ? { timeout: 180_000, expect: { timeout: 20_000 } } : {}),
+	// CI waits longer. A test that needs more still sets its own (the WCAG
+	// walks do).
+	...(process.env.CI ? { timeout: 90_000, expect: { timeout: 15_000 } } : {}),
 	reporter: process.env.CI ? [["list"], ["html", { open: "never" }]] : "list",
 	use: {
 		baseURL: process.env.SITE_URL ?? "http://127.0.0.1:4321",
