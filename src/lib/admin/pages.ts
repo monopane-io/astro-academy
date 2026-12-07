@@ -130,7 +130,8 @@ const formValues = (form: FormData): Record<string, string> =>
  */
 export async function handle(
 	context: PageContext,
-	act: (form: FormData) => Promise<Response>,
+	/** Answers with a redirect, or with `{}` for the page to answer the post itself. */
+	act: (form: FormData) => Promise<Response | Record<string, never>>,
 ): Promise<Response | { error?: string; typed?: Record<string, string> }> {
 	if (context.request.method !== "POST") return {};
 	const form = await context.request.formData();

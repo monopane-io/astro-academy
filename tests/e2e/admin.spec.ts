@@ -680,15 +680,14 @@ test("an admin sets a dispatch up for LTI 1.3, makes a registration link, and re
 	await expect(tool).toContainText(/\/lti\/dsp_[a-z0-9]+\/launch/);
 	await expect(tool).toContainText(/\/lti\/jwks/);
 
-	// Opening the button's address makes a link, so hovering it must not
-	// prefetch it (the site prefetches a link on hover with a <link
-	// rel="prefetch"> in the head, astro.config.mjs).
-	const makeLink = page.getByRole("link", { name: "Make a registration link" });
-	await makeLink.hover();
-	await page.waitForTimeout(500);
-	await expect(page.locator('link[rel="prefetch"][href*="link=new"]')).toHaveCount(0);
+	// Only the button makes a link: opening the page makes none, whatever its query.
+	const link = page.locator("[data-admin-lti-link]");
+	const makeLink = page.getByRole("button", { name: "Make a registration link" });
+	await page.goto(`${new URL(page.url()).pathname}?link=new`);
+	await expect(makeLink).toBeVisible();
+	await expect(link).toHaveCount(0);
 	await makeLink.click();
-	await expect(page.locator("[data-admin-lti-link]")).toContainText(/\/lti\/register\//);
+	await expect(link).toContainText(/\/lti\/register\//);
 
 	await page.getByLabel("Platform ID (issuer)").fill("https://lms.northwind.example.com");
 	await page.getByLabel("Client ID").fill("client-7");
@@ -767,8 +766,13 @@ test("an admin adds an LTI platform, offers a course on it, and sees who has not
 		const loginUrl = (await tool.nth(0).textContent())?.trim() ?? "";
 		toolJwks = (await tool.nth(2).textContent())?.trim() ?? "";
 
-		await page.getByRole("link", { name: "Make a registration link" }).click();
-		await expect(page.locator("[data-admin-platform-link]")).toContainText(/\/lti\/register\//);
+		const link = page.locator("[data-admin-platform-link]");
+		const makeLink = page.getByRole("button", { name: "Make a registration link" });
+		await page.goto(`${new URL(page.url()).pathname}?link=new`);
+		await expect(makeLink).toBeVisible();
+		await expect(link).toHaveCount(0);
+		await makeLink.click();
+		await expect(link).toContainText(/\/lti\/register\//);
 
 		const r = lms.registration;
 		await page.getByLabel("Platform ID (issuer)").fill(r.issuer);

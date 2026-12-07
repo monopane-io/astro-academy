@@ -337,7 +337,8 @@ export interface DispatchLtiData extends AdminPage {
 	registered: { title: string; items: { name: string; value: string; code?: boolean }[] } | null;
 	/** A dynamic registration link, when one was just made. */
 	link: { url: string; until: string } | null;
-	linkHref: string;
+	/** Where the form that makes one posts. */
+	linkAction: string;
 	/** The LMS courses it was launched or placed from. */
 	lmsCourses: LmsCourseRow[];
 	/** The people in the LMS course asked for, read from their LMS just now. */
@@ -393,8 +394,19 @@ export function dispatchLtiPage(context: PageContext): Promise<PageResult<Dispat
 		const courseId = context.params.courseId ?? "";
 		const dispatchId = context.params.dispatchId ?? "";
 		const path = ltiPath(courseId, dispatchId);
+		// A link is made when asked for, and shown once: it is not kept anywhere,
+		// so the form that makes it is answered with the page, not a redirect.
+		let link: DispatchLtiData["link"] = null;
 		const result = await handle(context, async (form) => {
 			const action = text(form, "do");
+			if (action === "make-registration-link") {
+				const made = await api.send<{ url: string; expiresAt: string }>(
+					"POST",
+					`/dispatches/${dispatchId}/lti/registration-link`,
+				);
+				link = { url: made.url, until: longDate(made.expiresAt) };
+				return {};
+			}
 			if (action === "remove-lti") {
 				await api.send("DELETE", `/dispatches/${dispatchId}/lti`);
 				return go(
@@ -438,20 +450,6 @@ export function dispatchLtiPage(context: PageContext): Promise<PageResult<Dispat
 
 		const reading = context.request.method === "GET";
 		let error = result.error;
-		// A link is made when asked for, and shown once: it is not kept anywhere.
-		let link: DispatchLtiData["link"] = null;
-		if (reading && context.url.searchParams.get("link") === "new") {
-			try {
-				const made = await api.send<{ url: string; expiresAt: string }>(
-					"POST",
-					`/dispatches/${dispatchId}/lti/registration-link`,
-				);
-				link = { url: made.url, until: longDate(made.expiresAt) };
-			} catch (failure) {
-				if (!(failure instanceof AdminRequestFailed)) throw failure;
-				error = failure.message;
-			}
-		}
 		// The people in one LMS course, read from that LMS when asked for.
 		const shown = reading ? context.url.searchParams.get("people") : null;
 		let members: DispatchLtiData["members"] = null;
@@ -491,7 +489,7 @@ export function dispatchLtiPage(context: PageContext): Promise<PageResult<Dispat
 			],
 			registered: registeredFacts(lti),
 			link,
-			linkHref: `${path}?link=new#register`,
+			linkAction: `${path}#register`,
 			lmsCourses: lti.contexts.map((c) => ({
 				id: c.id,
 				title: c.title ?? c.contextId,

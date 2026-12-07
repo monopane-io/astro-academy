@@ -11,7 +11,7 @@
  * owners and admins; Monopane refuses anyone else and the page says so.
  */
 import type { PageContext, PageResult } from "../pages";
-import { type AdminApi, AdminRequestFailed } from "./api";
+import type { AdminApi } from "./api";
 import {
 	type AdminPage,
 	doneMessage,
@@ -74,7 +74,8 @@ export interface PlatformData extends AdminPage {
 	offers: string;
 	/** A dynamic registration link, when one was just made. */
 	link: { url: string; until: string } | null;
-	linkHref: string;
+	/** Where the form that makes one posts. */
+	linkAction: string;
 	values: Record<string, string>;
 }
 
@@ -186,8 +187,19 @@ export function platformPage(context: PageContext): Promise<PageResult<PlatformD
 	return signedIn(context, async (api, session) => {
 		const platformId = context.params.platformId ?? "";
 		const path = platformPath(platformId);
+		// A link is made when asked for, and shown once: it is not kept anywhere,
+		// so the form that makes it is answered with the page, not a redirect.
+		let link: PlatformData["link"] = null;
 		const result = await handle(context, async (form) => {
 			const action = text(form, "do");
+			if (action === "make-registration-link") {
+				const made = await api.send<{ url: string; expiresAt: string }>(
+					"POST",
+					`/lti/platforms/${platformId}/registration-link`,
+				);
+				link = { url: made.url, until: longDate(made.expiresAt) };
+				return {};
+			}
 			if (action === "delete-platform") {
 				await api.send("DELETE", `/lti/platforms/${platformId}`);
 				return go(
@@ -218,21 +230,6 @@ export function platformPage(context: PageContext): Promise<PageResult<PlatformD
 		const platform = await found(context, api.get<ApiLtiPlatform>(`/lti/platforms/${platformId}`));
 		if (platform instanceof Response) return platform;
 
-		// A link is made when asked for, and shown once: it is not kept anywhere.
-		let link: PlatformData["link"] = null;
-		let error = result.error;
-		if (context.url.searchParams.get("link") === "new" && context.request.method === "GET") {
-			try {
-				const made = await api.send<{ url: string; expiresAt: string }>(
-					"POST",
-					`/lti/platforms/${platformId}/registration-link`,
-				);
-				link = { url: made.url, until: longDate(made.expiresAt) };
-			} catch (failure) {
-				if (!(failure instanceof AdminRequestFailed)) throw failure;
-				error = failure.message;
-			}
-		}
 		const r = platform.registration;
 		return {
 			platform: { id: platform.id, name: platform.name },
@@ -253,14 +250,14 @@ export function platformPage(context: PageContext): Promise<PageResult<PlatformD
 				: null,
 			offers: `It ${courses(platform.dispatchCount)}. Offer a course on it from the course's Dispatches tab.`,
 			link,
-			linkHref: `${path}?link=new#register`,
+			linkAction: `${path}#register`,
 			// What was typed into a refused form, the stored values in the others.
 			values:
 				result.typed?.do === "register-platform"
 					? { name: platform.name, ...result.typed }
 					: { ...registrationValues(r), name: platform.name, ...result.typed },
 			done: doneMessage(context),
-			error,
+			error: result.error,
 			minutesLeft: minutesLeft(session.expires),
 		};
 	});
