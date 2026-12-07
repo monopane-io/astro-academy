@@ -9,7 +9,9 @@ import Tag from "../ui/Tag.astro";
  * One course in the catalogue: its cover, name, a line about it, and where
  * the user stands: a ring and "3 of 8 done" while in progress, a badge once
  * completed. A paid course shows its price to someone who does not have it,
- * and "Purchased" beside its name to someone who bought it.
+ * and "Purchased" beside its name to someone who bought it. Found by a
+ * search, it says under its line which lesson matched, and the words around
+ * the match.
  */
 interface Props {
 	course: CourseCard;
@@ -58,6 +60,15 @@ const facts = [
 		{course.description && (
 			<p class="mt-2 line-clamp-3 text-muted-foreground text-sm/relaxed">{course.description}</p>
 		)}
+		{
+			course.match && (
+				// Where a search found it: the lesson, and the words around the match.
+				<p class="mt-3 line-clamp-3 border-primary/40 border-l-2 pl-3 text-sm/relaxed wrap-anywhere" data-course-match>
+					<span class="font-medium">In “{course.match.lesson}”</span>
+					{course.match.excerpt && <span class="text-muted-foreground">: {course.match.excerpt}</span>}
+				</p>
+			)
+		}
 		{
 			course.tags.length > 0 && (
 				<p class="relative z-10 mt-4 flex flex-wrap gap-1.5">

@@ -286,6 +286,14 @@ layer and add it here and on `/design`.
   word), sent as one form that works without script; "Clear" goes back to
   the whole list. Filtering keeps the table's order (`keep`).
 - `Empty`: nothing here yet, and the action that makes the first.
+- The catalogue's search, on the home page: a `role="search"` form (an
+  `Input` with `icon="search"`, a Search button, the chosen topic kept in a
+  hidden field) in the courses' heading row, after the topic filters, the
+  whole width on a phone. With a search, the heading says Results for
+  "the words", a `role="status"` line under it says how many were found,
+  the tiles come in the order found, and nothing found is `Empty` with
+  Clear search. The admin course list keeps its own search in the table's
+  toolbar.
 - `Message`: a page that says one thing.
 - `Notice`: the result of the last change, from `done` or `error`.
 - `Facts`: names and values. `Feed`: what happened, newest first.
@@ -354,7 +362,10 @@ with its progress and Continue, the home page's one primary action, which
 stacks under the name on a phone), `PageIntro`, `CoursePath`, `Continue` (the
 other courses in progress, under the header, with secondary buttons),
 `FeaturedCourse`, `CourseGrid`, `CourseTile` (a paid course shows its price,
-"From ..." with several, or "Purchased" once bought), `CourseAction`,
+"From ..." with several, or "Purchased" once bought; found by a search in a
+lesson, a line under its description, marked on the left: In "the lesson":
+the words around the match, with no words for a paid course's lesson),
+`CourseAction`,
 `CourseOutline`, `Objectives` (what a course or lesson teaches: a quiet
 heading and a plain list, nothing when there are none), `PathAction`, `PathOutline`, `LearningList`, `LearningRow` (`state` for a word beside
 the name: "Purchased"; `tone="destructive"` when it needs doing now:

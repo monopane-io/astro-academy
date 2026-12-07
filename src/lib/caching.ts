@@ -20,7 +20,7 @@ export const PRIVATE_PAGE = "private, no-store";
 
 /**
  * The pages that are the same for every visitor who is not signed in, and the
- * catalogue for agents (`/catalog.json`, `/llms.txt`; lib/catalog.ts).
+ * catalogue for agents (`/catalog.json`, `/llms.txt`, `/search.json`; lib/catalog.ts).
  */
 const SHAREABLE = [
 	/^\/$/,
@@ -28,6 +28,7 @@ const SHAREABLE = [
 	/^\/paths\/[^/]+\/?$/,
 	/^\/catalog\.json$/,
 	/^\/llms\.txt$/,
+	/^\/search\.json$/,
 ];
 
 export function isShareablePage(pathname: string): boolean {

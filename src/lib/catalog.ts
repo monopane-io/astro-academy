@@ -6,10 +6,11 @@
  * Both list published courses and learning paths only, read with the site's
  * own API key like the catalogue page, and say nothing about anyone: the same
  * file for every visitor, kept for a few seconds like the catalogue page
- * (lib/caching.ts).
+ * (lib/caching.ts). `/search.json?q=` answers a search in the same shapes,
+ * best first, for an agent that would rather not read the whole list.
  */
 import type { Course } from "@monopane/sdk";
-import type { Path } from "./monopane";
+import type { Path, SearchHit } from "./monopane";
 
 export const CATALOG_VERSION = 1;
 
@@ -47,6 +48,11 @@ export interface Catalog {
 	url: string;
 	/** Where the same catalogue is, as text for a language model. */
 	llms: string;
+	/**
+	 * Where to search it: the address with `{query}` in place of the words,
+	 * answered in the same shapes, best first (`SearchResults`).
+	 */
+	search: string;
 	courses: CatalogCourse[];
 	paths: CatalogPath[];
 	/**
@@ -93,6 +99,7 @@ export function buildCatalog(input: {
 		description: input.description,
 		url: `${origin}/`,
 		llms: `${origin}/llms.txt`,
+		search: `${origin}/search.json?q={query}`,
 		courses: published.map((course) => {
 			const entry: CatalogCourse = {
 				id: course.id,
@@ -136,6 +143,53 @@ export function buildCatalog(input: {
 	};
 }
 
+/** A lesson where a course matched a search, with the words around the match. */
+export interface CatalogMatch {
+	title: string;
+	/** Plain text; null for a paid course's lessons, which are never quoted. */
+	excerpt: string | null;
+}
+
+/** `/search.json`: what a search found, best first, in the catalogue's shapes. */
+export interface SearchResults {
+	version: number;
+	query: string;
+	/** The academy's catalogue, whole. */
+	catalog: string;
+	/** Each with the lessons where it matched, if it matched in its lessons. */
+	courses: (CatalogCourse & { matches: CatalogMatch[] })[];
+	paths: CatalogPath[];
+}
+
+/** The search's hits as catalogue entries, in its order; a hit the catalogue lacks is left out. */
+export function searchResults(catalog: Catalog, query: string, hits: SearchHit[]): SearchResults {
+	const courses = new Map(catalog.courses.map((course) => [course.id, course]));
+	const paths = new Map(catalog.paths.map((path) => [path.id, path]));
+	return {
+		version: CATALOG_VERSION,
+		query,
+		catalog: `${catalog.url}catalog.json`,
+		courses: hits.flatMap((hit) => {
+			const course = hit.kind === "course" ? courses.get(hit.id) : undefined;
+			return course
+				? [
+						{
+							...course,
+							matches: hit.lessons.map((lesson) => ({
+								title: lesson.title,
+								excerpt: lesson.excerpt,
+							})),
+						},
+					]
+				: [];
+		}),
+		paths: hits.flatMap((hit) => {
+			const path = hit.kind === "path" ? paths.get(hit.id) : undefined;
+			return path ? [path] : [];
+		}),
+	};
+}
+
 /** Text on one line, for a Markdown list item. */
 function oneLine(text: string): string {
 	return text.replace(/\s+/g, " ").trim();
@@ -159,6 +213,8 @@ export function catalogText(catalog: Catalog): string {
 	const lines = [`# ${oneLine(catalog.name)}`, "", `> ${oneLine(catalog.description)}`, ""];
 	lines.push(
 		`The courses and learning paths published here. The same list as JSON: ${catalog.url}catalog.json`,
+		"",
+		`To search them instead, best first, in the same shapes: ${catalog.search}`,
 		"",
 		"## Courses",
 		"",

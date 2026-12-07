@@ -251,6 +251,8 @@ export interface AdminCourseRow {
 	/** The course as users see it; null for a draft, which they cannot. */
 	viewHref: string | null;
 	editHref: string;
+	/** A search found it in this lesson, not in its title or address. */
+	foundIn: string | null;
 }
 
 export interface AdminHomeData {
@@ -288,17 +290,31 @@ export function coursesPage(context: PageContext): Promise<PageResult<AdminHomeD
 		const asked = context.url.searchParams;
 		const search = (asked.get("q") ?? "").trim().slice(0, 200);
 		const sort = COURSE_SORTS.find((known) => known === asked.get("sort")) ?? "-changed";
-		const courses = await api.all<ApiCourse>("/courses");
-		// A project has few courses, so they are searched and ordered here.
+		// A search also asks Monopane for the courses whose lessons hold the
+		// words, drafts included (one more read).
+		const [courses, inLessons] = await Promise.all([
+			api.all<ApiCourse>("/courses"),
+			search
+				? api.get<{ data: { id: string; lessons: { title: string }[] }[] }>("/search", {
+						q: search,
+						kind: "course",
+						status: "any",
+						limit: 50,
+					})
+				: Promise.resolve({ data: [] }),
+		]);
+		const foundIn = new Map(
+			inLessons.data
+				.filter((hit) => hit.lessons.length > 0)
+				.map((hit) => [hit.id, hit.lessons[0].title]),
+		);
+		// A project has few courses, so they are searched by name and ordered here.
 		const wanted = search.toLowerCase();
+		const byName = (course: ApiCourse) =>
+			course.title.toLowerCase().includes(wanted) || course.slug.toLowerCase().includes(wanted);
 		const direction = sort.startsWith("-") ? -1 : 1;
 		const shown = courses
-			.filter(
-				(course) =>
-					!wanted ||
-					course.title.toLowerCase().includes(wanted) ||
-					course.slug.toLowerCase().includes(wanted),
-			)
+			.filter((course) => !wanted || byName(course) || foundIn.has(course.id))
 			.sort((a, b) =>
 				sort.endsWith("title")
 					? direction * a.title.localeCompare(b.title)
@@ -313,6 +329,7 @@ export function coursesPage(context: PageContext): Promise<PageResult<AdminHomeD
 			updatedOn: longDate(course.updatedAt),
 			viewHref: course.status === "published" ? `/courses/${course.slug}` : null,
 			editHref: `/admin/courses/${course.id}`,
+			foundIn: wanted && !byName(course) ? (foundIn.get(course.id) ?? null) : null,
 		}));
 		return {
 			courses: rows,

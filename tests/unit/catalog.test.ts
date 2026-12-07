@@ -1,7 +1,7 @@
 import type { Course } from "@monopane/sdk";
 import { describe, expect, it } from "vitest";
 import { isShareablePage } from "../../src/lib/caching";
-import { buildCatalog, catalogText } from "../../src/lib/catalog";
+import { CATALOG_VERSION, buildCatalog, catalogText, searchResults } from "../../src/lib/catalog";
 import type { Path } from "../../src/lib/monopane";
 
 function course(fields: Partial<Course> & Record<string, unknown>): Course {
@@ -73,6 +73,9 @@ describe("the catalogue for agents", () => {
 	it("lists published courses and paths only, with their addresses", () => {
 		expect(catalog.url).toBe("https://learn.example.com/");
 		expect(catalog.llms).toBe("https://learn.example.com/llms.txt");
+		// Where to search it, a field added within version 1.
+		expect(catalog.search).toBe("https://learn.example.com/search.json?q={query}");
+		expect(CATALOG_VERSION).toBe(1);
 		expect(catalog.courses.map((c) => c.slug)).toEqual(["intro", "advanced"]);
 		expect(catalog.courses[0]).toMatchObject({
 			url: "https://learn.example.com/courses/intro",
@@ -91,6 +94,9 @@ describe("the catalogue for agents", () => {
 		const text = catalogText(catalog);
 		expect(text.startsWith("# Acme Academy\n\n> Learn Acme.\n")).toBe(true);
 		expect(text).toContain("https://learn.example.com/catalog.json");
+		expect(text).toContain(
+			"To search them instead, best first, in the same shapes: https://learn.example.com/search.json?q={query}",
+		);
 		expect(text).toContain(
 			"- [Intro basics](https://learn.example.com/courses/intro): Start here. beginner; 1 h 30 min; topics: setup",
 		);
@@ -116,6 +122,44 @@ describe("the catalogue for agents", () => {
 	it("may be kept a few seconds, like the catalogue page", () => {
 		expect(isShareablePage("/catalog.json")).toBe(true);
 		expect(isShareablePage("/llms.txt")).toBe(true);
+		expect(isShareablePage("/search.json")).toBe(true);
 		expect(isShareablePage("/catalog.json/x")).toBe(false);
+	});
+});
+
+describe("a search for agents (/search.json)", () => {
+	it("answers the search's courses and paths in the catalogue's shapes, in its order", () => {
+		const found = searchResults(catalog, "start", [
+			{
+				kind: "course",
+				id: "crs_b",
+				slug: "advanced",
+				title: "Advanced",
+				excerpt: null,
+				lessons: [{ id: "lsn_1", title: "Secrets", excerpt: null }],
+			},
+			{ kind: "path", id: "pth_1", slug: "basics", title: "Basics", excerpt: null, lessons: [] },
+			{
+				kind: "course",
+				id: "crs_a",
+				slug: "intro",
+				title: "Intro",
+				excerpt: "Start here.",
+				lessons: [],
+			},
+			// Not in the catalogue (a draft, or a path that is off): left out.
+			{ kind: "course", id: "crs_c", slug: "draft", title: "Draft", excerpt: null, lessons: [] },
+		]);
+		expect(found.version).toBe(1);
+		expect(found.query).toBe("start");
+		expect(found.catalog).toBe("https://learn.example.com/catalog.json");
+		expect(found.courses.map((c) => c.slug)).toEqual(["advanced", "intro"]);
+		expect(found.courses[0]).toMatchObject({
+			url: "https://learn.example.com/courses/advanced",
+			access: "paid",
+			matches: [{ title: "Secrets", excerpt: null }],
+		});
+		expect(found.courses[1]?.matches).toEqual([]);
+		expect(found.paths).toEqual([catalog.paths[0]]);
 	});
 });

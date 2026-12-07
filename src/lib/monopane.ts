@@ -978,6 +978,56 @@ export async function getPublishedPath(slug: string): Promise<Path | null> {
 	});
 }
 
+// --- Searching the catalogue --------------------------------------------------
+//
+// Newer than the SDK this site is on, so called through the SDK's own client.
+
+/** The most characters a search may have. */
+export const SEARCH_MAX_LENGTH = 200;
+
+/** A lesson where a course matched a search, with the words around the match. */
+export interface SearchLesson {
+	id: string;
+	title: string;
+	/** Plain text; null for a paid course's activities, which are never quoted. */
+	excerpt: string | null;
+}
+
+/** A course or learning path a search found, best first. */
+export interface SearchHit {
+	kind: "course" | "path";
+	id: string;
+	slug: string;
+	title: string;
+	excerpt: string | null;
+	/** For a course found through its lessons, up to three of them. */
+	lessons: SearchLesson[];
+}
+
+/**
+ * The published courses and paths that match the words, best first (with a
+ * topic, its courses only). Not kept in this site's memory: searches vary
+ * without end, and Monopane keeps a repeat for a few seconds itself.
+ */
+export async function searchCatalog(
+	query: string,
+	options: { tag?: string; kind?: "course" | "path"; limit?: number } = {},
+): Promise<SearchHit[]> {
+	const { data } = await client.get<{ 200: { data: SearchHit[] } }, unknown, true>({
+		security: bearer,
+		throwOnError: true,
+		url: "/projects/{projectId}/search",
+		path: { projectId: project() },
+		query: {
+			q: query.slice(0, SEARCH_MAX_LENGTH),
+			limit: options.limit ?? 50,
+			...(options.tag ? { tag: options.tag } : {}),
+			...(options.kind ? { kind: options.kind } : {}),
+		},
+	});
+	return data.data;
+}
+
 /** The user's path enrollments, each with where they stand in every course. */
 export async function listPathEnrollments(userId: string): Promise<PathEnrollment[]> {
 	const enrollments = await all(async (cursor) => {

@@ -66,7 +66,7 @@ const canChange = await mayChange(Astro, "project.content.write");
 						name="q"
 						icon="search"
 						value={data.search}
-						placeholder="Title or address"
+						placeholder="Title, address or lesson text"
 						aria-label="Search courses"
 					/>
 					<Button type="submit">Search</Button>
@@ -82,7 +82,7 @@ const canChange = await mayChange(Astro, "project.content.write");
 						icon="book"
 						bare
 						title={`No course matches "${data.search}"`}
-						description="Try part of a title or an address."
+						description="Try part of a title, an address or a word from a lesson."
 					/>
 				)}
 				{data.courses.map((course) => (
@@ -91,6 +91,11 @@ const canChange = await mayChange(Astro, "project.content.write");
 							<a class="hover:text-primary" href={course.editHref}>
 								{course.title}
 							</a>
+							{course.foundIn && (
+								<span class="block font-normal text-muted-foreground text-sm" data-admin-found-in>
+									Found in a lesson: {course.foundIn}
+								</span>
+							)}
 						</td>
 						<td>
 							<Badge variant={course.published ? "success" : "neutral"} data-state>

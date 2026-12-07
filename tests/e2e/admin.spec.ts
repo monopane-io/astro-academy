@@ -107,6 +107,16 @@ test("an admin signs in with Monopane and sees every course, drafts included", a
 	await expect(published.locator("[data-state]")).toHaveText("Published");
 	const draft = page.locator("[data-admin-course=unpublished-course]");
 	await expect(draft.locator("[data-state]")).toHaveText("Draft");
+	// The search finds a course by a word only in one of its draft lessons, and says which (#604).
+	await page.getByRole("searchbox", { name: "Search courses" }).fill("leaves");
+	await page.getByRole("button", { name: "Search", exact: true }).click();
+	await expect(page).toHaveURL(/\/admin\/courses\?q=leaves$/);
+	await expect(page.locator("[data-admin-course]")).toHaveCount(1);
+	await expect(page.locator("[data-admin-course=academy-tour] [data-admin-found-in]")).toHaveText(
+		"Found in a lesson: Unpublished lesson (you should never see this)",
+	);
+	await page.getByRole("link", { name: "Clear", exact: true }).click();
+	await expect(page).toHaveURL(/\/admin\/courses$/);
 	await expect(page.locator("aside [data-admin-time-left]")).toContainText("more minutes");
 	// The sidebar says who is signed in.
 	await expect(page.locator("aside [data-admin-account]")).toContainText(EMAIL);
@@ -1300,6 +1310,11 @@ test("a viewer is offered no change on any admin page (#480)", async ({ page }) 
 		await page.goto(path);
 		await expect(page.getByText("Your role in this project lets you see")).toBeVisible();
 	}
+	// A viewer's search of the courses finds what an owner's does, drafts included (#604).
+	await page.goto("/admin/courses?q=leaves");
+	await expect(page.locator("[data-admin-course=academy-tour] [data-admin-found-in]")).toHaveText(
+		"Found in a lesson: Unpublished lesson (you should never see this)",
+	);
 	await page.goto("/admin/courses");
 	await page.locator("[data-admin-course=academy-tour]").getByRole("link").first().click();
 	await expect(page.locator("[data-admin-read-only]")).toContainText("not change it");

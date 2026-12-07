@@ -36,7 +36,7 @@ import {
 	readSsoPending,
 } from "./auth/single-sign-on";
 import { type AuthAdapter, type Identity, normaliseEmail } from "./auth/types";
-import { buildCatalog, catalogText } from "./catalog";
+import { buildCatalog, catalogText, searchResults } from "./catalog";
 import type { Config } from "./config";
 import { BADGE_VERIFIER_URL, badgeFileName, badgeSummary, linkedInUrl } from "./credential";
 import { type EmbedFrame, type LinkCard, embedFrame, linkCard } from "./embeds";
@@ -82,6 +82,8 @@ import {
 	type Progress,
 	type QuizAttempt,
 	type QuizRefusal,
+	SEARCH_MAX_LENGTH,
+	type SearchHit,
 	type TeamMember,
 	acknowledge,
 	acknowledgedAt,
@@ -120,6 +122,7 @@ import {
 	redeemAccessCode,
 	revokeAgentKey,
 	runLabCheck,
+	searchCatalog,
 	startCheckout,
 	startQuizAttempt,
 	startSingleSignOn,
@@ -249,6 +252,11 @@ export interface CourseCard {
 	price: string | null;
 	/** The user bought this course. Shown in place of the price. */
 	purchased: boolean;
+	/**
+	 * Where a search found it, when that was in a lesson: the lesson's name and
+	 * the words around the match (null for a paid course's lesson, never quoted).
+	 */
+	match?: { lesson: string; excerpt: string | null } | null;
 }
 
 export interface OutlineLesson {
@@ -269,7 +277,18 @@ export interface Outline {
 	lessons: OutlineLesson[];
 }
 
-const tagHref = (tag: string) => `/?tag=${encodeURIComponent(tag)}`;
+/** The catalogue narrowed to a topic, keeping a search when there is one. */
+const tagHref = (tag: string, query = "") =>
+	`/?${new URLSearchParams(query ? { q: query, tag } : { tag }).toString()}`;
+
+/** The catalogue searched, keeping a topic when there is one. */
+function catalogHref(query: string, tag: string | null): string {
+	const params = new URLSearchParams();
+	if (query) params.set("q", query);
+	if (tag) params.set("tag", tag);
+	const search = params.toString();
+	return search ? `/?${search}` : "/";
+}
 
 export function courseCard(
 	course: Course,
@@ -401,6 +420,28 @@ export interface HomePage {
 	learningPaths: PathRow[];
 	/** The catalogue is on (lib/settings.ts); off, the page lists only the user's own courses. */
 	catalog: boolean;
+	/**
+	 * The search over the catalogue: what was asked, and, once asked, what
+	 * was found. Null when the catalogue is off.
+	 */
+	search: {
+		query: string;
+		/** Kept in a hidden field, so a search keeps the topic chosen. */
+		tag: string | null;
+		/** "2 courses and 1 path found"; null when nothing was searched for. */
+		found: string | null;
+		/** The catalogue as it was before the search, the topic kept. */
+		clearHref: string;
+	} | null;
+}
+
+/** "2 courses and 1 path found", "Nothing found". */
+function foundLine(courses: number, paths: number): string {
+	const parts = [
+		courses > 0 ? `${courses} ${courses === 1 ? "course" : "courses"}` : null,
+		paths > 0 ? `${paths} ${paths === 1 ? "path" : "paths"}` : null,
+	].filter(Boolean);
+	return parts.length === 0 ? "Nothing found" : `${parts.join(" and ")} found`;
 }
 
 /** A learning path in a list: its name, and how many courses or how far along. */
@@ -417,6 +458,15 @@ export async function homePage(context: PageContext): Promise<PageResult<HomePag
 	const { user } = context.locals;
 	const { features } = context.locals.settings;
 	const wanted = context.url.searchParams.get("tag") || null;
+	// A search of the catalogue (with the topic, when one is chosen).
+	const query = features.catalog
+		? (context.url.searchParams.get("q") ?? "")
+				.replace(/\s+/g, " ")
+				.trim()
+				.slice(0, SEARCH_MAX_LENGTH)
+		: "";
+	const searchFor = (tagged: string | null) =>
+		query ? searchCatalog(query, { tag: tagged ?? undefined }) : Promise.resolve(null);
 	// Everything the page shows is read at once. A topic asked for is
 	// assumed to exist; in the rare case it does not, the courses are read
 	// again without it.
@@ -425,14 +475,18 @@ export async function homePage(context: PageContext): Promise<PageResult<HomePag
 			on ? listPublishedPaths() : Promise.resolve([]),
 			user && on ? listPathEnrollments(user.userId) : Promise.resolve([]),
 		]);
-	const [tags, coursesWanted, enrollments, pathsIfNoTopic] = await Promise.all([
+	const [tags, coursesWanted, enrollments, pathsIfNoTopic, hitsWanted] = await Promise.all([
 		features.catalog ? publishedTags() : Promise.resolve([]),
 		listPublishedCourses(wanted ?? undefined),
 		user ? listEnrollments(user.userId) : Promise.resolve([]),
 		pathsFor(wanted === null && features.paths),
+		searchFor(wanted),
 	]);
 	const tag = wanted && tags.includes(wanted) ? wanted : null;
-	const courses = wanted && !tag ? await listPublishedCourses() : coursesWanted;
+	const [courses, hits] =
+		wanted && !tag
+			? await Promise.all([listPublishedCourses(), searchFor(null)])
+			: [coursesWanted, hitsWanted];
 	const enrolled = new Map(enrollments.map((e) => [e.courseId, e]));
 	// Every price at once, and only when some course has one and selling is on.
 	const offers = features.selling && courses.some(isPaid) ? await listAllOffers() : [];
@@ -445,14 +499,22 @@ export async function homePage(context: PageContext): Promise<PageResult<HomePag
 	);
 	// With the catalogue off, only the courses the user is enrolled in.
 	const cards = features.catalog ? all : all.filter((card) => card.enrolled);
+	// With a search, the courses it found, best first, each with where it matched.
+	const found = hits ? searchedCards(hits, courses, cards) : null;
 	const featured =
-		tag === null && features.catalog
+		tag === null && features.catalog && !found
 			? (cards.find((card) => card.tags.some((t) => t.name.toLowerCase() === FEATURED_TOPIC)) ??
 				null)
 			: null;
 	const completed = cards.filter((card) => card.enrolled === "completed").length;
 	const count = `${cards.length} ${cards.length === 1 ? "course" : "courses"}`;
 	const withPaths = tag === null && features.paths;
+	const foundPaths = (list: Path[]) =>
+		hits
+			? hits
+					.filter((hit) => hit.kind === "path")
+					.flatMap((hit) => list.filter((path) => path.id === hit.id))
+			: list;
 	// The course in the header: the one in progress whose enrollment changed last.
 	const inProgress = enrollments
 		.filter((e) => e.status === "active" && courses.some((c) => c.id === e.courseId))
@@ -483,18 +545,29 @@ export async function homePage(context: PageContext): Promise<PageResult<HomePag
 		pathCaption: user ? `${completed} of ${count} completed` : count,
 		featured,
 		current,
-		continuing: cards
-			.filter((card) => card.enrolled === "active" && card.href !== current?.href)
-			.map((card) => ({ title: card.title, href: card.href })),
+		// A search shows its results only.
+		continuing: found
+			? []
+			: cards
+					.filter((card) => card.enrolled === "active" && card.href !== current?.href)
+					.map((card) => ({ title: card.title, href: card.href })),
 		filters:
 			tags.length === 0
 				? []
 				: [
-						{ name: "All", href: "/", current: tag === null },
-						...tags.map((name) => ({ name, href: tagHref(name), current: name === tag })),
+						{ name: "All", href: catalogHref(query, null), current: tag === null },
+						...tags.map((name) => ({ name, href: tagHref(name, query), current: name === tag })),
 					],
-		courses: features.catalog ? cards.filter((card) => card !== featured) : [],
-		learningPaths: paths.map((path) => {
+		courses: found ?? (features.catalog ? cards.filter((card) => card !== featured) : []),
+		search: features.catalog
+			? {
+					query,
+					tag,
+					found: found ? foundLine(found.length, foundPaths(paths).length) : null,
+					clearHref: catalogHref("", tag),
+				}
+			: null,
+		learningPaths: foundPaths(paths).map((path) => {
 			const enrollment = pathEnrollments.find((e) => e.pathId === path.id);
 			return {
 				title: path.title,
@@ -502,6 +575,24 @@ export async function homePage(context: PageContext): Promise<PageResult<HomePag
 				meta: enrollment ? pathProgressLine(enrollment) : coursesCount(path, courses),
 			};
 		}),
+	});
+}
+
+/**
+ * The courses a search found, in its order, as tiles: each with the first
+ * lesson where it matched, if it matched in one.
+ */
+function searchedCards(hits: SearchHit[], courses: Course[], cards: CourseCard[]): CourseCard[] {
+	return hits.flatMap((hit) => {
+		if (hit.kind !== "course") return [];
+		const course = courses.find((c) => c.id === hit.id);
+		const card = course && cards.find((c) => c.slug === course.slug);
+		if (!card) return [];
+		const lesson = hit.lessons[0];
+		// A lesson found by its own name needs no words after it.
+		const excerpt =
+			lesson?.excerpt?.replace(/…/g, "").trim() === lesson?.title ? null : lesson?.excerpt;
+		return [{ ...card, match: lesson ? { lesson: lesson.title, excerpt: excerpt ?? null } : null }];
 	});
 }
 
@@ -2178,11 +2269,56 @@ export async function catalogFile(
 ): Promise<Response> {
 	const { features } = context.locals.settings;
 	if (!features.catalog) return new Response("Not found", { status: 404 });
+	const catalog = await siteCatalog(context);
+	if (format === "text") {
+		return new Response(catalogText(catalog), {
+			headers: { "Content-Type": "text/plain; charset=utf-8" },
+		});
+	}
+	return publicJson(catalog);
+}
+
+/** The catalogue as JSON: public, the same for everyone, so any page or tool may read it. */
+function publicJson(body: unknown, status = 200): Response {
+	return new Response(`${JSON.stringify(body, null, 2)}\n`, {
+		status,
+		headers: {
+			"Content-Type": "application/json; charset=utf-8",
+			"Access-Control-Allow-Origin": "*",
+		},
+	});
+}
+
+/**
+ * `/search.json?q=`: the catalogue's courses and paths that match the words,
+ * best first, in `/catalog.json`'s shapes, each course with the lessons where
+ * it matched. The same for every visitor, like the catalogue.
+ */
+export async function searchFile(context: PageContext): Promise<Response> {
+	const { features } = context.locals.settings;
+	if (!features.catalog) return new Response("Not found", { status: 404 });
+	const query = (context.url.searchParams.get("q") ?? "").replace(/\s+/g, " ").trim();
+	if (!query || query.length > SEARCH_MAX_LENGTH) {
+		return publicJson(
+			{ error: `Send the words to search for as q, at most ${SEARCH_MAX_LENGTH} characters.` },
+			400,
+		);
+	}
+	const [catalog, hits] = await Promise.all([
+		siteCatalog(context),
+		searchCatalog(query, features.paths ? {} : { kind: "course" }),
+	]);
+	return publicJson(searchResults(catalog, query, hits));
+}
+
+/** The catalogue of published courses and paths, as `/catalog.json` gives it. */
+async function siteCatalog(context: PageContext) {
+	const { features } = context.locals.settings;
 	const [courses, paths] = await Promise.all([
 		listPublishedCourses(),
 		features.paths ? listPublishedPaths() : Promise.resolve([]),
 	]);
-	const catalog = buildCatalog({
+	return buildCatalog({
 		name: context.locals.config.siteName,
 		description: context.locals.config.tagline,
 		origin: context.url.origin,
@@ -2192,18 +2328,6 @@ export async function catalogFile(
 		connector: {
 			url: connectorUrl(context.locals.config.apiUrl, context.locals.config.projectId),
 			keys: `${context.url.origin}${AGENT_PAGE}`,
-		},
-	});
-	if (format === "text") {
-		return new Response(catalogText(catalog), {
-			headers: { "Content-Type": "text/plain; charset=utf-8" },
-		});
-	}
-	return new Response(`${JSON.stringify(catalog, null, 2)}\n`, {
-		headers: {
-			"Content-Type": "application/json; charset=utf-8",
-			// Public, the same for everyone: any page or tool may read it.
-			"Access-Control-Allow-Origin": "*",
 		},
 	});
 }

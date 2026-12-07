@@ -134,7 +134,10 @@ test.describe("an academy run from a template", () => {
 			await expect(page.locator("[data-no-catalog]")).toBeVisible();
 		}).toPass({ timeout: 30_000 });
 		await expect(page.getByRole("heading", { name: "Courses", exact: true })).toHaveCount(0);
+		// No search either (#604), for people or for agents.
+		await expect(page.getByRole("search")).toHaveCount(0);
 		expect((await page.request.get("/catalog.json")).status()).toBe(404);
+		expect((await page.request.get("/search.json?q=tour")).status()).toBe(404);
 	});
 
 	test("refuses a bad setting, naming the field", async () => {

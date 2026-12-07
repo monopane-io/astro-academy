@@ -406,7 +406,12 @@ test.describe("the admin area, to WCAG 2.2 AA and in plain words", () => {
 	test("as an owner: every page", async ({ browser }) => {
 		test.setTimeout(900_000);
 		const page = await signIn(browser, OWNER);
-		const { seen, findings } = await walk(page, ["/admin", ...(quiz ? [quiz] : [])]);
+		// With a search of the courses that finds one in a lesson (#604).
+		const { seen, findings } = await walk(page, [
+			"/admin",
+			"/admin/courses?q=leaves",
+			...(quiz ? [quiz] : []),
+		]);
 		if (TEMPLATE_SITE) {
 			// Settings, on the academy run as a template (elsewhere they say it is not one).
 			const template = await signIn(browser, OWNER, TEMPLATE_SITE);
@@ -422,7 +427,12 @@ test.describe("the admin area, to WCAG 2.2 AA and in plain words", () => {
 	test("as a viewer: every page they can open", async ({ browser }) => {
 		test.setTimeout(900_000);
 		const page = await signIn(browser, VIEWER);
-		const { findings } = await walk(page, ["/admin", "/admin/users/new", "/admin/courses/new"]);
+		const { findings } = await walk(page, [
+			"/admin",
+			"/admin/users/new",
+			"/admin/courses/new",
+			"/admin/courses?q=leaves",
+		]);
 		expect(findings, report(findings)).toEqual([]);
 	});
 });

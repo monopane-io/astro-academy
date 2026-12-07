@@ -22,6 +22,8 @@ export const RELEASE_NOTES: readonly ReleaseNote[] = [
 	{
 		date: "2026-12-07",
 		changes: [
+			"The catalogue has a search box: it finds courses and learning paths by words in their titles, topics and descriptions and in their lessons and readings, and says under each course which lesson matched.",
+			"Courses, in the admin area: a search also finds courses by a word in one of their lessons, drafts included, and says which lesson.",
 			"Access codes, under Sales: give a company's people a course or path without a payment, one code for a group or one each. They redeem it on the new Redeem page.",
 			"Each access code's page shows who used it and how far they are, and Take back access ends their access when the deal does.",
 		],
