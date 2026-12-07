@@ -228,7 +228,7 @@ test("the user flow, from sign-in to a verified credential", async ({ page, brow
 	// before the activity is done. A signed-in page is never kept, so the
 	// click fetches it again and it shows the progress made in between.
 	const toCourse = page
-		.getByRole("complementary", { name: "Course contents" })
+		.getByRole("navigation", { name: "Course contents" })
 		.getByRole("link", { name: "A tour of this academy" });
 	const ahead = page.waitForResponse((response) => new URL(response.url()).pathname === COURSE);
 	await toCourse.hover();
@@ -264,7 +264,7 @@ test("the user flow, from sign-in to a verified credential", async ({ page, brow
 	await inProgress.getByRole("link", { name: "Continue" }).click();
 	await expect(page.getByRole("heading", { level: 1 })).toHaveText("Quizzes");
 	// The curriculum beside the lesson shows where the user is and what is done.
-	const curriculum = page.getByRole("complementary", { name: "Course contents" });
+	const curriculum = page.getByRole("navigation", { name: "Course contents" });
 	await expect(curriculum.getByRole("link", { name: "Quizzes" })).toHaveAttribute(
 		"aria-current",
 		"page",

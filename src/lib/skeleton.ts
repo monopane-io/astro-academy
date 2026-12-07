@@ -1,14 +1,22 @@
 /**
  * The page skeleton shown the moment a link is followed (PageSkeleton,
  * src/layouts/Document.astro): the shape of the page on its way, in grey,
- * until it arrives. Which shape follows from the address alone.
+ * until it arrives. Which shape follows from the address alone, except from
+ * one lesson to another of the same course (`betweenLessons`).
  *
  * The user pages (Base and Lesson layouts) carry the user shapes, and the
  * admin area carries the admin ones; a link from one to the other finds no
  * shape where it is, and shows the line across the top only.
  */
 
-export const USER_SKELETONS = ["catalogue", "course", "lesson", "learning", "page"] as const;
+export const USER_SKELETONS = [
+	"catalogue",
+	"course",
+	"lesson",
+	"lesson-body",
+	"learning",
+	"page",
+] as const;
 export const ADMIN_SKELETONS = ["admin-list", "admin-item", "admin-form"] as const;
 
 export type SkeletonKind = (typeof USER_SKELETONS)[number] | (typeof ADMIN_SKELETONS)[number];
@@ -48,4 +56,15 @@ export function skeletonFor(pathname: string): SkeletonKind | null {
 	if (/^\/courses\/[^/]+\/[^/]+$/.test(path) && !path.endsWith("/complete")) return "lesson";
 	if (path === "/my-learning" || path === "/my-learning/team") return "learning";
 	return "page";
+}
+
+/**
+ * True from one lesson to another of the same course (or of the same
+ * course's preview). The course contents beside the lesson then stay where
+ * they are, and only the lesson gives way, to the `lesson-body` shape.
+ */
+export function betweenLessons(from: string, to: string): boolean {
+	if (skeletonFor(from) !== "lesson" || skeletonFor(to) !== "lesson") return false;
+	const course = (path: string) => path.replace(/\/+$/, "").replace(/\/[^/]+$/, "");
+	return course(from) === course(to);
 }

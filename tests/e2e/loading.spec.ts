@@ -47,3 +47,68 @@ test("following a link shows the shape of the page coming until it arrives", asy
 	await expect(page.locator("[data-pressed]")).toHaveCount(0);
 	await expect(page.locator("[data-loading-bar]")).not.toHaveAttribute("data-loading", "");
 });
+
+test("from one lesson to the next, the course contents stay where they are", async ({ page }) => {
+	// Short enough that the contents scroll on their own beside the lesson.
+	await page.setViewportSize({ width: 1280, height: 260 });
+	await page.goto(`/sign-in?next=${encodeURIComponent(COURSE)}`);
+	await page.getByLabel("Your name").fill("Grace Hopper");
+	await page.getByLabel("Email address").fill(`contents-${Date.now()}@example.com`);
+	await page.getByRole("button", { name: "Sign in" }).click();
+	await expect(page).toHaveURL(COURSE);
+	await page.getByRole("button", { name: "Enrol in this course" }).click();
+	await page.getByRole("link", { name: "Start the course" }).click();
+	await expect(page.getByRole("heading", { level: 1 })).toHaveText("Welcome");
+	await page.waitForLoadState("networkidle");
+
+	const contents = page.getByRole("navigation", { name: "Course contents" });
+	const outline = contents.locator("[data-outline=open]");
+	const scrolled = () => contents.evaluate((box) => box.scrollTop);
+	expect(await contents.evaluate((box) => box.scrollHeight > box.clientHeight)).toBe(true);
+	await contents.evaluate((box) => {
+		box.scrollTop = box.scrollHeight;
+	});
+	const top = await scrolled();
+	expect(top).toBeGreaterThan(0);
+
+	const next = outline.getByRole("link", { name: "Your credential" });
+	const href = (await next.getAttribute("href")) ?? "";
+	let release: () => void = () => {};
+	const held = new Promise<void>((resolve) => {
+		release = resolve;
+	});
+	await page.route(`**${href}`, async (route) => {
+		const response = await route.fetch();
+		await Promise.race([held, new Promise((r) => setTimeout(r, HOLD_MS * 4))]);
+		await route.fulfill({ response });
+	});
+	await next.click();
+
+	// Only the lesson gives way; the contents stay, scrolled as they were,
+	// with the lesson coming already marked as the current one.
+	const column = page.locator("[data-lesson-column]");
+	await expect(column.locator('[data-page-skeleton-shape="lesson-body"]')).toBeVisible({
+		timeout: 2000,
+	});
+	await expect(column).toHaveAttribute("aria-busy", "true");
+	await expect(column.getByRole("heading", { level: 1 })).toBeHidden();
+	await expect(page.locator("main#main > [data-page-skeleton-shape]")).toHaveCount(0);
+	await expect(outline).toBeVisible();
+	await expect(next).toHaveAttribute("aria-current", "page");
+	await expect(outline.getByRole("link", { name: "Welcome" })).not.toHaveAttribute(
+		"aria-current",
+		"page",
+	);
+	expect(await scrolled()).toBe(top);
+
+	release();
+	await expect(page.getByRole("heading", { level: 1 })).toHaveText("Your credential");
+	await expect(page.locator("[data-page-skeleton-shape]")).toHaveCount(0);
+	await expect(column).not.toHaveAttribute("aria-busy", "true");
+	await expect(outline.getByRole("link", { name: "Your credential" })).toHaveAttribute(
+		"aria-current",
+		"page",
+	);
+	// The new page's contents, scrolled where the old ones were.
+	expect(await scrolled()).toBe(top);
+});

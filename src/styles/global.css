@@ -440,7 +440,8 @@ html:has(.drawer:popover-open) {
 
 /*
  * Moving between pages: the new page fades in quickly over the old one. The
- * bar across the top stays where it is.
+ * bar across the top stays where it is, and so do the course contents from
+ * one lesson to the next (src/layouts/Lesson.astro).
  */
 ::view-transition-old(root),
 ::view-transition-new(root) {
@@ -461,7 +462,8 @@ html[data-navigating] {
 	opacity: 0.6;
 }
 
-main[data-loading-page] > :not([data-page-skeleton-shape]) {
+/* <main>, or a lesson's own column between two lessons of one course. */
+[data-loading-page] > :not([data-page-skeleton-shape]) {
 	display: none;
 }
 

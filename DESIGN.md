@@ -293,10 +293,11 @@ layer and add it here and on `/design`.
   admin area (what it is, that nothing is saved, the way back).
 - `PageSkeleton`: the shape of a page in grey, one per kind of page
   (`catalogue`, `course`, `lesson`, `learning`, `page`, `admin-list`,
-  `admin-item`, `admin-form`). You never place it: the layouts carry every
-  shape, and the moment a link is followed the page gives way to the shape of
-  the page coming (`skeletonFor` in `src/lib/skeleton.ts` picks it from the
-  address), until it arrives. A new kind of page whose shape is none of these
+  `admin-item`, `admin-form`), and `lesson-body`, a lesson's reading column
+  alone. You never place it: the layouts carry every shape, and the moment a
+  link is followed the page gives way to the shape of the page coming
+  (`skeletonFor` in `src/lib/skeleton.ts` picks it from the address), until
+  it arrives. A new kind of page whose shape is none of these
   gets its own kind there and here.
 
 ### Answering a press at once
@@ -309,6 +310,10 @@ answers (`src/layouts/Document.astro`):
 - Following a link to another page shows that page's `PageSkeleton`.
   Following one to the same page (a topic, a filter, the next page of a
   table) dims what is there instead.
+- From one lesson to another of the same course, the course contents stand
+  still: the lesson coming is marked in them at once, they keep their scroll
+  and do not fade with the page (`Lesson`), and only the reading column gives
+  way, to `lesson-body`.
 - A form's button turns busy and cannot be pressed again. A form marked
   `data-stay` keeps the page where it is.
 

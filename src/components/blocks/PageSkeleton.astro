@@ -11,6 +11,8 @@ import Skeleton from "../ui/Skeleton.astro";
  * - `catalogue`: the home page's title and a grid of course tiles.
  * - `course`: a course's or a path's title and its track of lessons.
  * - `lesson`: the course's contents beside a reading column.
+ * - `lesson-body`: the reading column alone, put in a lesson's own column
+ *   on the way to another lesson of the same course, the contents kept.
  * - `learning`: My learning: a title and rows.
  * - `page`: any other user page: a title and a few lines.
  * - `admin-list`: a page header and a table.
@@ -73,17 +75,19 @@ const Wrap = template ? "template" : "div";
 			)
 		}
 		{
-			kind === "lesson" && (
-				<div class="grid gap-x-10 gap-y-8 lg:grid-cols-[18rem_minmax(0,1fr)]">
-					<div class="hidden flex-col gap-3 lg:flex">
-						<Skeleton class="h-4 w-1/2" />
-						{lines(6).map((i) => (
-							<Skeleton class={i % 3 ? "h-4 w-5/6" : "h-4 w-2/3"} />
-						))}
-					</div>
-					<div class="mx-auto w-full min-w-0 max-w-160">
-						<Skeleton class="h-4 w-32 lg:hidden" />
-						<Skeleton class="mt-6 h-9 w-3/4 lg:mt-0" />
+			(kind === "lesson" || kind === "lesson-body") && (
+				<div class:list={[kind === "lesson" && "grid gap-x-10 gap-y-8 lg:grid-cols-[18rem_minmax(0,1fr)]"]}>
+					{kind === "lesson" && (
+						<div class="hidden flex-col gap-3 lg:flex">
+							<Skeleton class="h-4 w-1/2" />
+							{lines(6).map((i) => (
+								<Skeleton class={i % 3 ? "h-4 w-5/6" : "h-4 w-2/3"} />
+							))}
+						</div>
+					)}
+					<div class:list={[kind === "lesson" && "mx-auto w-full min-w-0 max-w-160"]}>
+						{kind === "lesson" && <Skeleton class="mb-6 h-4 w-32 lg:hidden" />}
+						<Skeleton class="h-9 w-3/4" />
 						<div class="mt-8 flex flex-col gap-3">
 							{lines(7).map((i) => (
 								<Skeleton class={i === 6 ? "h-4 w-1/2" : "h-4 w-full"} />

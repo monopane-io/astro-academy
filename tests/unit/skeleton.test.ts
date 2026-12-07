@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { ADMIN_SKELETONS, USER_SKELETONS, skeletonFor } from "../../src/lib/skeleton";
+import {
+	ADMIN_SKELETONS,
+	USER_SKELETONS,
+	betweenLessons,
+	skeletonFor,
+} from "../../src/lib/skeleton";
 
 /**
  * The moment a link is followed, the page gives way to the shape of the page
@@ -64,5 +69,30 @@ describe("skeletonFor", () => {
 		]) {
 			expect(carried.has(skeletonFor(path) ?? "")).toBe(true);
 		}
+	});
+});
+
+/**
+ * From one lesson to another of the same course, the course contents stay
+ * and only the lesson gives way to its shape.
+ */
+describe("betweenLessons", () => {
+	it.each([
+		["/courses/a/lsn_1", "/courses/a/lsn_2"],
+		["/courses/a/lsn_1/", "/courses/a/lsn_2"],
+		["/admin/courses/crs_1/preview/lsn_1", "/admin/courses/crs_1/preview/lsn_2"],
+	])("%s to %s is", (from, to) => {
+		expect(betweenLessons(from, to)).toBe(true);
+	});
+
+	it.each([
+		["/courses/a/lsn_1", "/courses/b/lsn_2"],
+		["/courses/a", "/courses/a/lsn_1"],
+		["/courses/a/lsn_1", "/courses/a"],
+		["/courses/a/lsn_1", "/courses/a/complete"],
+		["/courses/a/lsn_1", "/admin/courses/crs_1/preview/lsn_1"],
+		["/admin/courses/crs_1/preview/lsn_1", "/admin/courses/crs_2/preview/lsn_1"],
+	])("%s to %s is not", (from, to) => {
+		expect(betweenLessons(from, to)).toBe(false);
 	});
 });
