@@ -21,6 +21,7 @@ import {
 	found,
 	go,
 	handle,
+	mayChange,
 	minutesLeft,
 	signedIn,
 	text,
@@ -86,6 +87,13 @@ interface ApiStats {
 	totalEnrollments: number;
 	activeEnrollments: number;
 	completedEnrollments: number;
+}
+/** What in a course is still a draft: the course itself, and how many of each kind. */
+interface ApiDrafts {
+	course: boolean;
+	modules: number;
+	lessons: number;
+	activities: number;
 }
 
 export const byPosition = (a: { position: number }, b: { position: number }) =>
@@ -342,26 +350,8 @@ async function outlineAction(
 			);
 		}
 		case "publish-all": {
-			const { modules, lessons } = await readOutline(api, courseId);
-			for (const module of modules) {
-				if (module.status === "draft") {
-					await api.send("PATCH", `${base}/modules/${module.id}`, { status: "published" });
-				}
-			}
-			for (const lesson of lessons) {
-				if (lesson.status === "draft") {
-					await api.send("PATCH", `${base}/lessons/${lesson.id}`, { status: "published" });
-				}
-				const activities = await api.all<ApiActivity>(`${base}/lessons/${lesson.id}/activities`);
-				for (const activity of activities) {
-					if (activity.status === "draft") {
-						await api.send("PATCH", `${base}/lessons/${lesson.id}/activities/${activity.id}`, {
-							status: "published",
-						});
-					}
-				}
-			}
-			await api.send("PATCH", base, { status: "published" });
+			// One request: the course and every draft in it (archived items stay archived).
+			await api.send("POST", `${base}/publish`);
 			return go(context, here, "The course and everything in it is published");
 		}
 		case "add-module": {
@@ -432,10 +422,16 @@ export function courseOutlinePage(context: PageContext): Promise<PageResult<Cour
 
 		const course = await found(context, api.get<ApiCourse>(`/courses/${courseId}`));
 		if (course instanceof Response) return course;
-		const [{ modules, lessons }, stats, prices] = await Promise.all([
+		const [{ modules, lessons }, stats, prices, drafts] = await Promise.all([
 			readOutline(api, courseId),
 			api.get<ApiStats>(`/courses/${courseId}/stats`),
 			coursePrices(api, courseId, course.status === "published", context.url),
+			// What is still a draft, activities included, in one request, for
+			// whoever is offered "Publish everything": someone who may not
+			// publish is offered neither button.
+			mayChange(context, "project.content.write").then((may) =>
+				may ? api.get<ApiDrafts>(`/courses/${courseId}/drafts`) : null,
+			),
 		]);
 
 		const rows = (group: ApiLesson[]): EditorLesson[] =>
@@ -470,9 +466,8 @@ export function courseOutlinePage(context: PageContext): Promise<PageResult<Cour
 			enrolled: stats.totalEnrollments,
 			completed: stats.completedEnrollments,
 			hasDrafts:
-				course.status !== "published" ||
-				modules.some((module) => module.status === "draft") ||
-				lessons.some((lesson) => lesson.status === "draft"),
+				drafts !== null &&
+				(drafts.course || drafts.modules + drafts.lessons + drafts.activities > 0),
 			prices,
 			typedPrice: result.typed?.do === "add-price" ? result.typed : undefined,
 			done: doneMessage(context),

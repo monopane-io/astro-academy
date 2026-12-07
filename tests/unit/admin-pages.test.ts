@@ -108,29 +108,21 @@ describe("finding the person training is assigned to", () => {
 
 describe("Publish everything", () => {
 	const answers = {
-		"GET /courses/crs_1": { id: "crs_1", title: "Course", slug: "course", status: "draft" },
+		"GET /courses/crs_1": { id: "crs_1", title: "Course", slug: "course", status: "published" },
 		"GET /courses/crs_1/modules": list([
-			{ id: "mod_new", title: "New", status: "draft", position: 0 },
-			{ id: "mod_old", title: "Old", status: "archived", position: 1 },
+			{ id: "mod_old", title: "Old", status: "archived", position: 0 },
 		]),
 		"GET /courses/crs_1/lessons": list([
-			{ id: "lsn_new", title: "New", status: "draft", moduleId: "mod_new", position: 0 },
-			{ id: "lsn_old", title: "Old", status: "archived", moduleId: null, position: 1 },
+			{ id: "lsn_1", title: "One", status: "published", moduleId: null, position: 0 },
 		]),
-		"GET /courses/crs_1/lessons/lsn_new/activities": list([
-			{ id: "act_new", status: "draft", position: 0 },
-			{ id: "act_old", status: "archived", position: 1 },
-		]),
-		"GET /courses/crs_1/lessons/lsn_old/activities": list([]),
-		"PATCH /courses/crs_1": {},
-		"PATCH /courses/crs_1/modules/mod_new": {},
-		"PATCH /courses/crs_1/lessons/lsn_new": {},
-		"PATCH /courses/crs_1/lessons/lsn_new/activities/act_new": {},
 		"GET /courses/crs_1/stats": { totalEnrollments: 0, completedEnrollments: 0 },
+		"GET /courses/crs_1/drafts": { course: false, modules: 0, lessons: 0, activities: 0 },
+		"POST /courses/crs_1/publish": {},
 	};
+	const EDITOR = ["project.content.write"];
 
-	it("publishes the drafts and leaves what was archived alone", async () => {
-		const calls = monopane(answers);
+	it("publishes the course and everything in it in one request", async () => {
+		const calls = monopane(answers, EDITOR);
 		const result = await courseOutlinePage(
 			adminPage("/admin/courses/crs_1", {
 				params: { courseId: "crs_1" },
@@ -138,29 +130,39 @@ describe("Publish everything", () => {
 			}),
 		);
 		expect(location(result)).toMatch(/^\/admin\/courses\/crs_1\?done=/);
-		expect(sent(calls, "PATCH")).toEqual([
-			"/courses/crs_1/modules/mod_new",
-			"/courses/crs_1/lessons/lsn_new",
-			"/courses/crs_1/lessons/lsn_new/activities/act_new",
-			"/courses/crs_1",
-		]);
+		expect(sent(calls, "POST")).toEqual(["/courses/crs_1/publish"]);
+		expect(sent(calls, "PATCH")).toEqual([]);
+	});
+
+	it("is offered for a draft activity in a course otherwise published", async () => {
+		monopane(
+			{
+				...answers,
+				"GET /courses/crs_1/drafts": { course: false, modules: 0, lessons: 0, activities: 1 },
+			},
+			EDITOR,
+		);
+		const result = await courseOutlinePage(
+			adminPage("/admin/courses/crs_1", { params: { courseId: "crs_1" } }),
+		);
+		expect(result.data?.hasDrafts).toBe(true);
 	});
 
 	it("is not offered for a course whose only unpublished parts are archived", async () => {
-		monopane({
-			...answers,
-			"GET /courses/crs_1": { id: "crs_1", title: "Course", slug: "course", status: "published" },
-			"GET /courses/crs_1/modules": list([
-				{ id: "mod_old", title: "Old", status: "archived", position: 0 },
-			]),
-			"GET /courses/crs_1/lessons": list([
-				{ id: "lsn_old", title: "Old", status: "archived", moduleId: null, position: 0 },
-			]),
-		});
+		monopane(answers, EDITOR);
 		const result = await courseOutlinePage(
 			adminPage("/admin/courses/crs_1", { params: { courseId: "crs_1" } }),
 		);
 		expect(result.data?.hasDrafts).toBe(false);
+	});
+
+	it("does not ask for the drafts of someone who may not publish", async () => {
+		const calls = monopane(answers);
+		const result = await courseOutlinePage(
+			adminPage("/admin/courses/crs_1", { params: { courseId: "crs_1" } }),
+		);
+		expect(result.data?.hasDrafts).toBe(false);
+		expect(calls.some((call) => call.path === "/courses/crs_1/drafts")).toBe(false);
 	});
 });
 
