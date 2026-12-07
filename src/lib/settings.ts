@@ -1,5 +1,6 @@
 /**
- * The academy's settings: its words, what is on, and how people sign in.
+ * The academy's settings: its words, its header's links to the company's
+ * site, what is on, and how people sign in.
  *
  * Two ways to run the same academy. Run as your own code (the usual way),
  * they are the academy's own file, `academy.json` at the root of the
@@ -46,6 +47,25 @@ export interface Features {
 	accessCodes: boolean;
 }
 
+/** A link to the company's own site, in the header. */
+export interface NavigationLink {
+	label: string;
+	/** An https address. */
+	url: string;
+}
+
+/**
+ * Links to the company's own website in the academy's header, after its own:
+ * up to six, and one call to action shown as a button. Empty: none.
+ */
+export interface Navigation {
+	links: NavigationLink[];
+	action: NavigationLink | null;
+}
+
+/** The most links the header carries, its call to action aside. */
+export const MAX_NAVIGATION_LINKS = 6;
+
 export interface Settings {
 	/** The template Monopane runs the academy from; null when it runs as code of its own. */
 	template: string | null;
@@ -57,6 +77,8 @@ export interface Settings {
 	iconUrl: string | null;
 	termsUrl: string | null;
 	privacyUrl: string | null;
+	/** Links to the company's own website in the header. */
+	navigation: Navigation;
 	features: Features;
 	signIn: { emailLink: boolean; singleSignOn: boolean };
 }
@@ -80,6 +102,7 @@ export function codeSettings(tagline: string): Settings {
 		iconUrl: null,
 		termsUrl: null,
 		privacyUrl: null,
+		navigation: { links: [], action: null },
 		features: { ...ALL_ON },
 		signIn: { emailLink: true, singleSignOn: true },
 	};
@@ -106,6 +129,28 @@ function plain(value: unknown, max: number, multiline = false): string | null {
 		: value.replace(/\p{C}/gu, "").replace(/\s+/g, " ");
 	const text = kept.trim();
 	return text ? text.slice(0, max) : null;
+}
+
+/** A link with a label and an https address, or null. */
+function navigationLink(value: unknown): NavigationLink | null {
+	const r = (value && typeof value === "object" ? value : {}) as Record<string, unknown>;
+	const label = plain(r.label, 40);
+	const url = httpsUrl(r.url);
+	return label && url ? { label, url } : null;
+}
+
+/** The header's links to the company's site, each checked; what is wrong is left out. */
+function readNavigation(raw: unknown): Navigation {
+	const links = Array.isArray(section(raw, "navigation").links)
+		? (section(raw, "navigation").links as unknown[])
+		: [];
+	return {
+		links: links
+			.map(navigationLink)
+			.filter((link): link is NavigationLink => link !== null)
+			.slice(0, MAX_NAVIGATION_LINKS),
+		action: navigationLink(section(raw, "navigation").action),
+	};
 }
 
 function flag(value: unknown, otherwise: boolean): boolean {
@@ -138,6 +183,7 @@ function readSettings(
 		iconUrl: httpsUrl(look.iconUrl),
 		termsUrl: httpsUrl(words.termsUrl),
 		privacyUrl: httpsUrl(words.privacyUrl),
+		navigation: readNavigation(raw),
 		features: {
 			catalog: flag(features.catalog, defaults.catalog),
 			paths: flag(features.paths, defaults.paths),

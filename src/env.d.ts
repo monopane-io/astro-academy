@@ -12,6 +12,7 @@ interface Env {
 	SITE_NAME?: string;
 	SITE_TAGLINE?: string;
 	BRAND_COLOR?: string;
+	BRAND_COLOR_SCHEME?: string;
 	BRAND_FONT?: string;
 	BRAND_RADIUS?: string;
 	BRAND_TINT?: string;

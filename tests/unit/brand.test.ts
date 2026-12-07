@@ -24,10 +24,16 @@ describe("the brand", () => {
 			BRAND_FONT: "lora",
 			BRAND_RADIUS: "0.25",
 			BRAND_LOGO_URL: "https://example.com/a.svg",
+			BRAND_COLOR_SCHEME: "dark",
 		});
-		const merged = mergeBrand(settings, toBrand({ color: "#445566", name: "Acme" }));
+		const merged = mergeBrand(
+			settings,
+			toBrand({ color: "#445566", name: "Acme", colorScheme: "auto" }),
+		);
 		expect(merged).toEqual({
 			color: "#445566",
+			// "auto" from Monopane is no setting: the site's own stays.
+			colorScheme: "dark",
 			font: "lora",
 			radius: 0.25,
 			tint: null,
@@ -44,6 +50,7 @@ describe("the brand", () => {
 			tint: "0.01) } html { display:none",
 			logoUrl: "javascript:alert(1)",
 			name: "\u0000",
+			colorScheme: "dark; } html { display:none",
 		};
 		expect(toBrand(hostile)).toEqual(NO_BRAND);
 		expect(brandStyle(toBrand(hostile))).toBe("");

@@ -46,6 +46,7 @@ describe("the settings form", () => {
 		expect(document).toEqual({
 			look: {
 				color: "#2f4bdb",
+				colorScheme: "auto",
 				font: "inter",
 				radius: 0.25,
 				tint: null,
@@ -59,6 +60,7 @@ describe("the settings form", () => {
 				termsUrl: "https://acme.test/terms",
 				privacyUrl: null,
 			},
+			navigation: { links: [], action: null },
 			features: {
 				catalog: true,
 				paths: false,
@@ -126,7 +128,12 @@ describe("the settings as text", () => {
 		const values = valuesOf(
 			documentFrom(form({ "look.font": "lora", "features.paths": "on", "signIn.emailLink": "on" })),
 		);
-		const [look, words, features, signIn] = summaryOf(values, true);
+		const [look, words, links, features, signIn] = summaryOf(values, true);
+		expect(links?.items).toEqual([{ name: "Links", value: "None" }]);
+		expect(look?.items).toContainEqual({
+			name: "Light or dark",
+			value: "Each reader's own setting",
+		});
 		expect(look?.items).toContainEqual({ name: "Typeface", value: "Lora (serif)" });
 		expect(look?.items).toContainEqual({ name: "Main colour", value: "The academy's own" });
 		expect(words?.items).toContainEqual({ name: "Name", value: "The project's name" });
@@ -138,7 +145,7 @@ describe("the settings as text", () => {
 	});
 });
 
-describe("the suggestion's domain", () => {
+describe("the domain Import brand starts from", () => {
 	it("is the work address's, never a personal mailbox's", () => {
 		expect(workDomain("ada@Acme.com")).toBe("acme.com");
 		expect(workDomain("ada@gmail.com")).toBe("");

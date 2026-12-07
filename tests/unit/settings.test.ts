@@ -27,6 +27,7 @@ describe("the academy's settings", () => {
 			iconUrl: null,
 			termsUrl: null,
 			privacyUrl: null,
+			navigation: { links: [], action: null },
 			features: ALL_ON,
 			signIn: { emailLink: true, singleSignOn: true },
 		});
@@ -41,6 +42,15 @@ describe("the academy's settings", () => {
 				text: "Line one\nLine two",
 				termsUrl: "https://acme.test/terms",
 				privacyUrl: "https://acme.test/privacy",
+			},
+			navigation: {
+				links: [
+					{ label: "Pricing", url: "https://acme.test/pricing" },
+					{ label: "Not https", url: "http://acme.test/x" },
+					{ label: "", url: "https://acme.test/empty" },
+					{ label: "Blog\u0000", url: "https://acme.test/blog" },
+				],
+				action: { label: "Get a demo", url: "https://acme.test/demo" },
 			},
 			features: {
 				catalog: false,
@@ -59,6 +69,14 @@ describe("the academy's settings", () => {
 			iconUrl: "https://acme.test/icon.png",
 			termsUrl: "https://acme.test/terms",
 			privacyUrl: "https://acme.test/privacy",
+			// Only links with words and an https address.
+			navigation: {
+				links: [
+					{ label: "Pricing", url: "https://acme.test/pricing" },
+					{ label: "Blog", url: "https://acme.test/blog" },
+				],
+				action: { label: "Get a demo", url: "https://acme.test/demo" },
+			},
 			features: {
 				catalog: false,
 				paths: true,
@@ -124,6 +142,7 @@ describe("the academy's settings", () => {
 			iconUrl: "https://acme.test/icon.png",
 			termsUrl: null,
 			privacyUrl: null,
+			navigation: { links: [], action: null },
 			features: { ...ALL_ON, paths: false, userConnector: false, dispatches: false },
 			signIn: { emailLink: true, singleSignOn: false },
 		});
@@ -156,6 +175,7 @@ describe("the academy's settings", () => {
 			),
 		).toEqual({
 			color: "#2f4bdb",
+			colorScheme: null,
 			font: "inter",
 			radius: 1,
 			tint: null,

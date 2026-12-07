@@ -24,23 +24,223 @@ afterEach(() => vi.unstubAllGlobals());
 const sent = (calls: { method: string; path: string }[], method: string) =>
 	calls.filter((call) => call.method === method).map((call) => call.path);
 
-describe("the Settings page after a suggestion that failed", () => {
-	it("shows the settings as they are, not an empty form", async () => {
+describe("Import brand on the Settings page", () => {
+	const FOUND = {
+		domain: "knak.com",
+		url: "https://knak.com/",
+		proposal: {
+			color: "#abd000",
+			colorScheme: "dark",
+			font: "plus-jakarta-sans",
+			radius: 0.5,
+			tint: 0,
+			logoUrl: "https://knak.com/images/logo.svg",
+			name: "Knak",
+			reasons: {
+				color: "The fill of “Watch a Demo”, the main button in the site's header.",
+				colorScheme: "The site's page is dark (#19191b), so the academy is dark for everyone.",
+				font: "The site sets its text in Telegraf; Plus Jakarta Sans is the nearest open typeface.",
+				radius: "The corners of the site's main button (8px).",
+				tint: "The site's greys are neutral.",
+				logoUrl: "The logo in the site's header, as it shows on its page.",
+				name: "The name the site gives itself.",
+			},
+			sources: {
+				color: { type: "page" },
+				colorScheme: { type: "page" },
+				font: { type: "page" },
+				radius: { type: "page" },
+				tint: { type: "page" },
+				logoUrl: { type: "model" },
+				name: { type: "page" },
+			},
+		},
+		typeface: { heading: "Telegraf", body: "Telegraf" },
+		navigation: {
+			links: [
+				{ label: "Platform", url: "https://knak.com/platform/" },
+				{ label: "Pricing", url: "https://knak.com/pricing/" },
+				{ label: "Bad", url: "javascript:alert(1)" },
+			],
+			action: { label: "Watch a Demo", url: "https://info.knak.com/demo-page.html" },
+		},
+		checked: true,
+	};
+	const SETTINGS = {
+		look: {
+			color: null,
+			colorScheme: "auto",
+			font: null,
+			radius: null,
+			tint: null,
+			logoUrl: null,
+			iconUrl: "https://acme.com/icon.png",
+		},
+		words: { name: "Academy", heading: "Hello", text: null, termsUrl: null, privacyUrl: null },
+		navigation: { links: [], action: null },
+		features: {
+			catalog: true,
+			paths: false,
+			selling: true,
+			certificates: true,
+			userConnector: false,
+			dispatches: false,
+			accessCodes: true,
+		},
+		signIn: { emailLink: true, singleSignOn: true },
+		isDraft: false,
+		hasDraft: false,
+		updatedAt: null,
+		previewUrl: "https://acme-git-preview.monopane.dev",
+	};
+
+	it("shows what was found and where it came from, and changes nothing", async () => {
+		const calls = monopane(
+			{
+				"GET /branding": { color: null, colorScheme: "auto", updatedAt: null },
+				"POST /branding/import": FOUND,
+			},
+			["project.branding.manage"],
+		);
+		const result = await settingsPage(
+			adminPage("/admin/settings", { form: { do: "import", address: "knak.com" } }),
+		);
+		expect(calls.find((c) => c.method === "POST")?.body).toEqual({ address: "knak.com" });
+		expect(sent(calls, "PUT")).toEqual([]);
+		const imported = result.data?.imported;
+		expect(imported?.rows.find((r) => r.name === "Main colour")).toMatchObject({
+			value: "#abd000",
+			swatch: "#abd000",
+			source: "Read from your website",
+		});
+		expect(imported?.rows.find((r) => r.name === "Typeface")?.value).toBe(
+			"Plus Jakarta Sans, for your Telegraf",
+		);
+		expect(imported?.rows.find((r) => r.name === "Logo")?.source).toBe(
+			"Chosen from a screenshot of your website",
+		);
+		expect(imported?.rows.find((r) => r.name === "Light or dark")?.value).toBe("Always dark");
+		// Only https links reach the page.
+		expect(imported?.links.map((l) => l.label)).toEqual(["Platform", "Pricing"]);
+		expect(imported?.preview).toMatchObject({ dark: true, color: "#abd000", onColor: "#000000" });
+		expect(imported?.fields).toMatchObject({
+			"look.color": "#abd000",
+			"look.colorScheme": "dark",
+			"navigation.links.1.label": "Pricing",
+			"navigation.action.url": "https://info.knak.com/demo-page.html",
+		});
+	});
+
+	it("says why a website could not be read, and keeps the settings as they are", async () => {
 		monopane({
 			"GET /branding": { color: "#2f4bdb", font: "inter", name: "Acme Academy", updatedAt: null },
-			"POST /branding/detect": refusal(422, "That is a free email provider's domain."),
+			"POST /branding/import": refusal(
+				422,
+				"acme.com turned away the browser Monopane opened it with, as some sites do with automated visitors. Set the branding by hand instead.",
+			),
 		});
 		const result = await settingsPage(
-			adminPage("/admin/settings", { form: { do: "suggest", domain: "gmail.com" } }),
+			adminPage("/admin/settings", { form: { do: "import", address: "acme.com" } }),
 		);
-		expect(result.data?.error).toBe("That is a free email provider's domain.");
+		expect(result.data?.error).toContain("turned away the browser");
+		expect(result.data?.imported).toBe(null);
 		expect(result.data?.values).toMatchObject({
 			"look.color": "#2f4bdb",
 			"words.name": "Acme Academy",
 		});
 	});
-});
 
+	it("applies it to a template's draft, links included, keeping the rest of the draft", async () => {
+		const calls = monopane({
+			"GET /template-settings": SETTINGS,
+			"PUT /template-settings": SETTINGS,
+		});
+		const fields: Record<string, string> = {
+			do: "import-apply",
+			"look.color": "#abd000",
+			"look.colorScheme": "dark",
+			"look.font": "plus-jakarta-sans",
+			"look.radius": "0.5",
+			"look.tint": "0",
+			"look.logoUrl": "https://knak.com/images/logo.svg",
+			"words.name": "Knak",
+			"navigation.links.0.label": "Platform",
+			"navigation.links.0.url": "https://knak.com/platform/",
+			"navigation.action.label": "Watch a Demo",
+			"navigation.action.url": "https://info.knak.com/demo-page.html",
+		};
+		const result = await settingsPage(
+			adminPage("/admin/settings", { form: fields, config: { template: "academy" } as never }),
+		);
+		const put = calls.find((c) => c.method === "PUT");
+		expect(put?.query.get("preview")).toBe("true");
+		expect(put?.body).toMatchObject({
+			look: {
+				color: "#abd000",
+				colorScheme: "dark",
+				radius: 0.5,
+				iconUrl: "https://acme.com/icon.png",
+			},
+			words: { name: "Knak", heading: "Hello" },
+			navigation: {
+				links: [{ label: "Platform", url: "https://knak.com/platform/" }],
+				action: { label: "Watch a Demo", url: "https://info.knak.com/demo-page.html" },
+			},
+			features: { paths: false },
+		});
+		expect(location(result)).toContain("/admin/settings");
+	});
+
+	it("applies the look and the name to the branding of an academy run as its own code, keeping what was not found", async () => {
+		const calls = monopane({
+			"GET /branding": {
+				color: "#111111",
+				logoUrl: "https://acme.com/logo.svg",
+				name: "Old",
+				updatedAt: null,
+			},
+			"PUT /branding": {},
+		});
+		await settingsPage(
+			adminPage("/admin/settings", {
+				form: {
+					do: "import-apply",
+					"look.color": "#abd000",
+					"look.colorScheme": "dark",
+					"words.name": "Knak",
+				},
+			}),
+		);
+		expect(calls.find((c) => c.method === "PUT")?.body).toMatchObject({
+			color: "#abd000",
+			colorScheme: "dark",
+			name: "Knak",
+			// No logo was found: the academy's own stays.
+			logoUrl: "https://acme.com/logo.svg",
+		});
+	});
+
+	it("puts it in the form to edit first", async () => {
+		monopane({
+			"GET /branding": { color: "#2f4bdb", colorScheme: "auto", name: "Acme", updatedAt: null },
+		});
+		const result = await settingsPage(
+			adminPage("/admin/settings", {
+				form: {
+					do: "import-edit",
+					"look.color": "#abd000",
+					"look.colorScheme": "dark",
+					"words.name": "Knak",
+				},
+			}),
+		);
+		expect(result.data?.values).toMatchObject({
+			"look.color": "#abd000",
+			"look.colorScheme": "dark",
+			"words.name": "Knak",
+		});
+	});
+});
 describe("a person's work details", () => {
 	const ann = { id: "usr_ann", email: "ann@acme.com", managerId: "usr_lee" };
 	const save = (manager: string) =>

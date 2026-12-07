@@ -14,9 +14,11 @@ import TextLink from "../../../components/ui/TextLink.astro";
 import Toggle from "../../../components/ui/Toggle.astro";
 import Admin from "../../../layouts/Admin.astro";
 import {
+	COLOR_SCHEMES,
 	CORNERS,
 	FEATURES,
 	FONTS,
+	NAVIGATION_ROWS,
 	SIGN_IN_METHODS,
 	TINTS,
 	choices,
@@ -79,26 +81,120 @@ const description = template
 		) : (
 			<>
 				<Section
-					title="Start from your website"
-					id="suggest"
-					description="Monopane reads your website and suggests a colour, a typeface, corners and a logo. Nothing is live until you preview it or save it."
+					title="Import brand"
+					id="import"
+					description="Give your company's website and the academy takes its look: light or dark, its main colour, corners, typeface, logo and name, and the links in its header. You see what was found first; nothing is live until you use it."
 				>
-					<FormCard do="suggest">
+					<FormCard do="import">
 						<Field
-							label="Your website's domain"
-							name="domain"
-							value={data.suggestDomain}
+							label="Your company's website"
+							name="address"
+							value={data.importAddress}
 							required
-							maxlength="253"
+							maxlength="2048"
 							placeholder="acme.com"
 							hint="Usually the domain of your work email address."
 						/>
 						<Button slot="actions" type="submit">
-							Suggest from our website
+							Import brand
 						</Button>
 					</FormCard>
 				</Section>
 
+				{
+					data.imported && (
+						<Section
+							title={`Found on ${data.imported.domain}`}
+							id="imported"
+							description={
+								template
+									? "Apply puts all of it in a draft, which the preview address shows before it is live. Edit first puts it in the form below to change."
+									: "Apply makes it the academy's look at once. Edit first puts it in the form below to change."
+							}
+						>
+							<div class="flex max-w-form flex-col gap-4" data-imported>
+								<div
+									class="overflow-hidden rounded-lg ring-1 ring-border"
+									style={`background: ${data.imported.preview.dark ? "#1b1b1d" : "#fbfbfb"}; color: ${data.imported.preview.dark ? "#f2f2f2" : "#1b1b1d"}; font-family: ${data.imported.preview.fontFamily}, ui-sans-serif, system-ui, sans-serif;`}
+									aria-label="How the academy's header would look"
+									role="img"
+									data-import-preview
+								>
+									<div class="flex items-center gap-4 px-4 py-3">
+										{data.imported.preview.logoUrl ? (
+											<img src={data.imported.preview.logoUrl} alt="" class="h-6 w-auto max-w-32 object-contain" />
+										) : (
+											<span class="font-bold">{data.imported.preview.name}</span>
+										)}
+										<span class="hidden flex-1 gap-3 truncate text-sm opacity-80 sm:flex">
+											{data.imported.links.slice(0, 4).map((link) => <span>{link.label}</span>)}
+										</span>
+										<span
+											class="ml-auto inline-flex h-8 items-center px-3 font-semibold text-sm"
+											style={`background: ${data.imported.preview.color}; color: ${data.imported.preview.onColor}; border-radius: ${data.imported.preview.radius};`}
+										>
+											{data.imported.action?.label ?? "Sign in"}
+										</span>
+									</div>
+								</div>
+
+								<Card>
+									<dl class="flex flex-col divide-y divide-border">
+										{data.imported.rows.map((row) => (
+											<div class="flex flex-col gap-1 py-3 first:pt-0 last:pb-0" data-import-row={row.name}>
+												<dt class="font-semibold text-sm">{row.name}</dt>
+												<dd class="flex items-center gap-2 text-sm">
+													{row.swatch && (
+														<span class="size-4 shrink-0 rounded-sm ring-1 ring-border" style={`background: ${row.swatch}`} aria-hidden="true" />
+													)}
+													{row.image && (
+														<img
+													src={row.image}
+													alt=""
+													class="h-6 w-auto max-w-28 rounded-xs object-contain px-1.5 py-1"
+													style={`background: ${data.imported?.preview.dark ? "#1b1b1d" : "#fbfbfb"}`}
+												/>
+													)}
+													<span class="min-w-0 break-words">{row.value ?? "Nothing found: the academy keeps its own."}</span>
+												</dd>
+												{row.reason && <dd class="text-muted-foreground text-sm">{row.reason}</dd>}
+												{row.source && <dd class="text-muted-foreground text-xs">{row.source}</dd>}
+											</div>
+										))}
+										<div class="flex flex-col gap-1 py-3 last:pb-0" data-import-row="Header links">
+											<dt class="font-semibold text-sm">Header links</dt>
+											<dd class="text-sm">
+												{data.imported.links.length > 0 || data.imported.action
+													? [
+															...data.imported.links.map((link) => link.label),
+															...(data.imported.action ? [`${data.imported.action.label} (a button)`] : []),
+														].join(", ")
+													: "None found."}
+											</dd>
+											<dd class="text-muted-foreground text-sm">
+												{template
+													? "Each opens your website, from the academy's header."
+													: "Run as your own code, the academy takes these from academy.json; they are not applied here."}
+											</dd>
+										</div>
+									</dl>
+								</Card>
+
+								<form method="post" class="flex flex-wrap justify-end gap-2" data-import-actions>
+									{Object.entries(data.imported.fields).map(([name, value]) => (
+										<input type="hidden" name={name} value={value} />
+									))}
+									<Button variant="ghost" type="submit" name="do" value="import-edit">
+										Edit first
+									</Button>
+									<Button variant="primary" type="submit" name="do" value="import-apply">
+										Apply
+									</Button>
+								</form>
+							</div>
+						</Section>
+					)
+				}
 				{/* data-astro-reload: the browser sends it, so Preview opens in a tab of its own. */}
 				<form method="post" class="mt-10" data-settings-form data-astro-reload novalidate>
 					<Section title="Look" id="look" description="Every colour, light and dark, is worked out from the main colour.">
@@ -116,6 +212,17 @@ const description = template
 									autocomplete="off"
 									spellcheck="false"
 								/>
+								<Field
+									label="Light or dark"
+									name="look.colorScheme"
+									as="select"
+									error={errors["look.colorScheme"]}
+									hint="Each reader's own setting, as most sites do; or always light, or always dark, as your website is."
+								>
+									{COLOR_SCHEMES.map((scheme) => (
+										<option value={scheme.value} selected={(v("look.colorScheme") || "auto") === scheme.value}>{scheme.label}</option>
+									))}
+								</Field>
 								<Field
 									label="Typeface"
 									name="look.font"
@@ -235,6 +342,66 @@ const description = template
 							</FieldGroup>
 						</Card>
 					</Section>
+
+					{template && (
+						<Section
+							title="Header links"
+							id="navigation"
+							description="Links to your company's website, in the academy's header after its own (on a phone, in its menu). Import brand copies them from your website's header. Empty: none."
+						>
+							<Card class="max-w-form">
+								<FieldGroup>
+									{Array.from({ length: NAVIGATION_ROWS }, (_, i) => (
+										<fieldset class="grid gap-3 sm:grid-cols-[1fr_2fr]" data-navigation-row={i}>
+											<legend class="sr-only">Link {i + 1}</legend>
+											<Field
+												label={`Link ${i + 1}`}
+												name={`navigation.links.${i}.label`}
+												value={v(`navigation.links.${i}.label`)}
+												error={errors[`navigation.links.${i}.label`]}
+												optional
+												maxlength="40"
+												placeholder={i === 0 ? "Pricing" : undefined}
+											/>
+											<Field
+												label={`Link ${i + 1}'s address`}
+												name={`navigation.links.${i}.url`}
+												type="url"
+												value={v(`navigation.links.${i}.url`)}
+												error={errors[`navigation.links.${i}.url`]}
+												optional
+												maxlength="2048"
+												placeholder={i === 0 ? "https://acme.com/pricing" : undefined}
+											/>
+										</fieldset>
+									))}
+									<fieldset class="grid gap-3 sm:grid-cols-[1fr_2fr]" data-navigation-row="action">
+										<legend class="sr-only">Button</legend>
+										<Field
+											label="Button"
+											name="navigation.action.label"
+											value={v("navigation.action.label")}
+											error={errors["navigation.action.label"]}
+											optional
+											maxlength="40"
+											placeholder="Get a demo"
+											hint="One call to action, shown as a button."
+										/>
+										<Field
+											label="Button's address"
+											name="navigation.action.url"
+											type="url"
+											value={v("navigation.action.url")}
+											error={errors["navigation.action.url"]}
+											optional
+											maxlength="2048"
+											placeholder="https://acme.com/demo"
+										/>
+									</fieldset>
+								</FieldGroup>
+							</Card>
+						</Section>
+					)}
 
 					{template && (
 						<>

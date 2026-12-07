@@ -19,6 +19,8 @@
 @import "@fontsource-variable/dm-sans/wght.css";
 @import "@fontsource-variable/manrope/wght.css";
 @import "@fontsource-variable/ibm-plex-sans/wght.css";
+@import "@fontsource-variable/plus-jakarta-sans/wght.css";
+@import "@fontsource-variable/outfit/wght.css";
 @import "@fontsource-variable/source-serif-4/wght.css";
 @import "@fontsource-variable/lora/wght.css";
 
@@ -33,6 +35,8 @@
 	--brand-radius: 0.5rem; /* corners: 0 for square, 1rem for soft */
 	--brand-tint: 0.006; /* how much of the brand's hue the greys carry (never more than it has); 0 for neutral grey */
 }
+/* Light or dark for everyone: data-scheme="light" or "dark" on <html> (BRAND_COLOR_SCHEME,
+   or the brand's colorScheme). Without it, each reader's own setting decides. */
 
 @theme {
 	--font-sans: var(--brand-font), ui-sans-serif, system-ui, sans-serif;
@@ -89,9 +93,14 @@
 	--container-page: 72rem; /* the catalogue and the lesson player */
 }
 
-/* Dark: the same rules with the lightness turned over. */
+/*
+ * Dark: the same rules with the lightness turned over. For a reader whose own
+ * setting is dark, unless the brand keeps the academy light; and for every
+ * reader when the brand keeps it dark (`data-scheme` on <html>, from the
+ * brand's colorScheme in src/lib/brand.ts). The two lists are the same.
+ */
 @media (prefers-color-scheme: dark) {
-	:root {
+	:root:not([data-scheme="light"]) {
 		--color-background: oklch(from var(--brand) 0.19 min(c, calc(var(--brand-tint) * 2)) h);
 		--color-card: oklch(from var(--brand) 0.235 min(c, calc(var(--brand-tint) * 2.5)) h);
 		--color-foreground: oklch(from var(--brand) 0.95 min(c, var(--brand-tint)) h);
@@ -112,6 +121,28 @@
 		--color-destructive-soft: #40201d;
 		--color-destructive-foreground: #2b0f0c;
 	}
+}
+
+:root[data-scheme="dark"] {
+	--color-background: oklch(from var(--brand) 0.19 min(c, calc(var(--brand-tint) * 2)) h);
+	--color-card: oklch(from var(--brand) 0.235 min(c, calc(var(--brand-tint) * 2.5)) h);
+	--color-foreground: oklch(from var(--brand) 0.95 min(c, var(--brand-tint)) h);
+	--color-muted-foreground: oklch(from var(--brand) 0.72 min(c, calc(var(--brand-tint) * 3)) h);
+	--color-border: oklch(from var(--brand) 0.32 min(c, calc(var(--brand-tint) * 2.5)) h);
+	--color-muted: oklch(from var(--brand) 0.27 min(c, calc(var(--brand-tint) * 2.5)) h);
+	/* Light enough to stand out on the dark page. A grey brand (black, slate)
+	   turns over to near-white, as a black button does in dark mode, rather
+	   than ending up a dull mid-grey. */
+	--color-brand: oklch(
+		from var(--brand) max(l, calc(0.5 + 0.42 * clamp(0, (0.08 - c) * 25, 1))) c h
+	);
+	--color-primary: oklch(from var(--brand) max(l, 0.78) min(c, 0.13) h);
+	--color-primary-soft: oklch(from var(--brand) 0.3 min(c, 0.06) h);
+	--color-success: #5fd39a;
+	--color-success-soft: #173527;
+	--color-destructive: #ff8f85;
+	--color-destructive-soft: #40201d;
+	--color-destructive-foreground: #2b0f0c;
 }
 
 /*
@@ -153,6 +184,14 @@
 	html {
 		color-scheme: light dark;
 		scroll-padding-top: 5rem;
+	}
+
+	html[data-scheme="dark"] {
+		color-scheme: dark;
+	}
+
+	html[data-scheme="light"] {
+		color-scheme: light;
 	}
 
 	/* A bar of buttons kept at the bottom of the screen (the admin Settings'

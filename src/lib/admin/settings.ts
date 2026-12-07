@@ -5,7 +5,10 @@ import type { PageContext, PageResult } from "../pages";
  *
  * Run by Monopane from a template, the academy is set up here instead of in
  * code: its look, its words, what is on and how people sign in, kept by
- * Monopane as one document (src/lib/settings.ts reads it). "Preview" keeps
+ * Monopane as one document (src/lib/settings.ts reads it). Import brand
+ * copies the look, the name and the header's links from the company's
+ * website: what it found is shown first, then applied to the draft (or, run
+ * as your own code, to the branding) or put in the form to edit. "Preview" keeps
  * the form as a draft, which only the preview address shows; "Save" makes it
  * live at once; "Discard draft" drops the draft. Run as your own code, only
  * the look applies here (the project's branding in Monopane, which the site
@@ -50,6 +53,7 @@ interface ApiProject {
 export interface SettingsDocument {
 	look: {
 		color: string | null;
+		colorScheme: string;
 		font: string | null;
 		radius: number | null;
 		tint: number | null;
@@ -63,6 +67,7 @@ export interface SettingsDocument {
 		termsUrl: string | null;
 		privacyUrl: string | null;
 	};
+	navigation: { links: NavigationLink[]; action: NavigationLink | null };
 	features: Record<FeatureName, boolean>;
 	signIn: Record<SignInName, boolean>;
 }
@@ -74,8 +79,18 @@ interface ApiSettings extends SettingsDocument {
 	previewUrl?: string | null;
 }
 
+/** A link to the company's own site in the academy's header. */
+export interface NavigationLink {
+	label: string;
+	url: string;
+}
+
+/** How many links the header's navigation holds, its call to action aside. */
+export const NAVIGATION_ROWS = 6;
+
 interface ApiBranding {
 	color: string | null;
+	colorScheme: string;
 	font: string | null;
 	radius: number | null;
 	tint: number | null;
@@ -149,9 +164,18 @@ export const FONTS: { value: string; label: string }[] = [
 	{ value: "dm-sans", label: "DM Sans" },
 	{ value: "manrope", label: "Manrope" },
 	{ value: "ibm-plex-sans", label: "IBM Plex Sans" },
+	{ value: "plus-jakarta-sans", label: "Plus Jakarta Sans" },
+	{ value: "outfit", label: "Outfit" },
 	{ value: "source-serif-4", label: "Source Serif 4 (serif)" },
 	{ value: "lora", label: "Lora (serif)" },
 	{ value: "system", label: "Each reader's own system font" },
+];
+
+/** Light or dark, by what it does. */
+export const COLOR_SCHEMES: { value: string; label: string }[] = [
+	{ value: "auto", label: "Each reader's own setting" },
+	{ value: "light", label: "Always light" },
+	{ value: "dark", label: "Always dark" },
 ];
 
 /** Corners, in rem, by how they look. */
@@ -194,6 +218,7 @@ export function documentFrom(form: FormData): SettingsDocument {
 	return {
 		look: {
 			color: blank(text(form, "look.color").toLowerCase()),
+			colorScheme: text(form, "look.colorScheme") || "auto",
 			font: blank(text(form, "look.font")),
 			radius: amount(text(form, "look.radius")) as number | null,
 			tint: amount(text(form, "look.tint")) as number | null,
@@ -207,6 +232,7 @@ export function documentFrom(form: FormData): SettingsDocument {
 			termsUrl: blank(text(form, "words.termsUrl")),
 			privacyUrl: blank(text(form, "words.privacyUrl")),
 		},
+		navigation: navigationFrom(form),
 		features: Object.fromEntries(
 			FEATURES.map((feature) => [feature.name, on(`features.${feature.name}`)]),
 		) as Record<FeatureName, boolean>,
@@ -214,6 +240,25 @@ export function documentFrom(form: FormData): SettingsDocument {
 			SIGN_IN_METHODS.map((method) => [method.name, on(`signIn.${method.name}`)]),
 		) as Record<SignInName, boolean>,
 	};
+}
+
+/**
+ * The header's links from the form's rows: a row with neither a label nor an
+ * address is left out; one with only one of them is sent as it is, so
+ * Monopane names what is missing.
+ */
+function navigationFrom(form: FormData): SettingsDocument["navigation"] {
+	const row = (prefix: string): NavigationLink | null => {
+		const label = text(form, `${prefix}.label`);
+		const url = text(form, `${prefix}.url`);
+		return label || url ? { label, url } : null;
+	};
+	const links: NavigationLink[] = [];
+	for (let i = 0; i < NAVIGATION_ROWS; i++) {
+		const link = row(`navigation.links.${i}`);
+		if (link) links.push(link);
+	}
+	return { links, action: row("navigation.action") };
 }
 
 /** A document as the form's values, by field name: what the form shows. */
@@ -225,12 +270,21 @@ export function valuesOf(document: SettingsDocument): Record<string, string> {
 				typeof value === "boolean" ? (value ? "on" : "") : value === null ? "" : String(value);
 		}
 	}
+	values["look.colorScheme"] ||= "auto";
+	const links = document.navigation?.links ?? [];
+	for (let i = 0; i < NAVIGATION_ROWS; i++) {
+		values[`navigation.links.${i}.label`] = links[i]?.label ?? "";
+		values[`navigation.links.${i}.url`] = links[i]?.url ?? "";
+	}
+	values["navigation.action.label"] = document.navigation?.action?.label ?? "";
+	values["navigation.action.url"] = document.navigation?.action?.url ?? "";
 	return values;
 }
 
 /** What the project's branding holds, as the form's names (the look and the name). */
 const BRANDING_FIELDS: Record<string, string> = {
 	color: "look.color",
+	colorScheme: "look.colorScheme",
 	font: "look.font",
 	radius: "look.radius",
 	tint: "look.tint",
@@ -265,8 +319,17 @@ export function fieldErrors(
 /** Every field of the settings form, by name. */
 export const FIELD_NAMES = Object.keys(
 	valuesOf({
-		look: { color: null, font: null, radius: null, tint: null, logoUrl: null, iconUrl: null },
+		look: {
+			color: null,
+			colorScheme: "auto",
+			font: null,
+			radius: null,
+			tint: null,
+			logoUrl: null,
+			iconUrl: null,
+		},
 		words: { name: null, heading: null, text: null, termsUrl: null, privacyUrl: null },
+		navigation: { links: [], action: null },
 		features: Object.fromEntries(FEATURES.map((f) => [f.name, false])) as Record<
 			FeatureName,
 			boolean
@@ -316,6 +379,10 @@ export function summaryOf(
 		items: [
 			{ name: "Main colour", value: shown(values["look.color"] ?? "", "The academy's own") },
 			{
+				name: "Light or dark",
+				value: label(COLOR_SCHEMES, values["look.colorScheme"] ?? "", "Each reader's own setting"),
+			},
+			{
 				name: "Typeface",
 				value: label(FONTS, values["look.font"] ?? "", "The academy's own"),
 			},
@@ -338,6 +405,27 @@ export function summaryOf(
 				{ name: "Terms page", value: shown(values["words.termsUrl"] ?? "", "None") },
 				{ name: "Privacy page", value: shown(values["words.privacyUrl"] ?? "", "None") },
 			],
+		},
+		{
+			title: "Header links",
+			items: [
+				...Array.from({ length: NAVIGATION_ROWS }, (_, i) => ({
+					name: values[`navigation.links.${i}.label`] ?? "",
+					value: values[`navigation.links.${i}.url`] ?? "",
+				})).filter((item) => item.name || item.value),
+				...(values["navigation.action.label"]
+					? [
+							{
+								name: `Button: ${values["navigation.action.label"]}`,
+								value: values["navigation.action.url"] ?? "",
+							},
+						]
+					: []),
+			].concat(
+				values["navigation.links.0.label"] || values["navigation.action.label"]
+					? []
+					: [{ name: "Links", value: "None" }],
+			),
 		},
 		{
 			title: "What is on",
@@ -371,8 +459,10 @@ export interface SettingsData extends AdminPage {
 	/** What is wrong with each refused value, by field name. */
 	errors: Record<string, string>;
 	summary: { title: string; items: { name: string; value: string }[] }[];
-	/** The domain the suggestion starts from. */
-	suggestDomain: string;
+	/** The address Import brand starts from: the domain of the person's work email. */
+	importAddress: string;
+	/** What Import brand just found, to apply or edit; null otherwise. */
+	imported: ImportView | null;
 	/** "4 December 2026"; null if they were never changed. */
 	updatedOn: string | null;
 }
@@ -415,26 +505,220 @@ async function current(api: AdminApi, template: boolean) {
 	};
 }
 
-/** The suggestion for the look from a domain's website, as form values; null when none was found. */
-async function suggestion(api: AdminApi, domain: string) {
-	const found = await api.send<{
-		found: boolean;
-		proposal: {
-			color: string | null;
-			font: string | null;
-			radius: number | null;
-			tint: number | null;
-			logoUrl: string | null;
-		} | null;
-	}>("POST", "/branding/detect", { domain });
+// --- Import brand -----------------------------------------------------------------
+
+/** What Monopane answers to an import (`POST /branding/import`). */
+interface ApiImport {
+	domain: string;
+	url: string;
+	proposal: {
+		color: string | null;
+		colorScheme: string;
+		font: string | null;
+		radius: number | null;
+		tint: number | null;
+		logoUrl: string | null;
+		name: string | null;
+		reasons: Record<string, string | null>;
+		sources: Record<string, { type: string } | null>;
+	};
+	typeface: { heading: string | null; body: string | null };
+	navigation: { links: NavigationLink[]; action: NavigationLink | null };
+	checked: boolean;
+}
+
+/** One value found, as the page shows it. */
+export interface ImportRow {
+	name: string;
+	/** The value in words; null when nothing was found. */
+	value: string | null;
+	/** A colour to show beside it (#rrggbb), for the main colour. */
+	swatch: string | null;
+	/** An image to show beside it, for the logo. */
+	image: string | null;
+	/** Why, in a sentence. */
+	reason: string | null;
+	/** Where it came from, in words. */
+	source: string | null;
+}
+
+/** What an import found, as the Settings page shows it before it is used. */
+export interface ImportView {
+	domain: string;
+	rows: ImportRow[];
+	links: NavigationLink[];
+	action: NavigationLink | null;
+	/** A small picture of the academy's header with what was found: checked values only. */
+	preview: {
+		dark: boolean;
+		color: string;
+		/** The text on the button: black or white, whichever reads. */
+		onColor: string;
+		radius: string;
+		fontFamily: string;
+		logoUrl: string | null;
+		name: string;
+	};
+	/** The values to use, as the settings form's fields: sent back with Apply or Edit first. */
+	fields: Record<string, string>;
+}
+
+const FONT_FAMILIES: Record<string, string> = {
+	"schibsted-grotesk": '"Schibsted Grotesk Variable"',
+	inter: '"Inter Variable"',
+	"dm-sans": '"DM Sans Variable"',
+	manrope: '"Manrope Variable"',
+	"ibm-plex-sans": '"IBM Plex Sans Variable"',
+	"plus-jakarta-sans": '"Plus Jakarta Sans Variable"',
+	outfit: '"Outfit Variable"',
+	"source-serif-4": '"Source Serif 4 Variable", Georgia, serif',
+	lora: '"Lora Variable", Georgia, serif',
+	system: "system-ui",
+};
+
+const HEX = /^#[0-9a-f]{6}$/;
+
+/** Black or white, whichever reads better on a colour (WCAG's luminance). */
+function textOn(hex: string): string {
+	const [r, g, b] = [1, 3, 5].map((i) => {
+		const c = Number.parseInt(hex.slice(i, i + 2), 16) / 255;
+		return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+	}) as [number, number, number];
+	return 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.179 ? "#000000" : "#ffffff";
+}
+
+const SOURCES: Record<string, string> = {
+	page: "Read from your website",
+	model: "Chosen from a screenshot of your website",
+};
+
+/** The nearest of a list's values to a number, by its label. */
+function nearest(list: { value: string; label: string }[], value: number): string {
+	return [...list].sort(
+		(a, b) => Math.abs(Number(a.value) - value) - Math.abs(Number(b.value) - value),
+	)[0]?.label as string;
+}
+
+/** An import's answer as the page shows it, every value checked again before it reaches the page. */
+export function importView(found: ApiImport): ImportView {
 	const p = found.proposal;
-	if (!found.found || !p) return null;
-	const values: Record<string, string> = {};
-	for (const field of ["color", "font", "radius", "tint", "logoUrl"] as const) {
-		const value = p[field];
-		if (value !== null && value !== undefined) values[`look.${field}`] = String(value);
-	}
-	return values;
+	const color = typeof p.color === "string" && HEX.test(p.color) ? p.color : null;
+	const scheme = p.colorScheme === "dark" || p.colorScheme === "light" ? p.colorScheme : "auto";
+	const font = p.font && FONT_FAMILIES[p.font] ? p.font : null;
+	const radius = typeof p.radius === "number" && p.radius >= 0 && p.radius <= 1.5 ? p.radius : null;
+	const tint = typeof p.tint === "number" && p.tint >= 0 && p.tint <= 0.05 ? p.tint : null;
+	const logoUrl =
+		typeof p.logoUrl === "string" && p.logoUrl.startsWith("https://") ? p.logoUrl : null;
+	const name = typeof p.name === "string" ? p.name : null;
+	const why = (field: string) => p.reasons?.[field] ?? null;
+	const from = (field: string) => SOURCES[p.sources?.[field]?.type ?? ""] ?? null;
+	const row = (
+		field: string,
+		label: string,
+		value: string | null,
+		extra: Partial<ImportRow> = {},
+	): ImportRow => ({
+		name: label,
+		value,
+		swatch: null,
+		image: null,
+		reason: why(field),
+		source: value === null ? null : from(field),
+		...extra,
+	});
+	const https = (link: NavigationLink | null | undefined): NavigationLink | null =>
+		link &&
+		typeof link.label === "string" &&
+		typeof link.url === "string" &&
+		link.url.startsWith("https://")
+			? { label: link.label, url: link.url }
+			: null;
+	const links = (found.navigation?.links ?? [])
+		.map(https)
+		.filter((l): l is NavigationLink => l !== null);
+	const action = https(found.navigation?.action);
+
+	const navigation = Object.entries(
+		valuesOf({
+			look: {} as SettingsDocument["look"],
+			words: {} as SettingsDocument["words"],
+			navigation: { links: links.slice(0, NAVIGATION_ROWS), action },
+			features: {} as Record<FeatureName, boolean>,
+			signIn: {} as Record<SignInName, boolean>,
+		}),
+	).filter(([name]) => name.startsWith("navigation."));
+	const fields: Record<string, string> = {
+		"look.color": color ?? "",
+		"look.colorScheme": scheme,
+		"look.font": font ?? "",
+		"look.radius": radius === null ? "" : String(radius),
+		"look.tint": tint === null ? "" : String(tint),
+		"look.logoUrl": logoUrl ?? "",
+		"words.name": name ?? "",
+		...Object.fromEntries(navigation),
+	};
+
+	const typeface = found.typeface?.body ?? found.typeface?.heading ?? null;
+	const fontLabel = FONTS.find((f) => f.value === font)?.label ?? null;
+	return {
+		domain: found.domain,
+		rows: [
+			row(
+				"colorScheme",
+				"Light or dark",
+				scheme === "dark" ? "Always dark" : scheme === "light" ? "Always light" : null,
+			),
+			row("color", "Main colour", color, { swatch: color }),
+			row(
+				"font",
+				"Typeface",
+				fontLabel && typeface ? `${fontLabel}, for your ${typeface}` : fontLabel,
+			),
+			row("radius", "Corners", radius === null ? null : nearest(CORNERS, radius)),
+			row("tint", "Greys", tint === null ? null : nearest(TINTS, tint)),
+			row("logoUrl", "Logo", logoUrl, { image: logoUrl }),
+			row("name", "Name", name),
+		],
+		links,
+		action,
+		preview: {
+			dark: scheme === "dark",
+			color: color ?? "#0e6b5c",
+			onColor: textOn(color ?? "#0e6b5c"),
+			radius: `${radius ?? 0.5}rem`,
+			fontFamily: font
+				? (FONT_FAMILIES[font] as string)
+				: (FONT_FAMILIES["schibsted-grotesk"] as string),
+			logoUrl,
+			name: name ?? found.domain,
+		},
+		fields,
+	};
+}
+
+/** The look and the name an import's fields hold, as Monopane takes them. */
+/**
+ * The look and the name an import found, over the academy's own: a value
+ * the import did not find (empty) keeps what is set, so Apply never clears
+ * a logo, a colour or a name, as the page promises.
+ */
+function overOwn(found: SettingsDocument, own: { look: Record<string, unknown>; name: unknown }) {
+	const look = Object.fromEntries(
+		Object.entries(found.look).map(([key, value]) => [key, value ?? own.look[key] ?? null]),
+	) as SettingsDocument["look"];
+	return { look, name: found.words.name ?? (own.name as string | null) ?? null };
+}
+
+function lookFrom(fields: SettingsDocument) {
+	return {
+		color: fields.look.color,
+		colorScheme: fields.look.colorScheme,
+		font: fields.look.font,
+		radius: fields.look.radius,
+		tint: fields.look.tint,
+		logoUrl: fields.look.logoUrl,
+		name: fields.words.name,
+	};
 }
 
 export function settingsPage(context: PageContext): Promise<PageResult<SettingsData>> {
@@ -445,21 +729,73 @@ export function settingsPage(context: PageContext): Promise<PageResult<SettingsD
 		let errors: Record<string, string> = {};
 		let error: string | undefined;
 		let done = doneMessage(context);
-		let suggestDomain = workDomain(session.email);
-		let suggested: Record<string, string> | null = null;
+		let importAddress = workDomain(session.email);
+		let imported: ImportView | null = null;
+		let edited: Record<string, string> | null = null;
 
 		if (context.request.method === "POST") {
 			const form = await context.request.formData();
 			const action = text(form, "do");
 			try {
-				if (action === "suggest") {
-					suggestDomain = text(form, "domain");
-					suggested = await suggestion(api, suggestDomain);
-					if (suggested) {
-						done = `Suggested from ${suggestDomain}. Nothing is live yet: preview it, change it, or save it.`;
-					} else {
-						error = `Nothing to suggest was found on ${suggestDomain}. Set the look below instead.`;
+				if (action === "import") {
+					importAddress = text(form, "address");
+					imported = importView(
+						await api.send<ApiImport>("POST", "/branding/import", { address: importAddress }),
+					);
+				} else if (action === "import-edit") {
+					// The values found, in the form below, to change before using them.
+					const found = documentFrom(form);
+					edited = Object.fromEntries(
+						Object.entries(valuesOf(found)).filter(([name]) =>
+							name.startsWith("look.") && name !== "look.iconUrl"
+								? true
+								: name === "words.name" || (template && name.startsWith("navigation.")),
+						),
+					);
+					done =
+						"The values found are in the form below. Nothing is live yet: change them, then preview or save.";
+				} else if (action === "import-apply") {
+					const found = documentFrom(form);
+					if (template) {
+						// Into the draft, over what the person was working on: the preview shows it.
+						const now = await api.get<ApiSettings>("/template-settings", {
+							preview: "true",
+							settingsVersion: SETTINGS_VERSION,
+						});
+						const merged = overOwn(found, { look: now.look, name: now.words.name });
+						const links = found.navigation.links.length > 0 || found.navigation.action;
+						const document: SettingsDocument = {
+							look: { ...merged.look, iconUrl: now.look.iconUrl },
+							words: { ...now.words, name: merged.name },
+							navigation: links ? found.navigation : now.navigation,
+							features: now.features,
+							signIn: now.signIn,
+						};
+						const kept = await api.send<ApiSettings>(
+							"PUT",
+							"/template-settings?preview=true",
+							document,
+						);
+						const preview = config.previewUrl ?? kept.previewUrl ?? null;
+						return go(
+							context,
+							SETTINGS_PATH,
+							preview
+								? "Imported into a draft: open the preview to see it, then save it or discard it"
+								: "Imported into a draft. The preview address is not ready yet: save it to make it live",
+						);
 					}
+					const own = await api.get<ApiBranding>("/branding");
+					const merged = overOwn(found, {
+						look: own as unknown as Record<string, unknown>,
+						name: own.name,
+					});
+					await api.send(
+						"PUT",
+						"/branding",
+						lookFrom({ ...found, look: merged.look, words: { ...found.words, name: merged.name } }),
+					);
+					return go(context, SETTINGS_PATH, "Imported: the academy shows it now");
 				} else if (action === "discard" && template) {
 					await api.send("DELETE", "/template-settings/draft");
 					return go(
@@ -487,15 +823,7 @@ export function settingsPage(context: PageContext): Promise<PageResult<SettingsD
 					return go(context, SETTINGS_PATH, "Saved: the academy shows it now");
 				} else {
 					// The project's branding: the look and the name, saved at once.
-					const { look, words } = documentFrom(form);
-					await api.send("PUT", "/branding", {
-						color: look.color,
-						font: look.font,
-						radius: look.radius,
-						tint: look.tint,
-						logoUrl: look.logoUrl,
-						name: words.name,
-					});
+					await api.send("PUT", "/branding", lookFrom(documentFrom(form)));
 					return go(context, SETTINGS_PATH, "Saved: the academy shows it now");
 				}
 			} catch (failure) {
@@ -503,15 +831,20 @@ export function settingsPage(context: PageContext): Promise<PageResult<SettingsD
 				const placed = fieldErrors(failure, FIELD_NAMES);
 				errors = placed.errors;
 				error = placed.rest;
-				// The settings form again as typed; the suggestion's form holds only a domain.
-				if (action !== "suggest") {
+				// The settings form again as typed; the import's form holds only an address.
+				if (action !== "import") {
 					typed = Object.fromEntries(FIELD_NAMES.map((name) => [name, text(form, name)]));
+					// The header's links as they were sent, empty rows left out, so a
+					// refused one's error is on its own row.
+					for (const [name, value] of Object.entries(valuesOf(documentFrom(form)))) {
+						if (name.startsWith("navigation.")) typed[name] = value;
+					}
 				}
 			}
 		}
 
 		const now = await current(api, template);
-		const values = typed ?? (suggested ? { ...now.values, ...suggested } : now.values);
+		const values = typed ?? (edited ? { ...now.values, ...edited } : now.values);
 		return {
 			template,
 			canChange: now.canChange,
@@ -520,7 +853,8 @@ export function settingsPage(context: PageContext): Promise<PageResult<SettingsD
 			values,
 			errors,
 			summary: summaryOf(values, template),
-			suggestDomain,
+			importAddress,
+			imported,
 			updatedOn: now.updatedAt ? longDate(now.updatedAt) : null,
 			done,
 			error,

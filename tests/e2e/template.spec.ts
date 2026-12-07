@@ -47,6 +47,7 @@ function document(answer: Settings): Settings {
 	return {
 		look: answer.look,
 		words: answer.words,
+		navigation: answer.navigation,
 		features: answer.features,
 		signIn: answer.signIn,
 	};
@@ -138,6 +139,110 @@ test.describe("an academy run from a template", () => {
 		await expect(page.getByRole("search")).toHaveCount(0);
 		expect((await page.request.get("/catalog.json")).status()).toBe(404);
 		expect((await page.request.get("/search.json?q=tour")).status()).toBe(404);
+	});
+
+	test("keeps the academy dark or light for everyone, or follows each reader (#637)", async ({
+		browser,
+	}) => {
+		/** The page's ground as sRGB, and the scheme <html> carries. */
+		const ground = async (scheme: "light" | "dark") => {
+			const context = await browser.newContext({ baseURL: SITE, colorScheme: scheme });
+			const page = await context.newPage();
+			await page.goto("/");
+			const read = await page.evaluate(() => {
+				// `window.document`: this file names a function `document`.
+				const canvas = window.document.createElement("canvas");
+				canvas.width = canvas.height = 1;
+				const c = canvas.getContext("2d", { willReadFrequently: true }) as CanvasRenderingContext2D;
+				c.fillStyle = getComputedStyle(window.document.body).backgroundColor;
+				c.fillRect(0, 0, 1, 1);
+				const [r = 0, g = 0, b = 0] = c.getImageData(0, 0, 1, 1).data;
+				return {
+					light: (r + g + b) / 3 > 128,
+					attribute: window.document.documentElement.dataset.scheme ?? null,
+				};
+			});
+			await context.close();
+			return read;
+		};
+		const set = async (colorScheme: string) => {
+			const saved = await settings("PUT", { ...original, look: { ...original.look, colorScheme } });
+			expect(saved.status, await saved.clone().text()).toBe(200);
+		};
+
+		await set("dark");
+		await expect(async () => {
+			// A reader whose own setting is light still gets the dark academy.
+			expect(await ground("light")).toEqual({ light: false, attribute: "dark" });
+		}).toPass({ timeout: 30_000 });
+		expect(await ground("dark")).toEqual({ light: false, attribute: "dark" });
+
+		await set("light");
+		await expect(async () => {
+			expect(await ground("dark")).toEqual({ light: true, attribute: "light" });
+		}).toPass({ timeout: 30_000 });
+
+		await set("auto");
+		await expect(async () => {
+			expect(await ground("dark")).toEqual({ light: false, attribute: null });
+		}).toPass({ timeout: 30_000 });
+		expect(await ground("light")).toEqual({ light: true, attribute: null });
+	});
+
+	test("shows the company's links in the header, and in the phone's menu (#637)", async ({
+		browser,
+	}) => {
+		const saved = await settings("PUT", {
+			...original,
+			navigation: {
+				links: [
+					{ label: "Platform", url: "https://example.com/platform/" },
+					{ label: "Pricing", url: "https://example.com/pricing/" },
+				],
+				action: { label: "Get a demo", url: "https://example.com/demo" },
+			},
+		});
+		expect(saved.status, await saved.clone().text()).toBe(200);
+		const refused = await settings("PUT", {
+			...original,
+			navigation: { links: [{ label: "Plain", url: "http://example.com/" }], action: null },
+		});
+		expect(refused.status).toBe(422);
+
+		const desktop = await (
+			await browser.newContext({ baseURL: SITE, viewport: { width: 1280, height: 800 } })
+		).newPage();
+		await expect(async () => {
+			await desktop.goto("/");
+			await expect(
+				desktop.getByRole("navigation", { name: "Company" }).getByRole("link", { name: "Pricing" }),
+			).toHaveAttribute("href", "https://example.com/pricing/");
+		}).toPass({ timeout: 30_000 });
+		await expect(
+			desktop.getByRole("banner").getByRole("link", { name: "Platform" }).first(),
+		).toBeVisible();
+		await expect(desktop.locator("[data-company-action]").first()).toHaveAttribute(
+			"href",
+			"https://example.com/demo",
+		);
+
+		const phone = await (
+			await browser.newContext({ baseURL: SITE, viewport: { width: 390, height: 844 } })
+		).newPage();
+		await phone.goto("/");
+		await phone.getByRole("button", { name: "Menu", exact: true }).click();
+		const menu = phone.locator("[data-drawer]:popover-open");
+		await expect(menu.getByRole("link", { name: "Pricing" })).toBeVisible();
+		await expect(menu.getByRole("link", { name: "Get a demo" })).toBeVisible();
+
+		// None set: nothing shows.
+		const cleared = await settings("PUT", { ...original, navigation: { links: [], action: null } });
+		expect(cleared.status).toBe(200);
+		await expect(async () => {
+			await desktop.goto("/");
+			await expect(desktop.locator("[data-company-links]")).toHaveCount(0);
+		}).toPass({ timeout: 30_000 });
+		await expect(desktop.locator("[data-company-action]")).toHaveCount(0);
 	});
 
 	test("refuses a bad setting, naming the field", async () => {
