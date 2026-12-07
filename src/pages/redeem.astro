@@ -1,0 +1,45 @@
+---
+import Alert from "../components/ui/Alert.astro";
+import Button from "../components/ui/Button.astro";
+import Field from "../components/ui/Field.astro";
+import FieldGroup from "../components/ui/FieldGroup.astro";
+import Auth from "../layouts/Auth.astro";
+import { redeemPage } from "../lib/pages";
+
+/**
+ * Someone whose company was given an access code types it here, or follows
+ * a link with it, and is enrolled in its course or learning path.
+ */
+const { response, data } = await redeemPage(Astro);
+if (response) return response;
+---
+
+<Auth title="Have an access code?">
+	<p class="mt-2 text-center text-muted-foreground text-sm">
+		Type the code your company gave you to get its course or learning path. Capitals, spaces and
+		dashes do not matter.
+	</p>
+	{
+		data.error && (
+			<Alert variant="error" class="mt-6" role="alert" data-redeem-error>
+				{data.error}
+			</Alert>
+		)
+	}
+	<form class="mt-6" method="post" data-redeem-form>
+		<FieldGroup>
+			<Field
+				label="Access code"
+				name="code"
+				required
+				maxlength="100"
+				autocomplete="off"
+				autocapitalize="characters"
+				spellcheck="false"
+				value={data.code}
+				code
+			/>
+			<Button variant="primary" type="submit">Redeem</Button>
+		</FieldGroup>
+	</form>
+</Auth>

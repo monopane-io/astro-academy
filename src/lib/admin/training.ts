@@ -208,7 +208,7 @@ const recurrenceText = (months: number | null) =>
 	months ? `Every ${months} ${months === 1 ? "month" : "months"}` : "Once";
 
 /** What can be assigned: the published courses and paths, by title. */
-async function assignable(api: AdminApi) {
+export async function assignable(api: AdminApi) {
 	const [courses, paths] = await Promise.all([
 		api.all<Named>("/courses"),
 		api.all<Named>("/paths"),
@@ -227,7 +227,7 @@ async function assignable(api: AdminApi) {
 }
 
 /** `course:crs_...` or `path:pth_...` as the API's fields. */
-function targetOf(value: string): { courseId: string } | { pathId: string } {
+export function targetOf(value: string): { courseId: string } | { pathId: string } {
 	const [kind, id] = value.split(":");
 	if (!id || (kind !== "course" && kind !== "path")) {
 		throw new AdminRequestFailed(400, "Choose a course or a path.");

@@ -90,7 +90,8 @@ export type FeatureName =
 	| "selling"
 	| "certificates"
 	| "userConnector"
-	| "dispatches";
+	| "dispatches"
+	| "accessCodes";
 export type SignInName = "emailLink" | "singleSignOn";
 
 /** What is on, in the order the page lists it, with what each means. */
@@ -120,6 +121,11 @@ export const FEATURES: { name: FeatureName; label: string; hint: string }[] = [
 		name: "dispatches",
 		label: "Sending courses to other learning platforms",
 		hint: "A tab on each course for sending it to another learning platform, such as a client's.",
+	},
+	{
+		name: "accessCodes",
+		label: "Access codes",
+		hint: "People redeem a code you gave their company to get a course or path without paying. Off: the Redeem page and its links are gone.",
 	},
 ];
 

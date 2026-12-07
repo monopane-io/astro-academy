@@ -20,6 +20,13 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: readonly ReleaseNote[] = [
 	{
+		date: "2026-12-07",
+		changes: [
+			"Access codes, under Sales: give a company's people a course or path without a payment, one code for a group or one each. They redeem it on the new Redeem page.",
+			"Each access code's page shows who used it and how far they are, and Take back access ends their access when the deal does.",
+		],
+	},
+	{
 		date: "2026-12-06",
 		changes: [
 			"The admin menu is now in groups: Content, Learners, Sales and Setup. Some parts take the names other learning systems use: Learning paths, Content library, Required training and LTI platforms.",

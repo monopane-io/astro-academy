@@ -335,11 +335,12 @@ test.describe("the admin area, to WCAG 2.2 AA and in plain words", () => {
 	);
 	test.describe.configure({ mode: "serial" });
 
-	// An LTI platform, a dispatch and a company's single sign-on (with its
-	// directory sync on), whose pages only show when there is one.
+	// An LTI platform, a dispatch, a company's single sign-on (with its
+	// directory sync on) and an access code, whose pages only show when there is one.
 	let platformId = "";
 	let dispatchId = "";
 	let connectionId = "";
+	let accessCodeId = "";
 	// A quiz, where the walk starts too: its questions are a kind of page only
 	// a quiz links to, and a project with many lessons hides them deep down.
 	let quiz = "";
@@ -386,11 +387,20 @@ test.describe("the admin area, to WCAG 2.2 AA and in plain words", () => {
 			})
 		).id;
 		await api(request, "POST", `/sso/connections/${connectionId}/directory`, {});
+		accessCodeId = (
+			await api<{ id: string }>(request, "POST", "/access-codes", {
+				courseId: course?.id,
+				name: "Head office",
+				kind: "single_use",
+				count: 2,
+			})
+		).id;
 	});
 	test.afterAll(async ({ request }) => {
 		if (dispatchId) await api(request, "DELETE", `/dispatches/${dispatchId}`);
 		if (platformId) await api(request, "DELETE", `/lti/platforms/${platformId}`);
 		if (connectionId) await api(request, "DELETE", `/sso/connections/${connectionId}`);
+		if (accessCodeId) await api(request, "DELETE", `/access-codes/${accessCodeId}`);
 	});
 
 	test("as an owner: every page", async ({ browser }) => {

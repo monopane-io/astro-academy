@@ -66,6 +66,7 @@ describe("the settings form", () => {
 				certificates: false,
 				userConnector: false,
 				dispatches: false,
+				accessCodes: false,
 			},
 			signIn: { emailLink: true, singleSignOn: false },
 		});

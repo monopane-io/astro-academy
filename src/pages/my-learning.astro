@@ -8,7 +8,7 @@ import Button from "../components/ui/Button.astro";
 import ProgressRing from "../components/ui/ProgressRing.astro";
 import Base from "../layouts/Base.astro";
 import { AGENT_PAGE } from "../lib/agent";
-import { myLearningPage } from "../lib/pages";
+import { REDEEM_PAGE, myLearningPage } from "../lib/pages";
 
 /**
  * The user's own page: the training the academy requires of them first, then
@@ -128,6 +128,18 @@ const { training, paths, inProgress, completed } = data;
 			</Section>
 		)
 	}
+
+	{Astro.locals.settings.features.accessCodes && (
+		<Section
+			title="Have an access code?"
+			description="If your company gave you a code for a course or a learning path, redeem it here to start."
+			id="redeem"
+		>
+			<Button variant="secondary" href={REDEEM_PAGE} data-redeem-link>
+				Redeem a code
+			</Button>
+		</Section>
+	)}
 
 	{Astro.locals.settings.features.userConnector && (
 	<Section

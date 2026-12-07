@@ -1,0 +1,199 @@
+---
+import DeleteAction from "../../../../components/blocks/DeleteAction.astro";
+import Empty from "../../../../components/blocks/Empty.astro";
+import Facts from "../../../../components/blocks/Facts.astro";
+import FormCard from "../../../../components/blocks/FormCard.astro";
+import Notice from "../../../../components/blocks/Notice.astro";
+import PageHeader from "../../../../components/blocks/PageHeader.astro";
+import Pager from "../../../../components/blocks/Pager.astro";
+import Section from "../../../../components/blocks/Section.astro";
+import Table from "../../../../components/blocks/Table.astro";
+import Alert from "../../../../components/ui/Alert.astro";
+import Badge from "../../../../components/ui/Badge.astro";
+import Button from "../../../../components/ui/Button.astro";
+import Card from "../../../../components/ui/Card.astro";
+import Field from "../../../../components/ui/Field.astro";
+import Menu from "../../../../components/ui/Menu.astro";
+import MenuItem from "../../../../components/ui/MenuItem.astro";
+import Admin from "../../../../layouts/Admin.astro";
+import { accessCodePage } from "../../../../lib/admin/access-codes";
+import { mayChange } from "../../../../lib/admin/pages";
+
+const { response, data } = await accessCodePage(Astro);
+if (response) return response;
+const canManage = await mayChange(Astro, "project.access_codes.manage");
+const { code, values } = data;
+const tone = {
+	active: "success",
+	full: "neutral",
+	expired: "neutral",
+	off: "destructive",
+} as const;
+---
+
+<Admin title={code.name} minutesLeft={data.minutesLeft}>
+	<Notice done={data.done} error={data.error} />
+	<PageHeader
+		title={code.name}
+		trail={[{ href: data.listHref, label: "Access codes" }]}
+		description={code.shared ? "One code for everyone." : "A code for each person."}
+	>
+		<Badge slot="status" variant={tone[code.state] ?? "neutral"} data-state={code.state}>
+			{code.stateLabel}
+		</Badge>
+		{canManage && (
+			<Menu slot="actions" label={`Actions for ${code.name}`}>
+				<MenuItem fields={{ do: code.enabled ? "turn-off" : "turn-on" }} stay={false}>
+					{code.enabled ? "Turn off" : "Turn on"}
+				</MenuItem>
+				{code.used > 0 ? (
+					<MenuItem href={data.takeBackHref}>Take back access</MenuItem>
+				) : (
+					<DeleteAction part="item" do="delete-code" label="Delete access code" />
+				)}
+			</Menu>
+		)}
+		{canManage && code.used === 0 && (
+			<DeleteAction
+				slot="actions"
+				part="dialog"
+				do="delete-code"
+				name={code.name}
+				consequence="Its codes stop working at once. Nobody has used them yet."
+			/>
+		)}
+	</PageHeader>
+	{
+		!canManage && (
+			<Alert class="mb-6" data-admin-read-only>
+				Your role in this project lets you see this access code, not change it.
+			</Alert>
+		)
+	}
+
+	{data.askingTakeBack && canManage && (
+		<Card title={`Take back access from ${code.name}?`} class="mb-8 max-w-form" id="take-back" data-admin-take-back>
+			<p class="text-muted-foreground text-sm">
+				Everyone who redeemed this code loses the course or path it gave them, and the code is turned
+				off. What they have done is kept, and someone who completed it keeps that. Use this when the
+				deal ends.
+			</p>
+			<form method="post" slot="footer" class="flex w-full flex-wrap justify-end gap-2">
+				<input type="hidden" name="do" value="take-back" />
+				<input type="hidden" name="confirm" value="yes" />
+				<Button href={`${data.listHref}/${code.id}`}>Cancel</Button>
+				<Button variant="destructive" type="submit">Take back access</Button>
+			</form>
+		</Card>
+	)}
+
+	<Section title={code.shared ? "The code" : "The codes"} id="codes">
+		<div class="grid gap-6">
+			{code.shared && code.text && (
+				<Facts items={[{ name: "Code", value: code.text, code: true }]} data-admin-shared-code />
+			)}
+			{!code.shared && (
+				<Table
+					label="Codes"
+					columns={[{ label: "Code" }, { label: "Used by" }, { label: "On", hide: true }]}
+					data-admin-codes
+				>
+					<Button slot="toolbar" variant="secondary" size="sm" href={data.csvHref} data-astro-reload data-admin-codes-csv>
+						Download all as CSV
+					</Button>
+					{data.codes.map((row) => (
+						<tr data-admin-code={row.code} data-used={row.usedBy ? "yes" : "no"}>
+							<td class="font-mono">{row.code}</td>
+							<td>{row.usedBy ?? <span class="text-muted-foreground">Not used yet</span>}</td>
+							<td class="hidden text-muted-foreground text-sm md:table-cell">{row.usedOn ?? ""}</td>
+						</tr>
+					))}
+					<Pager
+						slot="footer"
+						summary={data.codesMore ? "The first 100: download the CSV for every code" : `${data.codes.length} ${data.codes.length === 1 ? "code" : "codes"}`}
+						firstHref={null}
+						nextHref={null}
+					/>
+				</Table>
+			)}
+			{!code.shared && canManage && (
+				<FormCard do="add-codes" data-admin-add-codes>
+					<Field label="Add codes" name="count" type="number" min="1" max="1000" value="10" narrow hint="Each new code is one more seat." />
+					<Button slot="actions" variant="secondary" type="submit">Add codes</Button>
+				</FormCard>
+			)}
+		</div>
+	</Section>
+
+	<Section title="Details" id="details">
+		<Facts items={data.facts} data-admin-code-facts />
+	</Section>
+
+	<Section title="Who used it" id="people">
+		{data.redemptions.length === 0 ? (
+			<Empty icon="users" title="Nobody yet" description="Each person who redeems a code appears here, with how far they have got." />
+		) : (
+			<Table
+				label="Who used it"
+				columns={[
+					{ label: "Person" },
+					{ label: "Code", hide: true },
+					{ label: "Redeemed", hide: true },
+					{ label: "Status" },
+					{ label: "Progress", align: "right" },
+				]}
+			>
+				{data.redemptions.map((row) => (
+					<tr data-admin-redemption={row.person}>
+						<td class="font-medium">
+							{row.href ? <a class="hover:text-primary" href={row.href}>{row.person}</a> : row.person}
+						</td>
+						<td class="hidden font-mono text-sm md:table-cell">{row.code}</td>
+						<td class="hidden text-muted-foreground text-sm md:table-cell">{row.on}</td>
+						<td data-status>{row.status}</td>
+						<td class="whitespace-nowrap text-right text-sm">{row.progress}</td>
+					</tr>
+				))}
+				<Pager slot="footer" summary={`${data.redemptions.length} shown`} firstHref={null} nextHref={data.redemptionsMore} nextLabel="More" />
+			</Table>
+		)}
+	</Section>
+
+	{canManage && (
+		<Section title="Change" id="change">
+			<FormCard do="change-code" data-admin-change-code>
+				<Field label="Who they are for" name="name" value={values.name} required maxlength="120" />
+				{code.shared && (
+					<Field
+						label="Seats"
+						name="seats"
+						type="number"
+						min="1"
+						value={values.seats}
+						optional
+						narrow
+						hint="How many people it lets in. Left empty, no limit. Not fewer than those who used it."
+					/>
+				)}
+				<Field
+					label="Can be redeemed until"
+					name="endsOn"
+					type="date"
+					value={values.endsOn}
+					optional
+					narrow
+					hint="After this day nobody new can redeem it. People already in keep their course."
+				/>
+				<Field
+					label="Only for email addresses at"
+					name="emailDomains"
+					value={values.emailDomains}
+					optional
+					hint="Their company's domains, separated by commas. Left empty, anyone with the code."
+				/>
+				<Field label="Note" name="note" as="textarea" rows={2} value={values.note} optional />
+				<Button slot="actions" variant="secondary" type="submit">Save changes</Button>
+			</FormCard>
+		</Section>
+	)}
+</Admin>

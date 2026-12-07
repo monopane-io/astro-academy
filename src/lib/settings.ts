@@ -42,6 +42,8 @@ export interface Features {
 	userConnector: boolean;
 	/** The admin area's tab for sending a course to another learning platform. */
 	dispatches: boolean;
+	/** Access codes: /redeem, and the links to it on a paid course and My learning. */
+	accessCodes: boolean;
 }
 
 export interface Settings {
@@ -67,6 +69,7 @@ export const ALL_ON: Features = {
 	certificates: true,
 	userConnector: true,
 	dispatches: true,
+	accessCodes: true,
 };
 
 export function codeSettings(tagline: string): Settings {
@@ -142,6 +145,7 @@ function readSettings(
 			certificates: flag(features.certificates, defaults.certificates),
 			userConnector: flag(features.userConnector, defaults.userConnector),
 			dispatches: flag(features.dispatches, defaults.dispatches),
+			accessCodes: flag(features.accessCodes, defaults.accessCodes),
 		},
 		signIn: {
 			emailLink: flag(signIn.emailLink, true),

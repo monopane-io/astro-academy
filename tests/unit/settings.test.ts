@@ -66,6 +66,7 @@ describe("the academy's settings", () => {
 				certificates: true,
 				userConnector: true,
 				dispatches: false,
+				accessCodes: true,
 			},
 			signIn: { emailLink: false, singleSignOn: true },
 		});
@@ -93,6 +94,7 @@ describe("the academy's settings", () => {
 			certificates: true,
 			userConnector: false,
 			dispatches: false,
+			accessCodes: true,
 		});
 		// Someone must be able to sign in.
 		expect(settings.signIn).toEqual({ emailLink: true, singleSignOn: false });

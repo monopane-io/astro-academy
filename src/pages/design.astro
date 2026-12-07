@@ -96,6 +96,7 @@ const forSale = (prices: NonNullable<CoursePage["sale"]>["prices"] | null): Cour
 	paid: false,
 	confirming: null,
 	refused: false,
+	redeemHref: prices ? "/redeem" : null,
 });
 const tiles = [
 	tile("Not enrolled", null, null),

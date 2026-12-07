@@ -83,10 +83,21 @@ const forSale = sale !== null && sale.prices.length > 0 && page.hasLessons;
 				{!page.signedIn && (
 					<li class="text-muted-foreground text-sm">You will be asked to sign in first. Payment is taken by Stripe.</li>
 				)}
+				{page.redeemHref && (
+					<li class="text-sm" data-redeem-link>
+						<TextLink href={page.redeemHref}>Have an access code?</TextLink>
+					</li>
+				)}
 			</ul>
 		) : sale && page.hasLessons ? (
 			<p class="text-muted-foreground" data-course-not-on-sale>
 				This course is not on sale yet.
+				{page.redeemHref && (
+					<>
+						{" "}
+						<TextLink href={page.redeemHref} data-redeem-link>Have an access code?</TextLink>
+					</>
+				)}
 			</p>
 		) : !page.enrolled && page.hasLessons ? (
 			<form class="flex flex-wrap items-center gap-x-4 gap-y-2" method="post">

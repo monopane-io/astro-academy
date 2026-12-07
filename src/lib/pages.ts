@@ -117,6 +117,7 @@ import {
 	publishedTags,
 	readEnrollment,
 	readOrder,
+	redeemAccessCode,
 	revokeAgentKey,
 	runLabCheck,
 	startCheckout,
@@ -730,6 +731,8 @@ export interface CoursePage {
 	confirming: { href: string } | null;
 	/** A payment could not be started. */
 	refused: boolean;
+	/** Where someone with an access code for it goes: a paid course they do not hold, with access codes on. */
+	redeemHref: string | null;
 	outline: Outline[];
 	hasLessons: boolean;
 	signedIn: boolean;
@@ -830,7 +833,72 @@ export async function coursePage(context: PageContext): Promise<PageResult<Cours
 					? { href: here }
 					: null,
 		refused: context.url.searchParams.get(REFUSED_PARAM) === "refused" && !enrollment,
+		redeemHref:
+			paidFor && !enrollment && context.locals.settings.features.accessCodes ? REDEEM_PAGE : null,
 	});
+}
+
+// --- Redeeming an access code ------------------------------------------------
+
+/** Where someone types an access code their company was given. */
+export const REDEEM_PAGE = "/redeem";
+
+export interface RedeemPage {
+	/** The code typed, or sent in a link (`?code=`). */
+	code: string;
+	/** Why it did not work, in plain words. */
+	error: string | null;
+}
+
+/** Monopane's refusals of a code, as the person reads them. */
+const REDEEM_REFUSALS: Record<string, string> = {
+	CODE_NOT_FOUND: "There is no such access code. Check it and try again.",
+	CODE_OFF: "This access code is not in use any more. Ask whoever gave it to you.",
+	CODE_EXPIRED: "This access code has expired. Ask whoever gave it to you for a new one.",
+	CODE_FULL: "Every place this access code gives has been taken. Ask whoever gave it to you.",
+	CODE_USED: "This access code has already been used by someone else. Each one is for one person.",
+	CODE_NOT_FOR_YOU:
+		"This access code is for people with an email address at another organization. Sign in with your work email address.",
+	TOO_MANY_ATTEMPTS: "Too many tries. Wait a minute, then try again.",
+};
+
+/**
+ * The Redeem page: someone whose company was given an access code types it
+ * (or follows a link with it) and is enrolled in its course or path, then
+ * taken there. Signed out, they sign in first and come back with the code.
+ */
+export async function redeemPage(context: PageContext): Promise<PageResult<RedeemPage>> {
+	if (!context.locals.settings.features.accessCodes) return notFound(context);
+	const { user } = context.locals;
+	const linked = (context.url.searchParams.get("code") ?? "").trim().slice(0, 100);
+	const back = linked ? `${REDEEM_PAGE}?code=${encodeURIComponent(linked)}` : REDEEM_PAGE;
+	if (!user) return respond(context.redirect(signInUrl(back)));
+	if (context.request.method !== "POST") return page({ code: linked, error: null });
+
+	const form = await context.request.formData();
+	const code = String(form.get("code") ?? "")
+		.trim()
+		.slice(0, 100);
+	if (!code) return page({ code, error: "Type the access code you were given." });
+	const redeemed = await redeemAccessCode(user.userId, code);
+	if ("refused" in redeemed) {
+		return page({
+			code,
+			error:
+				REDEEM_REFUSALS[redeemed.refused] ?? "That did not work just now. Try again in a while.",
+		});
+	}
+	// Enrolled: My learning and the course's page show it at once.
+	forgetContent();
+	if (redeemed.courseId) {
+		const course = (await listPublishedCourses()).find((item) => item.id === redeemed.courseId);
+		if (course) return respond(context.redirect(`/courses/${course.slug}`, 303));
+	}
+	if (redeemed.pathId) {
+		const path = (await listPublishedPaths()).find((item) => item.id === redeemed.pathId);
+		if (path) return respond(context.redirect(`/paths/${path.slug}`, 303));
+	}
+	return respond(context.redirect("/my-learning", 303));
 }
 
 // --- A lesson ---------------------------------------------------------------

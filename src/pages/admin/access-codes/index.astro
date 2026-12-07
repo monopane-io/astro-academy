@@ -1,0 +1,196 @@
+---
+import Empty from "../../../components/blocks/Empty.astro";
+import FormCard from "../../../components/blocks/FormCard.astro";
+import Notice from "../../../components/blocks/Notice.astro";
+import PageHeader from "../../../components/blocks/PageHeader.astro";
+import Pager from "../../../components/blocks/Pager.astro";
+import Section from "../../../components/blocks/Section.astro";
+import Table from "../../../components/blocks/Table.astro";
+import TableFilters from "../../../components/blocks/TableFilters.astro";
+import Alert from "../../../components/ui/Alert.astro";
+import Badge from "../../../components/ui/Badge.astro";
+import Button from "../../../components/ui/Button.astro";
+import Field from "../../../components/ui/Field.astro";
+import RadioGroup from "../../../components/ui/RadioGroup.astro";
+import Admin from "../../../layouts/Admin.astro";
+import { CODE_STATES, accessCodesPage } from "../../../lib/admin/access-codes";
+import { mayChange } from "../../../lib/admin/pages";
+
+const { response, data } = await accessCodesPage(Astro);
+if (response) return response;
+const canManage = await mayChange(Astro, "project.access_codes.manage");
+const { codes, values } = data;
+const tone = {
+	active: "success",
+	full: "neutral",
+	expired: "neutral",
+	off: "destructive",
+} as const;
+---
+
+<Admin title="Access codes" minutesLeft={data.minutesLeft}>
+	<Notice done={data.done} error={data.error} />
+	<PageHeader
+		title="Access codes"
+		description="Codes that let a company's people into a course or learning path without paying here, for a deal you invoice yourself. Whoever redeems one is enrolled."
+	/>
+	{
+		!canManage && (
+			<Alert class="mb-6" data-admin-read-only>
+				Your role in this project lets you see access codes, not make or change them.
+			</Alert>
+		)
+	}
+
+	<Table
+		label="Access codes"
+		columns={[
+			{ label: "Who for" },
+			{ label: "Course or path", hide: true },
+			{ label: "Seats used", align: "right" },
+			{ label: "Until", hide: true },
+			{ label: "Status" },
+		]}
+	>
+		<TableFilters
+			slot="toolbar"
+			filters={[
+				{ name: "state", label: "Status", value: data.state, anyLabel: "Any status", options: CODE_STATES },
+			]}
+			clearHref={data.clearHref}
+		/>
+		{
+			codes.map((code) => (
+				<tr data-admin-access-code={code.name}>
+					<td class="font-medium">
+						<a class="hover:text-primary" href={code.href}>
+							{code.name}
+						</a>
+					</td>
+					<td class="hidden md:table-cell">{code.for}</td>
+					<td class="whitespace-nowrap text-right" data-seats>{code.seats}</td>
+					<td class="hidden whitespace-nowrap text-muted-foreground text-sm md:table-cell">{code.until}</td>
+					<td>
+						<Badge variant={tone[code.state] ?? "neutral"} data-state={code.state}>
+							{code.stateLabel}
+						</Badge>
+					</td>
+				</tr>
+			))
+		}
+		{
+			codes.length === 0 && (
+				<Empty
+					slot="empty"
+					icon="key"
+					bare
+					title={data.state ? "No access code is in this state" : "No access codes yet"}
+					description={
+						data.state
+							? "Clear the filter to see every access code."
+							: canManage
+								? "Make some below for a company you have a deal with."
+								: undefined
+					}
+				/>
+			)
+		}
+		<Pager
+			slot="footer"
+			summary={data.summary}
+			firstHref={data.firstHref}
+			firstLabel="Back to the start"
+			nextHref={data.moreHref}
+			nextLabel="More"
+		/>
+	</Table>
+
+	{canManage && (
+		<Section
+			title="Make access codes"
+			id="new-access-code"
+			description="One code for a group, typed by you or made here, or a code for each person. People redeem a code on this academy's Redeem page, or from a link with the code in it."
+		>
+			{data.targets.length === 0 ? (
+				<p class="text-muted-foreground text-sm">Publish a course or a learning path first: a code gives one of them.</p>
+			) : (
+				<FormCard do="make-codes" data-admin-make-codes>
+					<Field
+						label="Who they are for"
+						name="name"
+						value={values.name}
+						required
+						maxlength="120"
+						placeholder="Acme Corp"
+						hint="A company or group. Only you see this name."
+					/>
+					<Field label="Course or path" name="target" as="select" required>
+						{data.targets.map((target) => (
+							<option value={target.value} selected={values.target === target.value}>
+								{target.label}
+							</option>
+						))}
+					</Field>
+					<RadioGroup
+						label="Codes"
+						name="kind"
+						value={values.kind ?? "shared"}
+						options={[
+							{ value: "shared", label: "One code for everyone", hint: "Shared by up to a number of people." },
+							{ value: "single_use", label: "A code for each person", hint: "Each code lets one person in." },
+						]}
+					/>
+					<Field
+						label="The code"
+						name="code"
+						value={values.code}
+						optional
+						maxlength="40"
+						placeholder="ACME-2027"
+						hint="For one code for everyone: 6 to 40 letters, digits and dashes. Left empty, one is made for you."
+					/>
+					<Field
+						label="Seats"
+						name="seats"
+						type="number"
+						min="1"
+						value={values.seats}
+						optional
+						narrow
+						hint="For one code for everyone: how many people it lets in. Left empty, no limit."
+					/>
+					<Field
+						label="Number of codes"
+						name="count"
+						type="number"
+						min="1"
+						max="1000"
+						value={values.count}
+						optional
+						narrow
+						hint="For a code for each person: up to 1,000 at a time. You can add more later."
+					/>
+					<Field
+						label="Can be redeemed until"
+						name="endsOn"
+						type="date"
+						value={values.endsOn}
+						optional
+						narrow
+						hint="After this day nobody new can redeem it. People already in keep their course."
+					/>
+					<Field
+						label="Only for email addresses at"
+						name="emailDomains"
+						value={values.emailDomains}
+						optional
+						placeholder="acme.com"
+						hint="Their company's domains, separated by commas. Left empty, anyone with the code."
+					/>
+					<Field label="Note" name="note" as="textarea" rows={2} value={values.note} optional hint="For you and your team, such as the deal it is for." />
+					<Button slot="actions" variant="primary" type="submit">Make codes</Button>
+				</FormCard>
+			)}
+		</Section>
+	)}
+</Admin>

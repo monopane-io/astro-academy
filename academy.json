@@ -22,7 +22,8 @@
 		"selling": true,
 		"certificates": true,
 		"userConnector": true,
-		"dispatches": true
+		"dispatches": true,
+		"accessCodes": true
 	},
 	"signIn": {
 		"emailLink": true,

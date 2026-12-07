@@ -1129,6 +1129,31 @@ export async function startCheckout(
 	};
 }
 
+/** What redeeming an access code did: where it let the user in, or why not. */
+export type Redeemed = { courseId: string | null; pathId: string | null } | { refused: string };
+
+/**
+ * Redeem an access code for the signed-in user: Monopane enrols them in its
+ * course or path, past the price. `refused` is Monopane's reason, by its
+ * code (CODE_NOT_FOUND, CODE_FULL, ...), for the page to say in its words.
+ */
+export async function redeemAccessCode(userId: string, code: string): Promise<Redeemed> {
+	const result = await client.post<
+		{ 200: { courseId: string | null; pathId: string | null } },
+		unknown,
+		false
+	>({
+		security: bearer,
+		url: "/projects/{projectId}/access-codes/redeem",
+		path: { projectId: project() },
+		body: { code, userId },
+		headers: { "Content-Type": "application/json" },
+	});
+	if (result.data) return { courseId: result.data.courseId, pathId: result.data.pathId };
+	const error = (result.error as { error?: { code?: unknown } } | undefined)?.error;
+	return { refused: typeof error?.code === "string" ? error.code : "UNKNOWN" };
+}
+
 /**
  * The order a user comes back from paying. Reading it also makes Monopane
  * check with Stripe, so a payment is seen here even when Stripe's own
