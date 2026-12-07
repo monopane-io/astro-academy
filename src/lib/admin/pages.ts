@@ -358,6 +358,8 @@ interface ApiProjectStats {
 	activeEnrollments: number;
 	completedEnrollments: number;
 	completionRate: number;
+	/** Each course with an enrolment, with its counts; a course without one is left out. */
+	courses?: (ApiCourseStats & { courseId: string })[];
 }
 interface Listed<T> {
 	data: T[];
@@ -399,9 +401,8 @@ export function overviewPage(context: PageContext): Promise<PageResult<OverviewD
 			api.get<Listed<ApiUser>>("/users", { limit: RECENT_USERS }),
 			api.get<ApiProjectStats>("/stats"),
 		]);
-		const numbers = await Promise.all(
-			courses.map((course) => api.get<ApiCourseStats>(`/courses/${course.id}/stats`)),
-		);
+		// Each course's counts come with the totals: one request, however many courses.
+		const numbers = new Map((totals.courses ?? []).map((row) => [row.courseId, row]));
 		const enrolled = totals.totalEnrollments;
 		const published = courses.filter((course) => course.status === "published").length;
 		const steps = [
@@ -461,12 +462,12 @@ export function overviewPage(context: PageContext): Promise<PageResult<OverviewD
 				joinedOn: longDate(user.createdAt),
 				href: `/admin/users/${user.id}`,
 			})),
-			courses: courses.map((course, index) => ({
+			courses: courses.map((course) => ({
 				title: course.title,
 				href: `/admin/courses/${course.id}`,
 				published: course.status === "published",
-				enrolled: numbers[index]?.totalEnrollments ?? 0,
-				completed: numbers[index]?.completedEnrollments ?? 0,
+				enrolled: numbers.get(course.id)?.totalEnrollments ?? 0,
+				completed: numbers.get(course.id)?.completedEnrollments ?? 0,
 			})),
 			whatsNew: context.locals.config.template
 				? {

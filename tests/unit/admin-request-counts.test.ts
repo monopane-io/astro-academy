@@ -1,0 +1,244 @@
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { ordersPage } from "../../src/lib/admin/orders";
+import { overviewPage } from "../../src/lib/admin/pages";
+import { importPage } from "../../src/lib/admin/people";
+import { assignPage, assignmentsPage } from "../../src/lib/admin/training";
+import { userPage } from "../../src/lib/admin/users";
+import { type Call, adminPage, list, location, monopane } from "./admin-harness";
+
+/**
+ * A page with many rows makes as many requests to Monopane as a page with
+ * few. A Worker may make only so many requests while it answers one (50 on
+ * Cloudflare's free plan), so a request per row fails a long page.
+ */
+
+vi.mock("cloudflare:workers", () => ({ env: {} }));
+afterEach(() => vi.unstubAllGlobals());
+
+const MANY = 60;
+const numbered = (prefix: string) => Array.from({ length: MANY }, (_, i) => `${prefix}${i}`);
+
+/** Monopane's user list, answering the `ids`, `emails` and `externalIds` it is asked for. */
+const userList =
+	(people: { id: string; email: string | null; externalId: string }[]) => (call: Call) => {
+		const asked = (name: string) => call.query.get(name)?.split(",") ?? null;
+		const ids = asked("ids");
+		const emails = asked("emails");
+		const references = asked("externalIds");
+		return list(
+			people.filter(
+				(person) =>
+					(!ids || ids.includes(person.id)) &&
+					(!emails || emails.includes(person.email ?? "")) &&
+					(!references || references.includes(person.externalId)),
+			),
+		);
+	};
+
+const person = (id: string) => ({
+	id,
+	externalId: `demo:${id}@acme.com`,
+	email: `${id}@acme.com`,
+	displayName: `Person ${id}`,
+	createdAt: "2026-12-01T00:00:00Z",
+});
+
+describe("a page of many rows", () => {
+	it("Orders reads every buyer in one request", async () => {
+		const buyers = numbered("usr_b").map(person);
+		const calls = monopane({
+			"GET /orders": list(
+				buyers.map((buyer, i) => ({
+					id: `ord_${i}`,
+					userId: buyer.id,
+					courseId: "crs_1",
+					amount: 1000,
+					currency: "usd",
+					interval: null,
+					status: "paid",
+					createdAt: "2026-12-01T00:00:00Z",
+					paidAt: "2026-12-01T00:00:00Z",
+				})),
+			),
+			"GET /courses": list([{ id: "crs_1", title: "Safety" }]),
+			"GET /users": userList(buyers),
+		});
+		const result = await ordersPage(adminPage("/admin/orders"));
+		expect(result.data?.orders).toHaveLength(MANY);
+		expect(result.data?.orders.at(-1)?.buyer).toBe(`Person usr_b${MANY - 1}`);
+		expect(calls.length).toBeLessThan(8);
+	});
+
+	it("the Overview reads each course's numbers with the totals", async () => {
+		const courses = numbered("crs_").map((id) => ({ id, title: id, status: "published" }));
+		const calls = monopane({
+			"GET /courses": list(courses),
+			"GET /users": list([]),
+			"GET /stats": {
+				totalUsers: 1,
+				activeUsers: 1,
+				totalEnrollments: 1,
+				activeEnrollments: 0,
+				completedEnrollments: 1,
+				completionRate: 1,
+				courses: [
+					{
+						courseId: "crs_7",
+						totalEnrollments: 1,
+						activeEnrollments: 0,
+						completedEnrollments: 1,
+					},
+				],
+			},
+		});
+		const result = await overviewPage(adminPage("/admin"));
+		expect(result.data?.courses).toHaveLength(MANY);
+		expect(result.data?.courses[7]).toMatchObject({ enrolled: 1, completed: 1 });
+		expect(result.data?.courses[8]).toMatchObject({ enrolled: 0, completed: 0 });
+		expect(calls.length).toBeLessThan(8);
+	});
+
+	it("a person's page reads their progress, submissions and quizzes once", async () => {
+		const enrollments = numbered("enr_").map((id, i) => ({
+			id,
+			courseId: `crs_${i}`,
+			status: "active",
+			enrolledAt: "2026-12-01T00:00:00Z",
+			completedAt: null,
+		}));
+		const calls = monopane({
+			"GET /users/usr_ann": person("usr_ann"),
+			"GET /users/usr_ann/enrollments": list(enrollments),
+			"GET /courses": list(enrollments.map((e) => ({ id: e.courseId, title: e.courseId }))),
+			"GET /users/usr_ann/path-enrollments": list([]),
+			"GET /paths": list([]),
+			"GET /progress": list(
+				enrollments.map((e) => ({
+					enrollmentId: e.id,
+					activityId: `act_${e.id}`,
+					status: "completed",
+					completedAt: "2026-12-02T00:00:00Z",
+				})),
+			),
+			"GET /submissions": list(
+				enrollments.map((e) => ({
+					enrollmentId: e.id,
+					activityId: `quiz_${e.id}`,
+					passed: false,
+					createdAt: "2026-12-02T00:00:00Z",
+				})),
+			),
+			"GET /activities": list(
+				enrollments.map((e) => ({
+					id: `quiz_${e.id}`,
+					title: `Quiz of ${e.courseId}`,
+					type: "quiz",
+					config: { maxAttempts: 3 },
+				})),
+			),
+		});
+		const result = await userPage(
+			adminPage("/admin/users/usr_ann", { params: { userId: "usr_ann" } }),
+		);
+		expect(result.data?.enrollments).toHaveLength(MANY);
+		expect(result.data?.quizzes).toHaveLength(MANY);
+		expect(result.data?.quizzes[0]?.usedLabel).toBe("1 of 3 used");
+		expect(calls.find((call) => call.path === "/activities")?.query.get("type")).toBe("quiz");
+		expect(calls.length).toBeLessThan(14);
+	});
+
+	it("Assignments reads every person on the page in one request", async () => {
+		const people = numbered("usr_a").map(person);
+		const calls = monopane({
+			"GET /courses": list([]),
+			"GET /paths": list([]),
+			"GET /assignments": list(
+				people.map((p, i) => ({
+					id: `asg_${i}`,
+					userId: p.id,
+					title: "Safety",
+					state: "assigned",
+					kind: "course",
+					dueAt: "2027-01-01T00:00:00Z",
+				})),
+			),
+			"GET /users": userList(people),
+		});
+		const result = await assignmentsPage(adminPage("/admin/training"));
+		expect(result.data?.rows).toHaveLength(MANY);
+		expect(result.data?.rows.at(-1)?.person).toBe(`Person usr_a${MANY - 1}`);
+		expect(calls.length).toBeLessThan(8);
+	});
+
+	it("assigning to people named one by one finds them together", async () => {
+		const people = [
+			...numbered("usr_n").map(person),
+			// No address on record, only in the reference this site's sign-in made.
+			{ id: "usr_old", externalId: "email:old@acme.com", email: null },
+		];
+		const calls = monopane(
+			{
+				"GET /courses": list([{ id: "crs_1", title: "Safety", status: "published" }]),
+				"GET /paths": list([]),
+				"GET /users": userList(people),
+				"POST /assignments": (call: Call) => {
+					const { userIds } = call.body as { userIds: string[] };
+					return { created: userIds.length, data: userIds };
+				},
+			},
+			["project.assignments.write"],
+		);
+		const named = [
+			...numbered("usr_n").map((id) => `${id}@acme.com`),
+			"old@acme.com",
+			"nobody@acme.com",
+		];
+		const result = await assignPage(
+			adminPage("/admin/training/assign", {
+				form: {
+					target: "course:crs_1",
+					dueAt: "2027-01-01",
+					who: "people",
+					people: named.join("\n"),
+				},
+			}),
+		);
+		expect(location(result)).toMatch(/Not%20found%3A%20nobody%40acme.com/);
+		const posted = calls.find((call) => call.method === "POST")?.body as { userIds: string[] };
+		expect(posted.userIds).toHaveLength(MANY + 1);
+		expect(posted.userIds).toContain("usr_old");
+		expect(calls.length).toBeLessThan(10);
+	});
+
+	it("importing people into a path enrols them in one request", async () => {
+		const lines = numbered("p").map((name) => `${name}@acme.com`);
+		const calls = monopane(
+			{
+				// Everyone is here already: Monopane names each.
+				"POST /users/import": {
+					created: [],
+					failed: lines.map((_, index) => ({
+						index,
+						code: "DUPLICATE_EXTERNAL_ID",
+						message: "exists",
+						userId: `usr_${index}`,
+					})),
+				},
+				"POST /paths/pth_1/enrollments/bulk": (call: Call) => ({
+					created: (call.body as { userIds: string[] }).userIds,
+					failed: [],
+				}),
+				"GET /courses": list([]),
+				"GET /paths": list([{ id: "pth_1", title: "Onboarding", status: "published" }]),
+			},
+			["project.users.write"],
+		);
+		const file = new File([`email\n${lines.join("\n")}\n`], "people.csv", { type: "text/csv" });
+		const result = await importPage(
+			adminPage("/admin/users/import", { form: { file, target: "path:pth_1" } }),
+		);
+		expect(result.data?.outcome).toMatchObject({ already: MANY, enrolled: MANY });
+		expect(calls.filter((call) => call.method === "GET" && call.path === "/users")).toHaveLength(0);
+		expect(calls.length).toBeLessThan(8);
+	});
+});

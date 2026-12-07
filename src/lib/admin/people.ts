@@ -38,7 +38,8 @@ interface Named {
 }
 interface ImportResult {
 	created: ApiUser[];
-	failed: { index: number; code: string; message: string }[];
+	/** `userId`: for DUPLICATE_EXTERNAL_ID, the person who has the reference already. */
+	failed: { index: number; code: string; message: string; userId?: string }[];
 }
 
 const usersPath = "/admin/users";
@@ -415,66 +416,48 @@ async function addPeople(
 		if (!person) continue;
 		if (failed.code === "DUPLICATE_EXTERNAL_ID") {
 			outcome.already++;
-			if (target) {
-				const found = await api.get<Page<ApiUser>>("/users", {
-					externalId: rows[failed.index]?.externalId,
-					limit: 1,
-				});
-				if (found.data[0]) ids.set(failed.index, found.data[0].id);
-			}
+			// Monopane names the person here already, to enrol them too.
+			if (failed.userId) ids.set(failed.index, failed.userId);
 			continue;
 		}
 		outcome.refused.push({ line: person.line, text: refusalText(failed.code, person.email) });
 	}
 	if (!target) return outcome;
 	const lineOf = new Map([...ids].map(([index, userId]) => [userId, people[index]]));
-	if (target.kind === "course") {
-		// A hundred at a time, as a grant: past a price, as one person is enrolled.
-		const userIds = [...ids.values()];
-		for (let start = 0; start < userIds.length; start += 100) {
-			let batch: {
-				created: unknown[];
-				failed: { userId: string; code: string; message: string }[];
-			};
-			try {
-				batch = await api.send<typeof batch>(
-					"POST",
-					`/courses/${encodeURIComponent(target.id)}/enrollments/bulk`,
-					{
-						userIds: userIds.slice(start, start + 100),
-						grant: true,
-					},
-				);
-			} catch (failure) {
-				// Those added stay added: say so, and why the rest were not enrolled.
-				if (!(failure instanceof AdminRequestFailed)) throw failure;
-				outcome.notEnrolled.push({ line: null, text: failure.message });
-				break;
-			}
-			outcome.enrolled += batch.created.length;
-			for (const failed of batch.failed) {
-				if (failed.code === "ALREADY_ENROLLED") {
-					outcome.enrolled++;
-					continue;
-				}
-				const person = lineOf.get(failed.userId);
-				outcome.notEnrolled.push({
-					line: person?.line ?? null,
-					text: `${person?.email ?? "Someone"}: ${failed.message}`,
-				});
-			}
-		}
-		return outcome;
-	}
-	for (const [index, userId] of ids) {
-		const person = people[index];
-		if (!person) continue;
+	// A hundred at a time. A course as a grant: past a price, as one person is
+	// enrolled. A path as one person is: its courses as the path allows.
+	const userIds = [...ids.values()];
+	const bulk =
+		target.kind === "course"
+			? `/courses/${encodeURIComponent(target.id)}/enrollments/bulk`
+			: `/paths/${encodeURIComponent(target.id)}/enrollments/bulk`;
+	for (let start = 0; start < userIds.length; start += 100) {
+		let batch: {
+			created: unknown[];
+			failed: { userId: string; code: string; message: string }[];
+		};
 		try {
-			await enrolPerson(api, userId, target);
-			outcome.enrolled++;
+			batch = await api.send<typeof batch>("POST", bulk, {
+				userIds: userIds.slice(start, start + 100),
+				...(target.kind === "course" ? { grant: true } : {}),
+			});
 		} catch (failure) {
+			// Those added stay added: say so, and why the rest were not enrolled.
 			if (!(failure instanceof AdminRequestFailed)) throw failure;
-			outcome.notEnrolled.push({ line: person.line, text: `${person.email}: ${failure.message}` });
+			outcome.notEnrolled.push({ line: null, text: failure.message });
+			break;
+		}
+		outcome.enrolled += batch.created.length;
+		for (const failed of batch.failed) {
+			if (failed.code === "ALREADY_ENROLLED") {
+				outcome.enrolled++;
+				continue;
+			}
+			const person = lineOf.get(failed.userId);
+			outcome.notEnrolled.push({
+				line: person?.line ?? null,
+				text: `${person?.email ?? "Someone"}: ${failed.message}`,
+			});
 		}
 	}
 	return outcome;

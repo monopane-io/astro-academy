@@ -7,7 +7,7 @@
  * Monopane lets change it (not a viewer).
  */
 import type { PageContext, PageResult } from "../pages";
-import { type AdminApi, AdminRequestFailed, type Page } from "./api";
+import { AdminRequestFailed, type Page } from "./api";
 import {
 	doneMessage,
 	found,
@@ -45,6 +45,7 @@ interface ApiEnrollment {
 	progress?: { completed: number; total: number };
 }
 interface ApiProgress {
+	enrollmentId: string;
 	activityId: string;
 	status: "not_started" | "in_progress" | "attempted" | "completed";
 	completedAt: string | null;
@@ -54,14 +55,12 @@ interface ApiCourse {
 	title: string;
 }
 interface ApiSubmission {
+	enrollmentId: string;
 	activityId: string;
 	passed: boolean;
 	/** When the quiz's attempts were given back; null while it counts. Older Monopanes leave it out. */
 	attemptsResetAt?: string | null;
 	createdAt: string;
-}
-interface ApiLesson {
-	id: string;
 }
 interface ApiActivity {
 	id: string;
@@ -367,30 +366,26 @@ const positive = (value: unknown): number | null =>
 	typeof value === "number" && value > 0 ? value : null;
 
 /**
- * The quizzes of a course that limit attempts or make the user wait, among
- * those the user has submitted, with the attempts that still count. Asks for
- * the course's activities only when there is a submission to explain.
+ * The quizzes of an enrolment that limit attempts or make the user wait,
+ * among those the user has submitted, with the attempts that still count.
+ * From the enrolment's submissions and the project's quizzes, which the page
+ * reads once for all of a person's enrolments.
  */
-export async function quizAttempts(
-	api: AdminApi,
+export function quizAttempts(
 	enrollment: ApiEnrollment,
+	/** The enrolment's submissions. */
+	submitted: ApiSubmission[],
+	/** The project's quizzes, by ID, in the order Monopane lists them. */
+	quizzes: Map<string, ApiActivity>,
 	courseTitle: string,
 	/** Whether the person may give attempts back (`project.quiz_attempts.reset`). */
 	mayReset: boolean,
-): Promise<QuizAttemptsRow[]> {
-	const submitted = await api.all<ApiSubmission>(`/enrollments/${enrollment.id}/submissions`);
-	if (submitted.length === 0) return [];
+): QuizAttemptsRow[] {
 	const taken = new Set(submitted.map((submission) => submission.activityId));
-	const lessons = await api.all<ApiLesson>(`/courses/${enrollment.courseId}/lessons`);
-	const activities = (
-		await Promise.all(
-			lessons.map((lesson) =>
-				api.all<ApiActivity>(`/courses/${enrollment.courseId}/lessons/${lesson.id}/activities`),
-			),
-		)
-	).flat();
 	const rows: QuizAttemptsRow[] = [];
-	for (const quiz of activities) {
+	if (taken.size === 0) return [];
+	// In the course's order, as Monopane lists the quizzes.
+	for (const quiz of quizzes.values()) {
 		if (quiz.type !== "quiz" || !taken.has(quiz.id)) continue;
 		const max = positive(quiz.config?.maxAttempts);
 		const cooldown = positive(quiz.config?.cooldownMinutes);
@@ -444,14 +439,35 @@ export function userPage(context: PageContext): Promise<PageResult<UserData>> {
 			return go(context, here, quiz ? `Attempts reset for ${quiz}` : "Attempts reset", "attempts");
 		});
 		if (result instanceof Response) return result;
-		const [enrollments, courses, pathEnrollments, paths, may, work] = await Promise.all([
-			api.all<ApiEnrollment>(`/users/${userId}/enrollments`, { include: "progress" }),
-			api.all<ApiCourse>("/courses"),
-			api.all<ApiPathEnrollment>(`/users/${userId}/path-enrollments`),
-			api.all<ApiCourse>("/paths"),
-			permissionsOf(api),
-			workFacts(api, user),
-		]);
+		// The person's progress and submissions are read for all their
+		// enrolments at once, not enrolment by enrolment.
+		const [enrollments, courses, pathEnrollments, paths, may, work, progress, submissions] =
+			await Promise.all([
+				api.all<ApiEnrollment>(`/users/${userId}/enrollments`, { include: "progress" }),
+				api.all<ApiCourse>("/courses"),
+				api.all<ApiPathEnrollment>(`/users/${userId}/path-enrollments`),
+				api.all<ApiCourse>("/paths"),
+				permissionsOf(api),
+				workFacts(api, user),
+				api.all<ApiProgress>("/progress", { userId }),
+				api.all<ApiSubmission>("/submissions", { userId }),
+			]);
+		// The quizzes, only when there is a submission to explain.
+		const quizzes = new Map(
+			(submissions.length > 0
+				? await api.all<ApiActivity>("/activities", { type: "quiz", answers: "omit" })
+				: []
+			).map((quiz) => [quiz.id, quiz]),
+		);
+		const byEnrollment = <T extends { enrollmentId: string }>(items: T[]) => {
+			const grouped = new Map<string, T[]>();
+			for (const item of items) {
+				grouped.set(item.enrollmentId, [...(grouped.get(item.enrollmentId) ?? []), item]);
+			}
+			return grouped;
+		};
+		const progressOf = byEnrollment(progress);
+		const submissionsOf = byEnrollment(submissions);
 		const canChange = may.has("project.users.write") && may.has("project.enrollments.write");
 		const pathTitles = new Map(paths.map((path) => [path.id, path.title]));
 		const asked = context.url.searchParams;
@@ -474,53 +490,50 @@ export function userPage(context: PageContext): Promise<PageResult<UserData>> {
 		const events: { at: string; text: string; icon: UserData["activity"][number]["icon"] }[] = [
 			{ at: user.createdAt, text: "Signed in for the first time", icon: "user-plus" },
 		];
-		const rows = await Promise.all(
-			enrollments.map(async (enrollment) => {
-				const course = titles.get(enrollment.courseId) ?? "a course that has been deleted";
-				events.push({ at: enrollment.enrolledAt, text: `Enrolled in ${course}`, icon: "book" });
-				if (enrollment.completedAt) {
-					events.push({ at: enrollment.completedAt, text: `Completed ${course}`, icon: "award" });
+		const rows = enrollments.map((enrollment) => {
+			const course = titles.get(enrollment.courseId) ?? "a course that has been deleted";
+			events.push({ at: enrollment.enrolledAt, text: `Enrolled in ${course}`, icon: "book" });
+			if (enrollment.completedAt) {
+				events.push({ at: enrollment.completedAt, text: `Completed ${course}`, icon: "award" });
+			}
+			const progress = progressOf.get(enrollment.id) ?? [];
+			const quizRows = quizAttempts(
+				enrollment,
+				submissionsOf.get(enrollment.id) ?? [],
+				quizzes,
+				titles.get(enrollment.courseId) ?? "A course that has been deleted",
+				may.has("project.quiz_attempts.reset"),
+			);
+			const done = progress.filter((record) => record.status === "completed").length;
+			for (const record of progress) {
+				if (record.status === "completed" && record.completedAt) {
+					events.push({
+						at: record.completedAt,
+						text: `Finished an activity in ${course}`,
+						icon: "check",
+					});
 				}
-				const [progress, quizzes] = await Promise.all([
-					api.all<ApiProgress>(`/enrollments/${enrollment.id}/progress`),
-					quizAttempts(
-						api,
-						enrollment,
-						titles.get(enrollment.courseId) ?? "A course that has been deleted",
-						may.has("project.quiz_attempts.reset"),
-					),
-				]);
-				const done = progress.filter((record) => record.status === "completed").length;
-				for (const record of progress) {
-					if (record.status === "completed" && record.completedAt) {
-						events.push({
-							at: record.completedAt,
-							text: `Finished an activity in ${course}`,
-							icon: "check",
-						});
-					}
-				}
-				return {
-					id: enrollment.id,
-					droppable: enrollment.status !== "dropped",
-					restorable: enrollment.status === "dropped",
-					courseTitle: titles.get(enrollment.courseId) ?? "A course that has been deleted",
-					courseHref: `/admin/courses/${enrollment.courseId}`,
-					status: stateLabel(enrollment.status),
-					completed: enrollment.status === "completed",
-					enrolledOn: longDate(enrollment.enrolledAt),
-					completedOn: enrollment.completedAt ? longDate(enrollment.completedAt) : null,
-					activitiesDone: enrollment.progress?.completed ?? done,
-					activitiesTotal: enrollment.progress?.total ?? null,
-					progressLabel: enrollment.progress
-						? `${enrollment.progress.completed} of ${enrollment.progress.total}`
-						: `${done} done`,
-					apiStatus: enrollment.status,
-					enrolledAt: enrollment.enrolledAt,
-					quizzes,
-				};
-			}),
-		);
+			}
+			return {
+				id: enrollment.id,
+				droppable: enrollment.status !== "dropped",
+				restorable: enrollment.status === "dropped",
+				courseTitle: titles.get(enrollment.courseId) ?? "A course that has been deleted",
+				courseHref: `/admin/courses/${enrollment.courseId}`,
+				status: stateLabel(enrollment.status),
+				completed: enrollment.status === "completed",
+				enrolledOn: longDate(enrollment.enrolledAt),
+				completedOn: enrollment.completedAt ? longDate(enrollment.completedAt) : null,
+				activitiesDone: enrollment.progress?.completed ?? done,
+				activitiesTotal: enrollment.progress?.total ?? null,
+				progressLabel: enrollment.progress
+					? `${enrollment.progress.completed} of ${enrollment.progress.total}`
+					: `${done} done`,
+				apiStatus: enrollment.status,
+				enrolledAt: enrollment.enrolledAt,
+				quizzes: quizRows,
+			};
+		});
 		const byCourse = (a: (typeof rows)[number], b: (typeof rows)[number]) =>
 			a.courseTitle.localeCompare(b.courseTitle);
 		const byEnrolled = (a: (typeof rows)[number], b: (typeof rows)[number]) =>

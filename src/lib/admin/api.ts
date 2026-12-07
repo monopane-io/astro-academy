@@ -155,3 +155,34 @@ export function adminApi(config: Config, session: AdminSession): AdminApi {
 		},
 	};
 }
+
+/** The most values one list filter of Monopane's user list takes. */
+const USERS_AT_ONCE = 100;
+
+/**
+ * The users these IDs name: a request for each hundred, never one per
+ * person, so a page stays within the requests a Worker may make. An ID that
+ * names nobody (a user deleted since) maps to null, and so does every ID
+ * when Monopane refuses the read (a role that may not read people): the page
+ * still shows its rows.
+ */
+export async function usersById<T extends { id: string }>(
+	api: AdminApi,
+	ids: Iterable<string>,
+): Promise<Map<string, T | null>> {
+	const wanted = [...new Set(ids)];
+	const found = new Map<string, T | null>(wanted.map((id) => [id, null]));
+	const pages = [];
+	for (let start = 0; start < wanted.length; start += USERS_AT_ONCE) {
+		const slice = wanted.slice(start, start + USERS_AT_ONCE);
+		pages.push(api.get<Page<T>>("/users", { ids: slice.join(","), limit: USERS_AT_ONCE }));
+	}
+	try {
+		for (const page of await Promise.all(pages)) {
+			for (const user of page.data) found.set(user.id, user);
+		}
+	} catch (failure) {
+		if (!(failure instanceof AdminRequestFailed)) throw failure;
+	}
+	return found;
+}

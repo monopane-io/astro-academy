@@ -6,7 +6,7 @@
  */
 import { formatPrice } from "../format";
 import type { PageContext, PageResult } from "../pages";
-import { AdminRequestFailed, type Page } from "./api";
+import { AdminRequestFailed, type Page, usersById } from "./api";
 import { doneMessage, longDate, minutesLeft, signedIn } from "./pages";
 import { plainReference } from "./plain-words";
 
@@ -121,17 +121,10 @@ export function ordersPage(context: PageContext): Promise<PageResult<OrdersData>
 			api.all<ApiCourse>("/courses"),
 		]);
 		const titles = new Map(courses.map((course) => [course.id, course.title]));
-		// Each buyer once, however many orders they have on the page.
-		const buyers = new Map<string, ApiUser | null>();
-		await Promise.all(
-			[...new Set(page.data.map((order) => order.userId))].map(async (userId) => {
-				try {
-					buyers.set(userId, await api.get<ApiUser>(`/users/${userId}`));
-				} catch (failure) {
-					if (!(failure instanceof AdminRequestFailed)) throw failure;
-					buyers.set(userId, null);
-				}
-			}),
+		// The page's buyers in one request, each once however many orders they have.
+		const buyers = await usersById<ApiUser>(
+			api,
+			page.data.map((order) => order.userId),
 		);
 
 		const shown = page.data.length;

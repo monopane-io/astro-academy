@@ -11,7 +11,7 @@
  * a form post with a `do` field, answered with a redirect.
  */
 import type { PageContext, PageResult } from "../pages";
-import { type AdminApi, AdminRequestFailed, type Page } from "./api";
+import { type AdminApi, AdminRequestFailed, type Page, usersById } from "./api";
 import { optional } from "./content";
 import {
 	type AdminPage,
@@ -192,19 +192,13 @@ function audienceText(
 
 /** The managers the rules name, by their names, for `audienceText`. */
 async function managerNames(api: AdminApi, rules: ApiRule[]): Promise<Map<string, string>> {
+	const managers = rules.flatMap(({ audience }) =>
+		audience.kind === "hr" && audience.field === "managerId" ? [audience.value] : [],
+	);
 	const names = new Map<string, string>();
-	for (const rule of rules) {
-		const { audience } = rule;
-		if (audience.kind !== "hr" || audience.field !== "managerId" || names.has(audience.value)) {
-			continue;
-		}
-		try {
-			const user = await api.get<ApiUser>(`/users/${encodeURIComponent(audience.value)}`);
-			names.set(audience.value, user.displayName ?? user.email ?? "a person without a name");
-		} catch (failure) {
-			// Deleted: audienceText says so.
-			if (!(failure instanceof AdminRequestFailed) || failure.status !== 404) throw failure;
-		}
+	// All of them in one request; one deleted since is left out, and audienceText says so.
+	for (const [id, user] of await usersById<ApiUser>(api, managers)) {
+		if (user) names.set(id, user.displayName ?? user.email ?? "a person without a name");
 	}
 	return names;
 }
@@ -309,14 +303,75 @@ async function audienceFromForm(
 		.filter(Boolean);
 	if (named.length === 0) throw new AdminRequestFailed(400, "Name at least one person.");
 	if (named.length > 200) throw new AdminRequestFailed(400, "Name at most 200 people at once.");
+	const found = await findPeople(api, named);
 	const userIds: string[] = [];
 	const unknown: string[] = [];
 	for (const name of named) {
-		const found = await findPerson(api, name);
-		if (found) userIds.push(found.id);
+		const person = found.get(name);
+		if (person) userIds.push(person.id);
 		else unknown.push(name);
 	}
 	return { userIds, unknown };
+}
+
+/** The most values Monopane's user list takes in one of its list filters. */
+const LOOKUP_AT_ONCE = 100;
+
+/**
+ * The people names (addresses or references) are, as findPerson finds one,
+ * a hundred names at a time rather than a request each: the exact address or
+ * reference first, then a reference this site's sign-in makes from the
+ * address (email:… or demo:…). Commas never reach here: the form splits on
+ * them.
+ */
+export async function findPeople(api: AdminApi, names: string[]): Promise<Map<string, ApiUser>> {
+	const found = new Map<string, ApiUser>();
+	const slices = <T>(items: T[], size: number) =>
+		Array.from({ length: Math.ceil(items.length / size) }, (_, i) =>
+			items.slice(i * size, (i + 1) * size),
+		);
+	const lookUp = async (filter: "emails" | "externalIds", values: string[]) =>
+		(
+			await Promise.all(
+				slices(values, LOOKUP_AT_ONCE).map((slice) =>
+					api.get<Page<ApiUser>>("/users", {
+						[filter]: slice.join(","),
+						limit: LOOKUP_AT_ONCE,
+					}),
+				),
+			)
+		).flatMap((page) => page.data);
+
+	const addresses = names.filter((name) => name.includes("@"));
+	const [byEmail, byReference] = await Promise.all([
+		lookUp(
+			"emails",
+			addresses.map((name) => name.toLowerCase()),
+		),
+		lookUp("externalIds", names),
+	]);
+	for (const name of names) {
+		const lower = name.toLowerCase();
+		const person =
+			byEmail.find((user) => user.email?.toLowerCase() === lower) ??
+			byReference.find((user) => user.externalId === name);
+		if (person) found.set(name, person);
+	}
+	// What is left: an address whose person has none on record, only in their reference.
+	const rest = addresses.filter((name) => !found.has(name));
+	if (rest.length > 0) {
+		const references = rest.flatMap((name) => [
+			`email:${name.toLowerCase()}`,
+			`demo:${name.toLowerCase()}`,
+		]);
+		const byAddress = await lookUp("externalIds", references);
+		for (const name of rest) {
+			const lower = name.toLowerCase();
+			const person = byAddress.find((user) => user.externalId.toLowerCase().endsWith(`:${lower}`));
+			if (person) found.set(name, person);
+		}
+	}
+	return found;
 }
 
 // --- The report ----------------------------------------------------------------
@@ -475,20 +530,9 @@ function assignmentsHref(state: string, target: string, after?: string): string 
 	return query ? `${assignmentsPath}?${query}` : assignmentsPath;
 }
 
-/** Reads the people a page names, each once. */
-async function people(api: AdminApi, ids: string[]): Promise<Map<string, ApiUser | null>> {
-	const found = new Map<string, ApiUser | null>();
-	await Promise.all(
-		[...new Set(ids)].map(async (userId) => {
-			try {
-				found.set(userId, await api.get<ApiUser>(`/users/${userId}`));
-			} catch (failure) {
-				if (!(failure instanceof AdminRequestFailed)) throw failure;
-				found.set(userId, null);
-			}
-		}),
-	);
-	return found;
+/** Reads the people a page names, each once, in one request. */
+function people(api: AdminApi, ids: string[]): Promise<Map<string, ApiUser | null>> {
+	return usersById<ApiUser>(api, ids);
 }
 
 export function assignmentsPage(context: PageContext): Promise<PageResult<AssignmentsData>> {

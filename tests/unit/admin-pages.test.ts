@@ -303,24 +303,23 @@ describe("a quiz's attempts on a person's page", () => {
 		enrolledAt: "2026-12-01T00:00:00Z",
 		completedAt: null,
 	};
-	const api = {
-		all: async (path: string) =>
-			({
-				"/enrollments/enr_1/submissions": [
-					{ activityId: "act_quiz", passed: false, createdAt: "2026-12-02T00:00:00Z" },
-				],
-				"/courses/crs_1/lessons": [{ id: "lsn_1" }],
-				"/courses/crs_1/lessons/lsn_1/activities": [
-					{ id: "act_quiz", type: "quiz", title: "Check", config: { maxAttempts: 2 } },
-				],
-			})[path] ?? [],
-	} as unknown as AdminApi;
+	const submitted = [
+		{
+			enrollmentId: "enr_1",
+			activityId: "act_quiz",
+			passed: false,
+			createdAt: "2026-12-02T00:00:00Z",
+		},
+	];
+	const quizzes = new Map([
+		["act_quiz", { id: "act_quiz", type: "quiz", title: "Check", config: { maxAttempts: 2 } }],
+	]);
 
-	it("offers Reset attempts only to someone who may give them back", async () => {
-		const [viewer] = await quizAttempts(api, enrollment as never, "Course", false);
+	it("offers Reset attempts only to someone who may give them back", () => {
+		const [viewer] = quizAttempts(enrollment as never, submitted, quizzes, "Course", false);
 		expect(viewer?.usedLabel).toBe("1 of 2 used");
 		expect(viewer?.canReset).toBe(false);
-		const [editor] = await quizAttempts(api, enrollment as never, "Course", true);
+		const [editor] = quizAttempts(enrollment as never, submitted, quizzes, "Course", true);
 		expect(editor?.canReset).toBe(true);
 	});
 });
@@ -397,7 +396,7 @@ describe("the training rules page", () => {
 					dueDays: 30,
 				},
 			]),
-			"GET /users/usr_lee": refusal(401, "The token has ended."),
+			"GET /users": refusal(401, "The token has ended."),
 		});
 		const result = await rulesPage(adminPage("/admin/training/rules"));
 		expect(location(result)).toMatch(/^\/admin\/sign-in\?next=/);
