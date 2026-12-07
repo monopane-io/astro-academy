@@ -115,6 +115,22 @@ describe("a course's prices in the admin area", () => {
 		expect(sent).toEqual([]);
 	});
 
+	it("says why Monopane would not take an amount", async () => {
+		const { api } = fakeApi();
+		const message = "The smallest price Stripe charges in USD is 0.50";
+		api.send = async () => {
+			throw new AdminRequestFailed(422, "Check what you typed.", [{ field: "amount", message }]);
+		};
+		await expect(
+			priceAction(
+				api,
+				"crs_1",
+				form({ do: "add-price", name: "A", amount: "0.10", currency: "usd" }),
+			),
+		).rejects.toThrow(message);
+		expect(unplainWords(message)).toEqual([]);
+	});
+
 	it("shows the prices only while Stripe is connected, and opens without them otherwise", async () => {
 		const here = new URL("https://academy.test/admin/courses/crs_1?archive=ofr_abc123def456");
 		const shown = await coursePrices(fakeApi({ offers: [offer] }).api, "crs_1", true, here);

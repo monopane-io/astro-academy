@@ -120,13 +120,22 @@ export async function priceAction(
 			);
 		}
 		const interval = text(form, "interval");
-		await api.send("POST", "/offers", {
-			courseId,
-			name: text(form, "name"),
-			amount,
-			currency,
-			interval: HOW_OFTEN.some((item) => item.value === interval) ? interval : "one_time",
-		});
+		try {
+			await api.send("POST", "/offers", {
+				courseId,
+				name: text(form, "name"),
+				amount,
+				currency,
+				interval: HOW_OFTEN.some((item) => item.value === interval) ? interval : "one_time",
+			});
+		} catch (failure) {
+			// Monopane says why it will not take an amount (under Stripe's smallest charge).
+			const refused =
+				failure instanceof AdminRequestFailed &&
+				failure.fields.find((item) => item.field === "amount");
+			if (refused) throw new AdminRequestFailed(422, refused.message);
+			throw failure;
+		}
 		return "Price added";
 	}
 	if (action === "archive-price" && text(form, "confirm") === "yes") {
