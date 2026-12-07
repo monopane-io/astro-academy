@@ -46,7 +46,7 @@ async function signIn(page: Page, next: string, person = BUYER) {
 	await page.goto(`/sign-in?next=${encodeURIComponent(next)}`);
 	await page.getByLabel("Your name").fill(person.name);
 	await page.getByLabel("Email address").fill(person.email);
-	await page.getByRole("button", { name: "Sign in" }).click();
+	await page.getByRole("button", { name: "Sign in", exact: true }).click();
 	await expect(page).toHaveURL(new RegExp(`${next.replace(/[/]/g, "\\/")}$`));
 }
 
@@ -56,7 +56,7 @@ async function adminSignIn(page: Page, path: string) {
 	await expect(page).toHaveURL(new RegExp(`^${API_URL.replace(/[.]/g, "\\.")}/oauth/authorize`));
 	await page.getByLabel("Email").fill(EMAIL);
 	await page.getByLabel("Password").fill(PASSWORD);
-	await page.getByRole("button", { name: "Sign in" }).click();
+	await page.getByRole("button", { name: "Sign in", exact: true }).click();
 	await page.getByRole("button", { name: "Allow" }).click();
 	await expect(page).toHaveURL(new RegExp(`${path.replace(/[/]/g, "\\/")}$`));
 }

@@ -50,7 +50,7 @@ async function signInAsAdmin(page: Page) {
 	await page.goto("/admin");
 	await page.getByLabel("Email").fill(EMAIL);
 	await page.getByLabel("Password").fill(PASSWORD);
-	await page.getByRole("button", { name: "Sign in" }).click();
+	await page.getByRole("button", { name: "Sign in", exact: true }).click();
 	await page.getByRole("button", { name: "Allow" }).click();
 	await expect(page).toHaveURL(/\/admin$/);
 }
@@ -85,7 +85,7 @@ test("a user sees required training first and confirms an acknowledgement; an ad
 	await user.goto("/sign-in?next=%2Fmy-learning");
 	await user.getByLabel("Your name").fill("Katherine Johnson");
 	await user.getByLabel("Email address").fill(email);
-	await user.getByRole("button", { name: "Sign in" }).click();
+	await user.getByRole("button", { name: "Sign in", exact: true }).click();
 	await expect(user).toHaveURL(/\/my-learning$/);
 	await expect(user.locator("[data-training]")).toHaveCount(0);
 

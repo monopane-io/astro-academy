@@ -97,7 +97,7 @@ async function signIn(browser: Browser, [email, password]: string[], base?: stri
 	await page.goto("/admin");
 	await page.getByLabel("Email").fill(email as string);
 	await page.getByLabel("Password").fill(password as string);
-	await page.getByRole("button", { name: "Sign in" }).click();
+	await page.getByRole("button", { name: "Sign in", exact: true }).click();
 	await page.getByRole("button", { name: "Allow" }).click();
 	await expect(page).toHaveURL(/\/admin$/);
 	return page;
@@ -479,7 +479,7 @@ test.describe("the admin area, as local admins who have no Monopane account", ()
 		await page.getByLabel("Subject").fill(person.subject);
 		await page.getByLabel("Given name").fill(person.given);
 		await page.getByLabel("Family name").fill("Example");
-		await page.getByRole("button", { name: "Sign in" }).click();
+		await page.getByRole("button", { name: "Sign in", exact: true }).click();
 		await expect(page).toHaveURL(/\/admin$/);
 		return page;
 	}

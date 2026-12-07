@@ -159,7 +159,7 @@ test("the user flow, from sign-in to a verified credential", async ({ page, brow
 	await expect(page.locator("[data-demo-notice]")).toBeVisible();
 	await page.getByLabel("Your name").fill("Ada Lovelace");
 	await page.getByLabel("Email address").fill(email);
-	await page.getByRole("button", { name: "Sign in" }).click();
+	await page.getByRole("button", { name: "Sign in", exact: true }).click();
 	await expect(page).toHaveURL(COURSE);
 	await expect(page.locator("[data-signed-in-as]")).toHaveText("Ada Lovelace");
 

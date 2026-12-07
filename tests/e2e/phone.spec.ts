@@ -21,7 +21,7 @@ async function signIn(page: Page, name: string) {
 	await page.goto("/sign-in");
 	await page.getByLabel("Your name").fill(name);
 	await page.getByLabel("Email address").fill(`phone-${Date.now()}@example.com`);
-	await page.getByRole("button", { name: "Sign in" }).click();
+	await page.getByRole("button", { name: "Sign in", exact: true }).click();
 	await expect(page).toHaveURL(/\/$/);
 }
 
@@ -106,7 +106,7 @@ test("an admin's navigation on a phone is the same drawer", async ({ page }) => 
 	await page.goto("/admin");
 	await page.getByLabel("Email").fill(EMAIL);
 	await page.getByLabel("Password").fill(PASSWORD);
-	await page.getByRole("button", { name: "Sign in" }).click();
+	await page.getByRole("button", { name: "Sign in", exact: true }).click();
 	await page.getByRole("button", { name: "Allow" }).click();
 	await expect(page).toHaveURL(/\/admin$/);
 
@@ -143,7 +143,7 @@ test("an admin's navigation on a phone is the same drawer", async ({ page }) => 
 	await expect(page.getByLabel("Password")).toBeVisible();
 	await page.getByLabel("Email").fill(EMAIL);
 	await page.getByLabel("Password").fill(PASSWORD);
-	await page.getByRole("button", { name: "Sign in" }).click();
+	await page.getByRole("button", { name: "Sign in", exact: true }).click();
 	await page.getByRole("button", { name: "Allow" }).click();
 	await expect(page).toHaveURL(/\/admin$/);
 });

@@ -62,7 +62,7 @@ async function signedIn(browser: Browser, who: keyof typeof PEOPLE): Promise<Pag
 	await page.goto("/admin/settings");
 	await page.getByLabel("Email").fill(email);
 	await page.getByLabel("Password").fill(password);
-	await page.getByRole("button", { name: "Sign in" }).click();
+	await page.getByRole("button", { name: "Sign in", exact: true }).click();
 	await page.getByRole("button", { name: "Allow" }).click();
 	await expect(page).toHaveURL(/\/admin\/settings$/);
 	return page;

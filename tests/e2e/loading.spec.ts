@@ -54,7 +54,7 @@ test("from one lesson to the next, the course contents stay where they are", asy
 	await page.goto(`/sign-in?next=${encodeURIComponent(COURSE)}`);
 	await page.getByLabel("Your name").fill("Grace Hopper");
 	await page.getByLabel("Email address").fill(`contents-${Date.now()}@example.com`);
-	await page.getByRole("button", { name: "Sign in" }).click();
+	await page.getByRole("button", { name: "Sign in", exact: true }).click();
 	await expect(page).toHaveURL(COURSE);
 	await page.getByRole("button", { name: "Enrol in this course" }).click();
 	await page.getByRole("link", { name: "Start the course" }).click();

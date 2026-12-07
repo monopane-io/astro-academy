@@ -37,7 +37,7 @@ test("a user makes a key for their agent, sees it once, and revokes it", async (
 	await page.goto(`/sign-in?next=${encodeURIComponent("/my-learning")}`);
 	await page.getByLabel("Your name").fill("Grace Hopper");
 	await page.getByLabel("Email address").fill(email);
-	await page.getByRole("button", { name: "Sign in" }).click();
+	await page.getByRole("button", { name: "Sign in", exact: true }).click();
 	await expect(page).toHaveURL("/my-learning");
 
 	// My learning leads here.

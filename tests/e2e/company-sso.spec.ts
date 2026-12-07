@@ -87,7 +87,7 @@ async function atTheProvider(
 	await page.getByLabel("Subject").fill(person.subject);
 	await page.getByLabel("Given name").fill(person.given);
 	await page.getByLabel("Family name").fill(person.family);
-	await page.getByRole("button", { name: "Sign in" }).click();
+	await page.getByRole("button", { name: "Sign in", exact: true }).click();
 }
 
 test.describe("single sign-on through a client company's identity provider", () => {

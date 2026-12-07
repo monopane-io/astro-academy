@@ -56,7 +56,7 @@ test("an admin adds a course from the content library, and a user plays it in Go
 	await page.goto("/admin");
 	await page.getByLabel("Email").fill(EMAIL);
 	await page.getByLabel("Password").fill(PASSWORD);
-	await page.getByRole("button", { name: "Sign in" }).click();
+	await page.getByRole("button", { name: "Sign in", exact: true }).click();
 	await page.getByRole("button", { name: "Allow" }).click();
 	await expect(page).toHaveURL(/\/admin$/);
 	await page.getByRole("link", { name: "Content library" }).first().click();
@@ -102,7 +102,7 @@ test("an admin adds a course from the content library, and a user plays it in Go
 	await user.goto(`/sign-in?next=${encodeURIComponent(`/courses/${slug}`)}`);
 	await user.getByLabel("Your name").fill("Ada Lovelace");
 	await user.getByLabel("Email address").fill(`ada-${Date.now()}@example.com`);
-	await user.getByRole("button", { name: "Sign in" }).click();
+	await user.getByRole("button", { name: "Sign in", exact: true }).click();
 	await user.getByRole("button", { name: "Enrol in this course" }).click();
 	await user.getByRole("link", { name: "Start the course" }).click();
 	await expect(user).toHaveURL(new RegExp(`/courses/${slug}/${lessonId}$`));

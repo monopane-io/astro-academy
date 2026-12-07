@@ -46,7 +46,7 @@ test("an admin uploads a cover, a picture and a PDF, and deletes one from Files"
 	await page.goto("/admin");
 	await page.getByLabel("Email").fill(EMAIL);
 	await page.getByLabel("Password").fill(PASSWORD);
-	await page.getByRole("button", { name: "Sign in" }).click();
+	await page.getByRole("button", { name: "Sign in", exact: true }).click();
 	await page.getByRole("button", { name: "Allow" }).click();
 	await expect(page).toHaveURL(/\/admin$/);
 
@@ -183,7 +183,7 @@ test("an admin uploads a cover, a picture and a PDF, and deletes one from Files"
 	await user.goto(`/sign-in?next=${encodeURIComponent(`/courses/${slug}`)}`);
 	await user.getByLabel("Your name").fill("Ansel Adams");
 	await user.getByLabel("Email address").fill(`ansel-${stamp}@example.com`);
-	await user.getByRole("button", { name: "Sign in" }).click();
+	await user.getByRole("button", { name: "Sign in", exact: true }).click();
 	await user.getByRole("button", { name: "Enrol in this course" }).click();
 	await user.getByRole("link", { name: "Start the course" }).click();
 	await expect(user).toHaveURL(new RegExp(`/courses/${slug}/${lessonId}$`));

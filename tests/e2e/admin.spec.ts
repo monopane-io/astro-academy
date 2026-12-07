@@ -87,7 +87,7 @@ test("an admin signs in with Monopane and sees every course, drafts included", a
 	await expect(page).toHaveURL(new RegExp(`^${API_URL.replace(/[.]/g, "\\.")}/oauth/authorize`));
 	await page.getByLabel("Email").fill(EMAIL);
 	await page.getByLabel("Password").fill(PASSWORD);
-	await page.getByRole("button", { name: "Sign in" }).click();
+	await page.getByRole("button", { name: "Sign in", exact: true }).click();
 	// Monopane says which project and which site, and what the site may do.
 	const site = new URL(process.env.SITE_URL ?? "http://127.0.0.1:4321").origin;
 	await expect(page.getByText(site)).toBeVisible();
@@ -179,7 +179,7 @@ async function signInAsAdmin(
 	await page.goto("/admin");
 	await page.getByLabel("Email").fill(as.email);
 	await page.getByLabel("Password").fill(as.password);
-	await page.getByRole("button", { name: "Sign in" }).click();
+	await page.getByRole("button", { name: "Sign in", exact: true }).click();
 	await page.getByRole("button", { name: "Allow" }).click();
 	await expect(page).toHaveURL(/\/admin$/);
 }
@@ -367,7 +367,7 @@ test("an admin builds a course in the editor, and a user takes it", async ({ pag
 	await user.goto(`/sign-in?next=${encodeURIComponent(`/courses/${slug}`)}`);
 	await user.getByLabel("Your name").fill("Grace Hopper");
 	await user.getByLabel("Email address").fill(`grace-${Date.now()}@example.com`);
-	await user.getByRole("button", { name: "Sign in" }).click();
+	await user.getByRole("button", { name: "Sign in", exact: true }).click();
 	await expect(user.getByRole("heading", { level: 1 })).toHaveText(title);
 	await expect(user.getByText("Week one", { exact: true })).toBeVisible();
 	await user.getByRole("button", { name: "Enrol in this course" }).click();
@@ -949,7 +949,7 @@ test("an admin adds people, uploads a list, enrols and drops them, and ends acce
 		await user.goto("/sign-in?next=%2Fmy-learning");
 		await user.getByLabel("Your name").fill("Ada Lovelace");
 		await user.getByLabel("Email address").fill(email);
-		await user.getByRole("button", { name: "Sign in" }).click();
+		await user.getByRole("button", { name: "Sign in", exact: true }).click();
 		return { context, user };
 	};
 	const first = await signInAs(ada);
@@ -1189,7 +1189,7 @@ test("an admin updates work details from a file, checked first, and a manager se
 	await manager.goto("/sign-in?next=%2Fmy-learning");
 	await manager.getByLabel("Your name").fill("Grace Boss");
 	await manager.getByLabel("Email address").fill(boss);
-	await manager.getByRole("button", { name: "Sign in" }).click();
+	await manager.getByRole("button", { name: "Sign in", exact: true }).click();
 	await expect(manager).toHaveURL(/\/my-learning$/);
 	await manager.locator("[data-team-link]").click();
 	await expect(manager.getByRole("heading", { level: 1 })).toHaveText("My team");

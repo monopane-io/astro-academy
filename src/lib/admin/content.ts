@@ -1192,12 +1192,12 @@ export function activityPage(context: PageContext): Promise<PageResult<ActivityD
 				// Asked by the page's script, which then sends the zip straight to
 				// Monopane's upload address: it never passes through this site.
 				try {
-					const upload = await api.send<{ uploadUrl: string }>(
+					const upload = await api.send<{ uploadUrl: string; headers?: Record<string, string> }>(
 						"POST",
 						`${base}/${activityId}/package`,
 						{ size: Number(text(form, "size")) },
 					);
-					return Response.json({ uploadUrl: upload.uploadUrl });
+					return Response.json({ uploadUrl: upload.uploadUrl, headers: upload.headers ?? {} });
 				} catch (failure) {
 					if (!(failure instanceof AdminRequestFailed)) throw failure;
 					return Response.json({ error: failure.message }, { status: 400 });

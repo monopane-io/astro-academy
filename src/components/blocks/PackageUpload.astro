@@ -36,10 +36,17 @@ const { replace } = Astro.props;
 
 <script>
 	/** Sends the zip to the upload address, saying how far it has got. */
-	function send(address: string, file: File, progress: (text: string) => void): Promise<void> {
+	function send(
+		address: string,
+		headers: Record<string, string>,
+		file: File,
+		progress: (text: string) => void,
+	): Promise<void> {
 		return new Promise((resolve, reject) => {
 			const request = new XMLHttpRequest();
 			request.open("PUT", address);
+			// As Monopane's answer says: the address refuses the zip without them.
+			for (const [name, value] of Object.entries(headers)) request.setRequestHeader(name, value);
 			request.upload.addEventListener("progress", (event) => {
 				if (event.lengthComputable) {
 					progress(`Uploading… ${Math.floor((event.loaded / event.total) * 100)}%`);
@@ -81,9 +88,13 @@ const { replace } = Astro.props;
 				body.set("do", "package-address");
 				body.set("size", String(file.size));
 				const reply = await fetch(location.pathname, { method: "POST", body });
-				const answer = (await reply.json().catch(() => null)) as { uploadUrl?: string; error?: string } | null;
+				const answer = (await reply.json().catch(() => null)) as {
+					uploadUrl?: string;
+					headers?: Record<string, string>;
+					error?: string;
+				} | null;
 				if (!reply.ok || !answer?.uploadUrl) throw new Error(answer?.error ?? "The upload could not start.");
-				await send(answer.uploadUrl, file, say);
+				await send(answer.uploadUrl, answer.headers ?? {}, file, say);
 				say("Checking the package…");
 				// The zip is with Monopane: the form asks it to check the package.
 				form.dataset.sent = "yes";

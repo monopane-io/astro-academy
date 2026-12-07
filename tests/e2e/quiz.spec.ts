@@ -76,7 +76,7 @@ test("a quiz counts attempts, makes the user wait after a fail, draws questions 
 	await user.goto(`/sign-in?next=${encodeURIComponent(`/courses/${slug}`)}`);
 	await user.getByLabel("Your name").fill("Ada Lovelace");
 	await user.getByLabel("Email address").fill(`ada-${Date.now()}@example.com`);
-	await user.getByRole("button", { name: "Sign in" }).click();
+	await user.getByRole("button", { name: "Sign in", exact: true }).click();
 	await user.getByRole("button", { name: "Enrol in this course" }).click();
 	await user.getByRole("link", { name: "Start the course" }).click();
 	await expect(user).toHaveURL(new RegExp(`/courses/${slug}/${lesson.id}$`));

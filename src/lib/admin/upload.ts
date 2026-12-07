@@ -90,14 +90,23 @@ export type FileUse =
 
 /** Sends a file to Monopane and has it checked. Refusals come back as AdminRequestFailed, with Monopane's reason. */
 export async function uploadFile(api: AdminApi, file: File, use: FileUse): Promise<ApiUpload> {
-	const started = await api.send<{ upload: ApiUpload; uploadUrl: string }>("POST", "/uploads", {
+	const started = await api.send<{
+		upload: ApiUpload;
+		uploadUrl: string;
+		headers?: Record<string, string>;
+	}>("POST", "/uploads", {
 		name: file.name,
 		contentType: declaredType(file),
 		size: file.size,
 		...use,
 	});
-	// The address is the authority: no token goes with it.
-	const sent = await fetch(started.uploadUrl, { method: "PUT", body: file });
+	// The address is the authority: no token goes with it, only the headers
+	// Monopane's answer names (If-None-Match, without which it is refused).
+	const sent = await fetch(started.uploadUrl, {
+		method: "PUT",
+		body: file,
+		headers: started.headers ?? {},
+	});
 	if (!sent.ok) {
 		throw new AdminRequestFailed(502, "The file did not reach Monopane. Try again.");
 	}
