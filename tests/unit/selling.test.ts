@@ -26,6 +26,10 @@ describe("a price", () => {
 		expect(formatPrice(12000, "krw")).toBe("₩12,000");
 	});
 
+	it("is divided for UGX, which Stripe counts in hundredths", () => {
+		expect(formatPrice(500, "ugx").replace(/\s/g, " ")).toBe("UGX 5.00");
+	});
+
 	it("still says something for a currency code nobody knows", () => {
 		expect(formatPrice(4900, "notacurrency")).toBe("49.00 NOTACURRENCY");
 	});

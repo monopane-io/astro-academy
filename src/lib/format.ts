@@ -26,7 +26,6 @@ const WHOLE_UNIT_CURRENCIES = new Set([
 	"mga",
 	"pyg",
 	"rwf",
-	"ugx",
 	"vnd",
 	"vuv",
 	"xaf",

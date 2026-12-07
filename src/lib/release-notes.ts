@@ -26,6 +26,7 @@ export const RELEASE_NOTES: readonly ReleaseNote[] = [
 			"Courses, in the admin area: a search also finds courses by a word in one of their lessons, drafts included, and says which lesson.",
 			"Access codes, under Sales: give a company's people a course or path without a payment, one code for a group or one each. They redeem it on the new Redeem page.",
 			"Each access code's page shows who used it and how far they are, and Take back access ends their access when the deal does.",
+			"Fixed: a price in Ugandan shillings now shows what is actually charged, not a hundred times it.",
 		],
 	},
 	{
