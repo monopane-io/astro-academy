@@ -87,6 +87,10 @@ function adminPageKinds(): { file: string; pattern: RegExp }[] {
 	);
 }
 
+// A walk is a thousand actions or more: its trace (kept when it fails) has
+// the screencast and every action, without a copy of the page at each (#631).
+test.use({ trace: { mode: "retain-on-failure", snapshots: false } });
+
 const KINDS = adminPageKinds();
 const kindOf = (path: string) =>
 	KINDS.find((kind) => kind.pattern.test(path.split("?")[0] as string))?.file;
@@ -276,34 +280,49 @@ const linksIn = (html: string) =>
  * seen every kind.
  */
 async function walk(
-	page: Page,
+	signedIn: Page,
 	start: string[],
 	looks: readonly (typeof LOOKS)[number][] = LOOKS,
 	keys = true,
 ) {
+	let page = signedIn;
 	const seen = new Map<string, string>(); // kind -> the address checked
 	const read = new Map<string, number>();
 	const visited = new Set<string>();
 	const queue = [...start];
 	const findings: Finding[] = [];
+	const site = page.url();
 	while (queue.length > 0 && seen.size < KINDS.length) {
 		const path = queue.shift() as string;
 		const kind = kindOf(path);
 		if (!kind || visited.has(path) || (read.get(kind) ?? 0) >= 25) continue;
 		visited.add(path);
-		// Without the keyboard pass a walk reads pages fast enough to pass the
-		// token's 1000 requests a minute, which the site shows as a 500: pace it.
-		if (!keys) await page.waitForTimeout(400);
 		read.set(kind, (read.get(kind) ?? 0) + 1);
-		let html: string;
-		if (seen.has(kind)) {
-			const response = await page.request.get(new URL(path, page.url()).href);
-			expect(response.status(), `${path} answered`).toBeLessThan(400);
-			html = await response.text();
-		} else {
-			seen.set(kind, path);
+		const visit = async () => {
+			// Without the keyboard pass a walk reads pages fast enough to pass the
+			// token's 1000 requests a minute, which the site shows as a 500: pace it.
+			if (!keys) await page.waitForTimeout(400);
+			if (seen.has(kind)) {
+				const response = await page.request.get(new URL(path, site).href);
+				expect(response.status(), `${path} answered`).toBeLessThan(400);
+				return response.text();
+			}
 			findings.push(...(await check(page, path, looks, keys)));
-			html = await page.content();
+			seen.set(kind, path);
+			return page.content();
+		};
+		let html: string;
+		try {
+			html = await visit();
+		} catch (error) {
+			// When the machine runs short of memory the system ends Chromium's page
+			// first ("Page crashed", "Target crashed"), and under that load a
+			// navigation can be dropped before the site answers (net::ERR_ABORTED,
+			// #631): the same page once more, in a fresh page of the same sign-in.
+			if (!/Page crashed|Target crashed|net::ERR_ABORTED/.test(String(error))) throw error;
+			await page.close().catch(() => {});
+			page = await page.context().newPage();
+			html = await visit();
 		}
 		for (const link of linksIn(html)) {
 			const to = kindOf(link);
