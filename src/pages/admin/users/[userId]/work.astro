@@ -4,6 +4,7 @@ import FormCard from "../../../../components/blocks/FormCard.astro";
 import Notice from "../../../../components/blocks/Notice.astro";
 import PageHeader from "../../../../components/blocks/PageHeader.astro";
 import Button from "../../../../components/ui/Button.astro";
+import Checkbox from "../../../../components/ui/Checkbox.astro";
 import Field from "../../../../components/ui/Field.astro";
 import Admin from "../../../../layouts/Admin.astro";
 import { workPage } from "../../../../lib/admin/work";
@@ -48,8 +49,13 @@ const back = `/admin/users/${data.userId}`;
 					value={values.manager}
 					optional
 					autocomplete="off"
-					hint="Someone in the academy. They see this person's required training and progress on their own page."
+					hint={
+						data.unaddressedManager
+							? `Their manager is ${data.unaddressedManager}, who has no email address. Leave this empty to keep them.`
+							: "Someone in the academy. They see this person's required training and progress on their own page."
+					}
 				/>
+				{data.unaddressedManager && <Checkbox label="No manager" name="noManager" checked={data.removeManager} />}
 				<Fragment slot="actions">
 					<Button href={back} variant="ghost">Cancel</Button>
 					<Button variant="primary" type="submit">Save</Button>

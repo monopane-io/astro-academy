@@ -374,11 +374,11 @@ describe("Import brand on the Settings page", () => {
 });
 describe("a person's work details", () => {
 	const ann = { id: "usr_ann", email: "ann@acme.com", managerId: "usr_lee" };
-	const save = (manager: string) =>
+	const save = (manager: string, more: Record<string, string> = {}) =>
 		workPage(
 			adminPage("/admin/users/usr_ann/work", {
 				params: { userId: "usr_ann" },
-				form: { do: "save-work", title: "Lead", manager },
+				form: { do: "save-work", title: "Lead", manager, ...more },
 			}),
 		);
 
@@ -395,6 +395,19 @@ describe("a person's work details", () => {
 		const patch = calls.find((call) => call.method === "PATCH");
 		expect(patch?.body).toMatchObject({ title: "Lead" });
 		expect(patch?.body).not.toHaveProperty("managerId");
+	});
+
+	it("remove a manager who has no email address when No manager is ticked", async () => {
+		const calls = monopane(
+			{
+				"GET /users/usr_ann": ann,
+				"GET /users/usr_lee": { id: "usr_lee", email: null, externalId: "dispatch:d:42" },
+				"PATCH /users/usr_ann": ann,
+			},
+			["project.users.write"],
+		);
+		await save("", { noManager: "on" });
+		expect(calls.find((call) => call.method === "PATCH")?.body).toMatchObject({ managerId: null });
 	});
 
 	it("still remove a manager whose address was cleared", async () => {

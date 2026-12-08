@@ -119,6 +119,9 @@ export interface WorkFormData {
 	name: string;
 	userId: string;
 	values: Record<WorkKey | "manager", string>;
+	/** A manager the email field cannot show, by name; the form offers to remove them. */
+	unaddressedManager: string | null;
+	removeManager: boolean;
 	canChange: boolean;
 	done?: string;
 	error?: string;
@@ -154,7 +157,7 @@ export function workPage(context: PageContext): Promise<PageResult<WorkFormData>
 			const change: Record<string, string | null> = {};
 			for (const { key } of WORK_FIELDS) change[key] = text(form, key).slice(0, 200) || null;
 			const managerEmail = text(form, "manager");
-			if (managerEmail === shownManager) {
+			if (managerEmail === shownManager && text(form, "noManager") !== "on") {
 				// Left as it was shown: the manager stays, even one the form cannot show.
 			} else if (!managerEmail) {
 				change.managerId = null;
@@ -183,6 +186,8 @@ export function workPage(context: PageContext): Promise<PageResult<WorkFormData>
 			userId: user.id,
 			values: { ...stored, ...(result.typed ?? {}) } as WorkFormData["values"],
 			canChange,
+			unaddressedManager: manager && !manager.email ? nameOf(manager) : null,
+			removeManager: result.typed?.noManager === "on",
 			done: doneMessage(context),
 			error: result.error,
 			minutesLeft: minutesLeft(session.expires),
