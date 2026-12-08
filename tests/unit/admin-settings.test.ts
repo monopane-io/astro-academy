@@ -28,6 +28,7 @@ describe("the settings form", () => {
 		const document = documentFrom(
 			form({
 				"look.color": " #2F4BDB ",
+				"look.darkColor": "#ABD000",
 				"look.font": "inter",
 				"look.radius": "0.25",
 				"look.tint": "",
@@ -46,6 +47,7 @@ describe("the settings form", () => {
 		expect(document).toEqual({
 			look: {
 				color: "#2f4bdb",
+				darkColor: "#abd000",
 				colorScheme: "auto",
 				font: "inter",
 				radius: 0.25,

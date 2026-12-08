@@ -5,9 +5,9 @@
  * track, the text of a reading). Buttons, badges, fields and the rest are
  * components in src/components/ui.
  *
- * To restyle the academy, change the four --brand values just below. The
+ * To restyle the academy, change the --brand values just below. The
  * colours in @theme are worked out from them; edit those only to fine-tune.
- * The same four can be set without touching this file: by the site's
+ * The same values can be set without touching this file: by the site's
  * BRAND_* settings, or by the project's branding in Monopane, read on each
  * request (src/lib/brand.ts). Either is set as a style on <html>, over these.
  */
@@ -25,12 +25,13 @@
 @import "@fontsource-variable/lora/wght.css";
 
 /*
- * The brand. These four values are the whole identity: every other colour on
- * the site is worked out from --brand, so changing it restyles everything,
- * in light and dark, with readable text on top.
+ * The brand. These five values are the whole identity: every other colour on
+ * the site is worked out from --brand (and, in dark mode, --brand-dark), so
+ * changing it restyles everything, in light and dark, with readable text on top.
  */
 :root {
 	--brand: #0e6b5c; /* your main colour: buttons, links, progress */
+	--brand-dark: var(--brand); /* the main colour in dark mode, if it is another */
 	--brand-font: "Schibsted Grotesk Variable"; /* load another face above to change it */
 	--brand-radius: 0.5rem; /* corners: 0 for square, 1rem for soft */
 	--brand-tint: 0.006; /* how much of the brand's hue the greys carry (never more than it has); 0 for neutral grey */
@@ -94,27 +95,30 @@
 }
 
 /*
- * Dark: the same rules with the lightness turned over. For a reader whose own
- * setting is dark, unless the brand keeps the academy light; and for every
- * reader when the brand keeps it dark (`data-scheme` on <html>, from the
- * brand's colorScheme in src/lib/brand.ts). The two lists are the same.
+ * Dark: the same rules with the lightness turned over, from --brand-dark. For
+ * a reader whose own setting is dark, unless the brand keeps the academy
+ * light; and for every reader when the brand keeps it dark (`data-scheme` on
+ * <html>, from the brand's colorScheme in src/lib/brand.ts). The two lists
+ * are the same.
  */
 @media (prefers-color-scheme: dark) {
 	:root:not([data-scheme="light"]) {
-		--color-background: oklch(from var(--brand) 0.19 min(c, calc(var(--brand-tint) * 2)) h);
-		--color-card: oklch(from var(--brand) 0.235 min(c, calc(var(--brand-tint) * 2.5)) h);
-		--color-foreground: oklch(from var(--brand) 0.95 min(c, var(--brand-tint)) h);
-		--color-muted-foreground: oklch(from var(--brand) 0.72 min(c, calc(var(--brand-tint) * 3)) h);
-		--color-border: oklch(from var(--brand) 0.32 min(c, calc(var(--brand-tint) * 2.5)) h);
-		--color-muted: oklch(from var(--brand) 0.27 min(c, calc(var(--brand-tint) * 2.5)) h);
+		--color-background: oklch(from var(--brand-dark) 0.19 min(c, calc(var(--brand-tint) * 2)) h);
+		--color-card: oklch(from var(--brand-dark) 0.235 min(c, calc(var(--brand-tint) * 2.5)) h);
+		--color-foreground: oklch(from var(--brand-dark) 0.95 min(c, var(--brand-tint)) h);
+		--color-muted-foreground: oklch(
+			from var(--brand-dark) 0.72 min(c, calc(var(--brand-tint) * 3)) h
+		);
+		--color-border: oklch(from var(--brand-dark) 0.32 min(c, calc(var(--brand-tint) * 2.5)) h);
+		--color-muted: oklch(from var(--brand-dark) 0.27 min(c, calc(var(--brand-tint) * 2.5)) h);
 		/* Light enough to stand out on the dark page. A grey brand (black, slate)
 		   turns over to near-white, as a black button does in dark mode, rather
 		   than ending up a dull mid-grey. */
 		--color-brand: oklch(
-			from var(--brand) max(l, calc(0.5 + 0.42 * clamp(0, (0.08 - c) * 25, 1))) c h
+			from var(--brand-dark) max(l, calc(0.5 + 0.42 * clamp(0, (0.08 - c) * 25, 1))) c h
 		);
-		--color-primary: oklch(from var(--brand) max(l, 0.78) min(c, 0.13) h);
-		--color-primary-soft: oklch(from var(--brand) 0.3 min(c, 0.06) h);
+		--color-primary: oklch(from var(--brand-dark) max(l, 0.78) min(c, 0.13) h);
+		--color-primary-soft: oklch(from var(--brand-dark) 0.3 min(c, 0.06) h);
 		--color-success: #5fd39a;
 		--color-success-soft: #173527;
 		--color-destructive: #ff8f85;
@@ -123,26 +127,59 @@
 	}
 }
 
-:root[data-scheme="dark"] {
-	--color-background: oklch(from var(--brand) 0.19 min(c, calc(var(--brand-tint) * 2)) h);
-	--color-card: oklch(from var(--brand) 0.235 min(c, calc(var(--brand-tint) * 2.5)) h);
-	--color-foreground: oklch(from var(--brand) 0.95 min(c, var(--brand-tint)) h);
-	--color-muted-foreground: oklch(from var(--brand) 0.72 min(c, calc(var(--brand-tint) * 3)) h);
-	--color-border: oklch(from var(--brand) 0.32 min(c, calc(var(--brand-tint) * 2.5)) h);
-	--color-muted: oklch(from var(--brand) 0.27 min(c, calc(var(--brand-tint) * 2.5)) h);
+/* data-scheme="dark" on <html>, or on a sample of the look inside a page. */
+[data-scheme="dark"] {
+	--color-background: oklch(from var(--brand-dark) 0.19 min(c, calc(var(--brand-tint) * 2)) h);
+	--color-card: oklch(from var(--brand-dark) 0.235 min(c, calc(var(--brand-tint) * 2.5)) h);
+	--color-foreground: oklch(from var(--brand-dark) 0.95 min(c, var(--brand-tint)) h);
+	--color-muted-foreground: oklch(from var(--brand-dark) 0.72 min(c, calc(var(--brand-tint) * 3)) h);
+	--color-border: oklch(from var(--brand-dark) 0.32 min(c, calc(var(--brand-tint) * 2.5)) h);
+	--color-muted: oklch(from var(--brand-dark) 0.27 min(c, calc(var(--brand-tint) * 2.5)) h);
 	/* Light enough to stand out on the dark page. A grey brand (black, slate)
 	   turns over to near-white, as a black button does in dark mode, rather
 	   than ending up a dull mid-grey. */
 	--color-brand: oklch(
-		from var(--brand) max(l, calc(0.5 + 0.42 * clamp(0, (0.08 - c) * 25, 1))) c h
+		from var(--brand-dark) max(l, calc(0.5 + 0.42 * clamp(0, (0.08 - c) * 25, 1))) c h
 	);
-	--color-primary: oklch(from var(--brand) max(l, 0.78) min(c, 0.13) h);
-	--color-primary-soft: oklch(from var(--brand) 0.3 min(c, 0.06) h);
+	--color-primary: oklch(from var(--brand-dark) max(l, 0.78) min(c, 0.13) h);
+	--color-primary-soft: oklch(from var(--brand-dark) 0.3 min(c, 0.06) h);
 	--color-success: #5fd39a;
 	--color-success-soft: #173527;
 	--color-destructive: #ff8f85;
 	--color-destructive-soft: #40201d;
 	--color-destructive-foreground: #2b0f0c;
+}
+
+/*
+ * A sample of the look in one scheme inside a page of either (the admin
+ * Settings' preview, /design): data-scheme on any element, with --brand and
+ * --brand-dark set on it. The colours worked out from others are worked out
+ * again there, and light takes the values of @theme above (the same list).
+ */
+[data-scheme]:not(:root) {
+	--brand-dark: var(--brand);
+	--color-brand-foreground: color(
+		from var(--color-brand) srgb-linear
+			clamp(0, (0.179 - (0.2126 * r + 0.7152 * g + 0.0722 * b)) * 99999, 1)
+			clamp(0, (0.179 - (0.2126 * r + 0.7152 * g + 0.0722 * b)) * 99999, 1)
+			clamp(0, (0.179 - (0.2126 * r + 0.7152 * g + 0.0722 * b)) * 99999, 1)
+	);
+	--color-ring: var(--color-primary);
+}
+
+[data-scheme="light"]:not(:root) {
+	--color-background: oklch(from var(--brand) 0.988 min(c, var(--brand-tint)) h);
+	--color-card: oklch(from var(--brand) 1 0 h);
+	--color-foreground: oklch(from var(--brand) 0.22 min(c, calc(var(--brand-tint) * 3)) h);
+	--color-muted-foreground: oklch(from var(--brand) 0.51 min(c, calc(var(--brand-tint) * 4)) h);
+	--color-border: oklch(from var(--brand) 0.915 min(c, calc(var(--brand-tint) * 1.5)) h);
+	--color-muted: oklch(from var(--brand) 0.962 min(c, calc(var(--brand-tint) * 1.2)) h);
+	--color-brand: oklch(
+		from var(--brand)
+			calc(l - clamp(0, (0.08 - c) * 25, 1) * clamp(0, (l - 0.9) * 50, 1) * (l - 0.25)) c h
+	);
+	--color-primary: oklch(from var(--brand) min(l, 0.52) c h);
+	--color-primary-soft: oklch(from var(--brand) 0.95 min(c, 0.035) h);
 }
 
 /*

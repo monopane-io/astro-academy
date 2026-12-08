@@ -1,8 +1,8 @@
 /**
- * The academy's brand: the four values its whole look is worked out from
+ * The academy's brand: the values its whole look is worked out from
  * (see the top of src/styles/global.css), light or dark, a logo and a name.
  *
- * They come from two places. Plain settings (BRAND_COLOR, BRAND_COLOR_SCHEME,
+ * They come from two places. Plain settings (BRAND_COLOR, BRAND_DARK, BRAND_COLOR_SCHEME,
  * BRAND_FONT, BRAND_RADIUS, BRAND_TINT, BRAND_LOGO_URL and SITE_NAME) work anywhere the
  * site runs. The project's branding in Monopane, set in its console, is read
  * on each request and wins where it sets a value, so changing it restyles
@@ -47,6 +47,8 @@ export type ColorScheme = "light" | "dark";
 export interface Brand {
 	/** #rrggbb */
 	color: string | null;
+	/** #rrggbb: the main colour in dark mode; null: worked out from `color`. */
+	darkColor: string | null;
 	colorScheme: ColorScheme | null;
 	font: Font | null;
 	/** Corners, in rem. */
@@ -58,6 +60,7 @@ export interface Brand {
 
 export const NO_BRAND: Brand = {
 	color: null,
+	darkColor: null,
 	colorScheme: null,
 	font: null,
 	radius: null,
@@ -117,6 +120,7 @@ export function toBrand(raw: Record<string, unknown> | null | undefined): Brand 
 	if (!raw || typeof raw !== "object") return { ...NO_BRAND };
 	return {
 		color: colour(raw.color),
+		darkColor: colour(raw.darkColor),
 		colorScheme: scheme(typeof raw.colorScheme === "string" ? raw.colorScheme.trim() : null),
 		font: font(raw.font),
 		radius: number(raw.radius, RADIUS),
@@ -130,6 +134,7 @@ export function toBrand(raw: Record<string, unknown> | null | undefined): Brand 
 export function brandFromSettings(env: Record<string, unknown>): Brand {
 	return toBrand({
 		color: env.BRAND_COLOR,
+		darkColor: env.BRAND_DARK,
 		colorScheme: env.BRAND_COLOR_SCHEME,
 		font: env.BRAND_FONT,
 		radius: env.BRAND_RADIUS,
@@ -142,6 +147,7 @@ export function brandFromSettings(env: Record<string, unknown>): Brand {
 export function mergeBrand(under: Brand, over: Brand): Brand {
 	return {
 		color: over.color ?? under.color,
+		darkColor: over.darkColor ?? under.darkColor,
 		colorScheme: over.colorScheme ?? under.colorScheme,
 		font: over.font ?? under.font,
 		radius: over.radius ?? under.radius,
@@ -160,8 +166,47 @@ export function brandStyle(raw: Brand): string {
 	const brand = toBrand(raw as unknown as Record<string, unknown>);
 	const parts: string[] = [];
 	if (brand.color) parts.push(`--brand: ${brand.color}`);
+	if (brand.darkColor) parts.push(`--brand-dark: ${brand.darkColor}`);
 	if (brand.font) parts.push(`--brand-font: ${FONTS[brand.font]}`);
 	if (brand.radius !== null) parts.push(`--brand-radius: ${brand.radius}rem`);
 	if (brand.tint !== null) parts.push(`--brand-tint: ${brand.tint}`);
 	return parts.join("; ");
+}
+
+/**
+ * The page's background, light and dark, for <meta name="theme-color">: the
+ * rule behind --color-background in global.css, worked out here because a
+ * meta tag cannot read the stylesheet. Without a brand colour it is the plain
+ * grey of the same lightness, which the stylesheet's slight tint is next to.
+ */
+export function themeColors(raw: Brand | null | undefined): Record<ColorScheme, string> {
+	const brand = toBrand(raw as unknown as Record<string, unknown>);
+	let chroma = 0;
+	let hue = 0;
+	if (brand.color) {
+		// sRGB to OKLab (https://bottosson.github.io/posts/oklab/).
+		const hex = brand.color;
+		const [r, g, b] = [1, 3, 5].map((i) => {
+			const c = Number.parseInt(hex.slice(i, i + 2), 16) / 255;
+			return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+		}) as [number, number, number];
+		const l = Math.cbrt(0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b);
+		const m = Math.cbrt(0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b);
+		const s = Math.cbrt(0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b);
+		const x = 1.9779984951 * l - 2.428592205 * m + 0.4505937099 * s;
+		const y = 0.0259040371 * l + 0.7827717662 * m - 0.808675766 * s;
+		chroma = Math.hypot(x, y);
+		hue = ((Math.atan2(y, x) * 180) / Math.PI + 360) % 360;
+	}
+	// 0.006 is --brand-tint's own value in global.css.
+	const tint = brand.tint ?? 0.006;
+	const at = (lightness: number, most: number) =>
+		`oklch(${lightness} ${Math.min(chroma, most).toFixed(4)} ${hue.toFixed(2)})`;
+	const light = at(0.988, tint);
+	const dark = at(0.19, tint * 2);
+	// A brand that keeps one scheme for everyone has that colour either way.
+	return {
+		light: brand.colorScheme === "dark" ? dark : light,
+		dark: brand.colorScheme === "light" ? light : dark,
+	};
 }

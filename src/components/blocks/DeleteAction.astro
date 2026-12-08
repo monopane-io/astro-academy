@@ -14,6 +14,8 @@ import MenuItem from "../ui/MenuItem.astro";
  * It has two parts, placed separately: `part="item"` inside the <Menu>, and
  * `part="dialog"` outside it (a menu hides what is in it when it closes).
  * Give both the same `do` and, where a page has several, the same `of`.
+ * A row with only this action may have a button of its own in place of the
+ * menu: `data-dialog-open="confirm-<do>-<of>"`.
  */
 interface Props {
 	part: "item" | "dialog";

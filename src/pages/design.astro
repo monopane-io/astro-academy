@@ -1,6 +1,7 @@
 ---
 import Acknowledgement from "../components/blocks/Acknowledgement.astro";
 import Banner from "../components/blocks/Banner.astro";
+import BrandPreview from "../components/blocks/BrandPreview.astro";
 import Breadcrumbs from "../components/blocks/Breadcrumbs.astro";
 import Certificate from "../components/blocks/Certificate.astro";
 import Checklist from "../components/blocks/Checklist.astro";
@@ -51,6 +52,7 @@ import TextLink from "../components/ui/TextLink.astro";
 import Toggle from "../components/ui/Toggle.astro";
 import Tooltip from "../components/ui/Tooltip.astro";
 import Document from "../layouts/Document.astro";
+import { NO_BRAND } from "../lib/brand";
 import type { CourseCard, CoursePage, PathPage } from "../lib/pages";
 import { ADMIN_SKELETONS, USER_SKELETONS } from "../lib/skeleton";
 
@@ -179,6 +181,13 @@ const designPath: PathPage = {
 <Document title="Design" class="mx-auto max-w-4xl px-4 py-10 sm:px-8">
 	<h1>Design</h1>
 	<p class="mt-3 text-lg text-muted-foreground">Every component, in every variant.</p>
+
+	<Section title="The brand in light and dark" description="Ours (BrandPreview): the tokens in each scheme, from --brand and, in dark, --brand-dark. This site's own brand, then a blue product with a lime dark site.">
+		<div class="flex flex-col gap-4">
+			<BrandPreview brand={NO_BRAND} />
+			<BrandPreview brand={{ ...NO_BRAND, color: "#058df5", darkColor: "#abd000", tint: 0 }} />
+		</div>
+	</Section>
 
 	<Section title="Buttons" description="Reference: shadcn/ui button.">
 		<div class="flex flex-col gap-3">

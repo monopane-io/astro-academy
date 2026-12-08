@@ -3,6 +3,7 @@
 	"settingsVersion": 1,
 	"look": {
 		"color": null,
+		"darkColor": null,
 		"colorScheme": "auto",
 		"font": null,
 		"radius": null,

@@ -7,6 +7,9 @@ import Icon from "./Icon.astro";
  * the academy's name, which is always written next to it: the picture is
  * decoration, so it has no text of its own. Without a logo it is nothing,
  * or with `mark`, a small square of the brand colour with a cap in it.
+ *
+ * A square is kept for it before it loads, so a square or tall logo moves
+ * nothing; a wide one grows to its own width, up to the size's widest.
  */
 interface Props {
 	size?: "sm" | "md";
@@ -17,7 +20,7 @@ interface Props {
 
 const logo = variants(
 	"block w-auto shrink-0 object-contain",
-	{ size: { sm: "h-6 max-w-24", md: "h-7 max-w-32" } },
+	{ size: { sm: "h-6 min-w-6 max-w-24", md: "h-7 min-w-7 max-w-32" } },
 	{ size: "md" },
 );
 const fallback = variants(
@@ -28,6 +31,7 @@ const fallback = variants(
 
 const { size, mark = false, class: extra } = Astro.props;
 const logoUrl = Astro.locals.brand?.logoUrl;
+const side = size === "sm" ? 24 : 28;
 ---
 
 {
@@ -36,6 +40,8 @@ const logoUrl = Astro.locals.brand?.logoUrl;
 			class={logo({ size }, extra)}
 			src={logoUrl}
 			alt=""
+			width={side}
+			height={side}
 			referrerpolicy="no-referrer"
 			decoding="async"
 			data-brand-logo

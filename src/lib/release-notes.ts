@@ -20,6 +20,12 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: readonly ReleaseNote[] = [
 	{
+		date: "2026-12-08",
+		changes: [
+			"Settings has a Dark mode colour: the main colour in dark mode, when your brand's dark look has its own, with a picture of the academy in light and in dark beside it. Import brand fills it from a dark website.",
+		],
+	},
+	{
 		date: "2026-12-07",
 		changes: [
 			"The catalogue has a search box: it finds courses and learning paths by words in their titles, topics and descriptions and in their lessons and readings, and says under each course which lesson matched.",

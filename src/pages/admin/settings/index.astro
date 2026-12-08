@@ -1,4 +1,5 @@
 ---
+import BrandPreview from "../../../components/blocks/BrandPreview.astro";
 import Facts from "../../../components/blocks/Facts.astro";
 import FormCard from "../../../components/blocks/FormCard.astro";
 import ImportProgress from "../../../components/blocks/ImportProgress.astro";
@@ -26,6 +27,7 @@ import {
 	settingsPage,
 	settingsTabs,
 } from "../../../lib/admin/settings";
+import { toBrand } from "../../../lib/brand";
 
 const { response, data } = await settingsPage(Astro);
 if (response) return response;
@@ -208,7 +210,7 @@ const description = template
 				<p class="sr-only" role="status" data-import-said></p>
 				{/* data-astro-reload: the browser sends it, so Preview opens in a tab of its own. */}
 				<form method="post" class="mt-10" data-settings-form data-astro-reload novalidate>
-					<Section title="Look" id="look" description="Every colour, light and dark, is worked out from the main colour.">
+					<Section title="Look" id="look" description="Every colour, light and dark, is worked out from the main colour, or in dark mode from its own colour if you give one.">
 						<Card class="max-w-form">
 							<FieldGroup>
 								<Field
@@ -222,6 +224,26 @@ const description = template
 									hint="Buttons, links and progress, as # and six letters or digits. Empty: the academy's own."
 									autocomplete="off"
 									spellcheck="false"
+								/>
+								<Field
+									label="Dark mode colour"
+									name="look.darkColor"
+									value={v("look.darkColor")}
+									error={errors["look.darkColor"]}
+									optional
+									maxlength="7"
+									placeholder="#abd000"
+									hint="The main colour in dark mode, when your brand's dark look has its own, as # and six letters or digits. Empty: the main colour."
+									autocomplete="off"
+									spellcheck="false"
+								/>
+								<BrandPreview
+									brand={toBrand({
+										color: v("look.color"),
+										darkColor: v("look.darkColor"),
+										radius: v("look.radius"),
+										tint: v("look.tint"),
+									})}
 								/>
 								<Field
 									label="Light or dark"

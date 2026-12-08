@@ -107,6 +107,13 @@ test("a user makes a key for their agent, sees it once, and revokes it", async (
 
 	// --- Revoke it -------------------------------------------------------------
 	await row.getByRole("button", { name: "Revoke Claude Code on my laptop" }).click();
+	// It asks first: cancelling leaves the key working.
+	const question = page.getByRole("alertdialog", { name: "Revoke Claude Code on my laptop?" });
+	await question.getByRole("button", { name: "Cancel" }).click();
+	await expect(question).toBeHidden();
+	expect((await listTools(connector, key)).status).toBe(200);
+	await row.getByRole("button", { name: "Revoke Claude Code on my laptop" }).click();
+	await question.getByRole("button", { name: "Revoke", exact: true }).click();
 	await expect(page).toHaveURL(`${PAGE}?done=revoked`);
 	await expect(page.getByText("The key is revoked.")).toBeVisible();
 	await expect(page.getByText("No keys yet")).toBeVisible();

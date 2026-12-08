@@ -54,6 +54,7 @@ interface ApiProject {
 export interface SettingsDocument {
 	look: {
 		color: string | null;
+		darkColor: string | null;
 		colorScheme: string;
 		font: string | null;
 		radius: number | null;
@@ -91,6 +92,7 @@ export const NAVIGATION_ROWS = 6;
 
 interface ApiBranding {
 	color: string | null;
+	darkColor: string | null;
 	colorScheme: string;
 	font: string | null;
 	radius: number | null;
@@ -219,6 +221,7 @@ export function documentFrom(form: FormData): SettingsDocument {
 	return {
 		look: {
 			color: blank(text(form, "look.color").toLowerCase()),
+			darkColor: blank(text(form, "look.darkColor").toLowerCase()),
 			colorScheme: text(form, "look.colorScheme") || "auto",
 			font: blank(text(form, "look.font")),
 			radius: amount(text(form, "look.radius")) as number | null,
@@ -285,6 +288,7 @@ export function valuesOf(document: SettingsDocument): Record<string, string> {
 /** What the project's branding holds, as the form's names (the look and the name). */
 const BRANDING_FIELDS: Record<string, string> = {
 	color: "look.color",
+	darkColor: "look.darkColor",
 	colorScheme: "look.colorScheme",
 	font: "look.font",
 	radius: "look.radius",
@@ -322,6 +326,7 @@ export const FIELD_NAMES = Object.keys(
 	valuesOf({
 		look: {
 			color: null,
+			darkColor: null,
 			colorScheme: "auto",
 			font: null,
 			radius: null,
@@ -379,6 +384,10 @@ export function summaryOf(
 		title: "Look",
 		items: [
 			{ name: "Main colour", value: shown(values["look.color"] ?? "", "The academy's own") },
+			{
+				name: "Dark mode colour",
+				value: shown(values["look.darkColor"] ?? "", "The main colour"),
+			},
 			{
 				name: "Light or dark",
 				value: label(COLOR_SCHEMES, values["look.colorScheme"] ?? "", "Each reader's own setting"),
@@ -518,6 +527,7 @@ interface ApiImport {
 	url: string;
 	proposal: {
 		color: string | null;
+		darkColor?: string | null;
 		colorScheme: string;
 		font: string | null;
 		radius: number | null;
@@ -668,6 +678,7 @@ function nearest(list: { value: string; label: string }[], value: number): strin
 export function importView(found: ApiImport): ImportView {
 	const p = found.proposal;
 	const color = typeof p.color === "string" && HEX.test(p.color) ? p.color : null;
+	const darkColor = typeof p.darkColor === "string" && HEX.test(p.darkColor) ? p.darkColor : null;
 	const scheme = p.colorScheme === "dark" || p.colorScheme === "light" ? p.colorScheme : "auto";
 	const font = p.font && FONT_FAMILIES[p.font] ? p.font : null;
 	const radius = typeof p.radius === "number" && p.radius >= 0 && p.radius <= 1.5 ? p.radius : null;
@@ -714,6 +725,7 @@ export function importView(found: ApiImport): ImportView {
 	).filter(([name]) => name.startsWith("navigation."));
 	const fields: Record<string, string> = {
 		"look.color": color ?? "",
+		"look.darkColor": darkColor ?? "",
 		"look.colorScheme": scheme,
 		"look.font": font ?? "",
 		"look.radius": radius === null ? "" : String(radius),
@@ -723,6 +735,8 @@ export function importView(found: ApiImport): ImportView {
 		...Object.fromEntries(navigation),
 	};
 
+	// The header as the site shows it: a dark site in its dark mode's colour.
+	const fill = (scheme === "dark" ? (darkColor ?? color) : color) ?? "#0e6b5c";
 	const typeface = found.typeface?.body ?? found.typeface?.heading ?? null;
 	const fontLabel = FONTS.find((f) => f.value === font)?.label ?? null;
 	return {
@@ -734,6 +748,9 @@ export function importView(found: ApiImport): ImportView {
 				scheme === "dark" ? "Always dark" : scheme === "light" ? "Always light" : null,
 			),
 			row("color", "Main colour", color, { swatch: color }),
+			...(darkColor
+				? [row("darkColor", "Dark mode colour", darkColor, { swatch: darkColor })]
+				: []),
 			row(
 				"font",
 				"Typeface",
@@ -748,8 +765,8 @@ export function importView(found: ApiImport): ImportView {
 		action,
 		preview: {
 			dark: scheme === "dark",
-			color: color ?? "#0e6b5c",
-			onColor: textOn(color ?? "#0e6b5c"),
+			color: fill,
+			onColor: textOn(fill),
 			radius: `${radius ?? 0.5}rem`,
 			fontFamily: font
 				? (FONT_FAMILIES[font] as string)
@@ -777,6 +794,7 @@ function overOwn(found: SettingsDocument, own: { look: Record<string, unknown>; 
 function lookFrom(fields: SettingsDocument) {
 	return {
 		color: fields.look.color,
+		darkColor: fields.look.darkColor,
 		colorScheme: fields.look.colorScheme,
 		font: fields.look.font,
 		radius: fields.look.radius,

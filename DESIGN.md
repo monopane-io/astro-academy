@@ -51,9 +51,12 @@ decide, and say what you decided.
 
 Four layers. A page uses the layer above it and never reaches past it.
 
-1. **Tokens**, `src/styles/global.css`. Four values at the top are the whole
-   identity: `--brand`, `--brand-font`, `--brand-radius`, `--brand-tint`.
-   Every colour, light and dark, is worked out from them.
+1. **Tokens**, `src/styles/global.css`. Five values at the top are the whole
+   identity: `--brand`, `--brand-dark` (the main colour in dark mode; by
+   default `--brand`), `--brand-font`, `--brand-radius`, `--brand-tint`.
+   Every colour, light and dark, is worked out from them. `data-scheme`
+   (`light` or `dark`) on any element draws what is inside it in that
+   scheme, whatever the reader's own: `BrandPreview` uses it.
 2. **Components**, `src/components/ui`. Small things with a base look,
    variants and sizes, each described once with `variants()` from
    `src/lib/ui.ts`.
@@ -339,7 +342,8 @@ next one is on its way.
 package's zip, sent from the browser straight to Monopane, then checked
 there), `ImportProgress` (Import brand's steps on the track and the seconds
 since it started, while it runs as a job, and the page's import area in its
-place once it has ended),
+place once it has ended), `BrandPreview` (the look in light and dark
+side by side, drawn by the tokens from the values given),
 `PreviewBanner`. A course's cover and a reading's picture or PDF
 are sent with `upload` too (`src/lib/admin/upload.ts`): the site's server
 passes the file on to Monopane, which checks it and keeps it.

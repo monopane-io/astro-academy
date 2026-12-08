@@ -1,4 +1,5 @@
 ---
+import DeleteAction from "../../components/blocks/DeleteAction.astro";
 import Empty from "../../components/blocks/Empty.astro";
 import FormCard from "../../components/blocks/FormCard.astro";
 import ItemList from "../../components/blocks/ItemList.astro";
@@ -90,13 +91,20 @@ const { connectorUrl, keys, full, created, done, error } = data;
 				<ItemList data-agent-keys>
 					{keys.map((key) => (
 						<ItemRow title={key.name} meta={key.meta} data-agent-key-row={key.id}>
-							<form slot="actions" method="post">
-								<input type="hidden" name="do" value="revoke" />
-								<input type="hidden" name="keyId" value={key.id} />
-								<Button variant="secondary" size="sm" type="submit" aria-label={`Revoke ${key.name}`}>
+							<Fragment slot="actions">
+								<Button size="sm" data-dialog-open={`confirm-revoke-${key.id}`} aria-label={`Revoke ${key.name}`}>
 									Revoke
 								</Button>
-							</form>
+								<DeleteAction
+									part="dialog"
+									do="revoke"
+									of={key.id}
+									fields={{ keyId: key.id }}
+									question={`Revoke ${key.name}?`}
+									consequence="An agent using this key can no longer learn here as you."
+									confirm="Revoke"
+								/>
+							</Fragment>
 						</ItemRow>
 					))}
 				</ItemList>

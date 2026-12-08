@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { NO_BRAND, brandFromSettings, brandStyle, mergeBrand, toBrand } from "../../src/lib/brand";
+import {
+	NO_BRAND,
+	brandFromSettings,
+	brandStyle,
+	mergeBrand,
+	themeColors,
+	toBrand,
+} from "../../src/lib/brand";
 
 describe("the brand", () => {
 	it("sets nothing when nothing is set, so the stylesheet's own look stays", () => {
@@ -16,11 +23,17 @@ describe("the brand", () => {
 		expect(brandStyle(toBrand({ radius: 0, tint: 0 }))).toBe(
 			"--brand-radius: 0rem; --brand-tint: 0",
 		);
+		// Dark mode's own colour (#636): only when set; else dark is worked out from --brand.
+		expect(brandStyle(toBrand({ color: "#058df5", darkColor: "#ABD000" }))).toBe(
+			"--brand: #058df5; --brand-dark: #abd000",
+		);
+		expect(brandStyle(toBrand({ darkColor: "lime; color: red" }))).toBe("");
 	});
 
 	it("takes Monopane's value where it sets one, else the site's setting", () => {
 		const settings = brandFromSettings({
 			BRAND_COLOR: "#112233",
+			BRAND_DARK: "#ABD000",
 			BRAND_FONT: "lora",
 			BRAND_RADIUS: "0.25",
 			BRAND_LOGO_URL: "https://example.com/a.svg",
@@ -32,6 +45,7 @@ describe("the brand", () => {
 		);
 		expect(merged).toEqual({
 			color: "#445566",
+			darkColor: "#abd000",
 			// "auto" from Monopane is no setting: the site's own stays.
 			colorScheme: "dark",
 			font: "lora",
@@ -79,5 +93,28 @@ describe("the brand", () => {
 	it("keeps a name as text: markup is escaped where it is shown, control characters go", () => {
 		expect(toBrand({ name: "  <b>Acme</b>\n & Co  " }).name).toBe("<b>Acme</b> & Co");
 		expect(toBrand({ name: "x".repeat(80) }).name).toHaveLength(60);
+	});
+});
+
+describe("the browser's theme colour", () => {
+	it("is a plain grey without a brand colour", () => {
+		expect(themeColors(null)).toEqual({
+			light: "oklch(0.988 0.0000 0.00)",
+			dark: "oklch(0.19 0.0000 0.00)",
+		});
+	});
+
+	it("carries the brand's hue, no more of it than the tint", () => {
+		// #ff0000 is oklch(0.628 0.2577 29.23).
+		expect(themeColors(toBrand({ color: "#ff0000", tint: 0.01 }))).toEqual({
+			light: "oklch(0.988 0.0100 29.23)",
+			dark: "oklch(0.19 0.0200 29.23)",
+		});
+	});
+
+	it("is the same either way for a brand that keeps one scheme", () => {
+		const kept = themeColors(toBrand({ colorScheme: "dark" }));
+		expect(kept.light).toBe(kept.dark);
+		expect(kept.light).toContain("0.19");
 	});
 });

@@ -1,0 +1,42 @@
+---
+import { type Brand, brandStyle } from "../../lib/brand";
+import Button from "../ui/Button.astro";
+import Progress from "../ui/Progress.astro";
+import TextLink from "../ui/TextLink.astro";
+
+/**
+ * The look in light and in dark, side by side: a button, a link and progress
+ * on each page, drawn by the stylesheet's own colours (a sample with
+ * `data-scheme`, global.css) from the values given, whatever the reader's
+ * own setting. Values left null are the academy's own.
+ */
+interface Props {
+	brand: Brand;
+}
+
+const style = brandStyle(Astro.props.brand) || undefined;
+const schemes = [
+	{ scheme: "light", label: "Light mode" },
+	{ scheme: "dark", label: "Dark mode" },
+] as const;
+---
+
+{/* A picture of the values: the fields above say them in words. */}
+<div class="grid gap-3 sm:grid-cols-2" aria-hidden="true" data-brand-preview>
+	{
+		schemes.map(({ scheme, label }) => (
+			<div
+				class="flex flex-col gap-3 rounded-lg bg-background p-4 text-foreground ring-1 ring-border"
+				style={style}
+				data-scheme={scheme}
+			>
+				<span class="text-label">{label}</span>
+				<div class="flex flex-wrap items-center gap-3">
+					<Button variant="primary" type="button" size="sm" tabindex="-1">Continue</Button>
+					<TextLink href="#look" tabindex="-1">A link</TextLink>
+				</div>
+				<Progress value={2} max={3} aria-label="Progress" />
+			</div>
+		))
+	}
+</div>

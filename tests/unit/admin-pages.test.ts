@@ -203,6 +203,35 @@ describe("Import brand on the Settings page", () => {
 		});
 	});
 
+	it("shows a dark site's colour as dark mode's, and its header in it (#636)", async () => {
+		const found = {
+			...FOUND,
+			proposal: {
+				...FOUND.proposal,
+				color: "#058df5",
+				darkColor: "#abd000",
+				reasons: { ...FOUND.proposal.reasons, darkColor: "The site is dark." },
+				sources: { ...FOUND.proposal.sources, darkColor: { type: "page" } },
+			},
+		};
+		const imported = (await settingsWith(job("completed", 60, { result: found }))).data?.imported;
+		expect(imported?.rows.find((r) => r.name === "Dark mode colour")).toMatchObject({
+			value: "#abd000",
+			swatch: "#abd000",
+			reason: "The site is dark.",
+		});
+		expect(imported?.rows.find((r) => r.name === "Main colour")?.value).toBe("#058df5");
+		expect(imported?.preview).toMatchObject({ dark: true, color: "#abd000", onColor: "#000000" });
+		expect(imported?.fields).toMatchObject({
+			"look.color": "#058df5",
+			"look.darkColor": "#abd000",
+		});
+		// None proposed: no row, and the field is left empty.
+		const none = (await settingsWith(job("completed", 60, { result: FOUND }))).data?.imported;
+		expect(none?.rows.some((r) => r.name === "Dark mode colour")).toBe(false);
+		expect(none?.fields["look.darkColor"]).toBe("");
+	});
+
 	it("says why a website could not be read, and keeps the settings as they are", async () => {
 		monopane({
 			"GET /branding": { color: "#2f4bdb", font: "inter", name: "Acme Academy", updatedAt: null },

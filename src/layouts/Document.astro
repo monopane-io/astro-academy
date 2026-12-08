@@ -1,6 +1,6 @@
 ---
 import { ClientRouter } from "astro:transitions";
-import { brandStyle } from "../lib/brand";
+import { brandStyle, themeColors } from "../lib/brand";
 import "../styles/global.css";
 
 /**
@@ -28,6 +28,7 @@ const { config, brand, fullPageLoad, settings } = Astro.locals;
 const style = (brand && brandStyle(brand)) || undefined;
 // Light or dark for everyone when the brand says so; otherwise each reader's own.
 const scheme = brand?.colorScheme ?? undefined;
+const theme = themeColors(brand);
 ---
 
 <!doctype html>
@@ -35,6 +36,8 @@ const scheme = brand?.colorScheme ?? undefined;
 	<head>
 		<meta charset="utf-8" />
 		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<meta name="theme-color" media="(prefers-color-scheme: light)" content={theme.light} />
+		<meta name="theme-color" media="(prefers-color-scheme: dark)" content={theme.dark} />
 		<title>{title === config.siteName ? title : `${title} | ${config.siteName}`}</title>
 		{description && <meta name="description" content={description} />}
 		<meta property="og:type" content="website" />

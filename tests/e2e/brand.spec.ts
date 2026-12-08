@@ -8,7 +8,8 @@ import { type Page, expect, test } from "@playwright/test";
  * First, the colours worked out from it: for a very light, a very dark and a
  * few ordinary brand colours, in light and dark, the text on a filled button,
  * a link and the progress bar must stay readable (WCAG: 4.5:1 for text, 3:1
- * for the bar), and a grey brand's button must stand out from the page. These
+ * for the bar), and a grey brand's button must stand out from the page; the
+ * same for a colour of its own in dark mode (--brand-dark, #636). These
  * run against the built stylesheet (`npm run build` first), in a real browser,
  * since only a browser works the colours out.
  *
@@ -85,6 +86,7 @@ async function colours(page: Page) {
 		};
 		return {
 			page: rgb(style("body").backgroundColor),
+			ground: rgb(style("[data-ground]").backgroundColor),
 			button: rgb(style("[data-button]").backgroundColor),
 			buttonText: rgb(style("[data-button]").color),
 			link: rgb(style("[data-link]").color),
@@ -93,6 +95,26 @@ async function colours(page: Page) {
 	});
 }
 
+/** The pieces `colours` measures, on a page with the built stylesheet and `style` on <html>. */
+function sample(css: string, style: string, inside = (body: string) => body): string {
+	return `<!doctype html><html style="${style}"><head><style>${css}</style></head>
+		<body class="bg-background text-foreground">${inside(`
+			<div class="bg-background" data-ground>
+				<button data-button class="bg-brand text-brand-foreground">Enrol</button>
+				<a data-link class="text-primary" href="#">A link</a>
+				<div data-bar style="background-color: var(--color-primary); height: 8px"></div>
+			</div>`)}
+		</body></html>`;
+}
+
+/** Light and dark mode's main colours that are hard to put text on. */
+const DARK_PAIRS = {
+	"blue, then yellow": ["#058df5", "#ffe600"],
+	"near-black, then near-white": ["#0a0a0a", "#fafafa"],
+	"near-white, then near-black": ["#fafafa", "#0a0a0a"],
+	"yellow, then dark navy": ["#ffe600", "#0b1f4d"],
+};
+
 test.describe("the colours worked out from the brand", () => {
 	let css = "";
 	test.beforeAll(() => {
@@ -100,17 +122,82 @@ test.describe("the colours worked out from the brand", () => {
 	});
 
 	for (const scheme of ["light", "dark"] as const) {
+		for (const [name, [brand, dark]] of Object.entries(DARK_PAIRS)) {
+			test(`stay readable with dark mode's own colour (${name}) in ${scheme}`, async ({ page }) => {
+				await page.emulateMedia({ colorScheme: scheme });
+				await page.setContent(sample(css, `--brand: ${brand}; --brand-dark: ${dark}`));
+				const shown = await colours(page);
+				expect(contrast(shown.button, shown.buttonText), "button text").toBeGreaterThanOrEqual(4.5);
+				expect(contrast(shown.link, shown.page), "link").toBeGreaterThanOrEqual(4.5);
+				expect(contrast(shown.bar, shown.page), "progress bar").toBeGreaterThanOrEqual(3);
+			});
+		}
+
+		test(`are the same in ${scheme} without dark mode's own colour as with it set to the main one`, async ({
+			page,
+		}) => {
+			await page.emulateMedia({ colorScheme: scheme });
+			for (const brand of Object.values(BRANDS)) {
+				await page.setContent(sample(css, `--brand: ${brand}`));
+				const without = await colours(page);
+				await page.setContent(sample(css, `--brand: ${brand}; --brand-dark: ${brand}`));
+				expect(await colours(page), brand).toEqual(without);
+			}
+		});
+	}
+
+	test("fill buttons blue in light and lime in dark, on a near-neutral black page (#636)", async ({
+		page,
+	}) => {
+		const style = "--brand: #058df5; --brand-dark: #abd000; --brand-tint: 0";
+		await page.emulateMedia({ colorScheme: "light" });
+		await page.setContent(sample(css, style));
+		const light = await colours(page);
+		near(light.button, [5, 141, 245]);
+		// White on this blue is 3.4:1, under the 4.5:1 text needs: so the text is black.
+		expect(light.buttonText).toEqual([0, 0, 0]);
+
+		await page.emulateMedia({ colorScheme: "dark" });
+		await page.setContent(sample(css, style));
+		const dark = await colours(page);
+		near(dark.button, [171, 208, 0]);
+		expect(dark.buttonText).toEqual([0, 0, 0]);
+		const [r, g, b] = dark.page;
+		expect(Math.max(r, g, b) - Math.min(r, g, b), "a neutral page").toBeLessThanOrEqual(2);
+		expect(Math.max(r, g, b), "a dark page").toBeLessThan(40);
+
+		// The light mode's colour alone keeps dark mode blue.
+		await page.setContent(sample(css, "--brand: #058df5"));
+		near((await colours(page)).button, [5, 141, 245]);
+	});
+
+	test("draw a sample in its own scheme inside a page of the other (the admin preview)", async ({
+		page,
+	}) => {
+		const style = "--brand: #058df5; --brand-dark: #abd000";
+		for (const [reader, scheme] of [
+			["light", "dark"],
+			["dark", "light"],
+		] as const) {
+			await page.emulateMedia({ colorScheme: scheme });
+			await page.setContent(sample(css, style));
+			const whole = await colours(page);
+			await page.emulateMedia({ colorScheme: reader });
+			await page.setContent(
+				sample(css, "", (body) => `<div data-scheme="${scheme}" style="${style}">${body}</div>`),
+			);
+			// All but the page around the sample, which is the reader's.
+			const { page: _around, ...inside } = await colours(page);
+			const { page: _page, ...alone } = whole;
+			expect(inside, `${scheme} inside ${reader}`).toEqual(alone);
+		}
+	});
+
+	for (const scheme of ["light", "dark"] as const) {
 		for (const [name, brand] of Object.entries(BRANDS)) {
 			test(`stay readable for a ${name} brand (${brand}) in ${scheme}`, async ({ page }) => {
 				await page.emulateMedia({ colorScheme: scheme });
-				await page.setContent(
-					`<!doctype html><html style="--brand: ${brand}"><head><style>${css}</style></head>
-					<body class="bg-background text-foreground">
-						<button data-button class="bg-brand text-brand-foreground">Enrol</button>
-						<a data-link class="text-primary" href="#">A link</a>
-						<div data-bar style="background-color: var(--color-primary); height: 8px"></div>
-					</body></html>`,
-				);
+				await page.setContent(sample(css, `--brand: ${brand}`));
 				const shown = await colours(page);
 				expect(contrast(shown.button, shown.buttonText), "button text").toBeGreaterThanOrEqual(4.5);
 				expect(contrast(shown.link, shown.page), "link").toBeGreaterThanOrEqual(4.5);
@@ -127,11 +214,7 @@ test.describe("the colours worked out from the brand", () => {
 	}
 
 	test("are the stylesheet's own when no brand is set", async ({ page }) => {
-		await page.setContent(
-			`<!doctype html><html><head><style>${css}</style></head><body class="bg-background">
-			<button data-button class="bg-brand text-brand-foreground">Enrol</button>
-			<a data-link class="text-primary" href="#">A link</a><div data-bar style="background-color: var(--color-primary)"></div></body></html>`,
-		);
+		await page.setContent(sample(css, ""));
 		const shown = await colours(page);
 		// #0e6b5c, give or take the rounding of a colour worked out in oklch.
 		shown.button.forEach((channel, i) => {
@@ -140,6 +223,13 @@ test.describe("the colours worked out from the brand", () => {
 		expect(shown.buttonText).toEqual([255, 255, 255]);
 	});
 });
+
+/** Within one step of each channel: a colour worked out in oklch rounds. */
+function near(shown: Rgb, want: Rgb) {
+	shown.forEach((channel, i) => {
+		expect(Math.abs(channel - (want[i] ?? 0)), `${shown} is ${want}`).toBeLessThanOrEqual(1);
+	});
+}
 
 const API = process.env.MONOPANE_API_URL ?? "";
 const PROJECT = process.env.MONOPANE_PROJECT_ID ?? "";
@@ -176,6 +266,7 @@ test.describe("branding set in Monopane", () => {
 
 		await setBranding({
 			color: "#e4002b",
+			darkColor: "#abd000",
 			font: "inter",
 			radius: 1,
 			logoUrl: "https://logo.example.com/mark.svg",
@@ -187,6 +278,7 @@ test.describe("branding set in Monopane", () => {
 			await page.goto("/");
 			await expect(root).toHaveAttribute("style", /--brand: #e4002b/, { timeout: 1000 });
 		}).toPass({ timeout: 30_000 });
+		await expect(root).toHaveAttribute("style", /--brand-dark: #abd000/);
 		await expect(root).toHaveAttribute("style", /--brand-font: "Inter Variable"/);
 		await expect(root).toHaveAttribute("style", /--brand-radius: 1rem/);
 		const header = page.getByRole("banner");
@@ -202,6 +294,51 @@ test.describe("branding set in Monopane", () => {
 			"Inter Variable",
 		);
 		await expect(page).toHaveTitle(/Brand <b>Test<\/b> & Co/);
+
+		// The browser's bar is the page's own background, light and dark.
+		for (const colorScheme of ["light", "dark"] as const) {
+			await page.emulateMedia({ colorScheme });
+			const meta = page.locator(
+				`meta[name="theme-color"][media="(prefers-color-scheme: ${colorScheme})"]`,
+			);
+			const [shown, said] = await page.evaluate(
+				(content) => {
+					const context = document.createElement("canvas").getContext("2d");
+					if (!context) throw new Error("No canvas");
+					return [getComputedStyle(document.body).backgroundColor, content].map((css) => {
+						context.fillStyle = css;
+						context.fillRect(0, 0, 1, 1);
+						return [...context.getImageData(0, 0, 1, 1).data];
+					});
+				},
+				(await meta.getAttribute("content")) ?? "",
+			);
+			shown?.forEach((channel, i) => {
+				expect(Math.abs(channel - (said?.[i] ?? -9)), colorScheme).toBeLessThanOrEqual(1);
+			});
+		}
+
+		// A square logo moves nothing as it arrives: its room is kept for it.
+		let arrive = () => {};
+		const held = new Promise<void>((resolve) => {
+			arrive = resolve;
+		});
+		await page.route("https://logo.example.com/**", async (route) => {
+			await held;
+			await route.fulfill({
+				contentType: "image/svg+xml",
+				body: '<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64"><rect width="64" height="64"/></svg>',
+			});
+		});
+		await page.goto("/", { waitUntil: "domcontentloaded" });
+		const name = home.locator("span");
+		const before = await name.boundingBox();
+		arrive();
+		await expect
+			.poll(() => home.locator("img").evaluate((img: HTMLImageElement) => img.naturalWidth))
+			.toBeGreaterThan(0);
+		expect((await name.boundingBox())?.x).toBe(before?.x);
+		await page.unrouteAll();
 
 		await setBranding({});
 		await expect(async () => {
