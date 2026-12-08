@@ -1,0 +1,44 @@
+---
+import Button from "../ui/Button.astro";
+import Field from "../ui/Field.astro";
+
+/**
+ * Writing in a course's discussion: a new thread, a reply, or a change to
+ * one's own post. One box of plain text and the button that sends it, with
+ * Cancel back to the page when the form was opened from a post's line.
+ * It sends `do` and its `fields` to the page itself.
+ */
+interface Props {
+	do: string;
+	fields?: Record<string, string>;
+	label: string;
+	submit: string;
+	value?: string;
+	/** Where Cancel goes; no Cancel when left out. */
+	cancelHref?: string;
+	/** Tells this form's box from another's on the page: the post it is about. */
+	scope: string;
+	[attribute: string]: unknown;
+}
+
+const {
+	do: task,
+	fields = {},
+	label,
+	submit,
+	value = "",
+	cancelHref,
+	scope,
+	...rest
+} = Astro.props;
+---
+
+<form method="post" class="grid gap-3" data-stay data-post-form {...rest}>
+	<input type="hidden" name="do" value={task} />
+	{Object.entries(fields).map(([name, field]) => <input type="hidden" name={name} value={field} />)}
+	<Field label={label} name="body" scope={scope} as="textarea" rows={3} value={value} maxlength="5000" required />
+	<div class="flex flex-wrap items-center justify-end gap-2">
+		{cancelHref && <Button variant="ghost" href={cancelHref}>Cancel</Button>}
+		<Button variant="primary" type="submit">{submit}</Button>
+	</div>
+</form>

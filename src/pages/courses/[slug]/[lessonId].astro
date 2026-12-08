@@ -1,5 +1,6 @@
 ---
 import Activity from "../../../components/blocks/Activity.astro";
+import Discussion from "../../../components/blocks/Discussion.astro";
 import LessonNav from "../../../components/blocks/LessonNav.astro";
 import LessonOutline from "../../../components/blocks/LessonOutline.astro";
 import Objectives from "../../../components/blocks/Objectives.astro";
@@ -45,6 +46,18 @@ const { course, lesson } = data;
 							See your certificate
 						</TextLink>
 					</Alert>
+				)
+			}
+
+			{
+				data.discussion && (
+					<Discussion discussion={data.discussion} title="Discussion of this lesson" about="this lesson">
+						{data.discussionHref && (
+							<TextLink slot="more" href={data.discussionHref} data-course-discussion-link>
+								The whole course's discussion
+							</TextLink>
+						)}
+					</Discussion>
 				)
 			}
 

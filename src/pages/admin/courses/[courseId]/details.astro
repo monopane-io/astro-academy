@@ -6,6 +6,7 @@ import Notice from "../../../../components/blocks/Notice.astro";
 import Section from "../../../../components/blocks/Section.astro";
 import Button from "../../../../components/ui/Button.astro";
 import Field from "../../../../components/ui/Field.astro";
+import RadioGroup from "../../../../components/ui/RadioGroup.astro";
 import Admin from "../../../../layouts/Admin.astro";
 import { courseDetailsPage } from "../../../../lib/admin/content";
 import { mayChange } from "../../../../lib/admin/pages";
@@ -142,6 +143,26 @@ const shown = (value: string | undefined) => value || "Not stated";
 				hint="The https address of a picture kept somewhere else, or of the one uploaded above. Leave empty for none."
 			/>
 			<Button slot="actions" variant="primary" type="submit">Save course</Button>
+		</FormCard>
+	</Section>}
+
+	{canChange && <Section
+		title="Discussion"
+		id="discussion"
+		description="A place for the people taking this course to ask questions and answer each other, beside each lesson and on the course's Discussion page. Turn it on when someone on your team will watch it: you answer, hide and delete posts, and block people under Learners, Discussions."
+	>
+		<FormCard do="save-discussion" data-discussion-form>
+			<RadioGroup
+				label="Discussion"
+				name="discussion"
+				value={values.discussion}
+				options={[
+					{ value: "off", label: "Off", hint: "Nobody sees a discussion." },
+					{ value: "open", label: "Open", hint: "People enrolled read, post and reply." },
+					{ value: "read_only", label: "Read only", hint: "What was posted stays readable; nobody posts." },
+				]}
+			/>
+			<Button slot="actions" variant="primary" type="submit">Save discussion</Button>
 		</FormCard>
 	</Section>}
 

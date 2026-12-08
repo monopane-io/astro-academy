@@ -10,6 +10,7 @@ import CourseGrid from "../components/blocks/CourseGrid.astro";
 import CoursePath from "../components/blocks/CoursePath.astro";
 import CredentialShare from "../components/blocks/CredentialShare.astro";
 import CurrentCourse from "../components/blocks/CurrentCourse.astro";
+import Discussion from "../components/blocks/Discussion.astro";
 import Empty from "../components/blocks/Empty.astro";
 import Facts from "../components/blocks/Facts.astro";
 import FeaturedCourse from "../components/blocks/FeaturedCourse.astro";
@@ -55,6 +56,7 @@ import Toggle from "../components/ui/Toggle.astro";
 import Tooltip from "../components/ui/Tooltip.astro";
 import Document from "../layouts/Document.astro";
 import { NO_BRAND } from "../lib/brand";
+import { discussionView } from "../lib/discussion";
 import type { CourseCard, CoursePage, PathPage } from "../lib/pages";
 import { ADMIN_SKELETONS, USER_SKELETONS } from "../lib/skeleton";
 
@@ -100,6 +102,7 @@ const forSale = (prices: NonNullable<CoursePage["sale"]>["prices"] | null): Cour
 	progress: null,
 	nextHref: null,
 	certificateHref: "#",
+	discussionHref: null,
 	sale: prices ? { prices } : null,
 	paid: false,
 	confirming: null,
@@ -179,6 +182,49 @@ const designPath: PathPage = {
 		},
 	],
 };
+// A thread with a reply by the team and one the academy hid, and an open reply form.
+const post = (id: string, name: string | null, body: string | null, extra = {}) => ({
+	id,
+	courseId: "crs_design",
+	lessonId: "lsn_design",
+	threadId: id === "pst_1" ? null : "pst_1",
+	author: name ? { type: "user" as const, userId: "usr_design", name } : null,
+	body,
+	status: "visible" as const,
+	editedAt: null,
+	mine: false,
+	reportedByMe: false,
+	createdAt: "2026-12-08T10:00:00.000Z",
+	...extra,
+});
+const sampleDiscussion = discussionView(
+	{
+		data: [
+			{
+				...post(
+					"pst_1",
+					"Ada Lovelace",
+					"Where do I find my project's ID?\nI looked under Settings.",
+					{
+						mine: true,
+						editedAt: "2026-12-08T10:05:00.000Z",
+					},
+				),
+				replies: [
+					post("pst_2", "Grace", "It is on the first page of https://example.com/docs.", {
+						author: { type: "team", userId: null, name: "Grace" },
+					}),
+					post("pst_3", null, null, { status: "hidden" }),
+				],
+			},
+		],
+		hasMore: false,
+		nextCursor: null,
+		discussion: "open",
+		canPost: true,
+	},
+	new URL("http://design/design?reply=pst_1"),
+);
 ---
 
 <Document title="Design" class="mx-auto max-w-4xl px-4 py-10 sm:px-8">
@@ -573,6 +619,15 @@ const designPath: PathPage = {
 		</div>
 	</Section>
 
+	<Section
+		title="A discussion"
+		description="Ours, after GitHub Discussions' and Discourse's threads: a thread on a surface, its replies set in, Team on the academy's own posts, a hidden post in its place, and Reply opened in place."
+	>
+		<div class="max-w-prose">
+			<Discussion discussion={sampleDiscussion} title="Discussion of this lesson" about="this lesson" class="" />
+		</div>
+	</Section>
+
 	<Section title="A survey after a course" description="The Quiz's layout: the overall rating as five choices in a row, then the academy's questions; then a thank-you.">
 		<div class="flex max-w-prose flex-col gap-4">
 			<Survey
@@ -636,6 +691,7 @@ const designPath: PathPage = {
 						"info",
 						"log-out",
 						"menu",
+						"message",
 						"pencil",
 						"plus",
 						"search",

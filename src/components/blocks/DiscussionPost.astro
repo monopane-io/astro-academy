@@ -1,0 +1,107 @@
+---
+import { type PostView, REPORT_REASONS } from "../../lib/discussion";
+import AvatarLabel from "../ui/AvatarLabel.astro";
+import Badge from "../ui/Badge.astro";
+import Button from "../ui/Button.astro";
+import Field from "../ui/Field.astro";
+import Menu from "../ui/Menu.astro";
+import MenuItem from "../ui/MenuItem.astro";
+import RadioGroup from "../ui/RadioGroup.astro";
+import DeleteAction from "./DeleteAction.astro";
+import PostForm from "./PostForm.astro";
+
+/**
+ * One post of a course's discussion: who wrote it ("Team" for the academy's
+ * own), when, and its words as plain text, their line breaks kept and a web
+ * address made a link no search engine follows. A post the academy hid or
+ * someone deleted says so in its place. Its menu: Edit and Delete for one's
+ * own (Delete asks first), Report for anyone else's, which opens the reasons
+ * below it. `cancelHref` closes an open form.
+ */
+interface Props {
+	post: PostView;
+	cancelHref: string;
+}
+
+const { post, cancelHref } = Astro.props;
+const actions = post.canEdit || post.mine || (post.canReport && !post.reported);
+---
+
+<article class="grid gap-2" id={`post-${post.id}`} data-post={post.id} data-post-state={post.state}>
+	<div class="flex items-start justify-between gap-3">
+		{
+			post.author ? (
+				<AvatarLabel name={post.author} size="sm" detail={`${post.when}${post.edited ? " · edited" : ""}`}>
+					{post.team && <Badge variant="primary" data-post-team>Team</Badge>}
+				</AvatarLabel>
+			) : (
+				<p class="text-muted-foreground text-sm">{post.when}</p>
+			)
+		}
+		{
+			actions && post.state !== "deleted" && (
+				<Menu label={`Actions for the post by ${post.author ?? "someone"}`}>
+					{post.canEdit && <MenuItem href={post.editHref}>Edit</MenuItem>}
+					{post.canReport && !post.reported && <MenuItem href={post.reportHref}>Report</MenuItem>}
+					{post.mine && <DeleteAction part="item" do="discussion-delete" of={post.id} label="Delete" />}
+				</Menu>
+			)
+		}
+	</div>
+	{post.note && <p class="text-muted-foreground text-sm italic" data-post-note>{post.note}</p>}
+	{
+		post.editing ? (
+			<PostForm
+				do="discussion-edit"
+				scope={post.id}
+				fields={{ postId: post.id }}
+				label="Your post"
+				submit="Save"
+				value={post.body}
+				cancelHref={cancelHref}
+			/>
+		) : (
+			post.pieces.length > 0 && (
+				<p class="whitespace-pre-line break-words" data-post-body>
+					{post.pieces.map((piece) =>
+						piece.href ? (
+							<a class="text-primary underline underline-offset-4" href={piece.href} rel="nofollow ugc noopener">
+								{piece.text}
+							</a>
+						) : (
+							piece.text
+						),
+					)}
+				</p>
+			)
+		)
+	}
+	{post.reported && <p class="text-muted-foreground text-sm" data-post-reported>You reported this post.</p>}
+	{
+		post.reporting && (
+			<form method="post" class="grid gap-4 rounded-lg border border-border p-4" data-stay data-report-form>
+				<input type="hidden" name="do" value="discussion-report" />
+				<input type="hidden" name="postId" value={post.id} />
+				<RadioGroup label="Why are you reporting this post?" name="reason" options={REPORT_REASONS} required />
+				<Field label="Anything to add" name="note" scope={post.id} as="textarea" rows={2} maxlength="1000" optional />
+				<p class="text-muted-foreground text-sm">The academy sees your report. The person who wrote the post is not told who reported it.</p>
+				<div class="flex flex-wrap justify-end gap-2">
+					<Button variant="ghost" href={cancelHref}>Cancel</Button>
+					<Button variant="primary" type="submit">Report</Button>
+				</div>
+			</form>
+		)
+	}
+	{
+		post.mine && post.state !== "deleted" && (
+			<DeleteAction
+				part="dialog"
+				do="discussion-delete"
+				of={post.id}
+				fields={{ postId: post.id }}
+				name="your post"
+				consequence="It is taken off the discussion. A post with replies stays as “This post was deleted”, so the replies keep their place."
+			/>
+		)
+	}
+</article>

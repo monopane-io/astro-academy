@@ -1,0 +1,78 @@
+---
+import type { DiscussionView } from "../../lib/discussion";
+import Alert from "../ui/Alert.astro";
+import Button from "../ui/Button.astro";
+import Toast from "../ui/Toast.astro";
+import DiscussionThread from "./DiscussionThread.astro";
+import Empty from "./Empty.astro";
+import PostForm from "./PostForm.astro";
+
+/**
+ * A course's discussion, or one lesson's part of it: "Start a thread", then
+ * the threads, newest activity first, each with its replies. What happened
+ * shows as a toast; a refusal (posting too fast, blocked, closed) stays as an
+ * alert above the threads, with the words that could not be posted kept in
+ * their form.
+ */
+interface Props {
+	discussion: DiscussionView;
+	title: string;
+	/** What "Start a thread" asks about: "this lesson", "this course". */
+	about: string;
+	/** In place of the space above it (`mt-12`, under a lesson). */
+	class?: string;
+}
+
+const { discussion, title, about, class: extra } = Astro.props;
+const startTyped =
+	discussion.typed && discussion.typed.replyTo === null ? discussion.typed.body : "";
+---
+
+<section class:list={["grid gap-6", extra ?? "mt-12"]} id="discussion" aria-labelledby="discussion-title" data-discussion>
+	<div class="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-2">
+		<h2 class="text-heading" id="discussion-title">{title}</h2>
+		<slot name="more" />
+	</div>
+	{discussion.done && <Toast data-discussion-done>{discussion.done}</Toast>}
+	{discussion.error && <Alert variant="error" role="alert" data-discussion-error>{discussion.error}</Alert>}
+	{discussion.closed && <Alert data-discussion-closed>{discussion.closed}</Alert>}
+	{
+		discussion.canPost && (
+			<PostForm
+				do="discussion-post"
+				scope="start"
+				label={`Start a thread about ${about}`}
+				submit="Start a thread"
+				value={startTyped}
+				data-start-thread
+			/>
+		)
+	}
+	{
+		discussion.threads.length > 0 ? (
+			<ol class="grid gap-4" aria-label="Threads">
+				{discussion.threads.map((thread) => (
+					<DiscussionThread
+						thread={thread}
+						canPost={discussion.canPost}
+						cancelHref={discussion.here}
+						typed={discussion.typed?.replyTo === thread.id ? discussion.typed.body : undefined}
+					/>
+				))}
+			</ol>
+		) : (
+			<Empty
+				icon="inbox"
+				title="No threads yet"
+				description={discussion.canPost ? `Ask a question or share a tip about ${about}.` : `Nobody has posted about ${about}.`}
+			/>
+		)
+	}
+	{
+		discussion.moreHref && (
+			<div>
+				<Button variant="secondary" href={discussion.moreHref}>Older threads</Button>
+			</div>
+		)
+	}
+</section>

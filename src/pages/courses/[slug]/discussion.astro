@@ -1,0 +1,46 @@
+---
+import Discussion from "../../../components/blocks/Discussion.astro";
+import PageIntro from "../../../components/blocks/PageIntro.astro";
+import Button from "../../../components/ui/Button.astro";
+import Field from "../../../components/ui/Field.astro";
+import TextLink from "../../../components/ui/TextLink.astro";
+import Base from "../../../layouts/Base.astro";
+import { discussionPage } from "../../../lib/pages";
+
+const { response, data } = await discussionPage(Astro);
+if (response) return response;
+const chosen = data.lessons.find((lesson) => lesson.id === data.lessonId);
+---
+
+<Base title={`Discussion: ${data.course.title}`}>
+	<PageIntro
+		title="Discussion"
+		text={`Questions and answers from the people taking ${data.course.title}.`}
+		back={{ href: data.course.href, label: data.course.title }}
+	/>
+	{
+		data.oneThread ? (
+			<p class="mt-6">
+				<TextLink href={data.allHref} data-all-threads>See every thread</TextLink>
+			</p>
+		) : (
+			data.lessons.length > 0 && (
+				<form method="get" class="mt-6 flex flex-wrap items-end gap-2" data-lesson-filter>
+					<Field label="Lesson" name="lesson" as="select" class="min-w-0 flex-1 sm:max-w-sm">
+						<option value="" selected={data.lessonId === ""}>All lessons</option>
+						{data.lessons.map((lesson) => (
+							<option value={lesson.id} selected={lesson.id === data.lessonId}>{lesson.title}</option>
+						))}
+					</Field>
+					<Button type="submit">Show</Button>
+				</form>
+			)
+		)
+	}
+	<Discussion
+		discussion={data.discussion}
+		class="mt-8"
+		title={chosen ? `About ${chosen.title}` : "Every thread"}
+		about={chosen ? "this lesson" : "this course"}
+	/>
+</Base>

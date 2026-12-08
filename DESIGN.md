@@ -415,6 +415,17 @@ is plain text and stays so; `Acknowledgement`: a statement the user
 confirms, set apart in a quiet box under what to read first, with one
 secondary button in the activity's own words ("I confirm"); the statement is
 sent back exactly as shown, and once confirmed the header says when),
+`Discussion` (a course's discussion under a lesson's activities, and the
+course's Discussion page: its title, "Start a thread", then the threads,
+newest activity first; a refusal stays as an Alert, a change shows as a
+Toast), `DiscussionThread` (a thread on a surface: the lesson it is about
+when shown among others, its first post, the replies set in behind a line,
+and Reply), `DiscussionPost` (who wrote it, "Team" for the academy's own,
+when, "edited", the words as plain text with their line breaks and links
+no search engine follows, "Hidden by the academy" or "This post was
+deleted" in its place; Edit, Delete and Report in its menu, Report opening
+the reasons under it), `PostForm` (one box of plain text and the button that
+sends it, with Cancel when it was opened from a post),
 `Survey` (the short survey under the certificate once a course is completed:
 the Quiz's layout, a row of five choices for a rating, a line saying whether
 the answers keep the person's name, then a thank-you; "Change your answers"

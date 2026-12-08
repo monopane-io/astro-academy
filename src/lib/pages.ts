@@ -39,6 +39,13 @@ import { type AuthAdapter, type Identity, normaliseEmail } from "./auth/types";
 import { buildCatalog, catalogText, searchResults } from "./catalog";
 import type { Config } from "./config";
 import { BADGE_VERIFIER_URL, badgeFileName, badgeSummary, linkedInUrl } from "./credential";
+import {
+	type DiscussionView,
+	discussionAction,
+	discussionOn,
+	discussionView,
+	isDiscussionForm,
+} from "./discussion";
 import { type EmbedFrame, type LinkCard, embedFrame, linkCard } from "./embeds";
 import { formatMinutes, formatSeconds } from "./format";
 import {
@@ -91,8 +98,10 @@ import {
 	acknowledge,
 	acknowledgedAt,
 	answerSurvey,
+	changeDiscussionSettings,
 	completeActivity,
 	courseRatings,
+	discussionSettings,
 	enrol,
 	enrolInPath,
 	enrollmentSurvey,
@@ -121,9 +130,11 @@ import {
 	listPublishedPaths,
 	makeAgentKey,
 	managesSomeone,
+	newReplies,
 	openBadge,
 	progressByActivity,
 	publishedTags,
+	readDiscussion,
 	readEnrollment,
 	readOrder,
 	redeemAccessCode,
@@ -863,6 +874,8 @@ export interface CoursePage {
 	/** Where "Start" or "Continue" goes. */
 	nextHref: string | null;
 	certificateHref: string;
+	/** The course's Discussion page, for someone enrolled while it has one. */
+	discussionHref: string | null;
 }
 
 /**
@@ -948,6 +961,7 @@ export async function coursePage(context: PageContext): Promise<PageResult<Cours
 		progress: enrollment ? totals(states) : null,
 		nextHref: next ? `${here}/${next.id}` : null,
 		certificateHref: `${here}/complete`,
+		discussionHref: enrollment && discussionOn(course) ? `${here}/discussion` : null,
 		sale: saleFor(paidFor, enrollment !== null, offers),
 		paid: Boolean(theirs && order?.status === "paid" && enrollment),
 		confirming:
@@ -1256,6 +1270,10 @@ export interface LessonPage {
 	certificateHref: string;
 	previous: { title: string; href: string } | null;
 	following: { title: string; href: string } | null;
+	/** The lesson's part of the course's discussion; null while the course has none. */
+	discussion: DiscussionView | null;
+	/** The course's Discussion page, every lesson's threads. */
+	discussionHref: string | null;
 }
 
 /**
@@ -1558,9 +1576,15 @@ export async function lessonPage(context: PageContext): Promise<PageResult<Lesso
 	let refused: CheckRefused | null = null;
 	let changedStatement: string | null = null;
 	const given = new Map<string, string[]>();
+	let discussionProblem: { error: string; typed: DiscussionView["typed"] } | null = null;
 
-	if (context.request.method === "POST") {
-		const form = await context.request.formData();
+	const form = context.request.method === "POST" ? await context.request.formData() : null;
+	if (form && isDiscussionForm(form)) {
+		if (!discussionOn(course)) return notFound(context);
+		const done = await discussionAction(enrollment.id, form, context.url, lesson.id);
+		if ("redirect" in done) return respond(context.redirect(done.redirect, 303));
+		discussionProblem = done;
+	} else if (form) {
 		const activity = activities.find((item) => item.id === form.get("activityId"));
 		if (!activity) return notFound(context);
 
@@ -1735,6 +1759,10 @@ export async function lessonPage(context: PageContext): Promise<PageResult<Lesso
 	]);
 	const quizzes = new Map(quizList);
 	const confirmed = new Map(confirmedList);
+	// The lesson's part of the course's discussion, when the course has one.
+	const read = discussionOn(course)
+		? await readDiscussion(enrollmentId, { lessonId: lesson.id }).catch(() => null)
+		: null;
 	const link = (item: Lesson | undefined) =>
 		item ? { title: item.title, href: `${coursePath}/${item.id}` } : null;
 
@@ -1770,8 +1798,84 @@ export async function lessonPage(context: PageContext): Promise<PageResult<Lesso
 			.filter((view) => view !== null),
 		courseCompleted: enrollment.status === "completed",
 		certificateHref: `${coursePath}/complete`,
+		discussion: read ? discussionView(read, context.url, discussionProblem ?? {}) : null,
+		discussionHref: read ? `${coursePath}/discussion` : null,
 		previous: link(lessons[index - 1]),
 		following: link(lessons[index + 1]),
+	});
+}
+
+// --- A course's discussion --------------------------------------------------
+
+export interface DiscussionPage {
+	course: { title: string; href: string };
+	discussion: DiscussionView;
+	/** The lessons it can be narrowed to, and the one it is. */
+	lessons: { id: string; title: string }[];
+	lessonId: string;
+	/** One thread is shown (from a link to it): `allHref` shows them all. */
+	oneThread: boolean;
+	allHref: string;
+}
+
+/**
+ * `/courses/<slug>/discussion`: every thread of the course's discussion,
+ * each saying which lesson it is about, for the people enrolled in it.
+ * `?lesson=` narrows it to one lesson's, `?thread=` shows one thread (where
+ * My learning's new replies lead), `?after=` the older ones. Its forms are
+ * the lesson page's; a thread started here is about the course as a whole,
+ * or about the lesson it is narrowed to.
+ */
+export async function discussionPage(context: PageContext): Promise<PageResult<DiscussionPage>> {
+	const { user } = context.locals;
+	const course = await getPublishedCourse(context.params.slug ?? "");
+	if (!course || !discussionOn(course)) return notFound(context);
+	const coursePath = `/courses/${course.slug}`;
+	const here = `${coursePath}/discussion`;
+	if (!user) return respond(context.redirect(signInUrl(`${here}${context.url.search}`)));
+	const [sections, enrollment] = await Promise.all([
+		getOutline(course.id),
+		findEnrollment(user.userId, course.id),
+	]);
+	if (!enrollment) return respond(context.redirect(coursePath));
+	const lessons = sections.flatMap((section) => section.lessons);
+	const asked = context.url.searchParams;
+	const lessonId = lessons.find((lesson) => lesson.id === asked.get("lesson"))?.id ?? "";
+	const threadId = asked.get("thread") ?? "";
+
+	let problem: { error: string; typed: DiscussionView["typed"] } | null = null;
+	if (context.request.method === "POST") {
+		const form = await context.request.formData();
+		if (!isDiscussionForm(form)) return notFound(context);
+		const done = await discussionAction(enrollment.id, form, context.url, lessonId || null);
+		if ("redirect" in done) return respond(context.redirect(done.redirect, 303));
+		problem = done;
+	}
+
+	const read = await readDiscussion(enrollment.id, {
+		...(lessonId ? { lessonId } : {}),
+		...(threadId ? { threadId } : {}),
+		...(asked.get("after") ? { cursor: asked.get("after") as string } : {}),
+	});
+	if (!read) return notFound(context);
+	const more = new URLSearchParams(lessonId ? { lesson: lessonId } : {});
+	if (read.nextCursor) more.set("after", read.nextCursor);
+	return page({
+		course: { title: course.title, href: coursePath },
+		discussion: discussionView(read, context.url, {
+			...problem,
+			lessons: new Map(
+				lessons.map((lesson) => [
+					lesson.id,
+					{ title: lesson.title, href: `${coursePath}/${lesson.id}` },
+				]),
+			),
+			moreHref: read.hasMore && read.nextCursor ? `${here}?${more}` : null,
+		}),
+		lessons: lessons.map((lesson) => ({ id: lesson.id, title: lesson.title })),
+		lessonId,
+		oneThread: threadId !== "",
+		allHref: here,
 	});
 }
 
@@ -1825,11 +1929,30 @@ export interface MyLearningPage {
 	completed: LearningItem[];
 	/** Someone reports to the user: their team's page is linked. */
 	managesSomeone: boolean;
+	/** Replies by others in the user's discussion threads since they last looked, newest first. */
+	replies: { title: string; meta: string; href: string }[];
+	/** When the newest of them was posted: what "Mark as read" sends. */
+	newestReply: string | null;
+	/** Whether the daily email of new replies is on; null when none of their courses has a discussion. */
+	replyEmails: boolean | null;
 }
 
 export async function myLearningPage(context: PageContext): Promise<PageResult<MyLearningPage>> {
 	const { user } = context.locals;
 	if (!user) return respond(context.redirect(signInUrl("/my-learning")));
+
+	// The discussions' two forms: reply emails on or off, and new replies read.
+	if (context.request.method === "POST") {
+		const form = await context.request.formData();
+		if (form.get("do") === "reply-emails") {
+			await changeDiscussionSettings(user.userId, {
+				replyEmails: form.get("replyEmails") === "on",
+			});
+		} else if (form.get("do") === "replies-seen" && typeof form.get("seenAt") === "string") {
+			await changeDiscussionSettings(user.userId, { seenAt: form.get("seenAt") as string });
+		}
+		return respond(context.redirect("/my-learning#replies", 303));
+	}
 
 	const withPaths = context.locals.settings.features.paths;
 	const [enrollments, courses, pathEnrollments, paths, assignments, manages] = await Promise.all([
@@ -1895,6 +2018,15 @@ export async function myLearningPage(context: PageContext): Promise<PageResult<M
 	const training = trainingItems(assignments, courses, paths, items);
 	// A required course is listed once, under required training.
 	const required = new Set(training.map((item) => item.href));
+	// The discussions of their courses: new replies, and the email of them.
+	const discussing = courses.filter(
+		(course) => discussionOn(course) && enrollments.some((e) => e.courseId === course.id),
+	);
+	const [replies, settings] =
+		discussing.length > 0
+			? await Promise.all([newReplies(user.userId), discussionSettings(user.userId)])
+			: [[], null];
+	const courseOf = new Map(courses.map((course) => [course.id, course]));
 	return page({
 		training,
 		paths: pathItems,
@@ -1903,6 +2035,20 @@ export async function myLearningPage(context: PageContext): Promise<PageResult<M
 		),
 		completed: items.filter((item) => item.course.enrolled === "completed"),
 		managesSomeone: manages,
+		replies: replies.flatMap((reply) => {
+			const course = courseOf.get(reply.courseId);
+			if (!course) return [];
+			const excerpt = (reply.body ?? "").replace(/\s+/g, " ").trim();
+			return [
+				{
+					title: `${reply.author?.name ?? "Someone"} replied in ${course.title}`,
+					meta: `${excerpt.length > 120 ? `${excerpt.slice(0, 117)}...` : excerpt} · ${longDate(reply.createdAt)}`,
+					href: `/courses/${course.slug}/discussion?thread=${reply.threadId}#post-${reply.id}`,
+				},
+			];
+		}),
+		newestReply: replies[0]?.createdAt ?? null,
+		replyEmails: settings?.replyEmails ?? null,
 	});
 }
 

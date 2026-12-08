@@ -6,6 +6,7 @@ import PageIntro from "../components/blocks/PageIntro.astro";
 import Section from "../components/blocks/Section.astro";
 import Button from "../components/ui/Button.astro";
 import ProgressRing from "../components/ui/ProgressRing.astro";
+import Toggle from "../components/ui/Toggle.astro";
 import Base from "../layouts/Base.astro";
 import { AGENT_PAGE } from "../lib/agent";
 import { REDEEM_PAGE, myLearningPage } from "../lib/pages";
@@ -115,6 +116,41 @@ const { training, paths, inProgress, completed } = data;
 					</LearningRow>
 				))}
 			</LearningList>
+		)
+	}
+
+	{
+		data.replies.length > 0 && (
+			<Fragment>
+				<LearningList title="New replies" id="replies" data-new-replies>
+					{data.replies.map((reply) => (
+						<LearningRow title={reply.title} href={reply.href} meta={reply.meta} />
+					))}
+				</LearningList>
+				<form method="post" class="mt-3 flex justify-end" data-stay>
+					<input type="hidden" name="do" value="replies-seen" />
+					<input type="hidden" name="seenAt" value={data.newestReply} />
+					<Button variant="secondary" size="sm" type="submit">Mark as read</Button>
+				</form>
+			</Fragment>
+		)
+	}
+
+	{
+		data.replyEmails !== null && (
+			<Section
+				title="Reply emails"
+				description="When someone replies in a discussion you started or took part in, the academy can email you, once a day at most."
+				id="reply-emails"
+			>
+				<form method="post" class="grid gap-4" data-stay data-reply-emails>
+					<input type="hidden" name="do" value="reply-emails" />
+					<Toggle label="Email me new replies" name="replyEmails" checked={data.replyEmails} />
+					<div>
+						<Button type="submit">Save</Button>
+					</div>
+				</form>
+			</Section>
 		)
 	}
 

@@ -1,0 +1,67 @@
+---
+import type { ThreadView } from "../../lib/discussion";
+import { surface } from "../../lib/ui";
+import Button from "../ui/Button.astro";
+import TextLink from "../ui/TextLink.astro";
+import DiscussionPost from "./DiscussionPost.astro";
+import PostForm from "./PostForm.astro";
+
+/**
+ * A thread of a course's discussion: its first post, the lesson it is about
+ * when it is shown among other lessons' threads, its replies in the order
+ * they came, set in under it, and Reply, which opens the reply form in place.
+ */
+interface Props {
+	thread: ThreadView;
+	canPost: boolean;
+	cancelHref: string;
+	/** What was typed into this thread's reply form and could not be posted. */
+	typed?: string;
+}
+
+const { thread, canPost, cancelHref, typed } = Astro.props;
+const replying = thread.replying || typed !== undefined;
+---
+
+<li class={`${surface} px-6 py-5`} data-thread={thread.id}>
+	{
+		thread.lesson && (
+			<p class="mb-3 text-muted-foreground text-sm" data-thread-lesson>
+				About <TextLink href={thread.lesson.href}>{thread.lesson.title}</TextLink>
+			</p>
+		)
+	}
+	<DiscussionPost post={thread} cancelHref={cancelHref} />
+	{
+		thread.replies.length > 0 && (
+			<ol class="mt-4 grid gap-4 border-border border-l-2 pl-4 sm:pl-6" aria-label="Replies">
+				{thread.replies.map((reply) => (
+					<li>
+						<DiscussionPost post={reply} cancelHref={cancelHref} />
+					</li>
+				))}
+			</ol>
+		)
+	}
+	{
+		canPost && thread.state === "visible" && (
+			<div class="mt-4">
+				{replying ? (
+					<PostForm
+						do="discussion-post"
+						scope={thread.id}
+						fields={{ replyTo: thread.id }}
+						label="Your reply"
+						submit="Reply"
+						value={typed}
+						cancelHref={cancelHref}
+					/>
+				) : (
+					<Button variant="ghost" size="sm" href={thread.replyHref} data-reply-link>
+						Reply
+					</Button>
+				)}
+			</div>
+		)
+	}
+</li>

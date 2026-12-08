@@ -1561,6 +1561,151 @@ export async function acknowledgedAt(
 	return result.data?.data[0]?.acknowledgedAt ?? null;
 }
 
+// --- A course's discussion -----------------------------------------------------
+
+/** A post of a course's discussion, as the enrollment's user may see it. */
+export interface DiscussionPost {
+	id: string;
+	courseId: string;
+	lessonId: string | null;
+	threadId: string | null;
+	author: { type: "user" | "team"; userId: string | null; name: string } | null;
+	body: string | null;
+	status: "visible" | "hidden" | "deleted";
+	editedAt: string | null;
+	mine?: boolean;
+	reportedByMe?: boolean;
+	createdAt: string;
+}
+
+export interface DiscussionThread extends DiscussionPost {
+	replies: DiscussionPost[];
+}
+
+export interface DiscussionRead {
+	data: DiscussionThread[];
+	hasMore: boolean;
+	nextCursor: string | null;
+	discussion: "off" | "open" | "read_only";
+	canPost: boolean;
+}
+
+/** The course's threads, newest activity first, as the user may see them; null while it is off. */
+export async function readDiscussion(
+	enrollmentId: string,
+	query: { lessonId?: string; threadId?: string; cursor?: string } = {},
+): Promise<DiscussionRead | null> {
+	const result = await client.get<{ 200: DiscussionRead }, unknown, false>({
+		security: bearer,
+		url: "/projects/{projectId}/enrollments/{enrollmentId}/discussion-posts",
+		path: { projectId: project(), enrollmentId },
+		query: { ...query, limit: 30 },
+	});
+	const status = result.response?.status ?? 0;
+	if (status === 404 || status === 403) return null;
+	if (!result.data) throw new Error(`Could not read the discussion (${status}).`);
+	return result.data;
+}
+
+/**
+ * A post, an edit, a delete or a report, as the enrollment's user: null when
+ * Monopane made it, else its refusal's code for the page to put in words.
+ */
+async function discussionChange(
+	method: "post" | "patch" | "delete",
+	url: string,
+	path: Record<string, string>,
+	body?: unknown,
+): Promise<string | null> {
+	const result = await client[method]<
+		Record<number, unknown>,
+		Record<number, { error?: { code?: string } }>,
+		false
+	>({
+		security: bearer,
+		url,
+		path: { projectId: project(), ...path },
+		...(body === undefined ? {} : { body, headers: { "Content-Type": "application/json" } }),
+	});
+	const status = result.response?.status ?? 0;
+	if (status >= 200 && status < 300) return null;
+	if (status >= 500 || status === 0) throw new Error(`Monopane did not take the post (${status}).`);
+	return result.error?.error?.code ?? String(status);
+}
+
+const POSTS = "/projects/{projectId}/enrollments/{enrollmentId}/discussion-posts";
+
+export function postInDiscussion(
+	enrollmentId: string,
+	post: { body: string; lessonId?: string; replyTo?: string },
+): Promise<string | null> {
+	return discussionChange("post", POSTS, { enrollmentId }, post);
+}
+
+export function editPost(
+	enrollmentId: string,
+	postId: string,
+	body: string,
+): Promise<string | null> {
+	return discussionChange("patch", `${POSTS}/{postId}`, { enrollmentId, postId }, { body });
+}
+
+export function deletePost(enrollmentId: string, postId: string): Promise<string | null> {
+	return discussionChange("delete", `${POSTS}/{postId}`, { enrollmentId, postId });
+}
+
+export function reportPost(
+	enrollmentId: string,
+	postId: string,
+	report: { reason: string; note?: string },
+): Promise<string | null> {
+	return discussionChange("post", `${POSTS}/{postId}/reports`, { enrollmentId, postId }, report);
+}
+
+export interface DiscussionSettings {
+	replyEmails: boolean;
+	seenAt: string | null;
+}
+
+const SETTINGS = "/projects/{projectId}/users/{userId}/discussion-settings";
+
+/** Whether the user gets the daily email of new replies, and when they last looked at them. */
+export async function discussionSettings(userId: string): Promise<DiscussionSettings> {
+	const result = await client.get<{ 200: DiscussionSettings }, unknown, false>({
+		security: bearer,
+		url: SETTINGS,
+		path: { projectId: project(), userId },
+	});
+	return result.data ?? { replyEmails: true, seenAt: null };
+}
+
+export async function changeDiscussionSettings(
+	userId: string,
+	change: { replyEmails?: boolean; seenAt?: string },
+): Promise<void> {
+	const result = await client.patch<{ 200: unknown }, unknown, false>({
+		security: bearer,
+		url: SETTINGS,
+		path: { projectId: project(), userId },
+		body: change,
+		headers: { "Content-Type": "application/json" },
+	});
+	if (!result.response?.ok) {
+		throw new Error(`Could not save the setting (${result.response?.status}).`);
+	}
+}
+
+/** Replies by others in the user's threads and those they replied in, since they last looked. */
+export async function newReplies(userId: string): Promise<DiscussionPost[]> {
+	const result = await client.get<{ 200: { data: DiscussionPost[] } }, unknown, false>({
+		security: bearer,
+		url: "/projects/{projectId}/users/{userId}/discussion-replies",
+		path: { projectId: project(), userId },
+		query: { limit: 20 },
+	});
+	return result.data?.data ?? [];
+}
+
 // --- The survey after a course ----------------------------------------------------
 
 /** A question of the survey asked once a course is completed; the first is the overall rating. */

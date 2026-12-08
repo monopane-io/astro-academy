@@ -1,0 +1,174 @@
+---
+import DeleteAction from "../../../components/blocks/DeleteAction.astro";
+import Empty from "../../../components/blocks/Empty.astro";
+import FormCard from "../../../components/blocks/FormCard.astro";
+import Notice from "../../../components/blocks/Notice.astro";
+import PageHeader from "../../../components/blocks/PageHeader.astro";
+import Pager from "../../../components/blocks/Pager.astro";
+import Table from "../../../components/blocks/Table.astro";
+import Tabs from "../../../components/blocks/Tabs.astro";
+import Alert from "../../../components/ui/Alert.astro";
+import Badge from "../../../components/ui/Badge.astro";
+import Button from "../../../components/ui/Button.astro";
+import Field from "../../../components/ui/Field.astro";
+import Menu from "../../../components/ui/Menu.astro";
+import MenuItem from "../../../components/ui/MenuItem.astro";
+import Admin from "../../../layouts/Admin.astro";
+import { discussionsPage } from "../../../lib/admin/discussions";
+import { mayChange } from "../../../lib/admin/pages";
+
+const { response, data } = await discussionsPage(Astro);
+if (response) return response;
+const mayModerate = await mayChange(Astro, "project.discussions.moderate");
+const tone = { visible: "success", hidden: "destructive", deleted: "neutral" } as const;
+const empty = {
+	reported: ["Nothing is reported", "A post shows here when someone taking a course reports it."],
+	recent: [
+		"Nobody has posted yet",
+		"Posts show here once a course's discussion is open and someone writes in it. Open one on a course's Details page.",
+	],
+	hidden: [
+		"No post is hidden",
+		"A post hidden by the team or by three people's reports shows here.",
+	],
+	blocked: [
+		"Nobody is blocked",
+		"Block someone from a post's menu: they can still read, and no longer post.",
+	],
+} as const;
+---
+
+<Admin title="Discussions" minutesLeft={data.minutesLeft}>
+	<Notice done={data.done} error={data.error} />
+	<PageHeader
+		title="Discussions"
+		description="What people taking your courses write in their discussions. Reported posts come first: a post three people report is hidden until you decide."
+	/>
+	<Tabs label="Discussions" items={data.tabs} />
+	{
+		!mayModerate && (
+			<Alert class="mb-6" data-admin-read-only>
+				Your role in this project lets you read the discussions, not change them.
+			</Alert>
+		)
+	}
+
+	{
+		mayModerate && data.replying && (
+			<FormCard
+				do="reply"
+				class="mb-6"
+				fields={{ post: data.replying.id, course: data.replying.courseId, thread: data.replying.threadId }}
+				data-team-reply
+			>
+				<p class="text-sm">
+					Replying to {data.replying.author} in {data.replying.course}: “{data.replying.text.slice(0, 200)}”
+				</p>
+				<Field
+					label="Your reply"
+					name="body"
+					as="textarea"
+					rows={4}
+					maxlength="5000"
+					required
+					hint={`It shows as ${data.teamName}, marked Team.`}
+				/>
+				<Button slot="actions" variant="ghost" href="/admin/discussions">Cancel</Button>
+				<Button slot="actions" variant="primary" type="submit">Post reply</Button>
+			</FormCard>
+		)
+	}
+
+	{
+		data.tab === "blocked" ? (
+			<Table label="Blocked people" columns={[{ label: "Person" }, { label: "Note", hide: true }, { label: "Since", align: "right" }, { label: "" }]}>
+				{data.blocks.map((block) => (
+					<tr data-blocked={block.userId}>
+						<td class="font-medium">
+							<a class="hover:text-primary" href={`/admin/users/${block.userId}`}>{block.name}</a>
+						</td>
+						<td class="hidden text-muted-foreground md:table-cell">{block.note ?? ""}</td>
+						<td class="whitespace-nowrap text-right text-muted-foreground text-sm">{block.when}</td>
+						<td class="text-right">
+							{mayModerate && (
+								<Menu label={`Actions for ${block.name}`}>
+									<MenuItem fields={{ do: "unblock", user: block.userId }}>Unblock</MenuItem>
+								</Menu>
+							)}
+						</td>
+					</tr>
+				))}
+				{data.blocks.length === 0 && <Empty slot="empty" icon="users" bare title={empty.blocked[0]} description={empty.blocked[1]} />}
+				<Pager slot="footer" summary={`${data.blocks.length} shown`} firstHref={data.firstHref}
+					firstLabel="Back to the start"
+					nextHref={data.moreHref} nextLabel="More" />
+			</Table>
+		) : (
+			<Table label="Posts" columns={[{ label: "Post" }, { label: "Course", hide: true }, { label: "Status" }, { label: "" }]}>
+				{data.posts.map((post) => (
+					<tr data-admin-post={post.id} data-post-state={post.state}>
+						<td class="max-w-md">
+							<span class="flex flex-wrap items-center gap-2 font-medium">
+								{post.authorHref ? (
+									<a class="hover:text-primary" href={post.authorHref}>{post.author}</a>
+								) : (
+									post.author
+								)}
+								{post.team && <Badge variant="primary">Team</Badge>}
+								{post.blocked && <Badge data-author-blocked>Blocked</Badge>}
+							</span>
+							<span class="mt-1 line-clamp-3 block whitespace-pre-line break-words text-sm" data-admin-post-text>{post.text}</span>
+							<span class="mt-1 block text-muted-foreground text-sm">
+								{post.reply ? "A reply" : "A thread"}, {post.when}
+								{post.reports && <span class="block text-destructive" data-post-reports>{post.reports}</span>}
+							</span>
+						</td>
+						<td class="hidden md:table-cell">{post.course}</td>
+						<td>
+							<Badge variant={tone[post.state]} data-state={post.state}>{post.stateLabel}</Badge>
+						</td>
+						<td class="text-right">
+							{mayModerate && post.state !== "deleted" && (
+								<Menu label={`Actions for the post by ${post.author}`}>
+									<MenuItem href={post.replyHref}>Reply as the team</MenuItem>
+									{post.state === "visible" || post.stateLabel === "Hidden by reports" ? (
+										<MenuItem fields={{ do: "hide", post: post.id }}>Hide</MenuItem>
+									) : (
+										<MenuItem fields={{ do: "show", post: post.id }}>Show again</MenuItem>
+									)}
+									{post.reports && <MenuItem fields={{ do: "dismiss", post: post.id }}>Dismiss reports</MenuItem>}
+									{post.userId && !post.blocked && (
+										<MenuItem fields={{ do: "block", user: post.userId }}>Block {post.author} from posting</MenuItem>
+									)}
+									<DeleteAction part="item" do="delete" of={post.id} label="Delete post" />
+								</Menu>
+							)}
+						</td>
+					</tr>
+				))}
+				{data.posts.length === 0 && (
+					<Empty slot="empty" icon="inbox" bare title={empty[data.tab][0]} description={empty[data.tab][1]} />
+				)}
+				<Pager slot="footer" summary={`${data.posts.length} shown`} firstHref={data.firstHref}
+					firstLabel="Back to the start"
+					nextHref={data.moreHref} nextLabel="More" />
+			</Table>
+		)
+	}
+
+	{
+		mayModerate &&
+			data.posts
+				.filter((post) => post.state !== "deleted")
+				.map((post) => (
+					<DeleteAction
+						part="dialog"
+						do="delete"
+						of={post.id}
+						fields={{ post: post.id }}
+						name={`${post.author}'s post`}
+						consequence="It is taken off the discussion for everyone. A thread with replies stays as “This post was deleted”, so the replies keep their place."
+					/>
+				))
+	}
+</Admin>

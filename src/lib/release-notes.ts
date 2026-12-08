@@ -22,6 +22,8 @@ export const RELEASE_NOTES: readonly ReleaseNote[] = [
 	{
 		date: "2026-12-08",
 		changes: [
+			"Discussions: turn one on for a course on its Details page, and the people taking it ask and answer beside each lesson and on the course's Discussion page.",
+			"Learners, Discussions shows reported posts first: reply as the team, hide or delete posts, and block someone from posting. People get one email a day at most of new replies, and can turn it off.",
 			"A short survey after a course: a rating from 1 to 5 and a few questions of your own, asked once a person completes it. Turn it on in Settings, Course survey; a course can ask its own on its Survey tab.",
 			"Survey answers are kept without names unless you choose otherwise. Reports has a Course feedback tab with the averages, what people wrote and a spreadsheet, and ratings can show on course tiles.",
 			"Settings has a Dark mode colour: the main colour in dark mode, when your brand's dark look has its own, with a picture of the academy in light and in dark beside it. Import brand fills it from a dark website.",

@@ -436,6 +436,19 @@ test.beforeAll(async ({ request }) => {
 		userIds: [userId],
 		dueDays: 7,
 	});
+	// A post in the course's discussion, and its author blocked: Learners, Discussions has rows.
+	await api(request, "PATCH", `/courses/${course?.id}`, { discussion: "open" });
+	const enrollment = (
+		await api<{ data: { id: string; courseId: string }[] }>(
+			request,
+			"GET",
+			`/users/${userId}/enrollments`,
+		)
+	).data.find((e) => e.courseId === course?.id);
+	await api(request, "POST", `/enrollments/${enrollment?.id}/discussion-posts`, {
+		body: "Where do I find the course's certificate?",
+	});
+	await api(request, "PUT", `/users/${userId}/discussion-block`, {});
 });
 // The two groups below may run side by side, given two workers
 // (`--workers=2`): each worker makes its own of the above. Each group's

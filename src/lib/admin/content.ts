@@ -35,6 +35,8 @@ export interface ApiCourse {
 	id: string;
 	title: string;
 	slug: string;
+	/** Off, open or read only: whether it has a discussion. */
+	discussion?: string;
 	description?: string | null;
 	imageUrl: string | null;
 	tags: string[];
@@ -499,6 +501,10 @@ export function courseDetailsPage(context: PageContext): Promise<PageResult<Cour
 				await api.send("DELETE", base);
 				return go(context, "/admin/courses", "Course deleted");
 			}
+			if (text(form, "do") === "save-discussion") {
+				await api.send("PATCH", base, { discussion: text(form, "discussion") });
+				return go(context, `${coursePath(courseId)}/details`, "Discussion saved", "discussion");
+			}
 			if (text(form, "do") === "save-badge") {
 				await api.send("PATCH", base, { achievement: achievementFromForm(form) });
 				return go(context, `${coursePath(courseId)}/details`, "Badge saved", "badge");
@@ -549,6 +555,7 @@ export function courseDetailsPage(context: PageContext): Promise<PageResult<Cour
 					language: course.language ?? "",
 					audience: course.audience ?? "",
 					objectives: (course.objectives ?? []).join("\n"),
+					discussion: course.discussion ?? "off",
 					...achievementValues(course.achievement),
 				},
 				result.typed,

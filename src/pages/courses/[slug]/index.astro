@@ -5,6 +5,7 @@ import Objectives from "../../../components/blocks/Objectives.astro";
 import PageIntro from "../../../components/blocks/PageIntro.astro";
 import Rating from "../../../components/ui/Rating.astro";
 import Tag from "../../../components/ui/Tag.astro";
+import TextLink from "../../../components/ui/TextLink.astro";
 import Base from "../../../layouts/Base.astro";
 import { coursePage } from "../../../lib/pages";
 
@@ -63,5 +64,14 @@ const lowerFirst = (text: string) =>
 
 	<Objectives class="mt-8" title="What you'll learn" items={course.objectives} />
 	<CourseAction page={data} />
+	{
+		data.discussionHref && (
+			<p class="mt-4">
+				<TextLink href={data.discussionHref} data-course-discussion>
+					Discussion: questions and answers about this course
+				</TextLink>
+			</p>
+		)
+	}
 	<CourseOutline outline={data.outline} enrolled={data.enrolled} />
 </Base>
