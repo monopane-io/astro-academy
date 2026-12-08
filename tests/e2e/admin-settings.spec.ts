@@ -165,42 +165,48 @@ test.describe("the admin area's settings", () => {
 		await preview.context().close();
 	});
 
-	test("Import brand says what it is doing while it runs", async ({ browser }) => {
+	test("Import brand carries on when the person leaves, and shows what it found", async ({
+		browser,
+	}) => {
+		// The API's stand-in browser (scripts/fake-browser.mjs) answers with
+		// stripe.com's saved page after 12 seconds; without one, Monopane has
+		// no browser and refuses the import.
+		test.skip(
+			process.env.BRAND_IMPORT_TEST !== "required",
+			"Needs the API's stand-in browser: BRAND_IMPORT_TEST=required",
+		);
+		test.setTimeout(90_000);
 		const page = await signedIn(browser, "owner", true);
-		// The import is held until its steps have been seen: the API here has no
-		// browser, so it answers at once.
-		let answer = () => {};
-		const held = new Promise<void>((done) => {
-			answer = done;
-		});
-		await page.route("**/admin/settings", async (route) => {
-			if (route.request().method() === "POST") await held;
-			await route.continue();
-		});
-		const progress = page.locator("[data-import-progress]");
-		await expect(progress).toBeHidden();
-		await page.getByLabel("Your company's website").fill("acme.com");
+		const address = page.getByLabel("Your company's website");
+		await address.fill("stripe.com");
 		await page.getByRole("button", { name: "Import brand" }).click();
 
+		// It runs as a job: its steps, and the seconds since it started.
+		const progress = page.locator("[data-import-progress]");
 		await expect(progress).toBeVisible();
-		await expect(page.getByRole("button", { name: "Import brand" })).toHaveAttribute(
-			"aria-busy",
-			"true",
+		await expect(progress.locator("[data-import-step]")).toHaveCount(4);
+		await expect(progress.locator("[data-import-step]").first()).toHaveAttribute(
+			"data-track",
+			/started|done/,
 		);
-		const steps = progress.locator("[data-import-step]");
-		await expect(steps).toHaveCount(4);
-		await expect(steps.first()).toHaveAttribute("data-track", "started");
-		await expect(steps.nth(1)).toHaveAttribute("data-track", "todo");
-		await expect(page.locator("[data-import-status]")).toHaveText(
-			"Opening your website in a browser",
+		await expect(page.locator("[data-import-time]")).toContainText(
+			"carries on if you leave this page",
 		);
-		await expect(page.locator("[data-import-time]")).toContainText("so far");
-		await expect(page.getByLabel("Your company's website")).not.toBeEditable();
+		await expect(address).toHaveValue("stripe.com");
+		await expect(address).toBeEditable();
 
-		answer();
-		await expect(page.locator("[data-admin-error]")).toContainText("not available here");
-		await expect(progress).toBeHidden();
-		await page.context().close();
+		// The tab closed and another opened: still running, then what it found,
+		// without the person reloading the page.
+		const context = page.context();
+		await page.close();
+		const again = await context.newPage();
+		await again.goto("/admin/settings");
+		await expect(again.locator("[data-import-progress]")).toBeVisible();
+		await expect(again.locator("[data-imported]")).toBeVisible({ timeout: 30_000 });
+		await expect(again.locator("[data-import-progress]")).toHaveCount(0);
+		await expect(again.getByRole("heading", { name: "Found on stripe.com" })).toBeVisible();
+		await expect(again.locator("[data-import-said]")).toContainText("finished");
+		await context.close();
 	});
 
 	for (const who of ["member", "viewer"] as const) {

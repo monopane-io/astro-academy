@@ -85,11 +85,9 @@ const { training, paths, inProgress, completed } = data;
 						state={purchased ? "Purchased" : null}
 					>
 						<ProgressRing slot="lead" value={progress.done} max={progress.total} />
-						{nextHref && (
-							<Button slot="action" variant="primary" size="lg" href={nextHref}>
-								{started ? "Continue" : "Start"}
-							</Button>
-						)}
+						<Button slot="action" variant="primary" size="lg" href={nextHref}>
+							{started ? "Continue" : "Start"}
+						</Button>
 					</LearningRow>
 				))}
 			</LearningList>

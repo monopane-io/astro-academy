@@ -378,6 +378,22 @@ async function standing(
 	return { progress: totals(states), nextHref: next ? `/courses/${course.slug}/${next.id}` : null };
 }
 
+/**
+ * `/courses/<slug>/continue`: on to the user's next lesson in the course.
+ * My learning links here, so it works out the next lesson of only the
+ * course followed, not of every course it lists.
+ */
+export async function continuePage(context: PageContext): Promise<PageResult<never>> {
+	const { user } = context.locals;
+	const slug = context.params.slug ?? "";
+	if (!user) return respond(context.redirect(signInUrl(`/courses/${slug}/continue`)));
+	const course = await getPublishedCourse(slug);
+	if (!course) return notFound(context);
+	const enrollment = await findEnrollment(user.userId, course.id);
+	const next = enrollment ? (await standing(course, enrollment.id)).nextHref : null;
+	return respond(context.redirect(next ?? `/courses/${course.slug}`));
+}
+
 /** The first lesson with something left to do, else the first lesson. */
 function nextLesson(lessons: Lesson[], states: Map<string, LessonState>): Lesson | undefined {
 	return (
@@ -1750,8 +1766,8 @@ export interface LearningItem {
 	/** The user paid for this course. */
 	purchased: boolean;
 	progress: LessonState;
-	/** Where "Start" or "Continue" goes. */
-	nextHref: string | null;
+	/** Where "Start" or "Continue" goes: on to the next lesson, worked out when followed. */
+	nextHref: string;
 	started: boolean;
 	completedOn: string | null;
 	certificateHref: string;
@@ -1807,25 +1823,24 @@ export async function myLearningPage(context: PageContext): Promise<PageResult<M
 		managesSomeone(user.userId),
 	]);
 	// A course that has since been unpublished drops off the list; its progress is kept in Monopane.
-	const items = (
-		await Promise.all(
-			enrollments.map(async (enrollment): Promise<LearningItem | null> => {
-				const course = courses.find((c) => c.id === enrollment.courseId);
-				if (!course) return null;
-				const { progress, nextHref } = await standing(course, enrollment.id);
-				return {
-					course: courseCard(course, { status: enrollment.status }),
-					// `source` is newer than some versions of the SDK's types.
-					purchased: (enrollment as { source?: string }).source === "purchase",
-					progress,
-					nextHref,
-					started: progress.done > 0,
-					completedOn: enrollment.completedAt ? longDate(enrollment.completedAt) : null,
-					certificateHref: `/courses/${course.slug}/complete`,
-				};
-			}),
-		)
-	).filter((item) => item !== null);
+	// The numbers come with the enrollments; the next lesson is worked out only when followed.
+	const items = enrollments.flatMap((enrollment): LearningItem[] => {
+		const course = courses.find((c) => c.id === enrollment.courseId);
+		if (!course) return [];
+		const progress = enrollment.progress ?? { completed: 0, total: 0 };
+		return [
+			{
+				course: courseCard(course, { status: enrollment.status }),
+				// `source` is newer than some versions of the SDK's types.
+				purchased: (enrollment as { source?: string }).source === "purchase",
+				progress: { done: progress.completed, total: progress.total },
+				nextHref: `/courses/${course.slug}/continue`,
+				started: progress.completed > 0,
+				completedOn: enrollment.completedAt ? longDate(enrollment.completedAt) : null,
+				certificateHref: `/courses/${course.slug}/complete`,
+			},
+		];
+	});
 
 	// A path that has since been unpublished drops off the list, as a course does.
 	const pathItems = pathEnrollments.flatMap((enrollment): LearningPathItem[] => {

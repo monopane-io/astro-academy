@@ -338,7 +338,8 @@ next one is on its way.
 `LessonHeader`, `PathHeader`, `QuestionFields`, `PackageUpload` (a SCORM
 package's zip, sent from the browser straight to Monopane, then checked
 there), `ImportProgress` (Import brand's steps on the track and the seconds
-so far, while a wait of up to a minute has nothing else to show),
+since it started, while it runs as a job, and the page's import area in its
+place once it has ended),
 `PreviewBanner`. A course's cover and a reading's picture or PDF
 are sent with `upload` too (`src/lib/admin/upload.ts`): the site's server
 passes the file on to Monopane, which checks it and keeps it.

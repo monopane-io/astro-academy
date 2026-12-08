@@ -30,6 +30,7 @@ export const RELEASE_NOTES: readonly ReleaseNote[] = [
 			"Settings has Light or dark, to keep the academy light or dark for everyone, and Header links: up to six links to your website and one button, shown after the academy's own.",
 			"Two more typefaces: Plus Jakarta Sans and Outfit.",
 			"Import brand shows what it is doing while it reads your website, and for how many seconds, and waits longer for a slow website.",
+			"Import brand carries on when you leave the page or close the browser: Settings shows it running, then what it found, when you come back.",
 			"Fixed: a button that sends a form shows it is working until the answer comes, as it was meant to.",
 			"Fixed: a price in Ugandan shillings now shows what is actually charged, not a hundred times it.",
 		],

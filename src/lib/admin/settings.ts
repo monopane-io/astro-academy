@@ -30,6 +30,7 @@ import {
 	signedIn,
 	text,
 } from "./pages";
+import { unplainWords } from "./plain-words";
 
 export const SETTINGS_PATH = "/admin/settings";
 export const DOMAIN_PATH = `${SETTINGS_PATH}/domain`;
@@ -461,8 +462,12 @@ export interface SettingsData extends AdminPage {
 	summary: { title: string; items: { name: string; value: string }[] }[];
 	/** The address Import brand starts from: the domain of the person's work email. */
 	importAddress: string;
-	/** What Import brand just found, to apply or edit; null otherwise. */
+	/** The newest import while it runs: its website and the seconds since it started. */
+	importing: { domain: string; seconds: number } | null;
+	/** What the newest import found, to apply or edit; null otherwise. */
 	imported: ImportView | null;
+	/** Why the newest import found nothing; null otherwise. */
+	importFailed: string | null;
 	/** "4 December 2026"; null if they were never changed. */
 	updatedOn: string | null;
 }
@@ -525,6 +530,66 @@ interface ApiImport {
 	typeface: { heading: string | null; body: string | null };
 	navigation: { links: NavigationLink[]; action: NavigationLink | null };
 	checked: boolean;
+}
+
+/** An import Monopane runs as a job (`background: true`), which carries on when the person leaves. */
+interface ApiJob {
+	status: "pending" | "running" | "completed" | "failed" | "cancelled";
+	payload: { domain?: string };
+	result: ApiImport | null;
+	error: string | null;
+	createdAt: string;
+	completedAt: string | null;
+}
+
+/** Still running after this long, an import was cut short (Monopane restarted under it). */
+const IMPORT_STALLED_SECONDS = 120;
+/** How long a finished import stays on the page, unless the settings change after it. */
+const IMPORT_SHOWN_FOR_MS = 24 * 60 * 60 * 1000;
+
+/**
+ * The newest import, as the page shows it: running, what it found, or why
+ * it found nothing. One that ended over a day ago, or before the settings
+ * last changed (it was applied, or something else was saved), is not shown.
+ */
+async function newestImport(api: AdminApi, changedAt: string | null) {
+	const shown = {
+		domain: null as string | null,
+		importing: null as SettingsData["importing"],
+		imported: null as ImportView | null,
+		importFailed: null as string | null,
+	};
+	let job: ApiJob | undefined;
+	try {
+		job = (await api.get<{ data: ApiJob[] }>("/jobs", { type: "brand_import", limit: 1 })).data[0];
+	} catch (failure) {
+		// Someone Monopane does not let read it sees none.
+		if (!(failure instanceof AdminRequestFailed)) throw failure;
+	}
+	if (!job || job.status === "cancelled") return shown;
+	const domain = job.payload.domain ?? "your website";
+	shown.domain = domain;
+	const seconds = Math.max(0, Math.floor((Date.now() - Date.parse(job.createdAt)) / 1000));
+	const running = job.status === "pending" || job.status === "running";
+	if (running && seconds < IMPORT_STALLED_SECONDS) {
+		shown.importing = { domain, seconds };
+		return shown;
+	}
+	const ended = Date.parse(job.completedAt ?? job.createdAt);
+	if (Date.now() - ended > IMPORT_SHOWN_FOR_MS || (changedAt && Date.parse(changedAt) > ended)) {
+		return shown;
+	}
+	if (job.status === "completed" && job.result) {
+		shown.imported = importView(job.result);
+	} else if (running) {
+		shown.importFailed = `The import of ${domain} stopped before it finished. Try again.`;
+	} else {
+		shown.importFailed =
+			job.error && unplainWords(job.error).length === 0
+				? job.error
+				: `${domain} could not be read. Try again, or set the branding by hand.`;
+	}
+	return shown;
 }
 
 /** One value found, as the page shows it. */
@@ -730,7 +795,6 @@ export function settingsPage(context: PageContext): Promise<PageResult<SettingsD
 		let error: string | undefined;
 		let done = doneMessage(context);
 		let importAddress = workDomain(session.email);
-		let imported: ImportView | null = null;
 		let edited: Record<string, string> | null = null;
 
 		if (context.request.method === "POST") {
@@ -738,11 +802,12 @@ export function settingsPage(context: PageContext): Promise<PageResult<SettingsD
 			const action = text(form, "do");
 			try {
 				if (action === "import") {
+					// A job: it carries on when the person leaves, and the page shows it.
 					importAddress = text(form, "address");
-					imported = importView(
-						await api.send<ApiImport>("POST", "/branding/import", { address: importAddress }),
-					);
-				} else if (action === "import-edit") {
+					await api.send("POST", "/branding/import", { address: importAddress, background: true });
+					return context.redirect(`${SETTINGS_PATH}#import`, 303);
+				}
+				if (action === "import-edit") {
 					// The values found, in the form below, to change before using them.
 					const found = documentFrom(form);
 					edited = Object.fromEntries(
@@ -844,6 +909,9 @@ export function settingsPage(context: PageContext): Promise<PageResult<SettingsD
 		}
 
 		const now = await current(api, template);
+		const found = now.canChange
+			? await newestImport(api, now.updatedAt)
+			: { domain: null, importing: null, imported: null, importFailed: null };
 		const values = typed ?? (edited ? { ...now.values, ...edited } : now.values);
 		return {
 			template,
@@ -853,8 +921,11 @@ export function settingsPage(context: PageContext): Promise<PageResult<SettingsD
 			values,
 			errors,
 			summary: summaryOf(values, template),
-			importAddress,
-			imported,
+			importAddress:
+				context.request.method === "POST" ? importAddress : (found.domain ?? importAddress),
+			importing: found.importing,
+			imported: found.imported,
+			importFailed: found.importFailed,
 			updatedOn: now.updatedAt ? longDate(now.updatedAt) : null,
 			done,
 			error,

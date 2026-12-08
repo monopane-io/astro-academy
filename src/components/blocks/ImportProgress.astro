@@ -1,12 +1,20 @@
 ---
 /**
- * What Import brand is doing while it runs, under its address: it opens the
- * website in a browser, reads it and checks it against a picture, which
- * takes 15 to 40 seconds and has no way to report its progress. So its
- * steps fill in on the track at the times they usually start, the current
- * one ringed, and the seconds so far count up. Hidden until its form is
- * sent; the page that answers takes its place.
+ * Import brand while it runs, under its address. Monopane runs it as a job
+ * that carries on when the person leaves the page, and takes 15 to 40
+ * seconds with no way to report its progress: so its steps fill in on the
+ * track at the times they usually start, counted from when it started, the
+ * current one ringed, with the seconds so far. Every few seconds it reads
+ * the page again, and once the import has ended it puts the page's
+ * [data-import-area] (what was found, or why not) in place of its own, and
+ * says so in the page's [data-import-said].
  */
+interface Props {
+	/** How long ago the import started. */
+	seconds: number;
+}
+
+const { seconds } = Astro.props;
 const steps = [
 	"Opening your website in a browser",
 	"Reading its colours, typeface and logo",
@@ -15,7 +23,7 @@ const steps = [
 ];
 ---
 
-<div class="flex flex-col gap-1" hidden data-import-progress>
+<div class="flex flex-col gap-1" data-import-progress data-seconds={seconds}>
 	<ol class="track" aria-label="What Import brand does">
 		{
 			steps.map((step) => (
@@ -30,20 +38,23 @@ const steps = [
 </div>
 
 <script>
-	/** When each step usually starts, in seconds from pressing Import brand. */
+	/** When each step usually starts, in seconds from the start of the import. */
 	const STARTS = [0, 6, 11, 16];
+	/** How often the page is read again to see whether the import has ended. */
+	const ASK_EVERY = 3;
 
 	let timer: ReturnType<typeof setInterval> | undefined;
 
-	document.addEventListener("submit", (event) => {
-		const form = event.target instanceof HTMLFormElement ? event.target : null;
-		const progress = form?.querySelector<HTMLElement>("[data-import-progress]");
-		if (!form || !progress) return;
+	function follow() {
+		clearInterval(timer);
+		const progress = document.querySelector<HTMLElement>("[data-import-progress]");
+		if (!progress) return;
 		const steps = [...progress.querySelectorAll<HTMLElement>("[data-import-step]")];
 		const time = progress.querySelector("[data-import-time]");
 		const status = progress.querySelector("[data-import-status]");
-		const started = Date.now();
+		const started = Date.now() - Number(progress.dataset.seconds) * 1000;
 		let current = -1;
+		let asking = false;
 		const tick = () => {
 			const seconds = Math.floor((Date.now() - started) / 1000);
 			const now = STARTS.filter((at) => seconds >= at).length - 1;
@@ -55,17 +66,38 @@ const steps = [
 				if (status) status.textContent = steps[now]?.textContent?.trim() ?? "";
 			}
 			if (time) {
-				time.textContent = `${seconds} ${seconds === 1 ? "second" : "seconds"} so far. It usually takes 15 to 40 seconds.`;
+				time.textContent = `${seconds} ${seconds === 1 ? "second" : "seconds"} so far. It usually takes 15 to 40 seconds, and carries on if you leave this page.`;
+			}
+			if (seconds % ASK_EVERY === 0 && !asking) {
+				asking = true;
+				ended().finally(() => {
+					asking = false;
+				});
 			}
 		};
-		for (const input of form.querySelectorAll("input:not([type=hidden])")) {
-			(input as HTMLInputElement).readOnly = true;
-		}
-		progress.hidden = false;
-		clearInterval(timer);
 		tick();
 		timer = setInterval(tick, 1000);
-	});
+	}
 
+	/** The page read again: once the import has ended, its outcome in place of the progress. */
+	async function ended() {
+		const page = await fetch(location.pathname).catch(() => null);
+		if (!page?.ok) return;
+		const next = new DOMParser()
+			.parseFromString(await page.text(), "text/html")
+			.querySelector("[data-import-area]");
+		const area = document.querySelector("[data-import-area]");
+		if (!next || !area || next.querySelector("[data-import-progress]")) return;
+		clearInterval(timer);
+		area.replaceWith(next);
+		const said = document.querySelector("[data-import-said]");
+		if (said) {
+			said.textContent =
+				next.querySelector("[data-import-failed]")?.textContent?.trim() ??
+				"Import brand has finished: what it found is under the address.";
+		}
+	}
+
+	document.addEventListener("astro:page-load", follow);
 	document.addEventListener("astro:before-swap", () => clearInterval(timer));
 </script>

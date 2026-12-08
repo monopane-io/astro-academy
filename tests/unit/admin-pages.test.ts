@@ -94,20 +94,92 @@ describe("Import brand on the Settings page", () => {
 		previewUrl: "https://acme-git-preview.monopane.dev",
 	};
 
-	it("shows what was found and where it came from, and changes nothing", async () => {
+	/** Monopane's newest import, `ago` seconds after it started, ended `ended` seconds after that. */
+	const job = (status: string, ago: number, more: Record<string, unknown> = {}) => ({
+		id: "job_1",
+		type: "brand_import",
+		status,
+		payload: { domain: "knak.com" },
+		result: null,
+		error: null,
+		createdAt: new Date(Date.now() - ago * 1000).toISOString(),
+		completedAt:
+			status === "pending" || status === "running"
+				? null
+				: new Date(Date.now() - ago * 1000 + 30_000).toISOString(),
+		...more,
+	});
+	const settingsWith = async (newest: unknown, updatedAt: string | null = null) => {
 		const calls = monopane(
 			{
-				"GET /branding": { color: null, colorScheme: "auto", updatedAt: null },
-				"POST /branding/import": FOUND,
+				"GET /branding": { color: null, colorScheme: "auto", updatedAt },
+				"GET /jobs": list(newest ? [newest] : []),
 			},
 			["project.branding.manage"],
 		);
+		const result = await settingsPage(adminPage("/admin/settings"));
+		return { calls, data: result.data };
+	};
+
+	it("starts the import as a job, which carries on if the person leaves, and changes nothing", async () => {
+		const calls = monopane({ "POST /branding/import": job("pending", 0) }, [
+			"project.branding.manage",
+		]);
 		const result = await settingsPage(
 			adminPage("/admin/settings", { form: { do: "import", address: "knak.com" } }),
 		);
-		expect(calls.find((c) => c.method === "POST")?.body).toEqual({ address: "knak.com" });
+		expect(calls.find((c) => c.method === "POST")?.body).toEqual({
+			address: "knak.com",
+			background: true,
+		});
+		expect(location(result)).toBe("/admin/settings#import");
 		expect(sent(calls, "PUT")).toEqual([]);
-		const imported = result.data?.imported;
+	});
+
+	it("shows the newest import while it runs, counted from when it started", async () => {
+		const { calls, data } = await settingsWith(job("running", 12));
+		expect(calls.find((c) => c.path === "/jobs")?.query.get("type")).toBe("brand_import");
+		expect(data?.importing?.domain).toBe("knak.com");
+		expect(data?.importing?.seconds).toBeGreaterThanOrEqual(12);
+		expect(data?.importAddress).toBe("knak.com");
+		expect(data?.imported).toBe(null);
+	});
+
+	it("says an import still running after two minutes stopped before it finished", async () => {
+		const { data } = await settingsWith(job("running", 300));
+		expect(data?.importing).toBe(null);
+		expect(data?.importFailed).toBe(
+			"The import of knak.com stopped before it finished. Try again.",
+		);
+	});
+
+	it("says why the newest import found nothing, in plain words only", async () => {
+		const why =
+			"knak.com turned away the browser Monopane opened it with, as some sites do with automated visitors. Set the branding by hand instead.";
+		expect((await settingsWith(job("failed", 40, { error: why }))).data?.importFailed).toBe(why);
+		const raw = await settingsWith(
+			job("failed", 40, { error: "renderPage failed for job_k3j4h5g6f7" }),
+		);
+		expect(raw.data?.importFailed).toBe(
+			"knak.com could not be read. Try again, or set the branding by hand.",
+		);
+	});
+
+	it("no longer shows an import a day old, or one the settings changed after", async () => {
+		const old = await settingsWith(job("completed", 2 * 24 * 60 * 60, { result: FOUND }));
+		expect(old.data?.imported).toBe(null);
+		const applied = await settingsWith(
+			job("completed", 600, { result: FOUND }),
+			new Date(Date.now() - 60_000).toISOString(),
+		);
+		expect(applied.data?.imported).toBe(null);
+		expect(applied.data?.importFailed).toBe(null);
+	});
+
+	it("shows what the newest import found and where it came from", async () => {
+		const { calls, data } = await settingsWith(job("completed", 60, { result: FOUND }));
+		expect(sent(calls, "PUT")).toEqual([]);
+		const imported = data?.imported;
 		expect(imported?.rows.find((r) => r.name === "Main colour")).toMatchObject({
 			value: "#abd000",
 			swatch: "#abd000",
