@@ -426,6 +426,26 @@ export function listLessonActivities(courseId: string, lessonId: string): Promis
 	});
 }
 
+/**
+ * Every published activity of a course's lessons, 100 to a request, for
+ * counting progress: a request per lesson would be more than a Worker may make.
+ */
+export function listCourseActivities(courseId: string): Promise<Activity[]> {
+	return cached(`course-activities:${courseId}`, () =>
+		all(async (cursor) => {
+			// `listProjectActivities` is newer than the SDK version this site is on.
+			const { data } = await client.get({
+				security: [{ scheme: "bearer", type: "http" }],
+				url: "/projects/{projectId}/activities",
+				path: { projectId: project() },
+				query: { courseId, status: "published", answers: "omit", limit: 100, cursor },
+				throwOnError: true,
+			});
+			return data as Page<Activity>;
+		}),
+	);
+}
+
 // --- Users ---------------------------------------------------------------
 
 /**

@@ -83,8 +83,6 @@ describe("My learning", () => {
 			moduleId: null,
 			position: i,
 		}));
-		const activities = (lessonId: string) =>
-			list([{ id: `act_${lessonId}`, type: "reading", status: "published" }]);
 		const answers: Record<string, unknown> = {
 			"GET /courses": list([course(1)]),
 			"GET /courses/crs_1/modules": list([]),
@@ -95,10 +93,10 @@ describe("My learning", () => {
 			"GET /enrollments/enr_1/progress": list(
 				["lsn_0", "lsn_1"].map((id) => ({ activityId: `act_${id}`, status: "completed" })),
 			),
+			"GET /activities": list(
+				lessons.map((lesson) => ({ id: `act_${lesson.id}`, lessonId: lesson.id })),
+			),
 		};
-		for (const lesson of lessons) {
-			answers[`GET /courses/crs_1/lessons/${lesson.id}/activities`] = activities(lesson.id);
-		}
 		monopane(answers);
 		const result = await continuePage(userPage("/courses/course-1/continue", { slug: "course-1" }));
 		expect(location(result)).toBe("/courses/course-1/lsn_2");

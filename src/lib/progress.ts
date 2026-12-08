@@ -1,4 +1,4 @@
-import { type OutlineSection, type Progress, listLessonActivities } from "./monopane";
+import { type OutlineSection, type Progress, listCourseActivities } from "./monopane";
 
 export interface LessonState {
 	total: number;
@@ -11,23 +11,25 @@ export function isDone(record: Progress | undefined): boolean {
 
 /**
  * How far the user is through each lesson of a course: activities done out
- * of activities published. One request per lesson the first time; lesson
- * content is cached for a minute after that (see monopane.ts).
+ * of activities published. The course's activities are read together, and
+ * cached for a while after that (see monopane.ts).
  */
 export async function lessonStates(
 	courseId: string,
 	sections: OutlineSection[],
 	progress: Map<string, Progress>,
 ): Promise<Map<string, LessonState>> {
-	const lessons = sections.flatMap((section) => section.lessons);
-	const states = await Promise.all(
-		lessons.map(async (lesson) => {
-			const activities = await listLessonActivities(courseId, lesson.id);
-			const done = activities.filter((activity) => isDone(progress.get(activity.id))).length;
-			return [lesson.id, { total: activities.length, done }] as const;
-		}),
+	const states = new Map<string, LessonState>(
+		sections.flatMap((section) => section.lessons).map(({ id }) => [id, { total: 0, done: 0 }]),
 	);
-	return new Map(states);
+	for (const activity of await listCourseActivities(courseId)) {
+		const state = states.get(activity.lessonId);
+		// A lesson not in the outline is not published.
+		if (!state) continue;
+		state.total += 1;
+		if (isDone(progress.get(activity.id))) state.done += 1;
+	}
+	return states;
 }
 
 export function totals(states: Map<string, LessonState>): LessonState {
