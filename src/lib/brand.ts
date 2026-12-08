@@ -173,6 +173,21 @@ export function brandStyle(raw: Brand): string {
 	return parts.join("; ");
 }
 
+/** A colour's OKLab chroma and hue (https://bottosson.github.io/posts/oklab/); none is a grey. */
+function chromaHue(hex: string | null): { chroma: number; hue: number } {
+	if (!hex) return { chroma: 0, hue: 0 };
+	const [r, g, b] = [1, 3, 5].map((i) => {
+		const c = Number.parseInt(hex.slice(i, i + 2), 16) / 255;
+		return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+	}) as [number, number, number];
+	const l = Math.cbrt(0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b);
+	const m = Math.cbrt(0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b);
+	const s = Math.cbrt(0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b);
+	const x = 1.9779984951 * l - 2.428592205 * m + 0.4505937099 * s;
+	const y = 0.0259040371 * l + 0.7827717662 * m - 0.808675766 * s;
+	return { chroma: Math.hypot(x, y), hue: ((Math.atan2(y, x) * 180) / Math.PI + 360) % 360 };
+}
+
 /**
  * The page's background, light and dark, for <meta name="theme-color">: the
  * rule behind --color-background in global.css, worked out here because a
@@ -181,29 +196,14 @@ export function brandStyle(raw: Brand): string {
  */
 export function themeColors(raw: Brand | null | undefined): Record<ColorScheme, string> {
 	const brand = toBrand(raw as unknown as Record<string, unknown>);
-	let chroma = 0;
-	let hue = 0;
-	if (brand.color) {
-		// sRGB to OKLab (https://bottosson.github.io/posts/oklab/).
-		const hex = brand.color;
-		const [r, g, b] = [1, 3, 5].map((i) => {
-			const c = Number.parseInt(hex.slice(i, i + 2), 16) / 255;
-			return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
-		}) as [number, number, number];
-		const l = Math.cbrt(0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b);
-		const m = Math.cbrt(0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b);
-		const s = Math.cbrt(0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b);
-		const x = 1.9779984951 * l - 2.428592205 * m + 0.4505937099 * s;
-		const y = 0.0259040371 * l + 0.7827717662 * m - 0.808675766 * s;
-		chroma = Math.hypot(x, y);
-		hue = ((Math.atan2(y, x) * 180) / Math.PI + 360) % 360;
-	}
 	// 0.006 is --brand-tint's own value in global.css.
 	const tint = brand.tint ?? 0.006;
-	const at = (lightness: number, most: number) =>
-		`oklch(${lightness} ${Math.min(chroma, most).toFixed(4)} ${hue.toFixed(2)})`;
-	const light = at(0.988, tint);
-	const dark = at(0.19, tint * 2);
+	const at = (hex: string | null, lightness: number, most: number) => {
+		const { chroma, hue } = chromaHue(hex);
+		return `oklch(${lightness} ${Math.min(chroma, most).toFixed(4)} ${hue.toFixed(2)})`;
+	};
+	const light = at(brand.color, 0.988, tint);
+	const dark = at(brand.darkColor ?? brand.color, 0.19, tint * 2);
 	// A brand that keeps one scheme for everyone has that colour either way.
 	return {
 		light: brand.colorScheme === "dark" ? dark : light,

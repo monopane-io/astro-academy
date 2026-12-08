@@ -112,6 +112,17 @@ describe("the browser's theme colour", () => {
 		});
 	});
 
+	it("takes dark's hue from dark mode's own colour, where set (#679)", () => {
+		const dark = "oklch(0.19 0.0200 29.23)";
+		const both = themeColors(toBrand({ color: "#058df5", darkColor: "#ff0000", tint: 0.01 }));
+		expect(both.dark).toBe(dark);
+		expect(both.light).not.toContain("29.23");
+		expect(themeColors(toBrand({ darkColor: "#ff0000", tint: 0.01 }))).toEqual({
+			light: "oklch(0.988 0.0000 0.00)",
+			dark,
+		});
+	});
+
 	it("is the same either way for a brand that keeps one scheme", () => {
 		const kept = themeColors(toBrand({ colorScheme: "dark" }));
 		expect(kept.light).toBe(kept.dark);
