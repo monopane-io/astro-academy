@@ -1048,7 +1048,7 @@ test("an admin adds people, uploads a list, enrols and drops them, and ends acce
 		await import("node:fs/promises")
 	).readFile((await download.path()) as string, "utf8")) as string;
 	expect(csv.split("\r\n")[0]).toBe(
-		"title,kind,displayName,email,status,enrolledAt,completedAt,externalId,userId,courseId,pathId,enrollmentId",
+		"title,kind,displayName,email,status,enrolledAt,completedAt,externalId,userId,courseId,pathId,enrollmentId,importJobId",
 	);
 	expect(csv).toContain(`${TOUR},course,Ada Lovelace,${ada},active`);
 
