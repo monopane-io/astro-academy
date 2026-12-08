@@ -13,7 +13,7 @@ export function formatSeconds(seconds: number): string {
 
 /**
  * Currencies with no smaller unit: an amount of 500 is ¥500, not ¥5.00.
- * Every other currency is counted in hundredths.
+ * Others are counted in hundredths, or thousandths (below).
  */
 const WHOLE_UNIT_CURRENCIES = new Set([
 	"bif",
@@ -33,18 +33,23 @@ const WHOLE_UNIT_CURRENCIES = new Set([
 	"xpf",
 ]);
 
+/** Counted in thousandths: 10000 is KWD 10.000. */
+const THREE_DECIMAL = new Set(["bhd", "jod", "kwd", "omr", "tnd"]);
+
 /** "$49.00", "€9.00", "¥500": an amount in a currency's smallest unit, as a price. */
 export function formatPrice(amount: number, currency: string): string {
-	const whole = WHOLE_UNIT_CURRENCIES.has(currency.toLowerCase());
+	const code = currency.toLowerCase();
+	const digits = WHOLE_UNIT_CURRENCIES.has(code) ? 0 : THREE_DECIMAL.has(code) ? 3 : 2;
+	const value = amount / 10 ** digits;
 	try {
 		return new Intl.NumberFormat("en", {
 			style: "currency",
 			currency: currency.toUpperCase(),
-			minimumFractionDigits: whole ? 0 : 2,
-			maximumFractionDigits: whole ? 0 : 2,
-		}).format(whole ? amount : amount / 100);
+			minimumFractionDigits: digits,
+			maximumFractionDigits: digits,
+		}).format(value);
 	} catch {
 		// A currency code this runtime does not know: the number and the code.
-		return `${whole ? amount : (amount / 100).toFixed(2)} ${currency.toUpperCase()}`;
+		return `${value.toFixed(digits)} ${currency.toUpperCase()}`;
 	}
 }

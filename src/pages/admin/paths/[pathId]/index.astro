@@ -1,4 +1,5 @@
 ---
+import Empty from "../../../../components/blocks/Empty.astro";
 import ItemList from "../../../../components/blocks/ItemList.astro";
 import ItemRow from "../../../../components/blocks/ItemRow.astro";
 import Notice from "../../../../components/blocks/Notice.astro";
@@ -41,7 +42,7 @@ const { path } = data;
 			? "Taken in this order: a course opens when the required ones before it are completed. Users see only the published courses."
 			: "Users see only the published courses, and can take them in any order."}
 	>
-		<ItemList ordered>
+		{!canChange && data.courses.length === 0 ? <Empty icon="book" title="No courses in this path yet" /> : <ItemList ordered>
 			{data.courses.map((course) => (
 				<ItemRow
 					title={course.title}
@@ -81,10 +82,10 @@ const { path } = data;
 							<Button type="submit">Add course</Button>
 						</form>
 					) : (
-						<p class="text-muted-foreground text-sm">Every course is in this path.</p>
+						<p class="text-muted-foreground text-sm">{data.courses.length > 0 ? "Every course is in this path." : "There is no course to add yet."}</p>
 					)
 				}
 			</li>}
-	</ItemList>
+	</ItemList>}
 	</Section>
 </Admin>

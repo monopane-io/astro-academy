@@ -1,4 +1,5 @@
 ---
+import DeleteAction from "../../../components/blocks/DeleteAction.astro";
 import Empty from "../../../components/blocks/Empty.astro";
 import FormCard from "../../../components/blocks/FormCard.astro";
 import ItemList from "../../../components/blocks/ItemList.astro";
@@ -65,13 +66,28 @@ const { admins, canManage, values } = data;
 										))}
 									</Field>
 									<Button type="submit" variant="secondary" size="sm" name="do" value="change-role">Change</Button>
-									<Button type="submit" variant="ghost" size="sm" name="do" value="remove-admin">Remove</Button>
+									<Button variant="ghost" size="sm" data-dialog-open={`confirm-remove-admin-${admin.userId}`}>Remove</Button>
 								</form>
 							)}
 						</ItemRow>
 					))}
 				</ItemList>
 			)
+		}
+		{
+			canManage &&
+				admins.map((admin) => (
+					<DeleteAction
+						part="dialog"
+						do="remove-admin"
+						of={admin.userId}
+						fields={{ user: admin.userId }}
+						question={`Remove ${admin.name} as an admin?`}
+						consequence="They can no longer use the admin area as a local admin. They stay a person of the academy, and you can add them again."
+						confirm="Remove"
+						undoable
+					/>
+				))
 		}
 	</Section>
 

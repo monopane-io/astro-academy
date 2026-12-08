@@ -26,6 +26,12 @@ describe("a price", () => {
 		expect(formatPrice(12000, "krw")).toBe("₩12,000");
 	});
 
+	it("is divided by a thousand for a three-decimal currency", () => {
+		for (const code of ["bhd", "jod", "kwd", "omr", "tnd"]) {
+			expect(formatPrice(10000, code).replace(/\s/g, " ")).toBe(`${code.toUpperCase()} 10.000`);
+		}
+	});
+
 	it("is divided for UGX, which Stripe counts in hundredths", () => {
 		expect(formatPrice(500, "ugx").replace(/\s/g, " ")).toBe("UGX 5.00");
 	});

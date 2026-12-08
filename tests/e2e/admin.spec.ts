@@ -1327,3 +1327,86 @@ test("a viewer is offered no change on any admin page (#480)", async ({ page }) 
 		await expect(page.locator("[data-prices-read-only]")).toContainText("owners and admins");
 	}
 });
+
+test("removing an admin asks first, and a page with nothing to show says so (#582)", async ({
+	page,
+	browser,
+}) => {
+	test.skip(
+		!EMAIL || !PASSWORD || !VIEWER_EMAIL || !VIEWER_PASSWORD || !KEY || !PROJECT,
+		"MONOPANE_ADMIN_*, MONOPANE_VIEWER_* or the project's key are not set",
+	);
+	test.setTimeout(180_000);
+	const stamp = Date.now();
+	const email = `sam.${stamp}@example.com`;
+	const person = await toApi<{ id: string }>(page.request, "/users", {
+		externalId: `empty-${stamp}`,
+		email,
+		displayName: "Sam Example",
+	});
+	await signInAsAdmin(page);
+
+	// Removing an admin asks first.
+	await page.goto("/admin/users/admins");
+	await page.getByLabel("Their email address").fill(email);
+	await page.getByRole("button", { name: "Add admin" }).click();
+	const row = page.locator(`[data-admin-local-admin="${email}"]`);
+	const ask = page.getByRole("alertdialog", { name: "Remove Sam Example as an admin?" });
+	await row.getByRole("button", { name: "Remove" }).click();
+	await ask.getByRole("button", { name: "Cancel" }).click();
+	await expect(row).toHaveCount(1);
+	await row.getByRole("button", { name: "Remove" }).click();
+	await ask.getByRole("button", { name: "Remove", exact: true }).click();
+	await expect(page.locator("[data-admin-done]")).toHaveText("No longer an admin");
+	await expect(row).toHaveCount(0);
+
+	// A path with no courses, seen by a viewer.
+	const path = await toApi<{ id: string }>(page.request, "/paths", {
+		title: `Empty path ${stamp}`,
+		slug: `empty-path-${stamp}`,
+	});
+	const viewer = await (await browser.newContext()).newPage();
+	await signInAsAdmin(viewer, { email: VIEWER_EMAIL, password: VIEWER_PASSWORD });
+	await viewer.goto(`/admin/paths/${path.id}`);
+	await expect(viewer.getByText("No courses in this path yet")).toBeVisible();
+	await viewer.context().close();
+
+	// Nothing published: every course and path goes to draft for a moment, and back.
+	const setStatus = async (what: string, status: "draft" | "published") => {
+		const response = await page.request.patch(`${API_URL}/projects/${PROJECT}${what}`, {
+			headers: { Authorization: `Bearer ${KEY}` },
+			data: { status },
+		});
+		expect(response.ok(), `PATCH ${what} ${status}`).toBe(true);
+	};
+	const published: string[] = [];
+	for (const kind of ["courses", "paths"]) {
+		const all = await fromApi<{ data: { id: string; status: string }[]; hasMore: boolean }>(
+			page.request,
+			`/${kind}?limit=100`,
+		);
+		expect(all.hasMore).toBe(false);
+		for (const item of all.data) {
+			if (item.status === "published") published.push(`/${kind}/${item.id}`);
+		}
+	}
+	try {
+		for (const what of published) await setStatus(what, "draft");
+		await page.goto(`/admin/users/${person.id}`);
+		await expect(
+			page.getByText("There is no published course or path to enrol them in yet."),
+		).toBeVisible();
+		await expect(page.getByRole("link", { name: "Create a course" })).toBeVisible();
+		for (const [address, title] of [
+			["/admin/training/assign", "Nothing to assign yet"],
+			["/admin/training/rules/new", "Nothing to make a rule for yet"],
+		] as const) {
+			await page.goto(address);
+			await expect(page.getByText(title)).toBeVisible();
+			await expect(page.getByRole("link", { name: "Create a course" })).toBeVisible();
+			await expect(page.getByLabel("Course or path")).toHaveCount(0);
+		}
+	} finally {
+		for (const what of published) await setStatus(what, "published");
+	}
+});

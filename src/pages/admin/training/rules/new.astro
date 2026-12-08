@@ -16,6 +16,7 @@ const { response, data } = await newRulePage(Astro);
 if (response) return response;
 const { values } = data;
 const canManage = await mayChange(Astro, "project.assignments.manage");
+const canWrite = await mayChange(Astro, "project.content.write");
 ---
 
 <Admin title="New rule" minutesLeft={data.minutesLeft}>
@@ -37,7 +38,16 @@ const canManage = await mayChange(Astro, "project.assignments.manage");
 			<Button href="/admin/training/rules">Back to rules</Button>
 		</Empty>
 	)}
-	{canManage && <FormCard do="create-rule">
+	{canManage && data.targets.length === 0 && (
+		<Empty
+			icon="book"
+			title="Nothing to make a rule for yet"
+			description="There is no published course or path. Publish one first."
+		>
+			{canWrite && <Button href="/admin/courses/new">Create a course</Button>}
+		</Empty>
+	)}
+	{canManage && data.targets.length > 0 && <FormCard do="create-rule">
 		<Field label="Rule name" name="name" value={values.name} optional maxlength="200" hint="Security awareness for everyone" />
 		<Field label="Course or path" name="target" as="select" required>
 			{

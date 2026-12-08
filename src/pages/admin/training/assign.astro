@@ -15,6 +15,7 @@ const { response, data } = await assignPage(Astro);
 if (response) return response;
 const { values } = data;
 const canManage = await mayChange(Astro, "project.assignments.manage");
+const canWrite = await mayChange(Astro, "project.content.write");
 ---
 
 <Admin title="Assign training" minutesLeft={data.minutesLeft}>
@@ -33,7 +34,16 @@ const canManage = await mayChange(Astro, "project.assignments.manage");
 			<Button href="/admin/training">Back to training</Button>
 		</Empty>
 	)}
-	{canManage && <FormCard do="assign">
+	{canManage && data.targets.length === 0 && (
+		<Empty
+			icon="book"
+			title="Nothing to assign yet"
+			description="There is no published course or path. Publish one first."
+		>
+			{canWrite && <Button href="/admin/courses/new">Create a course</Button>}
+		</Empty>
+	)}
+	{canManage && data.targets.length > 0 && <FormCard do="assign">
 		<Field label="Course or path" name="target" as="select" required>
 			{
 				data.targets.map((target) => (

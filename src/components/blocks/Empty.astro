@@ -28,7 +28,8 @@ const { title, description, icon = "inbox", bare = false } = Astro.props;
 	</div>
 	{
 		Astro.slots.has("default") && (
-			<div class="flex w-full max-w-sm flex-wrap items-center justify-center gap-2 text-sm">
+			// Hidden when the page's condition put nothing in it, so no gap is left.
+			<div class="flex w-full max-w-sm flex-wrap items-center justify-center gap-2 text-sm [&:not(:has(*))]:hidden">
 				<slot />
 			</div>
 		)

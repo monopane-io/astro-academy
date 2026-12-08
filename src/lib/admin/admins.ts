@@ -91,7 +91,7 @@ export function adminsPage(context: PageContext): Promise<PageResult<AdminsData>
 				await api.send("PUT", `/users/${userId}/admin-role`, { role });
 				return go(context, ADMINS_PATH, "Role changed");
 			}
-			if (action === "remove-admin") {
+			if (action === "remove-admin" && text(form, "confirm") === "yes") {
 				await api.send("DELETE", `/users/${userId}/admin-role`);
 				return go(context, ADMINS_PATH, "No longer an admin");
 			}

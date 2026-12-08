@@ -23,6 +23,7 @@ const { response, data } = await userPage(Astro);
 if (response) return response;
 const { user } = data;
 const canReset = await mayChange(Astro, "project.quiz_attempts.reset");
+const canWrite = await mayChange(Astro, "project.content.write");
 const facts = [
 	{ name: "Email", value: user.email ?? "Not given" },
 	{ name: "Joined on", value: user.joinedOn },
@@ -126,8 +127,16 @@ const facts = [
 			data.enrollmentCount === 0 ? (
 				<Empty
 					title="Not enrolled in anything yet"
-					description={data.canChange ? "Choose a course or path above to enrol them." : undefined}
-				/>
+					description={
+						!data.canChange
+							? undefined
+							: data.targets.length > 0
+								? "Choose a course or path above to enrol them."
+								: "There is no published course or path to enrol them in yet."
+					}
+				>
+					{data.canChange && data.targets.length === 0 && canWrite && <Button href="/admin/courses/new">Create a course</Button>}
+				</Empty>
 			) : (
 				<Table
 					label="Courses"
