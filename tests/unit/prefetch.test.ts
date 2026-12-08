@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 
-vi.mock("../../src/lib/monopane", () => ({ findOrCreateUser: vi.fn() }));
+vi.mock("../../src/lib/monopane", () => ({ findOrCreateUser: vi.fn(), managesSomeone: vi.fn() }));
 
 import { isPrefetch, noSignInForPrefetch } from "../../src/lib/sign-in";
 

@@ -6,6 +6,7 @@ import { describe, expect, it, vi } from "vitest";
 // Signing in creates the user through the API; here it needs no network.
 vi.mock("../../src/lib/monopane", () => ({
 	findOrCreateUser: vi.fn(async () => ({ id: "usr_1" })),
+	managesSomeone: vi.fn(async () => false),
 }));
 
 import type { AuthAdapter } from "../../src/lib/auth/types";

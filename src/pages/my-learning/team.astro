@@ -1,19 +1,23 @@
 ---
 import LearningList from "../../components/blocks/LearningList.astro";
 import LearningRow from "../../components/blocks/LearningRow.astro";
+import Notice from "../../components/blocks/Notice.astro";
 import PageIntro from "../../components/blocks/PageIntro.astro";
+import Button from "../../components/ui/Button.astro";
 import ProgressRing from "../../components/ui/ProgressRing.astro";
+import TextLink from "../../components/ui/TextLink.astro";
 import Base from "../../layouts/Base.astro";
 import { myTeamPage } from "../../lib/pages";
 
 /**
- * A manager's own page: the people who report to them, as the company's HR
- * system or directory says, and how each stands with their required training
- * and their courses. Whoever is behind comes first.
+ * A manager's own page: the people who report to them (and, asked, their
+ * reports' reports), as the company's HR system or directory says, and how
+ * each stands with their required training and their courses. Whoever is
+ * behind comes first. A reminder goes to one person, or to everyone overdue.
  */
 const { response, data } = await myTeamPage(Astro);
 if (response) return response;
-const { people, behind } = data;
+const { people, behind, indirect, done, error } = data;
 const count = people.length === 1 ? "One person reports" : `${people.length} people report`;
 ---
 
@@ -21,28 +25,54 @@ const count = people.length === 1 ? "One person reports" : `${people.length} peo
 	<PageIntro
 		title="My team"
 		back={{ href: "/my-learning", label: "My learning" }}
-		text={`${count} to you. ${behind === 0 ? "Nobody is behind on required training." : `${behind} ${behind === 1 ? "is" : "are"} behind on required training.`}`}
-	/>
+		text={`${count} to you${indirect ? ", directly or through others" : ""}. ${behind === 0 ? "Nobody is behind on required training." : `${behind} ${behind === 1 ? "is" : "are"} behind on required training.`}`}
+	>
+		<Fragment slot="meta">
+			{
+				behind > 0 && (
+					<form method="post">
+						<input type="hidden" name="do" value="remind" />
+						<Button variant="primary" size="sm" type="submit" data-remind-overdue>
+							Remind everyone overdue
+						</Button>
+					</form>
+				)
+			}
+			<TextLink href={indirect ? "/my-learning/team" : "/my-learning/team?include=indirect"} data-team-indirect>
+				{indirect ? "Show direct reports only" : "Show their teams too"}
+			</TextLink>
+		</Fragment>
+	</PageIntro>
+
+	<Notice done={done ?? undefined} error={error ?? undefined} />
 
 	{
 		people.map((person) => (
 			<LearningList title={person.about ? `${person.name}, ${person.about}` : person.name} data-team-member={person.name}>
-				{person.rows.length === 0 ? (
-					<li class="text-muted-foreground">{person.standing}. Not enrolled in anything yet.</li>
-				) : (
-					person.rows.map((row) => (
-						<LearningRow
-							title={row.title}
-							href={row.href}
-							meta={row.meta}
-							state={row.state}
-							tone={row.tone}
-							data-team-row={row.state ?? "course"}
-						>
-							{row.progress && <ProgressRing slot="lead" value={row.progress.done} max={row.progress.total} />}
-						</LearningRow>
-					))
-				)}
+				<li class="flex flex-wrap items-center justify-between gap-2 text-muted-foreground text-sm" data-team-standing>
+					{person.rows.length === 0 ? `${person.standing}. Not enrolled in anything yet.` : person.standing}
+					{person.remind && (
+						<form method="post">
+							<input type="hidden" name="do" value="remind" />
+							<input type="hidden" name="userId" value={person.id} />
+							<Button variant="secondary" size="sm" type="submit" aria-label={`Remind ${person.name}`} data-remind>
+								Remind
+							</Button>
+						</form>
+					)}
+				</li>
+				{person.rows.map((row) => (
+					<LearningRow
+						title={row.title}
+						href={row.href}
+						meta={row.meta}
+						state={row.state}
+						tone={row.tone}
+						data-team-row={row.state ?? "course"}
+					>
+						{row.progress && <ProgressRing slot="lead" value={row.progress.done} max={row.progress.total} />}
+					</LearningRow>
+				))}
 			</LearningList>
 		))
 	}

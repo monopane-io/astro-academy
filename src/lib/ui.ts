@@ -66,11 +66,14 @@ export function fieldId(name: string, suffix = ""): string {
 }
 
 /** The pages a visitor can go to from the top bar and the foot, by who they are. */
-export function sitePages(path: string, signedIn: boolean, admin: boolean) {
+export function sitePages(path: string, signedIn: boolean, admin: boolean, manager = false) {
 	return [
 		{ href: "/", label: "Courses", current: path === "/" },
 		...(signedIn
 			? [{ href: "/my-learning", label: "My learning", current: path === "/my-learning" }]
+			: []),
+		...(signedIn && manager
+			? [{ href: "/my-learning/team", label: "My team", current: path === "/my-learning/team" }]
 			: []),
 		...(admin ? [{ href: "/admin", label: "Admin", current: false }] : []),
 	];

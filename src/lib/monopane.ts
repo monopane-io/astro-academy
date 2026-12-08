@@ -1429,6 +1429,8 @@ export interface TeamMember {
 	email: string | null;
 	title: string | null;
 	department: string | null;
+	/** Who they report to: the user, or with their teams one of the user's reports. */
+	managerId: string | null;
 	deactivated: boolean;
 	assignments: Assignment[];
 	enrollments: TeamEnrollment[];
@@ -1436,11 +1438,15 @@ export interface TeamMember {
 
 /**
  * The people whose manager is this user, from what the company's HR system
- * or directory says. Empty for someone who manages no one, and when the
- * Monopane this site uses is too old to know managers. `limit` 1 only asks
- * whether there is anyone.
+ * or directory says, and with `indirect` their reports' reports too. Empty
+ * for someone who manages no one, and when the Monopane this site uses is
+ * too old to know managers. `limit` 1 only asks whether there is anyone.
  */
-export async function listMyTeam(userId: string, limit = 100): Promise<TeamMember[]> {
+export async function listMyTeam(
+	userId: string,
+	limit = 100,
+	indirect = false,
+): Promise<TeamMember[]> {
 	const members: TeamMember[] = [];
 	let cursor: string | undefined;
 	do {
@@ -1452,7 +1458,11 @@ export async function listMyTeam(userId: string, limit = 100): Promise<TeamMembe
 			security: bearer,
 			url: "/projects/{projectId}/users/{userId}/reports",
 			path: { projectId: project(), userId },
-			query: { limit: Math.min(limit, 100), ...(cursor ? { cursor } : {}) },
+			query: {
+				limit: Math.min(limit, 100),
+				...(cursor ? { cursor } : {}),
+				...(indirect ? { include: "indirect" } : {}),
+			},
 		});
 		const page = result.data;
 		if (!page) return members;
@@ -1461,6 +1471,35 @@ export async function listMyTeam(userId: string, limit = 100): Promise<TeamMembe
 			page.hasMore && page.nextCursor && members.length < limit ? page.nextCursor : undefined;
 	} while (cursor);
 	return members.slice(0, limit);
+}
+
+/** Whether anyone reports to this user; false when Monopane cannot say. */
+export async function managesSomeone(userId: string): Promise<boolean> {
+	return (await listMyTeam(userId, 1).catch(() => [])).length > 0;
+}
+
+/**
+ * Emails a reminder of their required training: to the named people on the
+ * user's team (of everything they have still to do), or to everyone on it
+ * with something overdue (of that). Monopane sends each person at most one
+ * a day for the same training, and none to someone deactivated.
+ */
+export async function remindMyTeam(
+	userId: string,
+	userIds: string[] | null,
+	indirect: boolean,
+): Promise<{ sent: number; skipped: number }> {
+	const result = await client.post<{ 200: { sent: number; skipped: number } }, unknown, false>({
+		security: bearer,
+		url: "/projects/{projectId}/users/{userId}/reports/reminders",
+		path: { projectId: project(), userId },
+		body: { ...(userIds ? { userIds } : {}), ...(indirect ? { include: "indirect" } : {}) },
+		headers: { "Content-Type": "application/json" },
+	});
+	if (!result.data) {
+		throw new Error(`Could not send the reminders (${result.response?.status ?? "no answer"}).`);
+	}
+	return result.data;
 }
 
 /**

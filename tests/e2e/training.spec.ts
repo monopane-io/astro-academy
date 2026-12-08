@@ -277,3 +277,79 @@ test("a user sees required training first and confirms an acknowledgement; an ad
 	await expect(enabled).toBeChecked();
 	await adminContext.close();
 });
+
+test("a manager finds My team in the navigation, sees who is behind and reminds them; someone else does not (#629)", async ({
+	browser,
+}) => {
+	const configured = Boolean(API && KEY && PROJECT);
+	test.skip(
+		!configured && process.env.TRAINING_TEST !== "required",
+		"Needs MONOPANE_API_URL, MONOPANE_SETUP_API_KEY and MONOPANE_PROJECT_ID",
+	);
+	test.setTimeout(120_000);
+	const stamp = Date.now();
+	const email = `lead-${stamp}@example.com`;
+	const signIn = async () => {
+		const context = await browser.newContext();
+		const page = await context.newPage();
+		await page.goto("/sign-in?next=%2Fmy-learning");
+		await page.getByLabel("Your name").fill("Grace Lead");
+		await page.getByLabel("Email address").fill(email);
+		await page.getByRole("button", { name: "Sign in", exact: true }).click();
+		await expect(page).toHaveURL(/\/my-learning$/);
+		return { context, page };
+	};
+	const myTeam = (page: Page) =>
+		page.getByRole("navigation", { name: "Main" }).first().getByRole("link", { name: "My team" });
+
+	// Managing no one: no My team.
+	const before = await signIn();
+	await expect(myTeam(before.page)).toHaveCount(0);
+	await before.context.close();
+
+	// Two people come to report to them: one overdue, one deactivated.
+	const found = (await api("GET", `/users?q=${encodeURIComponent(email)}`)) as unknown as {
+		data: { id: string }[];
+	};
+	const lead = found.data[0]?.id as string;
+	const report = (name: string) =>
+		api("PUT", `/users/by-external-id/team-${name.toLowerCase()}-${stamp}`, {
+			displayName: `${name} ${stamp}`,
+			email: `${name.toLowerCase()}-${stamp}@example.com`,
+			managerId: lead,
+		});
+	const ada = await report("Ada");
+	const cy = await report("Cy");
+	const safety = await course(`Team safety ${stamp}`, {
+		title: "Exits",
+		type: "reading",
+		config: { content: "Know where the exits are." },
+	});
+	await api("POST", "/assignments", {
+		courseId: safety.id,
+		userIds: [ada.id, cy.id],
+		dueAt: "2026-01-01",
+	});
+	await api("PATCH", `/users/${cy.id}`, { deactivated: true });
+
+	// Signed in again, they manage someone: My team is in the navigation.
+	const { context, page } = await signIn();
+	await myTeam(page).click();
+	await expect(page.getByRole("heading", { level: 1 })).toHaveText("My team");
+	const adaList = page.locator(`[data-team-member="Ada ${stamp}"]`);
+	const cyList = page.locator(`[data-team-member="Cy ${stamp}"]`);
+	await expect(adaList.locator("[data-team-standing]")).toContainText("1 overdue");
+	// Deactivated is not overdue, and is not reminded.
+	await expect(cyList.locator("[data-team-standing]")).toContainText("Deactivated");
+	await expect(cyList.locator("[data-remind]")).toHaveCount(0);
+
+	// Everyone overdue is reminded (sent, or held where this Monopane sends no email).
+	await page.locator("[data-remind-overdue]").click();
+	await expect(page.locator("[data-admin-done]")).toHaveText(
+		/^(Reminder sent to 1 person\.|1 person not reminded: .*)$/,
+	);
+	await page.locator("[data-team-indirect]").click();
+	await expect(page).toHaveURL(/include=indirect/);
+	await expect(page.locator("[data-team-member]")).toHaveCount(2);
+	await context.close();
+});

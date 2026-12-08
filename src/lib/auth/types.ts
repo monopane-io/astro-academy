@@ -28,6 +28,8 @@ export interface Identity {
 export interface User extends Identity {
 	/** The Monopane user (`usr_...`) created for this person at sign-in. */
 	userId: string;
+	/** Someone reports to them, as last checked: My team is in the navigation. */
+	manager?: boolean;
 }
 
 export type SignInResult =

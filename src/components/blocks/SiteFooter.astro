@@ -6,7 +6,7 @@ import { sitePages } from "../../lib/ui";
  * links to its terms and privacy pages when its settings name them.
  */
 const { config, user, admin, settings } = Astro.locals;
-const pages = sitePages(Astro.url.pathname, Boolean(user), Boolean(admin));
+const pages = sitePages(Astro.url.pathname, Boolean(user), Boolean(admin), Boolean(user?.manager));
 ---
 
 <footer class="no-print border-border border-t">

@@ -115,7 +115,13 @@ export async function readSession(
 			return null;
 		}
 		return {
-			user: { id: user.id, name: user.name, email: user.email, userId },
+			user: {
+				id: user.id,
+				name: user.name,
+				email: user.email,
+				userId,
+				manager: user.manager === true,
+			},
 			exp: data.exp,
 			checked: typeof data.checked === "number" ? data.checked : 0,
 		};

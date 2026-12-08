@@ -7,6 +7,7 @@ const user = {
 	name: "Ada",
 	email: "ada@example.com",
 	userId: "usr_1",
+	manager: true,
 };
 
 describe("the session cookie", () => {

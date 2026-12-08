@@ -120,6 +120,7 @@ import {
 	readEnrollment,
 	readOrder,
 	redeemAccessCode,
+	remindMyTeam,
 	revokeAgentKey,
 	runLabCheck,
 	searchCatalog,
@@ -1872,12 +1873,15 @@ export interface TeamRow {
 }
 
 export interface TeamPerson {
+	id: string;
 	name: string;
 	/** Their job title and department, where the company says. */
 	about: string | null;
-	/** "1 overdue", "Up to date", "Nothing assigned yet". */
+	/** "1 overdue", "Up to date", "Deactivated", and whose report, for someone further down. */
 	standing: string;
 	behind: boolean;
+	/** They have required training still to do: they can be reminded of it. */
+	remind: boolean;
 	rows: TeamRow[];
 }
 
@@ -1885,6 +1889,11 @@ export interface MyTeamPage {
 	people: TeamPerson[];
 	/** How many of them are behind on required training. */
 	behind: number;
+	/** Their reports' reports are shown too. */
+	indirect: boolean;
+	/** What the last reminder did. */
+	done: string | null;
+	error: string | null;
 }
 
 const TEAM_STATES = {
@@ -1900,13 +1909,33 @@ const TEAM_STATES = {
  * what the company's HR system or directory says of their manager, and how
  * each stands with their required training and their courses. Nothing else
  * of theirs. Someone who manages no one is sent back to My learning.
+ * `?include=indirect` shows their reports' reports too.
+ *
+ * A form here (`do=remind`) has Monopane email a reminder: to one person
+ * (`userId`) of everything they have still to do, or to everyone on the
+ * team with something overdue. Monopane sends at most one a day for the
+ * same training, and none to someone deactivated.
  */
 export async function myTeamPage(context: PageContext): Promise<PageResult<MyTeamPage>> {
 	const { user } = context.locals;
-	if (!user) return respond(context.redirect(signInUrl("/my-learning/team")));
+	const indirect = context.url.searchParams.get("include") === "indirect";
+	const here = `/my-learning/team${indirect ? "?include=indirect" : ""}`;
+	if (!user) return respond(context.redirect(signInUrl(here)));
+	if (context.request.method === "POST") {
+		if (context.request.headers.get("Origin") !== context.url.origin) {
+			return respond(new Response("This form was not sent from this site.", { status: 403 }));
+		}
+		const form = await context.request.formData();
+		const one = String(form.get("userId") ?? "");
+		const outcome = await remindMyTeam(user.userId, one ? [one] : null, indirect).then(
+			(r) => `sent=${r.sent}&skipped=${r.skipped}`,
+			() => "failed=1",
+		);
+		return respond(context.redirect(`${here}${indirect ? "&" : "?"}${outcome}`, 303));
+	}
 	const withPaths = context.locals.settings.features.paths;
 	const [team, courses, paths] = await Promise.all([
-		listMyTeam(user.userId, 500).catch((): TeamMember[] => []),
+		listMyTeam(user.userId, 500, indirect).catch((): TeamMember[] => []),
 		listPublishedCourses(),
 		withPaths ? listPublishedPaths() : Promise.resolve([]),
 	]);
@@ -1920,6 +1949,20 @@ export async function myTeamPage(context: PageContext): Promise<PageResult<MyTea
 			if (!course && !path) return [];
 			if (course) required.add(course.id);
 			const due = longDate(assignment.dueAt);
+			// Someone deactivated has nothing to do: what was open is not overdue (as in the report).
+			const open = ["assigned", "overdue", "expired"].includes(assignment.state);
+			if (member.deactivated && open) {
+				return [
+					{
+						title: course?.title ?? path?.title ?? assignment.title ?? "",
+						href: course ? `/courses/${course.slug}` : pathHref(path as Path),
+						meta: `Was due ${due}`,
+						state: "Deactivated",
+						tone: "neutral",
+						progress: null,
+					},
+				];
+			}
 			const meta =
 				assignment.state === "completed"
 					? `Completed on ${longDate(assignment.completedAt ?? assignment.dueAt)}`
@@ -1962,26 +2005,56 @@ export async function myTeamPage(context: PageContext): Promise<PageResult<MyTea
 				},
 			];
 		});
-		const late = member.assignments.filter((a) => a.state === "overdue" || a.state === "expired");
-		const open = member.assignments.filter((a) => a.state === "assigned");
+		const late = member.deactivated
+			? []
+			: member.assignments.filter((a) => a.state === "overdue" || a.state === "expired");
+		const open = member.deactivated ? [] : member.assignments.filter((a) => a.state === "assigned");
+		const boss =
+			member.managerId === user.userId ? null : team.find((m) => m.id === member.managerId);
+		const standing = member.deactivated
+			? "Deactivated"
+			: late.length > 0
+				? `${late.length} overdue`
+				: open.length > 0
+					? `${open.length} to do`
+					: training.length > 0
+						? "Up to date"
+						: "No required training";
 		return {
-			name: member.displayName ?? member.email ?? "Someone",
+			id: member.id,
+			name: nameOf(member),
 			about: [member.title, member.department].filter(Boolean).join(", ") || null,
-			standing:
-				late.length > 0
-					? `${late.length} overdue`
-					: open.length > 0
-						? `${open.length} to do`
-						: training.length > 0
-							? "Up to date"
-							: "No required training",
+			standing: boss ? `${standing}. Reports to ${nameOf(boss)}` : standing,
 			behind: late.length > 0,
+			remind: late.length + open.length > 0,
 			rows: [...training, ...taking],
 		};
 	});
 	// Whoever is behind comes first, then by name.
 	people.sort((a, b) => Number(b.behind) - Number(a.behind) || a.name.localeCompare(b.name));
-	return page({ people, behind: people.filter((person) => person.behind).length });
+	const query = context.url.searchParams;
+	const sent = Number(query.get("sent") ?? 0);
+	const skipped = Number(query.get("skipped") ?? 0);
+	return page({
+		people,
+		behind: people.filter((person) => person.behind).length,
+		indirect,
+		done: query.has("sent") ? remindedLine(sent, skipped) : null,
+		error: query.has("failed") ? "The reminder could not be sent. Try again later." : null,
+	});
+}
+
+const nameOf = (member: TeamMember) => member.displayName ?? member.email ?? "Someone";
+
+/** "Reminder sent to 2 people. 1 was not: reminded today already, or email is off." */
+function remindedLine(sent: number, skipped: number): string {
+	const people = (n: number) => (n === 1 ? "1 person" : `${n} people`);
+	const notSent =
+		skipped > 0
+			? `${people(skipped)} not reminded: reminded today already, or reminders are off.`
+			: "";
+	if (sent === 0) return notSent || "Nobody had anything to be reminded of.";
+	return `Reminder sent to ${people(sent)}.${notSent ? ` ${notSent}` : ""}`;
 }
 
 const TRAINING_STATES = { assigned: "To do", overdue: "Overdue", expired: "Expired" } as const;

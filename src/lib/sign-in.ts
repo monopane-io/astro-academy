@@ -2,7 +2,7 @@ import type { AstroCookieSetOptions, AstroCookies } from "astro";
 import type { AuthAdapter, Identity, User } from "./auth/types";
 import { bookmarkCookieName, bookmarkCookieOptions } from "./bookmark";
 import type { Config } from "./config";
-import { findOrCreateUser, userStanding } from "./monopane";
+import { findOrCreateUser, managesSomeone, userStanding } from "./monopane";
 import {
 	SESSION_CHECK_EVERY,
 	SESSION_MAX_AGE,
@@ -153,7 +153,7 @@ export async function signIn(
 	const record = await findOrCreateUser(identity, { emailVerified: adapter.forProduction });
 	// Deactivated in the admin area: they stay signed out.
 	if ((record as { deactivatedAt?: string | null }).deactivatedAt) throw new AccessEnded();
-	const user: User = { ...identity, userId: record.id };
+	const user: User = { ...identity, userId: record.id, manager: await managesSomeone(record.id) };
 	await keepSession(user, config, cookies, url);
 	return user;
 }
@@ -162,7 +162,8 @@ export async function signIn(
  * Who is signed in, from the session cookie. Every few minutes
  * (SESSION_CHECK_EVERY) the user is checked with Monopane: someone
  * deactivated in the admin area (`ended`) or deleted is signed out; anyone
- * else's session is kept again, with its end unchanged. When Monopane cannot
+ * else's session is kept again, with its end unchanged, and whether anyone
+ * reports to them (`manager`) asked again. When Monopane cannot
  * be asked, the session stands until the next request.
  */
 export async function currentUser(
@@ -179,8 +180,12 @@ export async function currentUser(
 		return { user: session.user, ended: false };
 	}
 	let standing: Awaited<ReturnType<typeof userStanding>>;
+	let manager: boolean;
 	try {
-		standing = await userStanding(session.user.userId);
+		[standing, manager] = await Promise.all([
+			userStanding(session.user.userId),
+			managesSomeone(session.user.userId),
+		]);
 	} catch (error) {
 		console.warn("A signed-in user could not be checked:", error);
 		return { user: session.user, ended: false };
@@ -189,8 +194,9 @@ export async function currentUser(
 		signOut(cookies, url);
 		return { user: null, ended: standing === "deactivated" };
 	}
-	await keepSession(session.user, config, cookies, url, session.exp);
-	return { user: session.user, ended: false };
+	const user = { ...session.user, manager };
+	await keepSession(user, config, cookies, url, session.exp);
+	return { user, ended: false };
 }
 
 /**
