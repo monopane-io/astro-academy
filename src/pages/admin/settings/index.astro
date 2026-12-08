@@ -1,6 +1,7 @@
 ---
 import Facts from "../../../components/blocks/Facts.astro";
 import FormCard from "../../../components/blocks/FormCard.astro";
+import ImportProgress from "../../../components/blocks/ImportProgress.astro";
 import Notice from "../../../components/blocks/Notice.astro";
 import PageHeader from "../../../components/blocks/PageHeader.astro";
 import Section from "../../../components/blocks/Section.astro";
@@ -95,6 +96,7 @@ const description = template
 							placeholder="acme.com"
 							hint="Usually the domain of your work email address."
 						/>
+						<ImportProgress />
 						<Button slot="actions" type="submit">
 							Import brand
 						</Button>

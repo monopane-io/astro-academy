@@ -1,0 +1,261 @@
+---
+import Facts from "../../components/blocks/Facts.astro";
+import FormCard from "../../components/blocks/FormCard.astro";
+import Notice from "../../components/blocks/Notice.astro";
+import PageHeader from "../../components/blocks/PageHeader.astro";
+import Section from "../../components/blocks/Section.astro";
+import Table from "../../components/blocks/Table.astro";
+import Alert from "../../components/ui/Alert.astro";
+import Button from "../../components/ui/Button.astro";
+import Field from "../../components/ui/Field.astro";
+import Input from "../../components/ui/Input.astro";
+import Admin from "../../layouts/Admin.astro";
+import { importHistoryPage } from "../../lib/admin/imports";
+
+/**
+ * Moving from another learning system: the codes it gave the courses, a file
+ * of its completions or of the training still open there (checked first,
+ * then "Make these changes"), and its course packages, several at once.
+ */
+const { response, data } = await importHistoryPage(Astro);
+if (response) return response;
+const { check, outcome, packages } = data;
+const kindLabel = check?.kind === "assignments" ? "open training" : "completions";
+---
+
+<Admin title="Import" minutesLeft={data.minutesLeft}>
+	<Notice done={data.done} error={data.error} />
+	<PageHeader
+		title="Import"
+		description="Bring what your old learning system recorded: who completed which course and when, the training still due, and the course packages. Each file is checked first: nothing changes until you have seen what will."
+	/>
+
+	{
+		outcome && (
+			<Section title={outcome.running ? "Under way" : "Done"} id="outcome">
+				{outcome.running ? (
+					<Alert class="mb-4" data-import-running>
+						<span class="block">This is a large file: it is being brought in now and takes a minute or two.</span>
+					</Alert>
+				) : (
+					<Facts items={outcome.counts} data-import-outcome />
+				)}
+				<p class="mt-4">
+					<Button href="/admin/training" variant="primary">See required training</Button>
+				</p>
+			</Section>
+		)
+	}
+
+	{
+		packages && (
+			<Section title="Packages" id="packages-outcome" description="Each package that could be used is a draft course: publish it when it is ready.">
+				<Table label="Packages sent" columns={[{ label: "File" }, { label: "What became of it" }]}>
+					{packages.map((item) => (
+						<tr data-package-outcome={item.course ? "added" : "refused"}>
+							<td class="break-words">{item.name}</td>
+							<td>
+								{item.course ? (
+									<a class="underline" href={item.course.href}>{item.course.title}</a>
+								) : (
+									<span class="text-destructive">{item.problem}</span>
+								)}
+							</td>
+						</tr>
+					))}
+				</Table>
+			</Section>
+		)
+	}
+
+	{
+		check && (
+			<Section title={`What this file of ${kindLabel} would do`} id="check" description="Nothing has changed yet.">
+				<Facts items={check.counts} data-import-check />
+				{check.ignored.length > 0 && (
+					<p class="mt-4 text-muted-foreground text-sm">
+						{`Columns left alone: ${check.ignored.join(", ")}. They are not read or kept.`}
+					</p>
+				)}
+				{check.lines.length > 0 && (
+					<div class="mt-6">
+						<Table
+							label="Lines of the file"
+							columns={[{ label: "Line", align: "right" }, { label: "Person" }, { label: "Course" }, { label: "What happens" }]}
+						>
+							{check.lines.map((line) => (
+								<tr data-import-line={line.line}>
+									<td class="whitespace-nowrap text-right tabular-nums text-muted-foreground">{line.line}</td>
+									<td class="break-words">{line.who}</td>
+									<td class="break-words">{line.course}</td>
+									<td>
+										{line.refused ? <span class="text-destructive" data-state="refused">{line.what}</span> : line.what}
+									</td>
+								</tr>
+							))}
+						</Table>
+					</div>
+				)}
+				{check.more > 0 && <p class="mt-2 text-muted-foreground text-sm">{`And ${check.more} more lines.`}</p>}
+				{check.changes ? (
+					<form method="post" class="mt-6 flex flex-wrap gap-3" data-apply-import>
+						<input type="hidden" name="do" value="apply-records" />
+						<input type="hidden" name="kind" value={check.kind} />
+						<input type="hidden" name="plan" value={check.plan} />
+						<input type="hidden" name="csv" value={check.csv} />
+						<Button variant="primary" type="submit">Make these changes</Button>
+						<Button href="/admin/import" variant="ghost">Start again</Button>
+					</form>
+				) : (
+					<p class="mt-6">Nothing to bring in: every line is here already, or none can be done.</p>
+				)}
+			</Section>
+		)
+	}
+
+	<Section
+		title="Completions and open training"
+		id="records"
+		description="A file saved as CSV from your old system's reports. A person is found by email address, a course by the code your old system gave it (below). A completion keeps its date, counts for required training as one made here, and sends no email."
+	>
+		{
+			data.canRecords ? (
+				<FormCard do="check-records" upload data-check-import>
+					<Field label="The file holds" name="kind" as="select">
+						<option value="completions">Completions: who completed which course, and when</option>
+						<option value="assignments">Open training: who must complete which course, by when</option>
+					</Field>
+					<Field label="CSV file" name="file" type="file" accept=".csv,text/csv" required hint="Up to 10,000 lines." />
+					<Fragment slot="actions">
+						<Button variant="primary" type="submit">Check the file</Button>
+					</Fragment>
+				</FormCard>
+			) : (
+				<p class="text-muted-foreground">{data.whyNot}</p>
+			)
+		}
+		<pre class="mt-6 overflow-x-auto rounded-lg bg-muted p-4 font-mono text-sm" tabindex="0" aria-label="An example file of completions"><code>email,course,completion date,score,certificate number,certificate expiry date
+ada@example.com,FS-2019,2026-01-15,92,FS-88123,2027-01-15
+grace@example.com,FS-2019,2025-11-02,,,</code></pre>
+		<p class="mt-3 text-muted-foreground text-sm">Dates are written 2026-01-15. Open training has a due date column instead, and may have renewal months: how often it is required again.</p>
+	</Section>
+
+	<Section
+		title="Course packages"
+		id="packages"
+		description="SCORM zips, up to 50 at a time and 2 GB in all. Each becomes a draft course with one lesson; one that cannot be used is left out, with why."
+	>
+		{
+			data.canContent ? (
+				<FormCard do="complete-packages" fields={{ job: "" }} data-package-import>
+					<Field label="Zip files" name="packages" type="file" accept=".zip,application/zip" multiple required />
+					<p class="text-muted-foreground text-sm" role="status" aria-live="polite" hidden data-package-progress></p>
+					<noscript><p class="text-muted-foreground text-sm">Uploading packages needs JavaScript in this browser.</p></noscript>
+					<Fragment slot="actions">
+						<Button variant="secondary" type="submit">Upload packages</Button>
+					</Fragment>
+				</FormCard>
+			) : (
+				<p class="text-muted-foreground">{data.whyNot}</p>
+			)
+		}
+	</Section>
+
+	<Section
+		title="Course codes"
+		id="codes"
+		description="The code each course had in your old system, as its files name it. Several codes for one course are separated by commas."
+	>
+		{
+			data.courses.length === 0 ? (
+				<p class="text-muted-foreground">There are no courses yet.</p>
+			) : data.canContent ? (
+				<form method="post" data-course-codes>
+					<input type="hidden" name="do" value="save-codes" />
+					<Table label="Course codes" columns={[{ label: "Course" }, { label: "Code in your old system" }]}>
+						{data.courses.map((course) => (
+							<tr>
+								<td class="break-words" id={`course-${course.id}`}>{course.title}</td>
+								<td>
+									<Input name={`codes-${course.id}`} value={course.codes} aria-labelledby={`course-${course.id}`} />
+								</td>
+							</tr>
+						))}
+					</Table>
+					<p class="mt-4">
+						<Button variant="primary" type="submit">Save codes</Button>
+					</p>
+				</form>
+			) : (
+				<Table label="Course codes" columns={[{ label: "Course" }, { label: "Code in your old system" }]}>
+					{data.courses.map((course) => (
+						<tr>
+							<td class="break-words">{course.title}</td>
+							<td>{course.codes || "None"}</td>
+						</tr>
+					))}
+				</Table>
+			)
+		}
+	</Section>
+</Admin>
+
+<script>
+	import { sendZip } from "../../lib/admin/send-zip";
+
+	// Before the page's own handling of forms (capture): the form is sent once
+	// every zip has gone to Monopane, and asks it to check them.
+	document.addEventListener(
+		"submit",
+		async (event) => {
+			const form = event.target as HTMLFormElement;
+			if (!form.closest("[data-package-import]") || form.dataset.sent === "yes") return;
+			event.preventDefault();
+			event.stopPropagation();
+			const input = form.querySelector<HTMLInputElement>('input[type="file"]');
+			const status = form.querySelector<HTMLElement>("[data-package-progress]");
+			const button = form.querySelector<HTMLButtonElement>('button[type="submit"]');
+			const job = form.querySelector<HTMLInputElement>('input[name="job"]');
+			const files = [...(input?.files ?? [])];
+			const say = (text: string) => {
+				if (!status) return;
+				status.textContent = text;
+				status.hidden = false;
+			};
+			if (!input || !job || files.length === 0) return;
+			if (button) button.disabled = true;
+			try {
+				say("Getting upload addresses…");
+				const body = new FormData();
+				body.set("do", "package-addresses");
+				body.set("packages", JSON.stringify(files.map((file) => ({ name: file.name, size: file.size }))));
+				const reply = await fetch(location.pathname, { method: "POST", body });
+				const answer = (await reply.json().catch(() => null)) as {
+					job?: { id: string };
+					uploads?: { uploadUrl: string; headers?: Record<string, string> }[];
+					error?: string;
+				} | null;
+				if (!reply.ok || !answer?.job || !answer.uploads) {
+					throw new Error(answer?.error ?? "The upload could not start.");
+				}
+				for (const [index, file] of files.entries()) {
+					const upload = answer.uploads[index];
+					if (!upload) continue;
+					// One that does not get through is reported with the others.
+					await sendZip(upload.uploadUrl, upload.headers ?? {}, file, (text) =>
+						say(`${file.name} (${index + 1} of ${files.length}): ${text}`),
+					).catch(() => undefined);
+				}
+				say("Checking the packages…");
+				job.value = answer.job.id;
+				form.dataset.sent = "yes";
+				input.disabled = true;
+				form.requestSubmit();
+			} catch (failure) {
+				say(failure instanceof Error ? failure.message : "The upload did not get through.");
+				if (button) button.disabled = false;
+			}
+		},
+		{ capture: true },
+	);
+</script>

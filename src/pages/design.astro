@@ -19,6 +19,8 @@ import Message from "../components/blocks/Message.astro";
 import Objectives from "../components/blocks/Objectives.astro";
 import PageSkeleton from "../components/blocks/PageSkeleton.astro";
 import Pager from "../components/blocks/Pager.astro";
+import PathAction from "../components/blocks/PathAction.astro";
+import PathOutline from "../components/blocks/PathOutline.astro";
 import Section from "../components/blocks/Section.astro";
 import Stats from "../components/blocks/Stats.astro";
 import Table from "../components/blocks/Table.astro";
@@ -49,7 +51,7 @@ import TextLink from "../components/ui/TextLink.astro";
 import Toggle from "../components/ui/Toggle.astro";
 import Tooltip from "../components/ui/Tooltip.astro";
 import Document from "../layouts/Document.astro";
-import type { CourseCard, CoursePage } from "../lib/pages";
+import type { CourseCard, CoursePage, PathPage } from "../lib/pages";
 import { ADMIN_SKELETONS, USER_SKELETONS } from "../lib/skeleton";
 
 // Every component in every variant, on one page, to look the system over.
@@ -115,10 +117,6 @@ const tiles = [
 		},
 	}),
 ];
-import PathAction from "../components/blocks/PathAction.astro";
-import PathOutline from "../components/blocks/PathOutline.astro";
-import type { PathPage } from "../lib/pages";
-
 const designPath: PathPage = {
 	path: { title: "Certified developer", description: null, imageUrl: null, href: "#" },
 	sequential: true,

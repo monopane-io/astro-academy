@@ -116,3 +116,33 @@ test("an admin uploads a SCORM package, and a user plays it in the lesson", asyn
 	await expect(user.locator("[data-activity=scorm]")).not.toContainText("Not done");
 	await userContext.close();
 });
+
+test("an admin imports several packages at once, each a draft course or a reason", async ({
+	page,
+}) => {
+	test.skip(!EMAIL || !PASSWORD, "MONOPANE_ADMIN_EMAIL and MONOPANE_ADMIN_PASSWORD are not set");
+	await page.goto("/admin/import");
+	await page.getByLabel("Email").fill(EMAIL);
+	await page.getByLabel("Password").fill(PASSWORD);
+	await page.getByRole("button", { name: "Sign in", exact: true }).click();
+	await page.getByRole("button", { name: "Allow" }).click();
+	await expect(page).toHaveURL(/\/admin\/import$/);
+
+	const stamp = Date.now();
+	await page.getByLabel("Zip files").setInputFiles([
+		{ name: `good-${stamp}.zip`, mimeType: "application/zip", buffer: scormPackage() },
+		{ name: `broken-${stamp}.zip`, mimeType: "application/zip", buffer: Buffer.from("not a zip") },
+	]);
+	await page.getByRole("button", { name: "Upload packages" }).click();
+	const progress = page.locator("[data-package-progress]");
+	if ((await progress.textContent())?.includes("could not start")) {
+		test.skip(process.env.SCORM_TEST !== "required", "This Monopane has no package storage");
+	}
+	const outcome = page.getByRole("table", { name: "Packages sent" });
+	await expect(outcome.locator("[data-package-outcome=added]")).toHaveCount(1);
+	await expect(outcome.locator("[data-package-outcome=refused]")).toContainText(
+		`broken-${stamp}.zip`,
+	);
+	await outcome.locator("[data-package-outcome=added] a").click();
+	await expect(page).toHaveURL(/\/admin\/courses\/crs_/);
+});

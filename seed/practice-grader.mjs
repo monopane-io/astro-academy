@@ -111,7 +111,7 @@ export async function reportResult({
 			body: JSON.stringify(result),
 		},
 	);
-	const body = await response.json();
+	const body = await response.json().catch(() => null);
 	if (response.status !== 201 && response.status !== 200) {
 		throw new Error(`Reporting the result failed: ${response.status} ${JSON.stringify(body)}`);
 	}

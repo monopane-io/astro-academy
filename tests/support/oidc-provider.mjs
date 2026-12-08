@@ -19,6 +19,8 @@
  * `omitEmailFromIdToken`, `emailVerified`.
  */
 
+import { fileURLToPath } from "node:url";
+
 const encoder = new TextEncoder();
 const b64url = (bytes) =>
 	btoa(String.fromCharCode(...new Uint8Array(bytes)))
@@ -270,7 +272,7 @@ export async function createProvider(options = {}) {
 }
 
 // Run directly: serve over http for the browser test.
-if (import.meta.url === `file://${process.argv[1]}`) {
+if (process.argv[1] === fileURLToPath(import.meta.url)) {
 	const { createServer } = await import("node:http");
 	const port = Number(process.env.OIDC_TEST_PORT ?? 9400);
 	const provider = await createProvider({

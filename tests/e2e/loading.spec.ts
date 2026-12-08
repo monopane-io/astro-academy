@@ -112,3 +112,17 @@ test("from one lesson to the next, the course contents stay where they are", asy
 	// The new page's contents, scrolled where the old ones were.
 	expect(await scrolled()).toBe(top);
 });
+
+test("a page the browser shows again from its back/forward cache has no busy button", async ({
+	page,
+}) => {
+	// Playwright's Chromium keeps no pages for Back, so the browser's event is played here.
+	await page.goto("/sign-in");
+	await page.waitForLoadState("networkidle");
+	const send = page.locator("form[method=post] button[type=submit]");
+	await send.evaluate((button) => button.setAttribute("aria-busy", "true"));
+	await page.evaluate(() =>
+		window.dispatchEvent(new PageTransitionEvent("pageshow", { persisted: true })),
+	);
+	await expect(send).not.toHaveAttribute("aria-busy", /.*/);
+});

@@ -1,5 +1,5 @@
-import { describe, expect, it } from "vitest";
-import { gradeTriage } from "../../seed/practice-grader.mjs";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { gradeTriage, reportResult } from "../../seed/practice-grader.mjs";
 import type { AssessmentResult } from "../../src/lib/monopane";
 import { practiceStartHref, resultView } from "../../src/lib/practice";
 
@@ -98,5 +98,22 @@ describe("the sample grader", () => {
 		expect(partly.passed).toBe(false);
 		expect(partly.fields.map((f: { state: string }) => f.state)).toEqual(["wrong", "blank"]);
 		expect(partly.revisit).toHaveLength(1);
+	});
+});
+
+describe("the sample's report", () => {
+	afterEach(() => vi.unstubAllGlobals());
+
+	it("says the status when the answer is not JSON", async () => {
+		vi.stubGlobal("fetch", async () => new Response("<html>Bad gateway</html>", { status: 502 }));
+		const report = reportResult({
+			apiUrl: "https://api.example.com",
+			apiKey: "key",
+			projectId: "prj_1",
+			enrollmentId: "enr_1",
+			activityId: "act_1",
+			result: gradeTriage({}),
+		});
+		await expect(report).rejects.toThrow("Reporting the result failed: 502");
 	});
 });

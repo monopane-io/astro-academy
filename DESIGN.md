@@ -337,7 +337,9 @@ next one is on its way.
 `DeleteAction`, `Checklist`, `CourseHeader` (with "Preview as a learner"),
 `LessonHeader`, `PathHeader`, `QuestionFields`, `PackageUpload` (a SCORM
 package's zip, sent from the browser straight to Monopane, then checked
-there), `PreviewBanner`. A course's cover and a reading's picture or PDF
+there), `ImportProgress` (Import brand's steps on the track and the seconds
+so far, while a wait of up to a minute has nothing else to show),
+`PreviewBanner`. A course's cover and a reading's picture or PDF
 are sent with `upload` too (`src/lib/admin/upload.ts`): the site's server
 passes the file on to Monopane, which checks it and keeps it.
 

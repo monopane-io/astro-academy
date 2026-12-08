@@ -54,9 +54,13 @@ async function settings(method = "GET", body?: unknown): Promise<Settings> {
 	return (await response.json()) as Settings;
 }
 
-/** A browser of its own, without JavaScript, signed in to the admin area as one person. */
-async function signedIn(browser: Browser, who: keyof typeof PEOPLE): Promise<Page> {
-	const context = await browser.newContext({ baseURL: SITE, javaScriptEnabled: false });
+/** A browser of its own, without JavaScript unless asked, signed in to the admin area as one person. */
+async function signedIn(
+	browser: Browser,
+	who: keyof typeof PEOPLE,
+	javaScriptEnabled = false,
+): Promise<Page> {
+	const context = await browser.newContext({ baseURL: SITE, javaScriptEnabled });
 	const page = await context.newPage();
 	const [email, password] = PEOPLE[who];
 	await page.goto("/admin/settings");
@@ -159,6 +163,44 @@ test.describe("the admin area's settings", () => {
 		await page.goto("/admin/settings/domain");
 		await expect(page.locator("[data-domain-not-hosted]")).toBeVisible();
 		await preview.context().close();
+	});
+
+	test("Import brand says what it is doing while it runs", async ({ browser }) => {
+		const page = await signedIn(browser, "owner", true);
+		// The import is held until its steps have been seen: the API here has no
+		// browser, so it answers at once.
+		let answer = () => {};
+		const held = new Promise<void>((done) => {
+			answer = done;
+		});
+		await page.route("**/admin/settings", async (route) => {
+			if (route.request().method() === "POST") await held;
+			await route.continue();
+		});
+		const progress = page.locator("[data-import-progress]");
+		await expect(progress).toBeHidden();
+		await page.getByLabel("Your company's website").fill("acme.com");
+		await page.getByRole("button", { name: "Import brand" }).click();
+
+		await expect(progress).toBeVisible();
+		await expect(page.getByRole("button", { name: "Import brand" })).toHaveAttribute(
+			"aria-busy",
+			"true",
+		);
+		const steps = progress.locator("[data-import-step]");
+		await expect(steps).toHaveCount(4);
+		await expect(steps.first()).toHaveAttribute("data-track", "started");
+		await expect(steps.nth(1)).toHaveAttribute("data-track", "todo");
+		await expect(page.locator("[data-import-status]")).toHaveText(
+			"Opening your website in a browser",
+		);
+		await expect(page.locator("[data-import-time]")).toContainText("so far");
+		await expect(page.getByLabel("Your company's website")).not.toBeEditable();
+
+		answer();
+		await expect(page.locator("[data-admin-error]")).toContainText("not available here");
+		await expect(progress).toBeHidden();
+		await page.context().close();
 	});
 
 	for (const who of ["member", "viewer"] as const) {

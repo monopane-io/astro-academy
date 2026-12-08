@@ -1,0 +1,71 @@
+---
+/**
+ * What Import brand is doing while it runs, under its address: it opens the
+ * website in a browser, reads it and checks it against a picture, which
+ * takes 15 to 40 seconds and has no way to report its progress. So its
+ * steps fill in on the track at the times they usually start, the current
+ * one ringed, and the seconds so far count up. Hidden until its form is
+ * sent; the page that answers takes its place.
+ */
+const steps = [
+	"Opening your website in a browser",
+	"Reading its colours, typeface and logo",
+	"Finding the links in its header",
+	"Checking what was found against a picture of it",
+];
+---
+
+<div class="flex flex-col gap-1" hidden data-import-progress>
+	<ol class="track" aria-label="What Import brand does">
+		{
+			steps.map((step) => (
+				<li data-track="todo" data-import-step>
+					<span class="font-medium">{step}</span>
+				</li>
+			))
+		}
+	</ol>
+	<p class="text-muted-foreground text-sm" aria-hidden="true" data-import-time></p>
+	<p class="sr-only" role="status" data-import-status></p>
+</div>
+
+<script>
+	/** When each step usually starts, in seconds from pressing Import brand. */
+	const STARTS = [0, 6, 11, 16];
+
+	let timer: ReturnType<typeof setInterval> | undefined;
+
+	document.addEventListener("submit", (event) => {
+		const form = event.target instanceof HTMLFormElement ? event.target : null;
+		const progress = form?.querySelector<HTMLElement>("[data-import-progress]");
+		if (!form || !progress) return;
+		const steps = [...progress.querySelectorAll<HTMLElement>("[data-import-step]")];
+		const time = progress.querySelector("[data-import-time]");
+		const status = progress.querySelector("[data-import-status]");
+		const started = Date.now();
+		let current = -1;
+		const tick = () => {
+			const seconds = Math.floor((Date.now() - started) / 1000);
+			const now = STARTS.filter((at) => seconds >= at).length - 1;
+			if (now !== current) {
+				current = now;
+				steps.forEach((step, i) => {
+					step.dataset.track = i < now ? "done" : i === now ? "started" : "todo";
+				});
+				if (status) status.textContent = steps[now]?.textContent?.trim() ?? "";
+			}
+			if (time) {
+				time.textContent = `${seconds} ${seconds === 1 ? "second" : "seconds"} so far. It usually takes 15 to 40 seconds.`;
+			}
+		};
+		for (const input of form.querySelectorAll("input:not([type=hidden])")) {
+			(input as HTMLInputElement).readOnly = true;
+		}
+		progress.hidden = false;
+		clearInterval(timer);
+		tick();
+		timer = setInterval(tick, 1000);
+	});
+
+	document.addEventListener("astro:before-swap", () => clearInterval(timer));
+</script>

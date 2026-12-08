@@ -7,7 +7,7 @@
  *
  * It does two things you would otherwise do by hand:
  *
- *   1. Creates the site's own API key in Monopane, limited to the nine
+ *   1. Creates the site's own API key in Monopane, limited to the ten
  *      scopes the site uses. (The console creates unrestricted keys only, so
  *      the scoped key is made through the API with your setup key.)
  *   2. Generates SESSION_SECRET.
@@ -75,7 +75,7 @@ if (!apiKey) {
 
 if (!sessionSecret) {
 	sessionSecret = randomBytes(32).toString("hex");
-	appendFileSync(".dev.vars", `SESSION_SECRET=${sessionSecret}\n`);
+	appendFileSync(".dev.vars", `\nSESSION_SECRET=${sessionSecret}\n`);
 	added.push("SESSION_SECRET");
 }
 

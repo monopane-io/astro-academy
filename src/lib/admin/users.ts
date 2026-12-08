@@ -41,6 +41,8 @@ interface ApiEnrollment {
 	status: "active" | "completed" | "dropped";
 	enrolledAt: string;
 	completedAt: string | null;
+	/** A completion brought from another learning system; older Monopanes leave it out. */
+	imported?: { certificateNumber: string | null } | null;
 	/** Present when asked for with include=progress. */
 	progress?: { completed: number; total: number };
 }
@@ -275,6 +277,8 @@ export interface UserEnrollment {
 	completed: boolean;
 	enrolledOn: string;
 	completedOn: string | null;
+	/** Brought from another learning system: says so, with its certificate's number. */
+	imported: string | null;
 	/** Activities the user has finished in this course. */
 	activitiesDone: number;
 	/** Activities to finish in the course; null when the API does not say. */
@@ -494,7 +498,11 @@ export function userPage(context: PageContext): Promise<PageResult<UserData>> {
 			const course = titles.get(enrollment.courseId) ?? "a course that has been deleted";
 			events.push({ at: enrollment.enrolledAt, text: `Enrolled in ${course}`, icon: "book" });
 			if (enrollment.completedAt) {
-				events.push({ at: enrollment.completedAt, text: `Completed ${course}`, icon: "award" });
+				events.push({
+					at: enrollment.completedAt,
+					text: `Completed ${course}${enrollment.imported ? " in your old system" : ""}`,
+					icon: "award",
+				});
 			}
 			const progress = progressOf.get(enrollment.id) ?? [];
 			const quizRows = quizAttempts(
@@ -524,6 +532,9 @@ export function userPage(context: PageContext): Promise<PageResult<UserData>> {
 				completed: enrollment.status === "completed",
 				enrolledOn: longDate(enrollment.enrolledAt),
 				completedOn: enrollment.completedAt ? longDate(enrollment.completedAt) : null,
+				imported: enrollment.imported
+					? `Completed in your old system${enrollment.imported.certificateNumber ? `, certificate ${enrollment.imported.certificateNumber}` : ""}`
+					: null,
 				activitiesDone: enrollment.progress?.completed ?? done,
 				activitiesTotal: enrollment.progress?.total ?? null,
 				progressLabel: enrollment.progress

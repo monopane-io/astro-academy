@@ -186,6 +186,12 @@ const scheme = brand?.colorScheme ?? undefined;
 					}
 				}
 
+				// The button that sent a form this router sends: it cancels the submit,
+				// which the submit handler below then leaves alone.
+				if (event.sourceElement?.matches("button, input[type=submit]")) {
+					event.sourceElement.setAttribute("aria-busy", "true");
+				}
+
 				// A form sent to change something: its busy button says enough.
 				if (event.formData && !(event.sourceElement?.closest("form")?.method === "get")) return;
 				if (event.to.pathname === event.from.pathname) {
@@ -230,9 +236,12 @@ const scheme = brand?.colorScheme ?? undefined;
 			placeContents(0);
 
 			document.addEventListener("astro:page-load", settle);
-			// Back to a page the browser kept as it was left, skeleton and all.
+			// Back to a page the browser kept as it was left, skeleton and all,
+			// and the button that sent a form there (to pay, say) still busy.
 			window.addEventListener("pageshow", (event) => {
-				if (event.persisted) settle();
+				if (!event.persisted) return;
+				settle();
+				for (const busy of document.querySelectorAll("button[aria-busy]")) busy.removeAttribute("aria-busy");
 			});
 
 			// A button with data-dialog-open opens the <dialog> it names.
@@ -254,7 +263,9 @@ const scheme = brand?.colorScheme ?? undefined;
 				}
 			});
 
-			// The button that sent a form shows it is busy until the next page is in.
+			// The button that sent a form the browser sends itself (one marked
+			// data-astro-reload, or to another site) shows it is busy until the
+			// next page is in.
 			document.addEventListener("submit", (event) => {
 				const form = event.target instanceof HTMLFormElement ? event.target : null;
 				if (form?.method === "dialog" || event.defaultPrevented) return;
