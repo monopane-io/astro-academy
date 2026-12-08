@@ -82,7 +82,9 @@ test("from one lesson to the next, the course contents stay where they are", asy
 		await Promise.race([held, new Promise((r) => setTimeout(r, HOLD_MS * 4))]);
 		await route.fulfill({ response });
 	});
-	await next.click();
+	// Not click(): it scrolls the link into view first, and when it tries a
+	// second time it moves the contents (to the bottom edge: 10px back).
+	await next.dispatchEvent("click");
 
 	// Only the lesson gives way; the contents stay, scrolled as they were,
 	// with the lesson coming already marked as the current one.
