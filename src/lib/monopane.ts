@@ -30,6 +30,7 @@ import {
 	listModules,
 	listProgress,
 	listUserEnrollments,
+	updateEnrollment,
 	updateProgress,
 	verifyCredential,
 } from "@monopane/sdk";
@@ -96,6 +97,12 @@ interface Kept {
 	refreshing: number;
 }
 const cache = new Map<string, Kept>();
+
+/**
+ * The most answers kept at once (an outline per course, activities per
+ * lesson, ...). Past it the oldest goes, and is read again when asked for.
+ */
+const MAX_KEPT = 2000;
 
 /**
  * How long past its time a kept answer may still be shown while a new one is
@@ -191,6 +198,9 @@ function remember<T>(
 	// may be answered from Monopane's own cache of the site's content.
 	const value = asNobody(load);
 	const now = Date.now();
+	// Answers to addresses asked for once (a slug that is no course) must
+	// not pile up for the isolate's life: past MAX_KEPT, the oldest goes.
+	if (cache.size >= MAX_KEPT) cache.delete(cache.keys().next().value as string);
 	const kept: Kept = {
 		fresh: now + seconds * 1000,
 		stale: now + (seconds + staleSeconds) * 1000,
@@ -263,6 +273,9 @@ async function all<T>(fetchPage: (cursor: string | undefined) => Promise<Page<T>
 	return items;
 }
 
+/** How a call made through the SDK's own client sends the API key. */
+const bearer = [{ scheme: "bearer" as const, type: "http" as const }];
+
 const byPosition = (a: { position: number }, b: { position: number }) => a.position - b.position;
 
 // --- Start-up check ---------------------------------------------------------
@@ -314,14 +327,14 @@ async function runKeyCheck(): Promise<void> {
 
 // --- Content: published only ------------------------------------------------
 
-/** Published courses, newest first. With `tag`, only those carrying that tag. */
-export function listPublishedCourses(tag?: string): Promise<Course[]> {
-	return cached(`courses:${tag ?? ""}`, () =>
+/** Published courses, newest first. */
+export function listPublishedCourses(): Promise<Course[]> {
+	return cached("courses", () =>
 		all(async (cursor) => {
 			const { data } = await listCourses({
 				throwOnError: true,
 				path: { projectId: project() },
-				query: { status: "published", tag, limit: 100, cursor },
+				query: { status: "published", limit: 100, cursor },
 			});
 			return data;
 		}),
@@ -431,7 +444,7 @@ export async function findOrCreateUser(
 	// `upsertUser` is newer than the SDK version this site is on, so the route
 	// is called through the SDK's own client, with the same key and environment.
 	const { data } = await client.put({
-		security: [{ scheme: "bearer", type: "http" }],
+		security: bearer,
 		url: "/projects/{projectId}/users/by-external-id/{externalId}",
 		path: { projectId: project(), externalId: identity.id },
 		headers: { "Content-Type": "application/json" },
@@ -452,7 +465,7 @@ export async function findOrCreateUser(
  */
 export async function userStanding(userId: string): Promise<"active" | "deactivated" | "gone"> {
 	const { data, response } = await client.get({
-		security: [{ scheme: "bearer", type: "http" }],
+		security: bearer,
 		url: "/projects/{projectId}/users/{userId}",
 		path: { projectId: project(), userId },
 	});
@@ -469,7 +482,7 @@ export async function userStanding(userId: string): Promise<"active" | "deactiva
 /** Where to send the person to sign in through their company, or null when none serves them. */
 export async function startSingleSignOn(input: SsoStartInput): Promise<string | null> {
 	const { data } = await client.post({
-		security: [{ scheme: "bearer", type: "http" }],
+		security: bearer,
 		url: "/projects/{projectId}/sso/start",
 		path: { projectId: project() },
 		headers: { "Content-Type": "application/json" },
@@ -486,7 +499,7 @@ export async function finishSingleSignOn(input: {
 	redirectUri: string;
 }): Promise<User> {
 	const { data } = await client.post({
-		security: [{ scheme: "bearer", type: "http" }],
+		security: bearer,
 		url: "/projects/{projectId}/sso/token",
 		path: { projectId: project() },
 		headers: { "Content-Type": "application/json" },
@@ -499,7 +512,6 @@ export async function finishSingleSignOn(input: {
 
 // --- Enrollment and progress ------------------------------------------------
 
-/** Everything the user is enrolled in, newest first. Dropped enrollments are left out. */
 /** How far a user is through an enrollment's course: activities completed of those to complete. */
 export interface EnrollmentProgress {
 	completed: number;
@@ -515,7 +527,12 @@ export type EnrollmentWithProgress = Enrollment & { progress?: EnrollmentProgres
  * pages then show no numbers rather than wrong ones.
  */
 export async function listEnrollments(userId: string): Promise<EnrollmentWithProgress[]> {
-	const enrollments = await all(async (cursor) => {
+	return (await everyEnrollment(userId)).filter((enrollment) => enrollment.status !== "dropped");
+}
+
+/** The user's enrollments, dropped ones included. */
+function everyEnrollment(userId: string): Promise<EnrollmentWithProgress[]> {
+	return all(async (cursor) => {
 		// Passed as a variable: `include` is newer than some versions of the SDK's types.
 		const query = { limit: 100, cursor, include: "progress" };
 		const { data } = await listUserEnrollments({
@@ -525,7 +542,6 @@ export async function listEnrollments(userId: string): Promise<EnrollmentWithPro
 		});
 		return data as { data: EnrollmentWithProgress[]; nextCursor: string | null; hasMore: boolean };
 	});
-	return enrollments.filter((enrollment) => enrollment.status !== "dropped");
 }
 
 /** The user's enrollment in a course, or null. Dropped enrollments do not count. */
@@ -536,7 +552,10 @@ export async function findEnrollment(
 	return (await listEnrollments(userId)).find((e) => e.courseId === courseId) ?? null;
 }
 
-/** Enrol the user. Enrolling twice returns the enrollment that already exists. */
+/**
+ * Enrol the user. Enrolling twice returns the enrollment that already exists;
+ * one that was dropped (by an admin, say) is brought back.
+ */
 export async function enrol(userId: string, courseId: string): Promise<Enrollment> {
 	const existing = await findEnrollment(userId, courseId);
 	if (existing) return existing;
@@ -545,9 +564,19 @@ export async function enrol(userId: string, courseId: string): Promise<Enrollmen
 		body: { userId },
 	});
 	if (created.data) return created.data;
-	if (created.response?.status === 409) {
-		const raced = await findEnrollment(userId, courseId);
-		if (raced) return raced;
+	// CONFLICT: the user has an enrollment in the course. Another 409 (a
+	// learning path's order) is a refusal.
+	if ((created.error as { error?: { code?: string } })?.error?.code === "CONFLICT") {
+		const theirs = (await everyEnrollment(userId)).find((e) => e.courseId === courseId);
+		if (theirs && theirs.status !== "dropped") return theirs;
+		if (theirs) {
+			const back = await updateEnrollment({
+				path: { projectId: project(), enrollmentId: theirs.id },
+				body: { status: "active" },
+			});
+			if (back.data) return back.data;
+			throw new Error(`Could not enrol again (${back.response?.status}).`);
+		}
 	}
 	throw new Error(`Could not enrol (${created.response?.status}).`);
 }
@@ -560,34 +589,19 @@ export async function readEnrollment(enrollmentId: string): Promise<Enrollment> 
 	return data;
 }
 
-interface ProgressPage {
-	data: Progress[];
-	nextCursor: string | null;
-	hasMore: boolean;
-}
-
-/** One page of an enrollment's progress records, after `cursor`. */
-async function progressPage(enrollmentId: string, cursor: string | null): Promise<ProgressPage> {
-	// The SDK version this was written against does not type the list's two
-	// query parameters yet, hence the cast.
-	const { data } = await listProgress({
-		throwOnError: true,
-		path: { projectId: project(), enrollmentId },
-		query: { limit: 100, ...(cursor ? { cursor } : {}) } as never,
-	});
-	return data;
-}
-
 /** Progress records of an enrollment, keyed by activity ID. All of them, a page at a time. */
 export async function progressByActivity(enrollmentId: string): Promise<Map<string, Progress>> {
-	const records = new Map<string, Progress>();
-	let cursor: string | null = null;
-	do {
-		const page: ProgressPage = await progressPage(enrollmentId, cursor);
-		for (const record of page.data) records.set(record.activityId, record);
-		cursor = page.hasMore ? page.nextCursor : null;
-	} while (cursor);
-	return records;
+	const records = await all(async (cursor) => {
+		// The SDK version this was written against does not type the list's two
+		// query parameters yet, hence the cast.
+		const { data } = await listProgress({
+			throwOnError: true,
+			path: { projectId: project(), enrollmentId },
+			query: { limit: 100, ...(cursor ? { cursor } : {}) } as never,
+		});
+		return data as Page<Progress>;
+	});
+	return new Map(records.map((record) => [record.activityId, record]));
 }
 
 /** Mark a reading or link as done. Monopane completes the course when all are. */
@@ -668,7 +682,7 @@ export async function startQuizAttempt(
 	activityId: string,
 ): Promise<{ attempt: QuizAttempt } | QuizRefusal> {
 	const result = await client.post<{ 201: QuizAttempt }, unknown, false>({
-		security: [{ scheme: "bearer", type: "http" }],
+		security: bearer,
 		url: "/projects/{projectId}/enrollments/{enrollmentId}/activities/{activityId}/attempts",
 		path: { projectId: project(), enrollmentId, activityId },
 	});
@@ -716,7 +730,7 @@ export type Launch = { url: string } | { problem: "no-package" | "unavailable" }
 /** Asks Monopane for the player of a SCORM activity, good for one enrollment for 8 hours. */
 export async function launchActivity(enrollmentId: string, activityId: string): Promise<Launch> {
 	const result = await client.post<{ 201: { url: string; expiresAt: string } }, unknown, false>({
-		security: [{ scheme: "bearer", type: "http" }],
+		security: bearer,
 		url: "/projects/{projectId}/enrollments/{enrollmentId}/activities/{activityId}/launch",
 		path: { projectId: project(), enrollmentId, activityId },
 	});
@@ -743,7 +757,7 @@ export async function launchProviderCourse(
 	activityId: string,
 ): Promise<ProviderLaunch> {
 	const result = await client.post<{ 201: { url: string; expiresAt: string } }, unknown, false>({
-		security: [{ scheme: "bearer", type: "http" }],
+		security: bearer,
 		url: "/projects/{projectId}/enrollments/{enrollmentId}/activities/{activityId}/launch",
 		path: { projectId: project(), enrollmentId, activityId },
 	});
@@ -771,7 +785,7 @@ export async function syncProviderProgress(
 	activityId: string,
 ): Promise<void> {
 	await client.post<{ 200: { status: string } }, unknown, false>({
-		security: [{ scheme: "bearer", type: "http" }],
+		security: bearer,
 		url: "/projects/{projectId}/enrollments/{enrollmentId}/activities/{activityId}/sync",
 		path: { projectId: project(), enrollmentId, activityId },
 	});
@@ -809,7 +823,7 @@ export async function labStanding(
 		unknown,
 		false
 	>({
-		security: [{ scheme: "bearer", type: "http" }],
+		security: bearer,
 		url: "/projects/{projectId}/enrollments/{enrollmentId}/activities/{activityId}/checks",
 		path: { projectId: project(), enrollmentId, activityId },
 		query: { limit: 1 },
@@ -837,7 +851,7 @@ export async function runLabCheck(
 	stepId: string,
 ): Promise<LabCheckRun> {
 	const result = await client.post<{ 200: unknown; 201: unknown }, unknown, false>({
-		security: [{ scheme: "bearer", type: "http" }],
+		security: bearer,
 		url: "/projects/{projectId}/enrollments/{enrollmentId}/activities/{activityId}/checks",
 		path: { projectId: project(), enrollmentId, activityId },
 		body: { stepId },
@@ -890,7 +904,7 @@ export async function latestPracticeResult(
 	activityId: string,
 ): Promise<AssessmentResult | null | undefined> {
 	const result = await client.get<{ 200: { data: AssessmentResult[] } }, unknown, false>({
-		security: [{ scheme: "bearer", type: "http" }],
+		security: bearer,
 		url: "/projects/{projectId}/enrollments/{enrollmentId}/activities/{activityId}/assessments",
 		path: { projectId: project(), enrollmentId, activityId },
 		query: { limit: 1 },
@@ -904,8 +918,6 @@ export async function latestPracticeResult(
 // A path is courses in order that end in a credential. The SDK this site was
 // written against has no functions for paths yet, so these call the API
 // through the SDK's own client, with the key and environment it already has.
-
-const bearer = [{ scheme: "bearer" as const, type: "http" as const }];
 
 export interface PathCourse {
 	courseId: string;

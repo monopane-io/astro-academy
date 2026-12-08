@@ -10,6 +10,7 @@
  * best first, for an agent that would rather not read the whole list.
  */
 import type { Course } from "@monopane/sdk";
+import { formatMinutes } from "./format";
 import type { Path, SearchHit } from "./monopane";
 
 export const CATALOG_VERSION = 1;
@@ -200,14 +201,6 @@ function linkText(text: string): string {
 	return oneLine(text).replace(/[[\]]/g, "");
 }
 
-function duration(minutes: number | null): string | null {
-	if (!minutes) return null;
-	if (minutes < 60) return `${minutes} min`;
-	const hours = Math.floor(minutes / 60);
-	const rest = minutes % 60;
-	return rest ? `${hours} h ${rest} min` : `${hours} h`;
-}
-
 /** The catalogue as an llms.txt file (llmstxt.org): a title, a summary and a list per section. */
 export function catalogText(catalog: Catalog): string {
 	const lines = [`# ${oneLine(catalog.name)}`, "", `> ${oneLine(catalog.description)}`, ""];
@@ -223,7 +216,7 @@ export function catalogText(catalog: Catalog): string {
 	for (const course of catalog.courses) {
 		const facts = [
 			course.level,
-			duration(course.estimatedMinutes),
+			course.estimatedMinutes ? formatMinutes(course.estimatedMinutes) : null,
 			course.language,
 			course.access === "paid" ? "paid" : null,
 			course.tags.length > 0 ? `topics: ${course.tags.join(", ")}` : null,

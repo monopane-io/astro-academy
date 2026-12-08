@@ -87,6 +87,17 @@ afterEach(() => {
 const later = (seconds: number) => vi.setSystemTime(Date.now() + seconds * 1000);
 
 describe("kept answers", () => {
+	it("are at most a few thousand: past that the oldest goes, so made-up addresses cannot pile up", async () => {
+		for (let i = 0; i < 2000; i++) await cached(`slug:${i}`, async () => i);
+		await cached("slug:new", async () => -1);
+		let again = 0;
+		const read = async () => ++again;
+		await cached("slug:1999", read);
+		expect(again).toBe(0);
+		await cached("slug:0", read);
+		expect(again).toBe(1);
+	});
+
 	it("are read once while fresh", async () => {
 		expect((await readContent()).name).toBe("First");
 		expect((await readContent()).name).toBe("First");

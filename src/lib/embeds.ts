@@ -37,21 +37,33 @@ export interface EmbedFrame {
 
 type Config = Record<string, unknown>;
 
-/** An embed's frame, or null unless its address is an https one. */
-export function embedFrame(config: Config | undefined): EmbedFrame | null {
-	if (typeof config?.url !== "string") return null;
+/**
+ * A frame of the page at `address`, or null unless it is https with no user
+ * name or password in it. Its height is `height` within 200 to 2000 pixels,
+ * or `fallback`. Embeds and embedded labs (lib/labs.ts) both use it.
+ */
+export function httpsFrame(address: unknown, height: unknown, fallback: number): EmbedFrame | null {
+	if (typeof address !== "string") return null;
 	let url: URL;
 	try {
-		url = new URL(config.url);
+		url = new URL(address);
 	} catch {
 		return null;
 	}
 	if (url.protocol !== "https:" || url.username || url.password) return null;
-	const height =
-		typeof config.height === "number" && Number.isFinite(config.height)
-			? Math.round(Math.min(2000, Math.max(200, config.height)))
-			: EMBED_FRAME_HEIGHT;
-	return { url: url.toString(), origin: url.origin, height };
+	return {
+		url: url.toString(),
+		origin: url.origin,
+		height:
+			typeof height === "number" && Number.isFinite(height)
+				? Math.round(Math.min(2000, Math.max(200, height)))
+				: fallback,
+	};
+}
+
+/** An embed's frame, or null unless its address is an https one. */
+export function embedFrame(config: Config | undefined): EmbedFrame | null {
+	return httpsFrame(config?.url, config?.height, EMBED_FRAME_HEIGHT);
 }
 
 export interface LinkCard {

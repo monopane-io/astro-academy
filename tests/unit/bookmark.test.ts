@@ -238,7 +238,7 @@ describe("a signed-in user's page", () => {
 
 	it("reads course content, kept for every visitor, without a bookmark", async () => {
 		answer = () => ({ bookmark: bm(6) });
-		await userPage({ [SESSION]: "s", [COOKIE]: bm(5) }, true, () => listPublishedCourses("x"))
+		await userPage({ [SESSION]: "s", [COOKIE]: bm(5) }, true, () => listPublishedCourses())
 			.response;
 		expect(sent.map((request) => request.bookmark)).toEqual([null]);
 	});

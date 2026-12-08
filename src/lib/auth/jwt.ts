@@ -61,7 +61,8 @@ export type HandoffResult =
 
 const isTime = (value: unknown): value is number =>
 	typeof value === "number" && Number.isFinite(value);
-const isId = (value: unknown): value is string =>
+/** A subject or token ID: a string of 1 to 255 characters. */
+export const isId = (value: unknown): value is string =>
 	typeof value === "string" && value.length > 0 && value.length <= 255;
 
 /** The named claims a token carries, for the user's metadata. */

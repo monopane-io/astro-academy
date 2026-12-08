@@ -231,8 +231,5 @@ export function fileSettings(raw: unknown, tagline: string): Settings {
 
 /** The brand values among what Monopane answers: what lib/brand.ts takes. */
 export function brandOf(raw: unknown): Record<string, unknown> {
-	const r = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
-	const look = (r.look && typeof r.look === "object" ? r.look : {}) as Record<string, unknown>;
-	const words = (r.words && typeof r.words === "object" ? r.words : {}) as Record<string, unknown>;
-	return { ...look, name: words.name };
+	return { ...section(raw, "look"), name: section(raw, "words").name };
 }

@@ -1,0 +1,221 @@
+import { client } from "@monopane/sdk";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+vi.mock("cloudflare:workers", () => ({ env: {} }));
+
+import type { User } from "../../src/lib/auth/types";
+import type { Config } from "../../src/lib/config";
+import { configure, forgetContent } from "../../src/lib/monopane";
+import {
+	type PageContext,
+	homePage,
+	lessonPage,
+	redeemPage,
+	ssoCallbackPage,
+} from "../../src/lib/pages";
+import { openSession, sealValue } from "../../src/lib/session";
+import { ALL_ON, type Features } from "../../src/lib/settings";
+
+/**
+ * User pages run without a browser or a server: Monopane is a table of
+ * answers by `"METHOD /path"` under the project, and every request the page
+ * makes is recorded.
+ */
+
+const config = {
+	apiKey: "mpk_live_pages",
+	projectId: "prj_pages",
+	sessionSecret: "s".repeat(32),
+	environment: "production",
+	apiUrl: "https://api.example.test",
+	authMode: "magic-link",
+	siteName: "Academy",
+	tagline: "",
+} as Config;
+
+const ANN: User = { id: "email:ann@acme.com", name: "Ann", email: "ann@acme.com", userId: "usr_1" };
+
+const list = (data: unknown[]) => ({ data, nextCursor: null, hasMore: false });
+
+let calls: URL[] = [];
+
+function monopane(answers: Record<string, unknown | ((url: URL) => unknown)>): void {
+	client.setConfig({
+		fetch: async (input: RequestInfo | URL, init?: RequestInit) => {
+			const request = new Request(input, init);
+			const url = new URL(request.url);
+			calls.push(url);
+			const key = `${request.method} ${url.pathname.replace("/projects/prj_pages", "")}`;
+			if (!(key in answers)) return new Response('{"error":{}}', { status: 404 });
+			const answer = answers[key];
+			const body = typeof answer === "function" ? answer(url) : answer;
+			if (body instanceof Response) return body;
+			return new Response(JSON.stringify(body), {
+				status: 200,
+				headers: { "Content-Type": "application/json" },
+			});
+		},
+	});
+}
+
+/** The context Astro hands a page at `path`; posted when `form` is given. */
+function userPage(
+	path: string,
+	options: {
+		user?: User | null;
+		form?: Record<string, string>;
+		cookies?: Record<string, string>;
+		features?: Partial<Features>;
+		params?: Record<string, string>;
+	} = {},
+) {
+	const url = new URL(path, "https://academy.example.com");
+	const jar: Record<string, string> = { ...options.cookies };
+	let body: FormData | undefined;
+	if (options.form) {
+		body = new FormData();
+		for (const [name, value] of Object.entries(options.form)) body.set(name, value);
+	}
+	const context = {
+		url,
+		request: new Request(url, { method: body ? "POST" : "GET", body }),
+		params: options.params ?? {},
+		locals: {
+			config,
+			user: options.user === undefined ? ANN : options.user,
+			settings: {
+				features: { ...ALL_ON, ...options.features },
+				signIn: { emailLink: true, singleSignOn: true },
+			},
+		},
+		cookies: {
+			get: (name: string) => (name in jar ? { value: jar[name] } : undefined),
+			set: (name: string, value: string) => {
+				jar[name] = value;
+			},
+			delete: (name: string) => {
+				delete jar[name];
+			},
+		},
+		redirect: (to: string, status = 302) =>
+			new Response(null, { status, headers: { Location: to } }),
+		rewrite: (to: string) => new Response(null, { status: 404, headers: { "X-Rewrite": to } }),
+	} as unknown as PageContext;
+	return { context, jar };
+}
+
+const location = (result: { response?: Response }) =>
+	result.response?.headers.get("Location") ?? null;
+
+const COURSE = {
+	id: "crs_1",
+	slug: "sql",
+	title: "SQL",
+	status: "published",
+	tags: ["data"],
+	access: "free",
+};
+
+beforeEach(() => {
+	calls = [];
+	configure(config);
+	forgetContent();
+});
+
+describe("signing in through a company's identity provider", () => {
+	it("keeps whether the person manages someone, as every other sign-in does", async () => {
+		monopane({
+			"POST /sso/token": {
+				user: { id: "usr_9", externalId: "sso:ssc_1:9", email: "ann@acme.com", displayName: "Ann" },
+			},
+			"GET /users/usr_9/reports": list([{ id: "usr_2", displayName: "Bo" }]),
+		});
+		const sealed = await sealValue(
+			"sso",
+			{ state: "s1", verifier: "v1", next: "/my-learning" },
+			config.sessionSecret,
+			600,
+		);
+		const { context, jar } = userPage("/auth/sso/callback?state=s1&code=c1", {
+			user: null,
+			cookies: { "__Host-site_sso": sealed },
+		});
+		const result = await ssoCallbackPage(context);
+		expect(location(result)).toBe("/my-learning");
+		const user = await openSession(jar["__Host-site_session"], config.sessionSecret);
+		expect(user?.manager).toBe(true);
+	});
+});
+
+describe("the home page", () => {
+	it("searches courses only when paths are off", async () => {
+		monopane({
+			"GET /courses": list([COURSE]),
+			"GET /search": list([{ kind: "course", id: "crs_1", lessons: [] }]),
+		});
+		await homePage(userPage("/?q=sql", { user: null, features: { paths: false } }).context);
+		const search = calls.find((url) => url.pathname.endsWith("/search"));
+		expect(search?.searchParams.get("kind")).toBe("course");
+	});
+
+	it("asks Monopane nothing for a topic no course has", async () => {
+		monopane({ "GET /courses": list([COURSE]), "GET /paths": list([]) });
+		const result = await homePage(userPage("/?tag=made-up", { user: null }).context);
+		expect(calls.some((url) => url.searchParams.has("tag"))).toBe(false);
+		expect(result.data?.tag).toBeNull();
+	});
+
+	it("narrows the courses to a topic", async () => {
+		monopane({
+			"GET /courses": list([COURSE, { ...COURSE, id: "crs_2", slug: "css", tags: ["web"] }]),
+		});
+		const result = await homePage(userPage("/?tag=web", { user: null }).context);
+		expect(result.data?.tag).toBe("web");
+		expect(result.data?.courses.map((card) => card.slug)).toEqual(["css"]);
+	});
+});
+
+describe("redeeming an access code", () => {
+	it("for a path while paths are off goes to My learning, not a missing page", async () => {
+		monopane({
+			"POST /access-codes/redeem": { courseId: null, pathId: "pth_1" },
+			"GET /paths": list([{ id: "pth_1", slug: "data", title: "Data", status: "published" }]),
+		});
+		const result = await redeemPage(
+			userPage("/redeem", { form: { code: "ABCD" }, features: { paths: false } }).context,
+		);
+		expect(location(result)).toBe("/my-learning");
+	});
+});
+
+describe("a lesson", () => {
+	it("never carries a provider's words in its address, where anyone could write them", async () => {
+		monopane({
+			"GET /courses": list([COURSE]),
+			"GET /courses/crs_1/modules": list([]),
+			"GET /courses/crs_1/lessons": list([
+				{ id: "lsn_1", title: "One", moduleId: null, position: 0, status: "published" },
+			]),
+			"GET /users/usr_1/enrollments": list([
+				{ id: "enr_1", courseId: "crs_1", userId: "usr_1", status: "active" },
+			]),
+			"GET /courses/crs_1/lessons/lsn_1/activities": list([
+				{ id: "act_1", type: "provider", title: "Course", position: 0, config: {} },
+			]),
+			"POST /enrollments/enr_1/activities/act_1/launch": new Response(
+				JSON.stringify({
+					error: { code: "PROVIDER_REFUSED", details: { providerMessage: "Call 555 0100" } },
+				}),
+				{ status: 502, headers: { "Content-Type": "application/json" } },
+			),
+		});
+		const { context } = userPage("/courses/sql/lsn_1", {
+			form: { activityId: "act_1" },
+			params: { slug: "sql", lessonId: "lsn_1" },
+		});
+		const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+		const result = await lessonPage(context);
+		warn.mockRestore();
+		expect(location(result)).toBe("/courses/sql/lsn_1?problem=refused&activity=act_1#act_1");
+	});
+});

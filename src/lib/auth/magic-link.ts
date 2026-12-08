@@ -1,4 +1,5 @@
 import { safeNext } from "../session";
+import { sha256Hex } from "./jose";
 import {
 	type AuthAdapter,
 	type EmailSender,
@@ -43,9 +44,7 @@ function defaultToken(): string {
 
 /** Only a hash of the token is stored, so reading the store does not yield links. */
 async function storageKey(token: string): Promise<string> {
-	const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(token));
-	const hex = Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, "0")).join("");
-	return `magic-link:${hex}`;
+	return `magic-link:${await sha256Hex(token)}`;
 }
 
 /**

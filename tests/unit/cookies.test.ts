@@ -12,13 +12,7 @@ vi.mock("../../src/lib/monopane", () => ({
 import type { AuthAdapter } from "../../src/lib/auth/types";
 import type { Config } from "../../src/lib/config";
 import { SESSION_MAX_AGE, sessionCookieName } from "../../src/lib/session";
-import {
-	keepOidcState,
-	sessionCookieOptions,
-	signIn,
-	signOut,
-	takeOidcState,
-} from "../../src/lib/sign-in";
+import { keepState, sessionCookieOptions, signIn, signOut, takeState } from "../../src/lib/sign-in";
 
 /**
  * The site may share a parent domain with other sites (each on its own
@@ -57,8 +51,8 @@ const HTTP = new URL("http://localhost:4321/sign-in");
 /** Everything the site writes to cookies: an OpenID Connect round trip, signing in, then signing out. */
 async function everyCookieWritten(url: URL): Promise<Written[]> {
 	const { cookies, written } = recordingCookies();
-	keepOidcState(cookies, url, "sealed", 600);
-	takeOidcState(cookies, url);
+	keepState("oidc", cookies, url, "sealed", 600);
+	takeState("oidc", cookies, url);
 	await signIn(identity, adapter, config, cookies, url);
 	signOut(cookies, url);
 	return written;

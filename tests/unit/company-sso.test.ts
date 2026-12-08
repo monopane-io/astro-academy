@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
+import { pkceChallenge } from "../../src/lib/auth/jose";
 import {
 	SSO_CALLBACK_PATH,
 	type SsoStartInput,
 	beginSingleSignOn,
-	challengeOf,
 	connectionIdOf,
 	readSsoPending,
 } from "../../src/lib/auth/single-sign-on";
@@ -30,7 +30,7 @@ describe("single sign-on through a client company's identity provider", () => {
 		});
 		// The challenge is the verifier's, which only this site keeps.
 		expect((asked as unknown as SsoStartInput).codeChallenge).toBe(
-			await challengeOf(begun?.pending.verifier ?? ""),
+			await pkceChallenge(begun?.pending.verifier ?? ""),
 		);
 		expect(begun?.pending.verifier).toMatch(/^[A-Za-z0-9_-]{43}$/);
 		expect(begun?.pending.next).toBe("/my-learning");

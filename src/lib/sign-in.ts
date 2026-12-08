@@ -52,60 +52,39 @@ export function noSignInForPrefetch(): Response {
 }
 
 /**
- * The cookie that holds an OpenID Connect sign-in's state, nonce and PKCE
- * verifier while the person is at the provider (auth/oidc.ts), sealed with
- * SESSION_SECRET. Same attributes as the session cookie: `SameSite=Lax`
- * still lets the browser send it on the provider's redirect back, which is
- * a top-level GET.
+ * The cookie that holds a sign-in in progress while the person is away,
+ * sealed with SESSION_SECRET: an OpenID Connect sign-in's state, nonce and
+ * PKCE verifier (`oidc`, auth/oidc.ts), or a company single sign-on's state
+ * and verifier (`sso`, auth/single-sign-on.ts). Same attributes as the
+ * session cookie: `SameSite=Lax` still lets the browser send it on the
+ * provider's redirect back, which is a top-level GET.
  */
-function oidcCookieName(url: URL): string {
-	return url.protocol === "https:" ? "__Host-site_oidc" : "site_oidc";
+type SignInState = "oidc" | "sso";
+
+function stateCookieName(url: URL, kind: SignInState): string {
+	return url.protocol === "https:" ? `__Host-site_${kind}` : `site_${kind}`;
 }
 
-/** Keep a sealed OpenID Connect sign-in state for `maxAge` seconds. */
-export function keepOidcState(
+/** Keep a sealed sign-in state for `maxAge` seconds. */
+export function keepState(
+	kind: SignInState,
 	cookies: AstroCookies,
 	url: URL,
 	sealed: string,
 	maxAge: number,
 ): void {
-	cookies.set(oidcCookieName(url), sealed, { ...sessionCookieOptions(url), maxAge });
+	cookies.set(stateCookieName(url, kind), sealed, { ...sessionCookieOptions(url), maxAge });
 }
 
 /** Read the sealed state, leaving it in place (to add another sign-in to it). */
-export function readOidcState(cookies: AstroCookies, url: URL): string | undefined {
-	return cookies.get(oidcCookieName(url))?.value;
+export function readState(kind: SignInState, cookies: AstroCookies, url: URL): string | undefined {
+	return cookies.get(stateCookieName(url, kind))?.value;
 }
 
 /** Take the sealed state back, once: the cookie is removed as it is read. */
-export function takeOidcState(cookies: AstroCookies, url: URL): string | undefined {
-	const sealed = cookies.get(oidcCookieName(url))?.value;
-	cookies.delete(oidcCookieName(url), sessionCookieOptions(url));
-	return sealed;
-}
-
-/**
- * The cookie that holds a single sign-on's state, PKCE verifier and where to
- * go next while the person is at their company's identity provider
- * (auth/single-sign-on.ts), sealed with SESSION_SECRET. One at a time.
- */
-function ssoCookieName(url: URL): string {
-	return url.protocol === "https:" ? "__Host-site_sso" : "site_sso";
-}
-
-export function keepSsoState(
-	cookies: AstroCookies,
-	url: URL,
-	sealed: string,
-	maxAge: number,
-): void {
-	cookies.set(ssoCookieName(url), sealed, { ...sessionCookieOptions(url), maxAge });
-}
-
-/** Take the sealed state back, once: the cookie is removed as it is read. */
-export function takeSsoState(cookies: AstroCookies, url: URL): string | undefined {
-	const sealed = cookies.get(ssoCookieName(url))?.value;
-	cookies.delete(ssoCookieName(url), sessionCookieOptions(url));
+export function takeState(kind: SignInState, cookies: AstroCookies, url: URL): string | undefined {
+	const sealed = readState(kind, cookies, url);
+	cookies.delete(stateCookieName(url, kind), sessionCookieOptions(url));
 	return sealed;
 }
 

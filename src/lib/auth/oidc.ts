@@ -7,7 +7,7 @@ import {
 	randomToken,
 	verifyWithJwk,
 } from "./jose";
-import { pickClaims } from "./jwt";
+import { isId, pickClaims } from "./jwt";
 import { type AuthAdapter, type Identity, normaliseEmail, normaliseName } from "./types";
 
 /**
@@ -172,9 +172,6 @@ async function providerKeys(
 	keySets.set(jwksUri, { at: now, keys });
 	return keys;
 }
-
-const isId = (value: unknown): value is string =>
-	typeof value === "string" && value.length > 0 && value.length <= 255;
 
 /** The person's name from standard claims, best first. */
 function nameFrom(claims: Record<string, unknown>): string {

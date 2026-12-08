@@ -114,6 +114,7 @@ import {
 	listPublishedCourses,
 	listPublishedPaths,
 	makeAgentKey,
+	managesSomeone,
 	openBadge,
 	progressByActivity,
 	publishedTags,
@@ -149,16 +150,14 @@ import { openValue, safeNext, safeReturn, sealValue } from "./session";
 import {
 	AccessEnded,
 	isPrefetch,
-	keepOidcState,
 	keepSession,
-	keepSsoState,
+	keepState,
 	noSignInForPrefetch,
-	readOidcState,
+	readState,
 	signIn,
 	signInUrl,
 	signOut,
-	takeOidcState,
-	takeSsoState,
+	takeState,
 } from "./sign-in";
 import { renderText } from "./text";
 import { type VideoPlayer, videoPlayer } from "./video";
@@ -278,11 +277,7 @@ export interface Outline {
 	lessons: OutlineLesson[];
 }
 
-/** The catalogue narrowed to a topic, keeping a search when there is one. */
-const tagHref = (tag: string, query = "") =>
-	`/?${new URLSearchParams(query ? { q: query, tag } : { tag }).toString()}`;
-
-/** The catalogue searched, keeping a topic when there is one. */
+/** The catalogue searched or narrowed to a topic, or both. */
 function catalogHref(query: string, tag: string | null): string {
 	const params = new URLSearchParams();
 	if (query) params.set("q", query);
@@ -305,17 +300,14 @@ export function courseCard(
 		description: course.description ?? null,
 		href: `/courses/${course.slug}`,
 		imageUrl: course.imageUrl,
-		tags: course.tags.map((name) => ({ name, href: tagHref(name) })),
+		tags: course.tags.map((name) => ({ name, href: catalogHref("", name) })),
 		duration: course.estimatedMinutes ? formatMinutes(course.estimatedMinutes) : null,
 		level: levelLabel(course),
 		language: courseLanguage(course),
 		audience: courseAudience(course),
 		objectives: objectivesOf(course),
-		enrolled: enrolled === "active" || enrolled === "completed" ? enrolled : null,
-		progress:
-			progress && (enrolled === "active" || enrolled === "completed")
-				? { done: progress.completed, total: progress.total }
-				: null,
+		enrolled: has ? enrolled : null,
+		progress: progress && has ? { done: progress.completed, total: progress.total } : null,
 		price: isPaid(course) && !has ? tilePrice(offers) : null,
 		// `source` is newer than some versions of the SDK's types.
 		purchased: has && (enrollment as { source?: string }).source === "purchase",
@@ -466,28 +458,32 @@ export async function homePage(context: PageContext): Promise<PageResult<HomePag
 				.trim()
 				.slice(0, SEARCH_MAX_LENGTH)
 		: "";
+	// Paths are found only where the page shows them: with no topic, and paths on.
 	const searchFor = (tagged: string | null) =>
-		query ? searchCatalog(query, { tag: tagged ?? undefined }) : Promise.resolve(null);
+		query
+			? searchCatalog(query, {
+					tag: tagged ?? undefined,
+					...(tagged === null && features.paths ? {} : { kind: "course" as const }),
+				})
+			: Promise.resolve(null);
 	// Everything the page shows is read at once. A topic asked for is
-	// assumed to exist; in the rare case it does not, the courses are read
+	// assumed to exist; in the rare case it does not, the search is made
 	// again without it.
 	const pathsFor = (on: boolean) =>
 		Promise.all([
 			on ? listPublishedPaths() : Promise.resolve([]),
 			user && on ? listPathEnrollments(user.userId) : Promise.resolve([]),
 		]);
-	const [tags, coursesWanted, enrollments, pathsIfNoTopic, hitsWanted] = await Promise.all([
+	const [tags, published, enrollments, pathsIfNoTopic, hitsWanted] = await Promise.all([
 		features.catalog ? publishedTags() : Promise.resolve([]),
-		listPublishedCourses(wanted ?? undefined),
+		listPublishedCourses(),
 		user ? listEnrollments(user.userId) : Promise.resolve([]),
 		pathsFor(wanted === null && features.paths),
 		searchFor(wanted),
 	]);
 	const tag = wanted && tags.includes(wanted) ? wanted : null;
-	const [courses, hits] =
-		wanted && !tag
-			? await Promise.all([listPublishedCourses(), searchFor(null)])
-			: [coursesWanted, hitsWanted];
+	const courses = tag ? published.filter((course) => course.tags.includes(tag)) : published;
+	const hits = wanted && !tag ? await searchFor(null) : hitsWanted;
 	const enrolled = new Map(enrollments.map((e) => [e.courseId, e]));
 	// Every price at once, and only when some course has one and selling is on.
 	const offers = features.selling && courses.some(isPaid) ? await listAllOffers() : [];
@@ -557,7 +553,11 @@ export async function homePage(context: PageContext): Promise<PageResult<HomePag
 				? []
 				: [
 						{ name: "All", href: catalogHref(query, null), current: tag === null },
-						...tags.map((name) => ({ name, href: tagHref(name, query), current: name === tag })),
+						...tags.map((name) => ({
+							name,
+							href: catalogHref(query, name),
+							current: name === tag,
+						})),
 					],
 		courses: found ?? (features.catalog ? cards.filter((card) => card !== featured) : []),
 		search: features.catalog
@@ -986,7 +986,7 @@ export async function redeemPage(context: PageContext): Promise<PageResult<Redee
 		const course = (await listPublishedCourses()).find((item) => item.id === redeemed.courseId);
 		if (course) return respond(context.redirect(`/courses/${course.slug}`, 303));
 	}
-	if (redeemed.pathId) {
+	if (redeemed.pathId && context.locals.settings.features.paths) {
 		const path = (await listPublishedPaths()).find((item) => item.id === redeemed.pathId);
 		if (path) return respond(context.redirect(`/paths/${path.slug}`, 303));
 	}
@@ -1181,11 +1181,10 @@ const PROVIDER_PROBLEMS: Record<ProviderProblem["kind"], string> = {
 	unavailable: "The provider could not be reached. Try again in a moment.",
 };
 
-function providerProblem(kind: string | null, message: string | null): ProviderProblem | null {
+function providerProblem(kind: string | null): ProviderProblem | null {
 	if (!kind || !(kind in PROVIDER_PROBLEMS)) return null;
 	const known = kind as ProviderProblem["kind"];
-	const extra = known === "refused" && message ? ` It said: ${message.slice(0, 300)}` : "";
-	return { kind: known, text: `${PROVIDER_PROBLEMS[known]}${extra}` };
+	return { kind: known, text: PROVIDER_PROBLEMS[known] };
 }
 
 /** The kinds of activity a user marks done themselves, with "Mark as done". */
@@ -1566,8 +1565,9 @@ export async function lessonPage(context: PageContext): Promise<PageResult<Lesso
 			// to the player, or back to the lesson saying why it did not open.
 			const launched = await launchProviderCourse(enrollment.id, activity.id);
 			if ("url" in launched) return respond(context.redirect(launched.url, 303));
+			// What the provider said is logged: words in the address could be anyone's.
+			if (launched.message) console.warn("The provider refused a launch:", launched.message);
 			const query = new URLSearchParams({ problem: launched.problem, activity: activity.id });
-			if (launched.message) query.set("said", launched.message.slice(0, 300));
 			return respond(context.redirect(`${here}?${query}#${activity.id}`, 303));
 		} else if ((activity.type as string) === "acknowledgement") {
 			// The statement as the page showed it: Monopane records it if it is
@@ -1665,7 +1665,7 @@ export async function lessonPage(context: PageContext): Promise<PageResult<Lesso
 
 	const asked = context.url.searchParams;
 	const providerProblems = new Map<string, ProviderProblem>();
-	const failed = providerProblem(asked.get("problem"), asked.get("said"));
+	const failed = providerProblem(asked.get("problem"));
 	const failedActivity = asked.get("activity");
 	if (failed && failedActivity) providerProblems.set(failedActivity, failed);
 
@@ -1798,13 +1798,13 @@ export async function myLearningPage(context: PageContext): Promise<PageResult<M
 	if (!user) return respond(context.redirect(signInUrl("/my-learning")));
 
 	const withPaths = context.locals.settings.features.paths;
-	const [enrollments, courses, pathEnrollments, paths, assignments, someone] = await Promise.all([
+	const [enrollments, courses, pathEnrollments, paths, assignments, manages] = await Promise.all([
 		listEnrollments(user.userId),
 		listPublishedCourses(),
 		withPaths ? listPathEnrollments(user.userId) : Promise.resolve([]),
 		withPaths ? listPublishedPaths() : Promise.resolve([]),
 		listMyAssignments(user.userId).catch((): Assignment[] => []),
-		listMyTeam(user.userId, 1).catch((): TeamMember[] => []),
+		managesSomeone(user.userId),
 	]);
 	// A course that has since been unpublished drops off the list; its progress is kept in Monopane.
 	const items = (
@@ -1854,7 +1854,7 @@ export async function myLearningPage(context: PageContext): Promise<PageResult<M
 			(item) => item.course.enrolled !== "completed" && !required.has(item.course.href),
 		),
 		completed: items.filter((item) => item.course.enrolled === "completed"),
-		managesSomeone: someone.length > 0,
+		managesSomeone: manages,
 	});
 }
 
@@ -2057,7 +2057,6 @@ function remindedLine(sent: number, skipped: number): string {
 	return `Reminder sent to ${people(sent)}.${notSent ? ` ${notSent}` : ""}`;
 }
 
-const TRAINING_STATES = { assigned: "To do", overdue: "Overdue", expired: "Expired" } as const;
 const TRAINING_KINDS = { renewal: "Renewal", recompletion: "Required again" } as const;
 
 /**
@@ -2095,11 +2094,9 @@ function trainingItems(
 							? `Expired on ${due}`
 							: `Due ${due}`,
 				state: assignment.state,
-				stateLabel: TRAINING_STATES[assignment.state],
+				stateLabel: TEAM_STATES[assignment.state],
 				kind: assignment.kind === "initial" ? null : (TRAINING_KINDS[assignment.kind] ?? null),
-				action: taking?.started
-					? { label: "Continue", href: taking.nextHref ?? href }
-					: { label: "Start", href: taking?.nextHref ?? href },
+				action: { label: taking?.started ? "Continue" : "Start", href: taking?.nextHref ?? href },
 			},
 		];
 	});
@@ -2438,11 +2435,15 @@ export async function signInPage(context: PageContext): Promise<PageResult<SignI
 			const { location, pending } = await oidcClient(config).begin(context.url.origin, next);
 			// Kept beside any other sign-in started in the last few minutes (OIDC_PENDING_KEPT).
 			const earlier = readPendingList(
-				await openValue("oidc", readOidcState(context.cookies, context.url), config.sessionSecret),
+				await openValue(
+					"oidc",
+					readState("oidc", context.cookies, context.url),
+					config.sessionSecret,
+				),
 			);
 			const all = addPending(earlier, pending);
 			const sealed = await sealValue("oidc", all, config.sessionSecret, OIDC_PENDING_MAX_AGE);
-			keepOidcState(context.cookies, context.url, sealed, OIDC_PENDING_MAX_AGE);
+			keepState("oidc", context.cookies, context.url, sealed, OIDC_PENDING_MAX_AGE);
 			return respond(context.redirect(location, 302));
 		} catch (error) {
 			console.error("OpenID Connect sign-in could not start:", error);
@@ -2521,7 +2522,7 @@ async function toCompanySignIn<T>(
 		const begun = await beginSingleSignOn(who, context.url.origin, next, startSingleSignOn);
 		if (!begun) return "none";
 		const sealed = await sealValue("sso", begun.pending, config.sessionSecret, SSO_PENDING_MAX_AGE);
-		keepSsoState(context.cookies, context.url, sealed, SSO_PENDING_MAX_AGE);
+		keepState("sso", context.cookies, context.url, sealed, SSO_PENDING_MAX_AGE);
 		return respond(context.redirect(begun.location, 303));
 	} catch (error) {
 		console.error("Single sign-on could not start:", error);
@@ -2538,7 +2539,7 @@ export async function ssoCallbackPage(context: PageContext): Promise<PageResult<
 	const { config } = context.locals;
 	if (config.authMode !== "magic-link") return notFound(context);
 	const pending = readSsoPending(
-		await openValue("sso", takeSsoState(context.cookies, context.url), config.sessionSecret),
+		await openValue("sso", takeState("sso", context.cookies, context.url), config.sessionSecret),
 	);
 	const params = context.url.searchParams;
 	const failed = (unavailable: boolean) =>
@@ -2575,6 +2576,7 @@ export async function ssoCallbackPage(context: PageContext): Promise<PageResult<
 			email,
 			emailVerified: true,
 			userId: user.id,
+			manager: await managesSomeone(user.id),
 		},
 		config,
 		context.cookies,
@@ -2639,7 +2641,7 @@ export async function jwtHandoffPage(context: PageContext): Promise<PageResult<S
 export async function oidcCallbackPage(context: PageContext): Promise<PageResult<SsoFailedPage>> {
 	const { config } = context.locals;
 	if (config.authMode !== "oidc") return notFound(context);
-	const sealed = takeOidcState(context.cookies, context.url);
+	const sealed = takeState("oidc", context.cookies, context.url);
 	const pending = pendingFor(
 		readPendingList(await openValue("oidc", sealed, config.sessionSecret)),
 		context.url.searchParams.get("state"),

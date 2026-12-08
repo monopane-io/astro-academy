@@ -8,6 +8,7 @@
  * shown here in a frame; the project's backend reports it done to Monopane
  * when the provider says so.
  */
+import { httpsFrame } from "./embeds";
 import type { LabCheckRun, LabStepStanding } from "./monopane";
 
 /**
@@ -54,19 +55,8 @@ export function isEmbeddedLab(config: Config | undefined): boolean {
 
 /** An embedded lab's frame, or null unless its address is an https one. */
 export function labEmbed(config: Config | undefined): LabEmbed | null {
-	if (!isEmbeddedLab(config) || typeof config?.embedUrl !== "string") return null;
-	let url: URL;
-	try {
-		url = new URL(config.embedUrl);
-	} catch {
-		return null;
-	}
-	if (url.protocol !== "https:") return null;
-	const height =
-		typeof config.height === "number" && Number.isFinite(config.height)
-			? Math.round(Math.min(2000, Math.max(200, config.height)))
-			: LAB_FRAME_HEIGHT;
-	return { url: url.toString(), origin: url.origin, height };
+	if (!isEmbeddedLab(config)) return null;
+	return httpsFrame(config?.embedUrl, config?.height, LAB_FRAME_HEIGHT);
 }
 
 export interface LabStepSource {

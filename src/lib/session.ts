@@ -3,6 +3,7 @@
  * SESSION_SECRET so it cannot be forged or altered. Nothing is stored on the
  * server. Changing SESSION_SECRET signs everyone out.
  */
+import { base64UrlDecode, base64UrlEncode } from "./auth/jose";
 import type { User } from "./auth/types";
 
 /**
@@ -18,19 +19,6 @@ export const SESSION_MAX_AGE = 60 * 60 * 24 * 30; // 30 days, in seconds
 
 const encoder = new TextEncoder();
 
-function toBase64Url(bytes: Uint8Array): string {
-	let binary = "";
-	for (const byte of bytes) binary += String.fromCharCode(byte);
-	return btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
-}
-
-function fromBase64Url(value: string): Uint8Array<ArrayBuffer> {
-	const binary = atob(value.replace(/-/g, "+").replace(/_/g, "/"));
-	const bytes = new Uint8Array(new ArrayBuffer(binary.length));
-	for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
-	return bytes;
-}
-
 async function key(secret: string): Promise<CryptoKey> {
 	return crypto.subtle.importKey(
 		"raw",
@@ -39,6 +27,38 @@ async function key(secret: string): Promise<CryptoKey> {
 		false,
 		["sign", "verify"],
 	);
+}
+
+/** `data` as JSON, base64url, then `.` and its HMAC-SHA256 under `secret`. */
+async function seal(data: unknown, secret: string): Promise<string> {
+	const payload = base64UrlEncode(encoder.encode(JSON.stringify(data)));
+	const signature = await crypto.subtle.sign("HMAC", await key(secret), encoder.encode(payload));
+	return `${payload}.${base64UrlEncode(new Uint8Array(signature))}`;
+}
+
+/** What seal() signed, or null if `value` is missing, not one, or altered. */
+async function unseal(
+	value: string | undefined,
+	secret: string,
+): Promise<Record<string, unknown> | null> {
+	const [payload, signature, ...rest] = (value ?? "").split(".");
+	if (!payload || !signature || rest.length > 0) return null;
+	const signed = base64UrlDecode(signature);
+	const bytes = base64UrlDecode(payload);
+	if (!signed || !bytes) return null;
+	try {
+		const valid = await crypto.subtle.verify(
+			"HMAC",
+			await key(secret),
+			signed,
+			encoder.encode(payload),
+		);
+		if (!valid) return null;
+		const data: unknown = JSON.parse(new TextDecoder().decode(bytes));
+		return data && typeof data === "object" ? (data as Record<string, unknown>) : null;
+	} catch {
+		return null;
+	}
 }
 
 /**
@@ -58,11 +78,7 @@ export async function sealSession(
 	maxAge = SESSION_MAX_AGE,
 ): Promise<string> {
 	const seconds = Math.floor(now / 1000);
-	const payload = toBase64Url(
-		encoder.encode(JSON.stringify({ user, exp: seconds + maxAge, checked: seconds })),
-	);
-	const signature = await crypto.subtle.sign("HMAC", await key(secret), encoder.encode(payload));
-	return `${payload}.${toBase64Url(new Uint8Array(signature))}`;
+	return seal({ user, exp: seconds + maxAge, checked: seconds }, secret);
 }
 
 /** The user in a cookie value, or null if it is missing, altered or expired. */
@@ -84,50 +100,36 @@ export async function readSession(
 	secret: string,
 	now = Date.now(),
 ): Promise<{ user: User; exp: number; checked: number } | null> {
-	if (!value) return null;
-	const [payload, signature, ...rest] = value.split(".");
-	if (!payload || !signature || rest.length > 0) return null;
-	try {
-		const valid = await crypto.subtle.verify(
-			"HMAC",
-			await key(secret),
-			fromBase64Url(signature),
-			encoder.encode(payload),
-		);
-		if (!valid) return null;
-		const data = JSON.parse(new TextDecoder().decode(fromBase64Url(payload))) as {
-			// `learnerId` is what `userId` was called in cookies set by an older
-			// version of this site; reading it keeps those people signed in.
-			user?: Partial<User> & { learnerId?: unknown };
-			exp?: number;
-			checked?: number;
-		};
-		if (typeof data.exp !== "number" || data.exp * 1000 <= now) return null;
-		const user = data.user;
-		const userId = user?.userId ?? user?.learnerId;
-		if (
-			!user ||
-			typeof user.id !== "string" ||
-			typeof user.name !== "string" ||
-			typeof user.email !== "string" ||
-			typeof userId !== "string"
-		) {
-			return null;
-		}
-		return {
-			user: {
-				id: user.id,
-				name: user.name,
-				email: user.email,
-				userId,
-				manager: user.manager === true,
-			},
-			exp: data.exp,
-			checked: typeof data.checked === "number" ? data.checked : 0,
-		};
-	} catch {
+	const data = (await unseal(value, secret)) as {
+		// `learnerId` is what `userId` was called in cookies set by an older
+		// version of this site; reading it keeps those people signed in.
+		user?: (Partial<User> & { learnerId?: unknown }) | null;
+		exp?: unknown;
+		checked?: unknown;
+	} | null;
+	if (!data || typeof data.exp !== "number" || data.exp * 1000 <= now) return null;
+	const user = data.user;
+	const userId = user?.userId ?? user?.learnerId;
+	if (
+		!user ||
+		typeof user.id !== "string" ||
+		typeof user.name !== "string" ||
+		typeof user.email !== "string" ||
+		typeof userId !== "string"
+	) {
 		return null;
 	}
+	return {
+		user: {
+			id: user.id,
+			name: user.name,
+			email: user.email,
+			userId,
+			manager: user.manager === true,
+		},
+		exp: data.exp,
+		checked: typeof data.checked === "number" ? data.checked : 0,
+	};
 }
 
 /**
@@ -142,11 +144,7 @@ export async function sealValue(
 	maxAge: number,
 	now = Date.now(),
 ): Promise<string> {
-	const payload = toBase64Url(
-		encoder.encode(JSON.stringify({ purpose, value, exp: Math.floor(now / 1000) + maxAge })),
-	);
-	const signature = await crypto.subtle.sign("HMAC", await key(secret), encoder.encode(payload));
-	return `${payload}.${toBase64Url(new Uint8Array(signature))}`;
+	return seal({ purpose, value, exp: Math.floor(now / 1000) + maxAge }, secret);
 }
 
 /** The value sealed by sealValue for `purpose`, or null if missing, altered, expired or another's. */
@@ -156,28 +154,10 @@ export async function openValue(
 	secret: string,
 	now = Date.now(),
 ): Promise<unknown> {
-	if (!sealed) return null;
-	const [payload, signature, ...rest] = sealed.split(".");
-	if (!payload || !signature || rest.length > 0) return null;
-	try {
-		const valid = await crypto.subtle.verify(
-			"HMAC",
-			await key(secret),
-			fromBase64Url(signature),
-			encoder.encode(payload),
-		);
-		if (!valid) return null;
-		const data = JSON.parse(new TextDecoder().decode(fromBase64Url(payload))) as {
-			purpose?: unknown;
-			value?: unknown;
-			exp?: unknown;
-		};
-		if (data.purpose !== purpose) return null;
-		if (typeof data.exp !== "number" || data.exp * 1000 <= now) return null;
-		return data.value ?? null;
-	} catch {
-		return null;
-	}
+	const data = await unseal(sealed, secret);
+	if (!data || data.purpose !== purpose) return null;
+	if (typeof data.exp !== "number" || data.exp * 1000 <= now) return null;
+	return data.value ?? null;
 }
 
 /**

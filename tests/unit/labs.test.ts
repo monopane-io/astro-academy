@@ -31,7 +31,13 @@ describe("an embedded lab", () => {
 	});
 
 	it("is not framed from anything but https", () => {
-		for (const embedUrl of ["http://play.example.com/", "javascript:alert(1)", "not a url", 42]) {
+		for (const embedUrl of [
+			"http://play.example.com/",
+			"javascript:alert(1)",
+			"not a url",
+			42,
+			"https://ann:secret@play.example.com/",
+		]) {
 			expect(labEmbed({ mode: "embed", embedUrl })).toBeNull();
 		}
 		expect(labEmbed({ mode: "check", embedUrl: "https://play.example.com/" })).toBeNull();

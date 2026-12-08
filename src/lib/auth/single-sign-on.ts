@@ -21,6 +21,8 @@
  * connection directly: `/sign-in?connection=ssc_...`.
  */
 
+import { pkceChallenge, randomToken } from "./jose";
+
 /** Where Monopane sends people back to. The project's addresses plus this path are allowed. */
 export const SSO_CALLBACK_PATH = "/auth/sso/callback";
 
@@ -46,18 +48,6 @@ export interface SsoStartInput {
 	codeChallenge: string;
 }
 
-function base64url(bytes: Uint8Array): string {
-	let binary = "";
-	for (const byte of bytes) binary += String.fromCharCode(byte);
-	return btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
-}
-
-/** The S256 PKCE challenge of a verifier. */
-export async function challengeOf(verifier: string): Promise<string> {
-	const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(verifier));
-	return base64url(new Uint8Array(digest));
-}
-
 /**
  * Asks Monopane whether the person signs in through their company. Null:
  * no connection serves them, and the site's own sign-in applies. Otherwise
@@ -69,13 +59,13 @@ export async function beginSingleSignOn(
 	next: string,
 	start: (input: SsoStartInput) => Promise<string | null>,
 ): Promise<{ location: string; pending: SsoPending } | null> {
-	const state = base64url(crypto.getRandomValues(new Uint8Array(24)));
-	const verifier = base64url(crypto.getRandomValues(new Uint8Array(32)));
+	const state = randomToken(24);
+	const verifier = randomToken();
 	const location = await start({
 		...who,
 		redirectUri: `${origin}${SSO_CALLBACK_PATH}`,
 		state,
-		codeChallenge: await challengeOf(verifier),
+		codeChallenge: await pkceChallenge(verifier),
 	});
 	return location ? { location, pending: { state, verifier, next } } : null;
 }
