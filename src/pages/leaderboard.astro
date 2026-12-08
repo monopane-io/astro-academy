@@ -1,0 +1,74 @@
+---
+import Empty from "../components/blocks/Empty.astro";
+import PageIntro from "../components/blocks/PageIntro.astro";
+import Section from "../components/blocks/Section.astro";
+import Table from "../components/blocks/Table.astro";
+import Button from "../components/ui/Button.astro";
+import Base from "../layouts/Base.astro";
+import { leaderboardPage } from "../lib/pages";
+
+/**
+ * The academy's leaderboard, for signed-in people: the most points over the
+ * last 30 days and of all time, the person's own rank, and the switch to
+ * leave it or come back.
+ */
+const { response, data } = await leaderboardPage(Astro);
+if (response) return response;
+const { periods, hidden } = data;
+---
+
+<Base title="Leaderboard">
+	<PageIntro
+		title="Leaderboard"
+		text="The most points for finishing activities, courses and learning paths."
+	/>
+
+	<Section
+		title={hidden ? "You are hidden from the leaderboard" : "You are on the leaderboard"}
+		description={hidden
+			? "Nobody else sees your name or points. Your points still count for you."
+			: "Everyone signed in to the academy can see your name and points here."}
+		id="your-place"
+	>
+		<form method="post" data-leaderboard-choice>
+			<input type="hidden" name="hidden" value={hidden ? "no" : "yes"} />
+			<Button variant="secondary" type="submit">
+				{hidden ? "Show me on the leaderboard" : "Hide me from the leaderboard"}
+			</Button>
+		</form>
+	</Section>
+
+	{
+		periods.map(({ title, board }) => (
+			<Section title={title} id={title === "All time" ? "all-time" : "last-30-days"}>
+				{board.me?.rank && (
+					<p class="mb-4 text-sm" data-my-rank>
+						You are number {board.me.rank} with {board.me.points.toLocaleString("en")} points.
+					</p>
+				)}
+				<Table
+					label={`Leaderboard, ${title.toLowerCase()}`}
+					columns={[{ label: "Rank" }, { label: "Name" }, { label: "Points", align: "right" }]}
+					data-leaderboard={title === "All time" ? "all" : "30d"}
+				>
+					{board.entries.map((entry) => (
+						<tr>
+							<td class="tabular-nums">{entry.rank}</td>
+							<td>{entry.name}</td>
+							<td class="text-right tabular-nums">{entry.points.toLocaleString("en")}</td>
+						</tr>
+					))}
+					{board.entries.length === 0 && (
+						<Empty
+							slot="empty"
+							bare
+							icon="award"
+							title="Nobody yet"
+							description="Points come with finishing activities, courses and learning paths."
+						/>
+					)}
+				</Table>
+			</Section>
+		))
+	}
+</Base>

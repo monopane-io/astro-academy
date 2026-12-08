@@ -1799,3 +1799,80 @@ export function courseRatings(): Promise<Map<string, CourseRating>> {
 		300,
 	);
 }
+
+// --- Points and the leaderboard ---------------------------------------------
+
+/** Whether the academy awards points, and shows a leaderboard, with the values. */
+export interface PointsSettings {
+	enabled: boolean;
+	leaderboard: boolean;
+	pointsPerActivity: number;
+	pointsPerCourse: number;
+	pointsPerPath: number;
+	timeZone: string;
+}
+
+/**
+ * The academy's points settings, the same for everyone and kept as content
+ * is; null when Monopane cannot say (they are then taken as off).
+ */
+export function getPointsSettings(): Promise<PointsSettings | null> {
+	return cached("points-settings", async () => {
+		const result = await client.get<{ 200: PointsSettings }, unknown, false>({
+			security: bearer,
+			url: "/projects/{projectId}/points-settings",
+			path: { projectId: project() },
+		});
+		return result.data ?? null;
+	}).catch(() => null);
+}
+
+/** A person's points, the last 30 days', and their streak; null while points are off. */
+export interface MyPoints {
+	points: number;
+	last30Days: number;
+	streak: { current: number; longest: number };
+	onLeaderboard: boolean;
+}
+
+export async function getMyPoints(userId: string): Promise<MyPoints | null> {
+	const result = await client.get<{ 200: MyPoints }, unknown, false>({
+		security: bearer,
+		url: "/projects/{projectId}/users/{userId}/points",
+		path: { projectId: project(), userId },
+	});
+	return result.data ?? null;
+}
+
+/** The leaderboard over a period, with the person's own rank; null while it is off. */
+export interface Leaderboard {
+	entries: { rank: number; name: string; points: number }[];
+	me: { rank: number | null; points: number; hidden: boolean } | null;
+}
+
+export async function getLeaderboard(
+	period: "30d" | "all",
+	userId: string,
+): Promise<Leaderboard | null> {
+	const result = await client.get<{ 200: Leaderboard }, unknown, false>({
+		security: bearer,
+		url: "/projects/{projectId}/leaderboard",
+		path: { projectId: project() },
+		query: { period, userId },
+	});
+	return result.data ?? null;
+}
+
+/** The person's own choice to leave the leaderboard, or come back. */
+export async function setLeaderboardHidden(userId: string, hidden: boolean): Promise<void> {
+	const result = await client.put<{ 200: unknown }, unknown, false>({
+		security: bearer,
+		url: "/projects/{projectId}/users/{userId}/leaderboard",
+		path: { projectId: project(), userId },
+		body: { hidden },
+		headers: { "Content-Type": "application/json" },
+	});
+	if (!result.response?.ok) {
+		throw new Error(`Could not save the choice (${result.response?.status ?? "no answer"}).`);
+	}
+}

@@ -82,8 +82,10 @@ import {
 	type GradedSubmission,
 	type LabStepStanding,
 	type Launch,
+	type Leaderboard,
 	type Lesson,
 	MAX_AGENT_KEYS,
+	type MyPoints,
 	type OutlineSection,
 	type Path,
 	type PathEnrollment,
@@ -108,6 +110,8 @@ import {
 	findEnrollment,
 	finishSingleSignOn,
 	forgetContent,
+	getLeaderboard,
+	getMyPoints,
 	getOutline,
 	getPublishedCourse,
 	getPublishedPath,
@@ -142,6 +146,7 @@ import {
 	revokeAgentKey,
 	runLabCheck,
 	searchCatalog,
+	setLeaderboardHidden,
 	startCheckout,
 	startQuizAttempt,
 	startSingleSignOn,
@@ -799,6 +804,8 @@ export interface PathCompletePage {
 	progress: LessonState | null;
 	/** Null until the path is completed. */
 	certificate: { code: string; issuedOn: string; verifyPath: string; verifyUrl: string } | null;
+	/** The points the path earned, while the academy has points on; else null. */
+	earned: number | null;
 }
 
 export async function pathCompletePage(
@@ -819,9 +826,11 @@ export async function pathCompletePage(
 			? await issuePathCredential(enrollment.id)
 			: null;
 	const verifyPath = credential ? `/credentials/${credential.code}` : "";
+	const { points } = context.locals;
 	return page({
 		path: { title: path.title, href: here },
 		userName: user.name,
+		earned: enrollment.status === "completed" && points?.enabled ? points.pointsPerPath : null,
 		progress: enrollment.progress
 			? { done: enrollment.progress.completed, total: enrollment.progress.total }
 			: null,
@@ -1929,6 +1938,10 @@ export interface MyLearningPage {
 	completed: LearningItem[];
 	/** Someone reports to the user: their team's page is linked. */
 	managesSomeone: boolean;
+	/** Their points and streak, while the academy has points on; else null. */
+	points: MyPoints | null;
+	/** The academy shows a leaderboard: the switch to leave it is offered. */
+	leaderboard: boolean;
 	/** Replies by others in the user's discussion threads since they last looked, newest first. */
 	replies: { title: string; meta: string; href: string }[];
 	/** When the newest of them was posted: what "Mark as read" sends. */
@@ -1955,14 +1968,17 @@ export async function myLearningPage(context: PageContext): Promise<PageResult<M
 	}
 
 	const withPaths = context.locals.settings.features.paths;
-	const [enrollments, courses, pathEnrollments, paths, assignments, manages] = await Promise.all([
-		listEnrollments(user.userId),
-		listPublishedCourses(),
-		withPaths ? listPathEnrollments(user.userId) : Promise.resolve([]),
-		withPaths ? listPublishedPaths() : Promise.resolve([]),
-		listMyAssignments(user.userId).catch((): Assignment[] => []),
-		managesSomeone(user.userId),
-	]);
+	const pointsSettings = context.locals.points;
+	const [enrollments, courses, pathEnrollments, paths, assignments, manages, points] =
+		await Promise.all([
+			listEnrollments(user.userId),
+			listPublishedCourses(),
+			withPaths ? listPathEnrollments(user.userId) : Promise.resolve([]),
+			withPaths ? listPublishedPaths() : Promise.resolve([]),
+			listMyAssignments(user.userId).catch((): Assignment[] => []),
+			managesSomeone(user.userId),
+			pointsSettings?.enabled ? getMyPoints(user.userId).catch(() => null) : null,
+		]);
 	// The completed courses whose survey is still to answer.
 	// shortcut: one read per completed course; a list of the user's own surveys if people complete dozens.
 	const toRate = new Set(
@@ -2049,6 +2065,55 @@ export async function myLearningPage(context: PageContext): Promise<PageResult<M
 		}),
 		newestReply: replies[0]?.createdAt ?? null,
 		replyEmails: settings?.replyEmails ?? null,
+		points,
+		leaderboard: Boolean(points && pointsSettings?.leaderboard),
+	});
+}
+
+// --- Points and the leaderboard -------------------------------------------------
+
+export const LEADERBOARD_PAGE = "/leaderboard";
+
+/** "240 points, 3 days in a row". */
+export function pointsLine(points: MyPoints): string {
+	const days = points.streak.current;
+	const total = `${points.points.toLocaleString("en")} ${points.points === 1 ? "point" : "points"}`;
+	return days > 0 ? `${total}, ${days} ${days === 1 ? "day" : "days"} in a row` : total;
+}
+
+export interface LeaderboardPage {
+	/** The last 30 days, and all time. */
+	periods: { title: string; board: Leaderboard }[];
+	/** Whether the person left the leaderboard. */
+	hidden: boolean;
+}
+
+/**
+ * The academy's leaderboard, for signed-in people only, while the academy
+ * shows one. A post is the person's own choice to leave it or come back,
+ * from here or from My learning (`back`).
+ */
+export async function leaderboardPage(context: PageContext): Promise<PageResult<LeaderboardPage>> {
+	const { user, points } = context.locals;
+	if (!user) return respond(context.redirect(signInUrl(LEADERBOARD_PAGE)));
+	if (!points?.enabled || !points.leaderboard) return notFound(context);
+	if (context.request.method === "POST") {
+		const form = await context.request.formData();
+		await setLeaderboardHidden(user.userId, form.get("hidden") === "yes");
+		const back = form.get("back") === "/my-learning" ? "/my-learning" : LEADERBOARD_PAGE;
+		return respond(context.redirect(back, 303));
+	}
+	const [recent, always] = await Promise.all([
+		getLeaderboard("30d", user.userId),
+		getLeaderboard("all", user.userId),
+	]);
+	if (!recent || !always) return notFound(context);
+	return page({
+		periods: [
+			{ title: "Last 30 days", board: recent },
+			{ title: "All time", board: always },
+		],
+		hidden: always.me?.hidden ?? false,
 	});
 }
 
@@ -2447,6 +2512,8 @@ export interface CompletePage {
 	progress: LessonState | null;
 	/** Null until the course is completed. */
 	certificate: { code: string; issuedOn: string; verifyPath: string; verifyUrl: string } | null;
+	/** The points the course earned, while the academy has points on; else null. */
+	earned: number | null;
 }
 
 export async function completePage(context: PageContext): Promise<PageResult<CompletePage>> {
@@ -2489,10 +2556,12 @@ export async function completePage(context: PageContext): Promise<PageResult<Com
 	}
 	const changing = context.url.searchParams.has("change") && survey?.anonymous === false;
 
+	const { points } = context.locals;
 	return page({
 		course: { title: course.title, href: coursePath },
 		userName: user.name,
 		completed,
+		earned: completed && points?.enabled ? points.pointsPerCourse : null,
 		survey: survey?.asked
 			? {
 					anonymous: survey.anonymous,

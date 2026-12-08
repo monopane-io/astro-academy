@@ -9,7 +9,7 @@ import ProgressRing from "../components/ui/ProgressRing.astro";
 import Toggle from "../components/ui/Toggle.astro";
 import Base from "../layouts/Base.astro";
 import { AGENT_PAGE } from "../lib/agent";
-import { REDEEM_PAGE, myLearningPage } from "../lib/pages";
+import { LEADERBOARD_PAGE, REDEEM_PAGE, myLearningPage, pointsLine } from "../lib/pages";
 
 /**
  * The user's own page: the training the academy requires of them first, then
@@ -30,6 +30,25 @@ const { training, paths, inProgress, completed } = data;
 			</Message>
 		) : (
 			<PageIntro title="My learning" />
+		)
+	}
+
+	{
+		data.points && (
+			<Section title="Your points" description={pointsLine(data.points)} id="points">
+				{data.leaderboard && (
+					<form method="post" action={LEADERBOARD_PAGE} class="flex flex-wrap gap-2" data-leaderboard-choice>
+						<input type="hidden" name="back" value="/my-learning" />
+						<input type="hidden" name="hidden" value={data.points.onLeaderboard ? "yes" : "no"} />
+						<Button variant="secondary" href={LEADERBOARD_PAGE}>
+							See the leaderboard
+						</Button>
+						<Button variant="ghost" type="submit">
+							{data.points.onLeaderboard ? "Hide me from the leaderboard" : "Show me on the leaderboard"}
+						</Button>
+					</form>
+				)}
+			</Section>
 		)
 	}
 

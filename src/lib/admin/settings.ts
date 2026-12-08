@@ -34,6 +34,7 @@ import { unplainWords } from "./plain-words";
 
 export const SETTINGS_PATH = "/admin/settings";
 export const DOMAIN_PATH = `${SETTINGS_PATH}/domain`;
+export const POINTS_PATH = `${SETTINGS_PATH}/points`;
 
 /** The tabs of the Settings pages. */
 export function settingsTabs(path: string) {
@@ -45,6 +46,7 @@ export function settingsTabs(path: string) {
 			label: "Course survey",
 			current: path.startsWith(`${SETTINGS_PATH}/survey`),
 		},
+		{ href: POINTS_PATH, label: "Points", current: path.startsWith(POINTS_PATH) },
 	];
 }
 

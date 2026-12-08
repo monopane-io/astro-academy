@@ -22,6 +22,7 @@ export const RELEASE_NOTES: readonly ReleaseNote[] = [
 	{
 		date: "2026-12-08",
 		changes: [
+			"Settings has a Points tab: points for finishing activities, courses and paths, a streak on My learning, and a leaderboard for signed-in people that anyone can leave. Off until turned on; it then counts what people finished before.",
 			"Discussions: turn one on for a course on its Details page, and the people taking it ask and answer beside each lesson and on the course's Discussion page.",
 			"Learners, Discussions shows reported posts first: reply as the team, hide or delete posts, and block someone from posting. People get one email a day at most of new replies, and can turn it off.",
 			"A short survey after a course: a rating from 1 to 5 and a few questions of your own, asked once a person completes it. Turn it on in Settings, Course survey; a course can ask its own on its Survey tab.",

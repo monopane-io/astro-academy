@@ -21,6 +21,7 @@ const { path, certificate, progress } = data;
 				<PageIntro
 					class="no-print"
 					title={`You completed ${path.title}`}
+					text={data.earned !== null ? `You earned ${data.earned} points.` : null}
 					back={{ href: path.href, label: path.title }}
 				/>
 				<div class="mt-8">

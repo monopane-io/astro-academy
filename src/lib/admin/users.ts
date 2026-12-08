@@ -6,7 +6,8 @@
  * that limits them. A button that changes something shows only to someone
  * Monopane lets change it (not a viewer).
  */
-import type { PageContext, PageResult } from "../pages";
+import type { MyPoints } from "../monopane";
+import { type PageContext, type PageResult, pointsLine } from "../pages";
 import { AdminRequestFailed, type Page } from "./api";
 import {
 	doneMessage,
@@ -322,6 +323,8 @@ export interface UserData {
 		joinedOn: string;
 		/** "Deactivated on 4 December 2026"; null while they can sign in. */
 		deactivated: string | null;
+		/** "240 points, 3 days in a row", while the academy has points on; else null. */
+		points: string | null;
 	};
 	/** Their department, job title, manager, ... and who reports to them. */
 	work: WorkFacts;
@@ -445,7 +448,7 @@ export function userPage(context: PageContext): Promise<PageResult<UserData>> {
 		if (result instanceof Response) return result;
 		// The person's progress and submissions are read for all their
 		// enrolments at once, not enrolment by enrolment.
-		const [enrollments, courses, pathEnrollments, paths, may, work, progress, submissions] =
+		const [enrollments, courses, pathEnrollments, paths, may, work, progress, submissions, points] =
 			await Promise.all([
 				api.all<ApiEnrollment>(`/users/${userId}/enrollments`, { include: "progress" }),
 				api.all<ApiCourse>("/courses"),
@@ -455,6 +458,10 @@ export function userPage(context: PageContext): Promise<PageResult<UserData>> {
 				workFacts(api, user),
 				api.all<ApiProgress>("/progress", { userId }),
 				api.all<ApiSubmission>("/submissions", { userId }),
+				// Not found while the academy has points off.
+				api
+					.get<MyPoints>(`/users/${userId}/points`)
+					.catch(() => null),
 			]);
 		// The quizzes, only when there is a submission to explain.
 		const quizzes = new Map(
@@ -562,6 +569,7 @@ export function userPage(context: PageContext): Promise<PageResult<UserData>> {
 				reference: plainReference(user.externalId),
 				joinedOn: longDate(user.createdAt),
 				deactivated: user.deactivatedAt ? `Deactivated on ${longDate(user.deactivatedAt)}` : null,
+				points: points ? pointsLine(points) : null,
 			},
 			work,
 			canChange,

@@ -5,8 +5,14 @@ import { sitePages } from "../../lib/ui";
  * The foot of every user page: the academy's name, its pages once more, and
  * links to its terms and privacy pages when its settings name them.
  */
-const { config, user, admin, settings } = Astro.locals;
-const pages = sitePages(Astro.url.pathname, Boolean(user), Boolean(admin), Boolean(user?.manager));
+const { config, user, admin, settings, points } = Astro.locals;
+const pages = sitePages(
+	Astro.url.pathname,
+	Boolean(user),
+	Boolean(admin),
+	Boolean(user?.manager),
+	Boolean(points?.enabled && points.leaderboard),
+);
 ---
 
 <footer class="no-print border-border border-t">

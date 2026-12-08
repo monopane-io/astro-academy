@@ -44,6 +44,8 @@ declare namespace App {
 		config: import("./lib/config").Config;
 		/** The academy's brand: its settings, then the project's branding in Monopane. */
 		brand: import("./lib/brand").Brand;
+		/** The academy's points and leaderboard, for a signed-in person; null otherwise (src/middleware.ts). */
+		points: import("./lib/monopane").PointsSettings | null;
 		/** Its words, what is on and how people sign in (src/lib/settings.ts). */
 		settings: import("./lib/settings").Settings;
 		/** Addresses this page frames besides video hosts: SCORM players, embedded labs (src/lib/frames.ts). */

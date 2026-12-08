@@ -29,6 +29,7 @@ const facts = [
 	{ name: "Joined on", value: user.joinedOn },
 	{ name: "Reference", value: user.reference },
 	...(user.deactivated ? [{ name: "Access", value: user.deactivated }] : []),
+	...(user.points ? [{ name: "Points", value: user.points }] : []),
 ];
 ---
 

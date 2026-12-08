@@ -1,0 +1,119 @@
+---
+import Facts from "../../../components/blocks/Facts.astro";
+import FormCard from "../../../components/blocks/FormCard.astro";
+import Notice from "../../../components/blocks/Notice.astro";
+import PageHeader from "../../../components/blocks/PageHeader.astro";
+import Tabs from "../../../components/blocks/Tabs.astro";
+import Alert from "../../../components/ui/Alert.astro";
+import Button from "../../../components/ui/Button.astro";
+import Checkbox from "../../../components/ui/Checkbox.astro";
+import Field from "../../../components/ui/Field.astro";
+import Admin from "../../../layouts/Admin.astro";
+import { pointsPage } from "../../../lib/admin/points";
+import { settingsTabs } from "../../../lib/admin/settings";
+
+const { response, data } = await pointsPage(Astro);
+if (response) return response;
+const { settings, canChange, errors } = data;
+const onOff = (on: boolean) => (on ? "On" : "Off");
+---
+
+<Admin title="Points" minutesLeft={data.minutesLeft}>
+	<Notice done={data.done} error={data.error} />
+	<PageHeader
+		title="Settings"
+		description="Points for finishing activities, courses and learning paths, a streak of days in a row, and a leaderboard, to bring people back."
+	/>
+	<Tabs label="Settings" items={settingsTabs(Astro.url.pathname)} />
+
+	{
+		canChange ? (
+			<FormCard do="points" data-points-form>
+				<Checkbox
+					label="Award points"
+					name="enabled"
+					checked={settings.enabled}
+				/>
+				<p class="text-muted-foreground text-sm">
+					Turning points on counts what people finished before, dated when they finished it. Each
+					thing counts once.
+				</p>
+				<Checkbox
+					label="Show a leaderboard to signed-in people"
+					name="leaderboard"
+					checked={settings.leaderboard}
+				/>
+				<p class="text-muted-foreground text-sm">
+					Anyone can hide themselves from it, on the leaderboard and on My learning.
+				</p>
+				<Field
+					label="Points for an activity"
+					name="pointsPerActivity"
+					type="number"
+					min="0"
+					max="1000"
+					narrow
+					required
+					value={settings.pointsPerActivity}
+					error={errors.pointsPerActivity}
+				/>
+				<Field
+					label="Points for a course"
+					name="pointsPerCourse"
+					type="number"
+					min="0"
+					max="1000"
+					narrow
+					required
+					value={settings.pointsPerCourse}
+					error={errors.pointsPerCourse}
+				/>
+				<Field
+					label="Points for a learning path"
+					name="pointsPerPath"
+					type="number"
+					min="0"
+					max="1000"
+					narrow
+					required
+					value={settings.pointsPerPath}
+					error={errors.pointsPerPath}
+					hint="New values count for what people finish from now on."
+				/>
+				<Field
+					label="Time zone"
+					name="timeZone"
+					as="select"
+					hint="Where a day of a streak begins and ends."
+				>
+					{data.timeZones.map((zone) => (
+						<option value={zone} selected={zone === settings.timeZone}>
+							{zone.replaceAll("_", " ")}
+						</option>
+					))}
+				</Field>
+				<Button slot="actions" variant="primary" type="submit">
+					Save
+				</Button>
+			</FormCard>
+		) : (
+			<>
+				<Facts
+					class="max-w-form"
+					items={[
+						{ name: "Points", value: onOff(settings.enabled) },
+						{ name: "Leaderboard", value: onOff(settings.leaderboard) },
+						{ name: "Points for an activity", value: String(settings.pointsPerActivity) },
+						{ name: "Points for a course", value: String(settings.pointsPerCourse) },
+						{ name: "Points for a learning path", value: String(settings.pointsPerPath) },
+						{ name: "Time zone", value: settings.timeZone.replaceAll("_", " ") },
+					]}
+					data-points-settings
+				/>
+				<Alert class="mt-10" data-settings-read-only>
+					Only the academy's owners and admins can change points.
+				</Alert>
+			</>
+		)
+	}
+</Admin>

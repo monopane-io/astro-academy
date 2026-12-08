@@ -10,6 +10,7 @@ import { contentOrigin, frameSourcePolicy } from "./lib/frames";
 import {
 	checkApiKey,
 	configure,
+	getPointsSettings,
 	keepAlive,
 	readBranding,
 	readTemplateSettings,
@@ -92,6 +93,8 @@ export const onRequest = defineMiddleware(async (context, next) => {
 	};
 	const signedIn = await signedInNow;
 	context.locals.user = signedIn.user;
+	// Points and the leaderboard are only ever shown to someone signed in.
+	context.locals.points = signedIn.user ? await getPointsSettings() : null;
 	// Deactivated while signed in: the next page says their access has ended.
 	if (
 		signedIn.ended &&

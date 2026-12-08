@@ -22,6 +22,7 @@ const { course, certificate } = data;
 				<PageIntro
 					class="no-print"
 					title={`You completed ${course.title}`}
+					text={data.earned !== null ? `You earned ${data.earned} points.` : null}
 					back={{ href: course.href, label: course.title }}
 				/>
 				{certificate && (
