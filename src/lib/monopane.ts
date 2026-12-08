@@ -81,8 +81,15 @@ client.interceptors.response.use((response, request) => {
 	return response;
 });
 
+// What is kept here is shared by every request this copy of the site serves,
+// so it holds answers, never a read still under way. A request cut short (a
+// visitor who clicks on before the page came) leaves its reads unfinished for
+// good, and the Workers runtime fails any other request that waits for one
+// ("This promise was created by a request that has since ended").
+
 let configured: Config | null = null;
-let keyChecked: Promise<void> | null = null;
+/** The key passed the check (a failed check is not kept). */
+let keyChecked = false;
 /**
  * A kept answer: used as it is until `fresh`, and after that, until `stale`,
  * still used at once while a new one is read behind it.
@@ -90,13 +97,13 @@ let keyChecked: Promise<void> | null = null;
 interface Kept {
 	fresh: number;
 	stale: number;
-	value: Promise<unknown>;
-	/** The answer arrived (a failed read is not kept at all). */
-	ready: boolean;
+	value: unknown;
 	/** When the read of a new answer started; 0 when none is being read. */
 	refreshing: number;
 }
 const cache = new Map<string, Kept>();
+/** Counts forgetContent()s: a read started before one is not kept. */
+let forgotten = 0;
 
 /**
  * The most answers kept at once (an outline per course, activities per
@@ -124,7 +131,10 @@ const NEVER_STALE = 0;
 /** Keeps the Worker running until a read finished behind the reply is in. */
 let waitUntil: (promise: Promise<unknown>) => void = () => {};
 
-/** How to keep a read going after the reply is sent. Set once per request by the middleware. */
+/**
+ * How to keep a read going after the reply is sent. The middleware sets the
+ * runtime's own, which holds the read in the request that started it.
+ */
 export function keepAlive(hold: (promise: Promise<unknown>) => void): void {
 	waitUntil = hold;
 }
@@ -139,8 +149,8 @@ export function configure(config: Config): void {
 			configured.apiUrl !== config.apiUrl ||
 			configured.environment !== config.environment)
 	) {
-		keyChecked = null;
-		cache.clear();
+		keyChecked = false;
+		forgetContent();
 	}
 	configured = config;
 	client.setConfig({
@@ -157,6 +167,7 @@ export function configure(config: Config): void {
  */
 export function forgetContent(): void {
 	cache.clear();
+	forgotten++;
 }
 
 function project(): string {
@@ -169,7 +180,8 @@ function project(): string {
  * visitor. Once that while is over the answer is still given, at once, for
  * up to STALE_SECONDS more, while a new one is read for the next visitor
  * (stale-while-revalidate): only the first read, or one after a long quiet
- * spell, is waited for.
+ * spell, is waited for. Visitors who ask together before an answer is kept
+ * each read it, as a read under way is never shared (see the top of this file).
  */
 export function cached<T>(
 	key: string,
@@ -180,45 +192,33 @@ export function cached<T>(
 	const scope = `${project()}|${configured?.environment}|${key}`;
 	const now = Date.now();
 	const hit = cache.get(scope);
-	if (hit && hit.fresh > now) return hit.value as Promise<T>;
-	if (hit?.ready && hit.stale > now) {
+	if (hit && hit.fresh > now) return Promise.resolve(hit.value as T);
+	if (hit && hit.stale > now) {
 		if (now - hit.refreshing > REFRESH_GIVE_UP_MS) refresh(scope, hit, load, seconds, staleSeconds);
-		return hit.value as Promise<T>;
+		return Promise.resolve(hit.value as T);
 	}
-	return remember(scope, load, seconds, staleSeconds);
+	const since = forgotten;
+	// Kept for every visitor, so read without anyone's bookmark: such a read
+	// may be answered from Monopane's own cache of the site's content. A
+	// failed read is not kept.
+	return asNobody(load).then((value) => {
+		if (forgotten === since) keep(scope, value, seconds, staleSeconds);
+		return value;
+	});
 }
 
-function remember<T>(
-	scope: string,
-	load: () => Promise<T>,
-	seconds: number,
-	staleSeconds: number,
-): Promise<T> {
-	// Kept for every visitor, so read without anyone's bookmark: such a read
-	// may be answered from Monopane's own cache of the site's content.
-	const value = asNobody(load);
+function keep(scope: string, value: unknown, seconds: number, staleSeconds: number): void {
 	const now = Date.now();
+	cache.delete(scope);
 	// Answers to addresses asked for once (a slug that is no course) must
 	// not pile up for the isolate's life: past MAX_KEPT, the oldest goes.
 	if (cache.size >= MAX_KEPT) cache.delete(cache.keys().next().value as string);
-	const kept: Kept = {
+	cache.set(scope, {
 		fresh: now + seconds * 1000,
 		stale: now + (seconds + staleSeconds) * 1000,
 		value,
-		ready: false,
 		refreshing: 0,
-	};
-	cache.set(scope, kept);
-	value.then(
-		() => {
-			kept.ready = true;
-		},
-		// A failed request is not worth remembering.
-		() => {
-			if (cache.get(scope) === kept) cache.delete(scope);
-		},
-	);
-	return value;
+	});
 }
 
 /** Read a kept answer again behind the reply; the old one stays if this fails. */
@@ -230,19 +230,10 @@ function refresh<T>(
 	staleSeconds: number,
 ): void {
 	old.refreshing = Date.now();
-	const value = asNobody(load);
-	const done = value.then(
-		() => {
+	const done = asNobody(load).then(
+		(value) => {
 			// Not if forgetContent() cleared it meanwhile, or another read replaced it.
-			if (cache.get(scope) !== old) return;
-			const now = Date.now();
-			cache.set(scope, {
-				fresh: now + seconds * 1000,
-				stale: now + (seconds + staleSeconds) * 1000,
-				value,
-				ready: true,
-				refreshing: 0,
-			});
+			if (cache.get(scope) === old) keep(scope, value, seconds, staleSeconds);
 		},
 		() => {
 			old.refreshing = 0;
@@ -282,17 +273,14 @@ const byPosition = (a: { position: number }, b: { position: number }) => a.posit
 
 /**
  * Confirm, once, that the API key works for this project and has every scope
- * the site uses. Throws a SetupError that names what is missing.
+ * the site uses. Throws a SetupError that names what is missing. Requests
+ * that come before the first check has passed each check for themselves.
  */
-export function checkApiKey(): Promise<void> {
-	if (!keyChecked) {
-		// Shared by every request, so made as nobody in particular.
-		keyChecked = asNobody(runKeyCheck);
-		keyChecked.catch(() => {
-			keyChecked = null;
-		});
-	}
-	return keyChecked;
+export async function checkApiKey(): Promise<void> {
+	if (keyChecked) return;
+	// Remembered for every request, so made as nobody in particular.
+	await asNobody(runKeyCheck);
+	keyChecked = true;
 }
 
 async function runKeyCheck(): Promise<void> {

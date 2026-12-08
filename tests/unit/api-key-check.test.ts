@@ -1,5 +1,5 @@
 import { client } from "@monopane/sdk";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { type Config, SetupError } from "../../src/lib/config";
 import { REQUIRED_SCOPES, checkApiKey, configure } from "../../src/lib/monopane";
 
@@ -147,5 +147,26 @@ describe("checkApiKey", () => {
 		await checkApiKey();
 		await checkApiKey();
 		expect(requests).toHaveLength(1);
+	});
+
+	it("is never handed to another request while under way", async () => {
+		// The first request's check never finishes, as one cut short with its
+		// request (the visitor clicked on): the next request checks for itself.
+		configure(config());
+		let calls = 0;
+		client.setConfig({
+			fetch: async () => {
+				calls++;
+				if (calls === 1) return new Promise<Response>(() => {});
+				return new Response(JSON.stringify(key(["*"])), {
+					status: 200,
+					headers: { "Content-Type": "application/json" },
+				});
+			},
+		});
+		void checkApiKey();
+		await vi.waitFor(() => expect(calls).toBe(1));
+		await checkApiKey();
+		expect(calls).toBe(2);
 	});
 });

@@ -55,6 +55,8 @@ const config: Config = {
 let reads = 0;
 /** A read that never answers, as one cut short with its request. */
 let hang = false;
+/** While set, reads wait for it. */
+let gate: Promise<void> | null = null;
 let name = "First";
 const held: Promise<unknown>[] = [];
 
@@ -63,6 +65,7 @@ beforeEach(() => {
 	vi.setSystemTime(new Date("2026-12-06T12:00:00Z"));
 	reads = 0;
 	hang = false;
+	gate = null;
 	name = "First";
 	held.length = 0;
 	configure(config);
@@ -72,6 +75,7 @@ beforeEach(() => {
 		fetch: async () => {
 			reads++;
 			if (hang) return new Promise<Response>(() => {});
+			await gate;
 			return new Response(JSON.stringify({ name }), {
 				status: 200,
 				headers: { "Content-Type": "application/json" },
@@ -132,6 +136,36 @@ describe("kept answers", () => {
 		later(60 * 60);
 		expect((await readContent()).name).toBe("Second");
 		expect(held).toHaveLength(0);
+	});
+
+	it("are never handed to another request while under way", async () => {
+		// The first request's read never finishes, as one cut short with its
+		// request (the visitor clicked on). Waiting for it would fail the next
+		// request in the Workers runtime, so the next request reads for itself.
+		hang = true;
+		void readContent();
+		await vi.waitFor(() => expect(reads).toBe(1));
+		hang = false;
+		expect((await readContent()).name).toBe("First");
+		expect(reads).toBe(2);
+		// And keeps the answer for the requests after it.
+		await readContent();
+		expect(reads).toBe(2);
+	});
+
+	it("are not kept when read before forgetContent", async () => {
+		let open = () => {};
+		gate = new Promise((resolve) => {
+			open = resolve;
+		});
+		const before = readContent();
+		await vi.waitFor(() => expect(reads).toBe(1));
+		forgetContent();
+		open();
+		expect((await before).name).toBe("First");
+		gate = null;
+		name = "Second";
+		expect((await readContent()).name).toBe("Second");
 	});
 
 	it("are read afresh at once after forgetContent", async () => {

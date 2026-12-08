@@ -1,5 +1,5 @@
 import { defineMiddleware } from "astro:middleware";
-import { env } from "cloudflare:workers";
+import { env, waitUntil } from "cloudflare:workers";
 import { fromThisSite, isAdminPath, protectAdminReply } from "./lib/admin/pages";
 import { adminCookieNames, openAdminSession } from "./lib/admin/session";
 import { carryBookmark } from "./lib/bookmark";
@@ -44,8 +44,10 @@ export const onRequest = defineMiddleware(async (context, next) => {
 	}
 	configure(config);
 	// A read that outlives the reply (a kept answer refreshed behind it,
-	// lib/monopane.ts) is finished before the Worker stops.
-	keepAlive((promise) => context.locals.cfContext?.waitUntil(promise));
+	// lib/monopane.ts) is finished before the Worker stops. The runtime's
+	// waitUntil holds it in the request that started it, never in another
+	// request that happens to be running at the time.
+	keepAlive(waitUntil);
 
 	// The key check, the look and who is signed in do not depend on one
 	// another, so they are asked for at the same time: a page waits for the

@@ -29,6 +29,8 @@ interface Env {
 
 declare module "cloudflare:workers" {
 	export const env: Env;
+	/** Keeps the request that calls it running until `promise` settles. */
+	export function waitUntil(promise: Promise<unknown>): void;
 }
 
 declare namespace App {
