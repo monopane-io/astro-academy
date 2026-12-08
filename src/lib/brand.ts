@@ -2,9 +2,10 @@
  * The academy's brand: the values its whole look is worked out from
  * (see the top of src/styles/global.css), light or dark, a logo and a name.
  *
- * They come from two places. Plain settings (BRAND_COLOR, BRAND_DARK, BRAND_COLOR_SCHEME,
- * BRAND_FONT, BRAND_RADIUS, BRAND_TINT, BRAND_LOGO_URL and SITE_NAME) work anywhere the
- * site runs. The project's branding in Monopane, set in its console, is read
+ * They come from two places. Plain settings (BRAND_COLOR, BRAND_DARK,
+ * BRAND_HEADER, BRAND_COLOR_SCHEME, BRAND_FONT, BRAND_RADIUS, BRAND_TINT,
+ * BRAND_LOGO_URL and SITE_NAME) work anywhere the site runs. The project's
+ * branding in Monopane, set in its console, is read
  * on each request and wins where it sets a value, so changing it restyles
  * the site without a redeploy. Anything not set keeps the stylesheet's own
  * value, so with neither the site looks exactly as global.css says.
@@ -49,6 +50,8 @@ export interface Brand {
 	color: string | null;
 	/** #rrggbb: the main colour in dark mode; null: worked out from `color`. */
 	darkColor: string | null;
+	/** #rrggbb: the colour the site's header is filled with; null: the page's own. */
+	headerColor: string | null;
 	colorScheme: ColorScheme | null;
 	font: Font | null;
 	/** Corners, in rem. */
@@ -61,6 +64,7 @@ export interface Brand {
 export const NO_BRAND: Brand = {
 	color: null,
 	darkColor: null,
+	headerColor: null,
 	colorScheme: null,
 	font: null,
 	radius: null,
@@ -121,6 +125,7 @@ export function toBrand(raw: Record<string, unknown> | null | undefined): Brand 
 	return {
 		color: colour(raw.color),
 		darkColor: colour(raw.darkColor),
+		headerColor: colour(raw.headerColor),
 		colorScheme: scheme(typeof raw.colorScheme === "string" ? raw.colorScheme.trim() : null),
 		font: font(raw.font),
 		radius: number(raw.radius, RADIUS),
@@ -135,6 +140,7 @@ export function brandFromSettings(env: Record<string, unknown>): Brand {
 	return toBrand({
 		color: env.BRAND_COLOR,
 		darkColor: env.BRAND_DARK,
+		headerColor: env.BRAND_HEADER,
 		colorScheme: env.BRAND_COLOR_SCHEME,
 		font: env.BRAND_FONT,
 		radius: env.BRAND_RADIUS,
@@ -148,6 +154,7 @@ export function mergeBrand(under: Brand, over: Brand): Brand {
 	return {
 		color: over.color ?? under.color,
 		darkColor: over.darkColor ?? under.darkColor,
+		headerColor: over.headerColor ?? under.headerColor,
 		colorScheme: over.colorScheme ?? under.colorScheme,
 		font: over.font ?? under.font,
 		radius: over.radius ?? under.radius,
@@ -167,6 +174,7 @@ export function brandStyle(raw: Brand): string {
 	const parts: string[] = [];
 	if (brand.color) parts.push(`--brand: ${brand.color}`);
 	if (brand.darkColor) parts.push(`--brand-dark: ${brand.darkColor}`);
+	if (brand.headerColor) parts.push(`--brand-header: ${brand.headerColor}`);
 	if (brand.font) parts.push(`--brand-font: ${FONTS[brand.font]}`);
 	if (brand.radius !== null) parts.push(`--brand-radius: ${brand.radius}rem`);
 	if (brand.tint !== null) parts.push(`--brand-tint: ${brand.tint}`);

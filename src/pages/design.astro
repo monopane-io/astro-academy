@@ -182,10 +182,11 @@ const designPath: PathPage = {
 	<h1>Design</h1>
 	<p class="mt-3 text-lg text-muted-foreground">Every component, in every variant.</p>
 
-	<Section title="The brand in light and dark" description="Ours (BrandPreview): the tokens in each scheme, from --brand and, in dark, --brand-dark. This site's own brand, then a blue product with a lime dark site.">
+	<Section title="The brand in light and dark" description="Ours (BrandPreview): the tokens in each scheme, from --brand and, in dark, --brand-dark. This site's own brand, then a blue product with a lime dark site, then a header filled with the brand's own colour (--brand-header), white words on purple.">
 		<div class="flex flex-col gap-4">
 			<BrandPreview brand={NO_BRAND} />
 			<BrandPreview brand={{ ...NO_BRAND, color: "#058df5", darkColor: "#abd000", tint: 0 }} />
+			<BrandPreview brand={{ ...NO_BRAND, color: "#ff6200", headerColor: "#4d148c", tint: 0, name: "Parcel Academy" }} />
 		</div>
 	</Section>
 

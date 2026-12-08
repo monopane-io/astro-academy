@@ -8,13 +8,15 @@ import TextLink from "../ui/TextLink.astro";
  * The look in light and in dark, side by side: a button, a link and progress
  * on each page, drawn by the stylesheet's own colours (a sample with
  * `data-scheme`, global.css) from the values given, whatever the reader's
- * own setting. Values left null are the academy's own.
+ * own setting, under the header when the brand fills it with a colour
+ * (`data-header-fill`), with the logo. Values left null are the academy's own.
  */
 interface Props {
 	brand: Brand;
 }
 
-const style = brandStyle(Astro.props.brand) || undefined;
+const { brand } = Astro.props;
+const style = brandStyle(brand) || undefined;
 const schemes = [
 	{ scheme: "light", label: "Light mode" },
 	{ scheme: "dark", label: "Dark mode" },
@@ -30,6 +32,18 @@ const schemes = [
 				style={style}
 				data-scheme={scheme}
 			>
+				{brand.headerColor && (
+					<div
+						class="-mx-4 -mt-4 flex items-center gap-2.5 rounded-t-lg border-border border-b bg-background px-4 py-2.5"
+						data-header-fill
+					>
+						{brand.logoUrl && (
+							<img class="h-5 w-auto max-w-24 object-contain" src={brand.logoUrl} alt="" referrerpolicy="no-referrer" />
+						)}
+						<span class="truncate font-bold text-sm">{brand.name ?? "Your academy"}</span>
+						<span class="ml-auto font-semibold text-muted-foreground text-sm">A link</span>
+					</div>
+				)}
 				<span class="text-label">{label}</span>
 				<div class="flex flex-wrap items-center gap-3">
 					<Button variant="primary" type="button" size="sm" tabindex="-1">Continue</Button>

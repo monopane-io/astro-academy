@@ -28,12 +28,16 @@ describe("the brand", () => {
 			"--brand: #058df5; --brand-dark: #abd000",
 		);
 		expect(brandStyle(toBrand({ darkColor: "lime; color: red" }))).toBe("");
+		// The header's own colour (#672), likewise.
+		expect(brandStyle(toBrand({ headerColor: "#4D148C" }))).toBe("--brand-header: #4d148c");
+		expect(brandStyle(toBrand({ headerColor: "purple; color: red" }))).toBe("");
 	});
 
 	it("takes Monopane's value where it sets one, else the site's setting", () => {
 		const settings = brandFromSettings({
 			BRAND_COLOR: "#112233",
 			BRAND_DARK: "#ABD000",
+			BRAND_HEADER: "#4D148C",
 			BRAND_FONT: "lora",
 			BRAND_RADIUS: "0.25",
 			BRAND_LOGO_URL: "https://example.com/a.svg",
@@ -46,6 +50,7 @@ describe("the brand", () => {
 		expect(merged).toEqual({
 			color: "#445566",
 			darkColor: "#abd000",
+			headerColor: "#4d148c",
 			// "auto" from Monopane is no setting: the site's own stays.
 			colorScheme: "dark",
 			font: "lora",

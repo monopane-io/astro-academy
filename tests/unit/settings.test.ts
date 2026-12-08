@@ -176,6 +176,7 @@ describe("the academy's settings", () => {
 		).toEqual({
 			color: "#2f4bdb",
 			darkColor: null,
+			headerColor: null,
 			colorScheme: null,
 			font: "inter",
 			radius: 1,

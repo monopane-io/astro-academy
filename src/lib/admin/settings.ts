@@ -55,6 +55,7 @@ export interface SettingsDocument {
 	look: {
 		color: string | null;
 		darkColor: string | null;
+		headerColor: string | null;
 		colorScheme: string;
 		font: string | null;
 		radius: number | null;
@@ -93,6 +94,7 @@ export const NAVIGATION_ROWS = 6;
 interface ApiBranding {
 	color: string | null;
 	darkColor: string | null;
+	headerColor: string | null;
 	colorScheme: string;
 	font: string | null;
 	radius: number | null;
@@ -222,6 +224,7 @@ export function documentFrom(form: FormData): SettingsDocument {
 		look: {
 			color: blank(text(form, "look.color").toLowerCase()),
 			darkColor: blank(text(form, "look.darkColor").toLowerCase()),
+			headerColor: blank(text(form, "look.headerColor").toLowerCase()),
 			colorScheme: text(form, "look.colorScheme") || "auto",
 			font: blank(text(form, "look.font")),
 			radius: amount(text(form, "look.radius")) as number | null,
@@ -289,6 +292,7 @@ export function valuesOf(document: SettingsDocument): Record<string, string> {
 const BRANDING_FIELDS: Record<string, string> = {
 	color: "look.color",
 	darkColor: "look.darkColor",
+	headerColor: "look.headerColor",
 	colorScheme: "look.colorScheme",
 	font: "look.font",
 	radius: "look.radius",
@@ -327,6 +331,7 @@ export const FIELD_NAMES = Object.keys(
 		look: {
 			color: null,
 			darkColor: null,
+			headerColor: null,
 			colorScheme: "auto",
 			font: null,
 			radius: null,
@@ -387,6 +392,10 @@ export function summaryOf(
 			{
 				name: "Dark mode colour",
 				value: shown(values["look.darkColor"] ?? "", "The main colour"),
+			},
+			{
+				name: "Header colour",
+				value: shown(values["look.headerColor"] ?? "", "None: the page's own"),
 			},
 			{
 				name: "Light or dark",
@@ -528,6 +537,7 @@ interface ApiImport {
 	proposal: {
 		color: string | null;
 		darkColor?: string | null;
+		headerColor?: string | null;
 		colorScheme: string;
 		font: string | null;
 		radius: number | null;
@@ -626,6 +636,9 @@ export interface ImportView {
 	/** A small picture of the academy's header with what was found: checked values only. */
 	preview: {
 		dark: boolean;
+		/** The header's own colour, when one was found, and the text on it. */
+		header: string | null;
+		onHeader: string | null;
 		color: string;
 		/** The text on the button: black or white, whichever reads. */
 		onColor: string;
@@ -679,6 +692,8 @@ export function importView(found: ApiImport): ImportView {
 	const p = found.proposal;
 	const color = typeof p.color === "string" && HEX.test(p.color) ? p.color : null;
 	const darkColor = typeof p.darkColor === "string" && HEX.test(p.darkColor) ? p.darkColor : null;
+	const headerColor =
+		typeof p.headerColor === "string" && HEX.test(p.headerColor) ? p.headerColor : null;
 	const scheme = p.colorScheme === "dark" || p.colorScheme === "light" ? p.colorScheme : "auto";
 	const font = p.font && FONT_FAMILIES[p.font] ? p.font : null;
 	const radius = typeof p.radius === "number" && p.radius >= 0 && p.radius <= 1.5 ? p.radius : null;
@@ -726,6 +741,7 @@ export function importView(found: ApiImport): ImportView {
 	const fields: Record<string, string> = {
 		"look.color": color ?? "",
 		"look.darkColor": darkColor ?? "",
+		"look.headerColor": headerColor ?? "",
 		"look.colorScheme": scheme,
 		"look.font": font ?? "",
 		"look.radius": radius === null ? "" : String(radius),
@@ -751,6 +767,9 @@ export function importView(found: ApiImport): ImportView {
 			...(darkColor
 				? [row("darkColor", "Dark mode colour", darkColor, { swatch: darkColor })]
 				: []),
+			...(headerColor
+				? [row("headerColor", "Header colour", headerColor, { swatch: headerColor })]
+				: []),
 			row(
 				"font",
 				"Typeface",
@@ -765,6 +784,8 @@ export function importView(found: ApiImport): ImportView {
 		action,
 		preview: {
 			dark: scheme === "dark",
+			header: headerColor,
+			onHeader: headerColor ? textOn(headerColor) : null,
 			color: fill,
 			onColor: textOn(fill),
 			radius: `${radius ?? 0.5}rem`,
@@ -795,6 +816,7 @@ function lookFrom(fields: SettingsDocument) {
 	return {
 		color: fields.look.color,
 		darkColor: fields.look.darkColor,
+		headerColor: fields.look.headerColor,
 		colorScheme: fields.look.colorScheme,
 		font: fields.look.font,
 		radius: fields.look.radius,

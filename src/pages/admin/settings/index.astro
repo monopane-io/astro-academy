@@ -126,14 +126,19 @@ const description = template
 								<div class="flex max-w-form flex-col gap-4" data-imported>
 									<div
 										class="overflow-hidden rounded-lg ring-1 ring-border"
-										style={`background: ${data.imported.preview.dark ? "#1b1b1d" : "#fbfbfb"}; color: ${data.imported.preview.dark ? "#f2f2f2" : "#1b1b1d"}; font-family: ${data.imported.preview.fontFamily}, ui-sans-serif, system-ui, sans-serif;`}
+										style={`background: ${data.imported.preview.header ?? (data.imported.preview.dark ? "#1b1b1d" : "#fbfbfb")}; color: ${data.imported.preview.onHeader ?? (data.imported.preview.dark ? "#f2f2f2" : "#1b1b1d")}; font-family: ${data.imported.preview.fontFamily}, ui-sans-serif, system-ui, sans-serif;`}
 										aria-label="How the academy's header would look"
 										role="img"
 										data-import-preview
 									>
 										<div class="flex items-center gap-4 px-4 py-3">
 											{data.imported.preview.logoUrl ? (
-												<img src={data.imported.preview.logoUrl} alt="" class="h-6 w-auto max-w-32 object-contain" />
+												<img
+													src={data.imported.preview.logoUrl}
+													alt=""
+													referrerpolicy="no-referrer"
+													class="h-6 w-auto max-w-32 object-contain"
+												/>
 											) : (
 												<span class="font-bold">{data.imported.preview.name}</span>
 											)}
@@ -160,11 +165,12 @@ const description = template
 														)}
 														{row.image && (
 															<img
-														src={row.image}
-														alt=""
-														class="h-6 w-auto max-w-28 rounded-xs object-contain px-1.5 py-1"
-														style={`background: ${data.imported?.preview.dark ? "#1b1b1d" : "#fbfbfb"}`}
-													/>
+																src={row.image}
+																alt=""
+																referrerpolicy="no-referrer"
+																class="h-6 w-auto max-w-28 rounded-xs object-contain px-1.5 py-1"
+																style={`background: ${data.imported?.preview.header ?? (data.imported?.preview.dark ? "#1b1b1d" : "#fbfbfb")}`}
+															/>
 														)}
 														<span class="min-w-0 break-words">{row.value ?? "Nothing found: the academy keeps its own."}</span>
 													</dd>
@@ -237,10 +243,25 @@ const description = template
 									autocomplete="off"
 									spellcheck="false"
 								/>
+								<Field
+									label="Header colour"
+									name="look.headerColor"
+									value={v("look.headerColor")}
+									error={errors["look.headerColor"]}
+									optional
+									maxlength="7"
+									placeholder="#4d148c"
+									hint="A colour to fill the header with, in light and dark, for a logo made for a coloured bar. Its words are white or black, whichever reads. Empty: the page's own colour."
+									autocomplete="off"
+									spellcheck="false"
+								/>
 								<BrandPreview
 									brand={toBrand({
 										color: v("look.color"),
 										darkColor: v("look.darkColor"),
+										headerColor: v("look.headerColor"),
+										logoUrl: v("look.logoUrl"),
+										name: v("words.name"),
 										radius: v("look.radius"),
 										tint: v("look.tint"),
 									})}

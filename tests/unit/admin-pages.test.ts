@@ -232,6 +232,36 @@ describe("Import brand on the Settings page", () => {
 		expect(none?.fields["look.darkColor"]).toBe("");
 	});
 
+	it("shows the logo on the header's colour when one was found (#672)", async () => {
+		const found = {
+			...FOUND,
+			proposal: {
+				...FOUND.proposal,
+				headerColor: "#4d148c",
+				reasons: { ...FOUND.proposal.reasons, headerColor: "The bar the logo sits on." },
+				sources: { ...FOUND.proposal.sources, headerColor: { type: "page" } },
+			},
+		};
+		const imported = (await settingsWith(job("completed", 60, { result: found }))).data?.imported;
+		expect(imported?.rows.find((r) => r.name === "Header colour")).toMatchObject({
+			value: "#4d148c",
+			swatch: "#4d148c",
+			reason: "The bar the logo sits on.",
+		});
+		expect(imported?.preview).toMatchObject({ header: "#4d148c", onHeader: "#ffffff" });
+		expect(imported?.fields["look.headerColor"]).toBe("#4d148c");
+		// None proposed: no row, the header as the page, and the field left empty.
+		const none = (await settingsWith(job("completed", 60, { result: FOUND }))).data?.imported;
+		expect(none?.rows.some((r) => r.name === "Header colour")).toBe(false);
+		expect(none?.preview).toMatchObject({ header: null, onHeader: null });
+		expect(none?.fields["look.headerColor"]).toBe("");
+		// Anything but #rrggbb is dropped before it reaches a style.
+		const bad = { ...found, proposal: { ...found.proposal, headerColor: "red;}" } };
+		expect(
+			(await settingsWith(job("completed", 60, { result: bad }))).data?.imported?.preview.header,
+		).toBe(null);
+	});
+
 	it("says why a website could not be read, and keeps the settings as they are", async () => {
 		monopane({
 			"GET /branding": { color: "#2f4bdb", font: "inter", name: "Acme Academy", updatedAt: null },

@@ -23,6 +23,7 @@ export const RELEASE_NOTES: readonly ReleaseNote[] = [
 		date: "2026-12-08",
 		changes: [
 			"Settings has a Dark mode colour: the main colour in dark mode, when your brand's dark look has its own, with a picture of the academy in light and in dark beside it. Import brand fills it from a dark website.",
+			"Settings has a Header colour: the header is filled with it, its words in white or black, whichever reads, so a logo made for a coloured bar shows as it does on your website. Import brand fills it when your website's logo sits on one.",
 		],
 	},
 	{

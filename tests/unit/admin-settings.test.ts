@@ -29,6 +29,7 @@ describe("the settings form", () => {
 			form({
 				"look.color": " #2F4BDB ",
 				"look.darkColor": "#ABD000",
+				"look.headerColor": "#4D148C",
 				"look.font": "inter",
 				"look.radius": "0.25",
 				"look.tint": "",
@@ -48,6 +49,7 @@ describe("the settings form", () => {
 			look: {
 				color: "#2f4bdb",
 				darkColor: "#abd000",
+				headerColor: "#4d148c",
 				colorScheme: "auto",
 				font: "inter",
 				radius: 0.25,

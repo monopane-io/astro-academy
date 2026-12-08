@@ -19,8 +19,13 @@ import MenuItem from "../ui/MenuItem.astro";
  * in a drawer with the pages and the company's links at the top and the
  * account at the bottom. The company's links show from a large window up,
  * where they fit beside the academy's own.
+ *
+ * With a header colour in the brand (a logo made for a coloured bar), the
+ * bar, its menu and the drawer are filled with it, everything in them in
+ * white or black, whichever reads on it (global.css, data-header-fill).
  */
-const { config, user, admin, settings } = Astro.locals;
+const { config, user, admin, settings, brand } = Astro.locals;
+const filled = Boolean(brand?.headerColor);
 const pages = sitePages(Astro.url.pathname, Boolean(user), Boolean(admin), Boolean(user?.manager));
 const { links: companyLinks, action } = settings?.navigation ?? { links: [], action: null };
 const navLink =
@@ -30,7 +35,11 @@ const drawerLink =
 ---
 
 <header
-	class="sticky top-0 z-40 border-border border-b bg-background/85 backdrop-blur"
+	class:list={[
+		"sticky top-0 z-40 border-border border-b",
+		filled ? "bg-background" : "bg-background/85 backdrop-blur",
+	]}
+	data-header-fill={filled ? "" : undefined}
 	transition:name="site-header"
 >
 	<div class="mx-auto flex h-14 max-w-page items-center justify-between p-3 pl-4 sm:px-6 lg:h-16">

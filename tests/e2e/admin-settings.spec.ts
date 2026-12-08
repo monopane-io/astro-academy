@@ -209,6 +209,40 @@ test.describe("the admin area's settings", () => {
 		await context.close();
 	});
 
+	test("Import brand shows a logo on the coloured bar it sits on (#672)", async ({ browser }) => {
+		test.skip(
+			process.env.BRAND_IMPORT_TEST !== "required",
+			"Needs the API's stand-in browser: BRAND_IMPORT_TEST=required",
+		);
+		// fedex.com's saved pages: its country chooser, then its home page,
+		// whose white logo sits on a purple bar.
+		test.setTimeout(90_000);
+		const page = await signedIn(browser, "owner");
+		await page.getByLabel("Your company's website").fill("fedex.com");
+		await page.getByRole("button", { name: "Import brand" }).click();
+		await expect(async () => {
+			await page.goto("/admin/settings");
+			await expect(page.getByRole("heading", { name: "Found on fedex.com" })).toBeVisible({
+				timeout: 1000,
+			});
+		}).toPass({ timeout: 70_000 });
+		const found = page.locator("[data-imported]");
+		await expect(found).toContainText("Header colour");
+		await expect(found).toContainText("#4d148c");
+		await expect(page.locator("[data-import-preview]")).toHaveCSS(
+			"background-color",
+			"rgb(77, 20, 140)",
+		);
+		// Shown as the site's own header shows it: a website may refuse an image
+		// asked for with another site's address as the referrer.
+		const logos = found.locator("img");
+		await expect(logos).toHaveCount(2);
+		for (const logo of await logos.all()) {
+			await expect(logo).toHaveAttribute("referrerpolicy", "no-referrer");
+		}
+		await page.context().close();
+	});
+
 	for (const who of ["member", "viewer"] as const) {
 		test(`a ${who} sees the settings and cannot change them`, async ({ browser }) => {
 			const page = await signedIn(browser, who);

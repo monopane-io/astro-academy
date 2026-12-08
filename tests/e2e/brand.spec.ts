@@ -9,8 +9,9 @@ import { type Page, expect, test } from "@playwright/test";
  * few ordinary brand colours, in light and dark, the text on a filled button,
  * a link and the progress bar must stay readable (WCAG: 4.5:1 for text, 3:1
  * for the bar), and a grey brand's button must stand out from the page; the
- * same for a colour of its own in dark mode (--brand-dark, #636). These
- * run against the built stylesheet (`npm run build` first), in a real browser,
+ * same for a colour of its own in dark mode (--brand-dark, #636), and for
+ * everything in a header filled with a colour of its own (--brand-header,
+ * #672). These run against the built stylesheet (`npm run build` first), in a real browser,
  * since only a browser works the colours out.
  *
  * Then, with Monopane's API at hand (MONOPANE_API_URL, MONOPANE_PROJECT_ID and
@@ -213,6 +214,69 @@ test.describe("the colours worked out from the brand", () => {
 		}
 	}
 
+	// A header filled with a colour of its own (#672): its text, the menu's (a
+	// card inside it), the current page's on its shade and an avatar's.
+	for (const scheme of ["light", "dark"] as const) {
+		for (const [name, fill] of Object.entries({
+			...BRANDS,
+			purple: "#4d148c",
+			orange: "#ff6200",
+		})) {
+			test(`keep a ${name} header (${fill}) readable in ${scheme}`, async ({ page }) => {
+				await page.emulateMedia({ colorScheme: scheme });
+				await page.setContent(`<!doctype html><html style="--brand-header: ${fill}"><head><style>${css}</style></head>
+					<body class="bg-background text-foreground">
+						<header data-header-fill class="bg-background" data-h>
+							<span class="text-foreground" data-h-text>Courses</span>
+							<span class="text-muted-foreground" data-h-muted>Pricing</span>
+							<span style="background-color: var(--color-muted); color: var(--color-foreground)" data-h-current>Paths</span>
+							<span class="bg-card text-foreground" data-h-card>Sign out</span>
+							<span style="background-color: var(--color-primary-soft); color: var(--color-primary)" data-h-avatar>AB</span>
+						</header>
+					</body></html>`);
+				const shown = await page.evaluate(() => {
+					const canvas = document.createElement("canvas");
+					canvas.width = canvas.height = 1;
+					const context = canvas.getContext("2d", { willReadFrequently: true });
+					if (!context) throw new Error("No canvas");
+					const rgb = (css: string): [number, number, number] => {
+						context.clearRect(0, 0, 1, 1);
+						context.fillStyle = "#010203";
+						context.fillStyle = css;
+						context.fillRect(0, 0, 1, 1);
+						const [r = 0, g = 0, b = 0] = context.getImageData(0, 0, 1, 1).data;
+						return [r, g, b];
+					};
+					const of = (name: string) => {
+						const element = document.querySelector(`[data-${name}]`);
+						if (!element) throw new Error(`No ${name}`);
+						const style = getComputedStyle(element);
+						return { ground: rgb(style.backgroundColor), text: rgb(style.color) };
+					};
+					return {
+						header: of("h").ground,
+						text: of("h-text").text,
+						muted: of("h-muted").text,
+						current: of("h-current"),
+						card: of("h-card"),
+						avatar: of("h-avatar"),
+					};
+				});
+				near(shown.header, [1, 3, 5].map((i) => Number.parseInt(fill.slice(i, i + 2), 16)) as Rgb);
+				expect(contrast(shown.text, shown.header), "text").toBeGreaterThanOrEqual(4.5);
+				expect(contrast(shown.muted, shown.header), "quiet text").toBeGreaterThanOrEqual(4.5);
+				expect(
+					contrast(shown.current.text, shown.current.ground),
+					"current page",
+				).toBeGreaterThanOrEqual(4.5);
+				expect(contrast(shown.card.text, shown.card.ground), "menu").toBeGreaterThanOrEqual(4.5);
+				expect(contrast(shown.avatar.text, shown.avatar.ground), "avatar").toBeGreaterThanOrEqual(
+					4.5,
+				);
+			});
+		}
+	}
+
 	test("are the stylesheet's own when no brand is set", async ({ page }) => {
 		await page.setContent(sample(css, ""));
 		const shown = await colours(page);
@@ -282,6 +346,8 @@ test.describe("branding set in Monopane", () => {
 		await expect(root).toHaveAttribute("style", /--brand-font: "Inter Variable"/);
 		await expect(root).toHaveAttribute("style", /--brand-radius: 1rem/);
 		const header = page.getByRole("banner");
+		// No header colour: the header is the page's own.
+		await expect(header).not.toHaveAttribute("data-header-fill");
 		// The name is text: what looks like markup in it is shown, not obeyed.
 		const home = header.getByRole("link", { name: "Brand <b>Test</b> & Co" });
 		await expect(home).toBeVisible();
@@ -339,6 +405,24 @@ test.describe("branding set in Monopane", () => {
 			.toBeGreaterThan(0);
 		expect((await name.boundingBox())?.x).toBe(before?.x);
 		await page.unrouteAll();
+
+		// A header colour (#672) fills the header, its words in white on purple.
+		await setBranding({ headerColor: "#4d148c" });
+		await expect(async () => {
+			await page.goto("/");
+			await expect(header).toHaveAttribute("data-header-fill", "", { timeout: 1000 });
+		}).toPass({ timeout: 30_000 });
+		await expect(root).toHaveAttribute("style", /--brand-header: #4d148c/);
+		await expect(header).toHaveCSS("background-color", "rgb(77, 20, 140)");
+		// Read through a canvas: the browser may report a worked-out colour in another form.
+		const linkText = await header.getByRole("link", { name: "Courses" }).evaluate((element) => {
+			const context = document.createElement("canvas").getContext("2d");
+			if (!context) throw new Error("No canvas");
+			context.fillStyle = getComputedStyle(element).color;
+			context.fillRect(0, 0, 1, 1);
+			return [...context.getImageData(0, 0, 1, 1).data.slice(0, 3)];
+		});
+		expect(linkText).toEqual([255, 255, 255]);
 
 		await setBranding({});
 		await expect(async () => {

@@ -4,6 +4,7 @@
 	"look": {
 		"color": null,
 		"darkColor": null,
+		"headerColor": null,
 		"colorScheme": "auto",
 		"font": null,
 		"radius": null,

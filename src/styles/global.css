@@ -183,6 +183,42 @@
 }
 
 /*
+ * A header filled with a colour of the brand's own (--brand-header, from
+ * BRAND_HEADER or the brand's headerColor in src/lib/brand.ts), for a logo
+ * made for a coloured bar: SiteHeader sets data-header-fill when there is
+ * one. The same in light and dark. Everything in it, its menu and the
+ * phone's drawer included, is drawn on that colour: the text is white or
+ * black, whichever reads (the rule of the text on a button, at least 4.5:1),
+ * and a hover or the current page shades the colour away from the text, so
+ * the text reads better there, never worse.
+ */
+[data-header-fill] {
+	--header-text: color(
+		from var(--brand-header) srgb-linear
+			clamp(0, (0.179 - (0.2126 * r + 0.7152 * g + 0.0722 * b)) * 99999, 1)
+			clamp(0, (0.179 - (0.2126 * r + 0.7152 * g + 0.0722 * b)) * 99999, 1)
+			clamp(0, (0.179 - (0.2126 * r + 0.7152 * g + 0.0722 * b)) * 99999, 1)
+	);
+	/* The other of white and black: what the colour is shaded towards. */
+	--header-shade: color(
+		from var(--brand-header) srgb-linear
+			clamp(0, ((0.2126 * r + 0.7152 * g + 0.0722 * b) - 0.179) * 99999, 1)
+			clamp(0, ((0.2126 * r + 0.7152 * g + 0.0722 * b) - 0.179) * 99999, 1)
+			clamp(0, ((0.2126 * r + 0.7152 * g + 0.0722 * b) - 0.179) * 99999, 1)
+	);
+	--color-background: var(--brand-header);
+	--color-card: var(--brand-header);
+	--color-foreground: var(--header-text);
+	--color-muted-foreground: var(--header-text);
+	--color-primary: var(--header-text);
+	--color-primary-soft: color-mix(in oklab, var(--brand-header) 78%, var(--header-shade));
+	--color-muted: color-mix(in oklab, var(--brand-header) 82%, var(--header-shade));
+	--color-border: color-mix(in oklab, var(--brand-header) 70%, var(--header-text));
+	--color-ring: var(--header-text);
+	color: var(--header-text);
+}
+
+/*
  * The type scale. Every heading on the site is one of these seven, so a page
  * title is the same size wherever it is and nothing invents a size of its own.
  * The steps are shadcn/ui's typography sizes (30, 24, 20, 18, 14px), with one
