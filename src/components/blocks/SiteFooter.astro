@@ -1,9 +1,11 @@
 ---
 import { academyNav } from "../../lib/academy-nav";
+import ThemeSwitch from "../ui/ThemeSwitch.astro";
 
 /**
  * The foot of every user page: the academy's name, its pages once more, and
- * links to its terms and privacy pages when its settings name them.
+ * links to its terms and privacy pages when its settings name them, and the
+ * reader's choice of light or dark.
  */
 const { config, settings } = Astro.locals;
 const { pages, user, signIn } = academyNav(Astro);
@@ -55,5 +57,6 @@ const { pages, user, signIn } = academyNav(Astro);
 				}
 			</ul>
 		</nav>
+		<ThemeSwitch />
 	</div>
 </footer>

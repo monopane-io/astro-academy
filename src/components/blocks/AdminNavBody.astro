@@ -1,12 +1,13 @@
 ---
 import AvatarLabel from "../ui/AvatarLabel.astro";
 import Icon from "../ui/Icon.astro";
+import ThemeSwitch from "../ui/ThemeSwitch.astro";
 
 /**
  * What the admin navigation holds, top to bottom: the academy's name, the
- * parts of the admin area in named groups, the ways out, and who is signed
- * in. AdminNav shows it as a column in a wide window and inside a drawer in a
- * narrow one.
+ * parts of the admin area in named groups, the ways out, the choice of light
+ * or dark, and who is signed in. AdminNav shows it as a column in a wide
+ * window and inside a drawer in a narrow one.
  */
 interface Props {
 	minutesLeft: number;
@@ -120,6 +121,7 @@ const left = `Signed in for ${minutesLeft} more ${minutesLeft === 1 ? "minute" :
 			</form>
 		</li>
 	</ul>
+	<div class="px-2"><ThemeSwitch /></div>
 	<div class="rounded-xl p-3 ring-1 ring-border ring-inset" data-admin-account>
 		{
 			admin?.name ? (

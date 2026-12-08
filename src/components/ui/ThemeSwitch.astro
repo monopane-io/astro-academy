@@ -1,0 +1,60 @@
+---
+import { cx, focusRing } from "../../lib/ui";
+import Icon from "./Icon.astro";
+
+/**
+ * The reader's choice of System, Light or Dark (src/lib/theme.ts), kept in
+ * this browser. Nothing when the brand fixes the scheme for everyone: the
+ * company chose. Hidden until its script runs, since without it the buttons
+ * would do nothing.
+ */
+const fixed = Astro.locals.brand?.colorScheme;
+const choices = [
+	{ value: "system", label: "System", icon: "monitor" },
+	{ value: "light", label: "Light", icon: "sun" },
+	{ value: "dark", label: "Dark", icon: "moon" },
+] as const;
+const button = cx(
+	"inline-flex size-7 cursor-pointer items-center justify-center rounded-sm text-muted-foreground transition-colors",
+	"hover:text-foreground aria-pressed:bg-muted aria-pressed:text-foreground",
+	focusRing,
+);
+---
+
+{
+	!fixed && (
+		<div class="inline-flex w-fit items-center gap-0.5 rounded-md border border-border p-0.5" role="group" aria-label="Theme" data-theme-switch hidden>
+			{choices.map((choice) => (
+				<button type="button" class={button} aria-label={choice.label} title={choice.label} aria-pressed="false" data-scheme-choice={choice.value}>
+					<Icon name={choice.icon} size="sm" />
+				</button>
+			))}
+		</div>
+	)
+}
+
+<script>
+	import { type SchemeChoice, applyScheme, saveScheme } from "../../lib/theme";
+
+	/** Each switch on the page shows the reader's choice, and can be used. */
+	function mark(): void {
+		const current = document.documentElement.getAttribute("data-scheme") ?? "system";
+		for (const button of document.querySelectorAll("[data-scheme-choice]")) {
+			button.setAttribute("aria-pressed", String(button.getAttribute("data-scheme-choice") === current));
+		}
+		for (const group of document.querySelectorAll<HTMLElement>("[data-theme-switch]")) group.hidden = false;
+	}
+
+	document.addEventListener("click", (event) => {
+		const button = event.target instanceof Element ? event.target.closest("[data-scheme-choice]") : null;
+		if (!button) return;
+		const choice = button.getAttribute("data-scheme-choice") as SchemeChoice;
+		saveScheme(() => localStorage, choice);
+		applyScheme(document, choice === "system" ? null : choice);
+		mark();
+	});
+	// On this page now (a page without the client router fires no page-load),
+	// and on each page the router swaps in.
+	mark();
+	document.addEventListener("astro:page-load", mark);
+</script>

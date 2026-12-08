@@ -431,4 +431,61 @@ test.describe("branding set in Monopane", () => {
 		}).toPass({ timeout: 30_000 });
 		await expect(page.locator("[data-brand-logo]")).toHaveCount(0);
 	});
+
+	test("let the reader choose System, Light or Dark, kept in the browser, unless the brand fixes it (#702)", async ({
+		page,
+	}) => {
+		await setBranding({});
+		await page.emulateMedia({ colorScheme: "light" });
+		const root = page.locator("html");
+		const footer = page.getByRole("contentinfo");
+		const choice = (name: string) =>
+			footer.getByRole("group", { name: "Theme" }).getByRole("button", { name });
+		await expect(async () => {
+			await page.goto("/");
+			await expect(choice("System")).toHaveAttribute("aria-pressed", "true", { timeout: 1000 });
+		}).toPass({ timeout: 30_000 });
+		await expect(root).not.toHaveAttribute("data-scheme");
+
+		await choice("Dark").focus();
+		await page.keyboard.press("Enter");
+		await expect(root).toHaveAttribute("data-scheme", "dark");
+		await expect(choice("Dark")).toHaveAttribute("aria-pressed", "true");
+		await expect(choice("System")).toHaveAttribute("aria-pressed", "false");
+		// The browser's bar is dark too, whatever the system says.
+		const bars = page.locator('meta[name="theme-color"]');
+		const dark = await bars.first().getAttribute("data-dark");
+		await expect(bars.first()).toHaveAttribute("content", dark ?? "");
+		await expect(bars.last()).toHaveAttribute("content", dark ?? "");
+		const background = () => page.evaluate(() => getComputedStyle(document.body).backgroundColor);
+		const darkBackground = await background();
+
+		// Another page through the router, then a reload: still dark, from the first paint.
+		await page.locator('main a[href^="/courses/"]').first().click();
+		await page.waitForURL("**/courses/**");
+		await expect(root).toHaveAttribute("data-scheme", "dark");
+		expect(await background()).toBe(darkBackground);
+		const reloaded = await page.reload();
+		await expect(root).toHaveAttribute("data-scheme", "dark");
+		await expect(choice("Dark")).toHaveAttribute("aria-pressed", "true");
+		// Kept in the browser only: no cookie, so the page stays cacheable.
+		expect(reloaded?.headers()["set-cookie"]).toBeUndefined();
+		expect(await page.context().cookies()).toEqual([]);
+
+		await choice("System").click();
+		await expect(root).not.toHaveAttribute("data-scheme");
+		expect(await page.evaluate(() => localStorage.getItem("scheme"))).toBeNull();
+
+		// A brand that fixes the scheme: no switch, and a choice kept earlier is not used.
+		await page.evaluate(() => localStorage.setItem("scheme", "light"));
+		await setBranding({ colorScheme: "dark" });
+		await expect(async () => {
+			await page.goto("/");
+			await expect(root).toHaveAttribute("data-scheme", "dark", { timeout: 1000 });
+		}).toPass({ timeout: 30_000 });
+		await expect(footer.getByRole("group", { name: "Theme" })).toHaveCount(0);
+		await page.reload();
+		await expect(root).toHaveAttribute("data-scheme", "dark");
+		await setBranding({});
+	});
 });

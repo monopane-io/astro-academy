@@ -52,6 +52,7 @@ import Rating from "../components/ui/Rating.astro";
 import Skeleton from "../components/ui/Skeleton.astro";
 import Tag from "../components/ui/Tag.astro";
 import TextLink from "../components/ui/TextLink.astro";
+import ThemeSwitch from "../components/ui/ThemeSwitch.astro";
 import Toggle from "../components/ui/Toggle.astro";
 import Tooltip from "../components/ui/Tooltip.astro";
 import Document from "../layouts/Document.astro";
@@ -321,6 +322,7 @@ const sampleDiscussion = discussionView(
 			<Checkbox label="A box to tick" name="box" checked />
 			<Toggle label="Published" name="published" checked hint="Users can see it." />
 			<Toggle label="Off" name="off" />
+			<ThemeSwitch />
 			<RadioGroup
 				label="Who can enrol"
 				name="who"

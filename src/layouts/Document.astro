@@ -1,6 +1,7 @@
 ---
 import { ClientRouter } from "astro:transitions";
 import { brandStyle, themeColors } from "../lib/brand";
+import { applyScheme, storedScheme } from "../lib/theme";
 import "../styles/global.css";
 
 /**
@@ -26,7 +27,8 @@ const { title, description, image, class: bodyClass = "flex min-h-dvh flex-col" 
 const { config, brand, fullPageLoad, settings } = Astro.locals;
 // The brand's values, set where global.css reads them; nothing when none is set.
 const style = (brand && brandStyle(brand)) || undefined;
-// Light or dark for everyone when the brand says so; otherwise each reader's own.
+// Light or dark for everyone when the brand says so; otherwise each reader's
+// own: their system's setting, or what they chose with ThemeSwitch.
 const scheme = brand?.colorScheme ?? undefined;
 const theme = themeColors(brand);
 ---
@@ -36,8 +38,8 @@ const theme = themeColors(brand);
 	<head>
 		<meta charset="utf-8" />
 		<meta name="viewport" content="width=device-width, initial-scale=1" />
-		<meta name="theme-color" media="(prefers-color-scheme: light)" content={theme.light} />
-		<meta name="theme-color" media="(prefers-color-scheme: dark)" content={theme.dark} />
+		<meta name="theme-color" media="(prefers-color-scheme: light)" content={theme.light} data-light={theme.light} data-dark={theme.dark} />
+		<meta name="theme-color" media="(prefers-color-scheme: dark)" content={theme.dark} data-light={theme.light} data-dark={theme.dark} />
 		<title>{title === config.siteName ? title : `${title} | ${config.siteName}`}</title>
 		{description && <meta name="description" content={description} />}
 		<meta property="og:type" content="website" />
@@ -51,6 +53,21 @@ const theme = themeColors(brand);
 				<link rel="icon" href={settings.iconUrl} />
 			) : (
 				<link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+			)
+		}
+		{
+			// The reader's own choice of light or dark (ThemeSwitch), before the
+			// page is first drawn and again after each page the router swaps in,
+			// which takes <html>'s attributes from the new page (unless that page has
+			// no such script: its brand fixes the scheme). The two functions are
+			// written in as their own source, so they must use nothing outside
+			// themselves (src/lib/theme.ts); brand.spec.ts runs the result.
+			!scheme && (
+				<script
+					is:inline
+					data-reader-scheme
+					set:html={`(() => { const apply = () => document.querySelector("script[data-reader-scheme]") && (${applyScheme})(document, (${storedScheme})(() => localStorage)); apply(); document.addEventListener("astro:after-swap", apply); })();`}
+				/>
 			)
 		}
 		{!fullPageLoad && <ClientRouter />}

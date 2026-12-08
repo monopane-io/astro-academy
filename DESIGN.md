@@ -56,7 +56,9 @@ Four layers. A page uses the layer above it and never reaches past it.
    default `--brand`), `--brand-font`, `--brand-radius`, `--brand-tint`.
    Every colour, light and dark, is worked out from them. `data-scheme`
    (`light` or `dark`) on any element draws what is inside it in that
-   scheme, whatever the reader's own: `BrandPreview` uses it. A brand may
+   scheme, whatever the reader's own: `BrandPreview` uses it. On `<html>` it
+   is the brand's fixed scheme, or the reader's choice from `ThemeSwitch`,
+   which leaves every other element's alone. A brand may
    also fill the header with a colour of its own (`--brand-header`, for a
    logo made for a coloured bar): `data-header-fill` on an element draws
    what is inside it on that colour, the text white or black, whichever
@@ -262,7 +264,10 @@ layer and add it here and on `/design`.
   `destructive`; `size`: `sm`, `md`, `lg`; `href` makes it a link; `icon` for
   an icon alone, which then needs a label), `TextLink`, `Menu` with
   `MenuItem`s (`align="start"` for a button near the left edge), `Tag` (a
-  topic to filter by; `current` for the one in use).
+  topic to filter by; `current` for the one in use), `ThemeSwitch` (the
+  reader's choice of System, Light or Dark, kept in their browser and never
+  in a cookie; `SiteFooter` and the admin navigation carry it, and it shows
+  nothing when the brand fixes the scheme).
 - **Forms:** `Field` (label, hint, error and the control together; use it for
   every control), `FieldGroup`, `Input` (bare; needs an `aria-label`),
   `Checkbox`, `RadioGroup`, `Toggle`, `TextEditor` (through
