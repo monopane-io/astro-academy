@@ -528,10 +528,12 @@ export async function homePage(context: PageContext): Promise<PageResult<HomePag
 					.filter((hit) => hit.kind === "path")
 					.flatMap((hit) => list.filter((path) => path.id === hit.id))
 			: list;
-	// The course in the header: the one in progress whose enrollment changed last.
+	// The course in the header: the one in progress worked on last. One with no
+	// progress yet counts from when its enrollment changed.
+	const lastTouched = (e: (typeof enrollments)[number]) => String(e.lastActivityAt ?? e.updatedAt);
 	const inProgress = enrollments
 		.filter((e) => e.status === "active" && courses.some((c) => c.id === e.courseId))
-		.sort((a, b) => String(b.updatedAt).localeCompare(String(a.updatedAt)))[0];
+		.sort((a, b) => lastTouched(b).localeCompare(lastTouched(a)))[0];
 	const currentCourse = inProgress && courses.find((c) => c.id === inProgress.courseId);
 	const [[paths, pathEnrollments], currentStanding] = await Promise.all([
 		wanted === null ? pathsIfNoTopic : pathsFor(withPaths),

@@ -522,6 +522,33 @@ test("the user flow, from sign-in to a verified credential", async ({ page, brow
 	await expect(page).toHaveURL(/\/sign-in\?next=/);
 });
 
+test("the header holds the course worked on last, not the one enrolled in last", async ({
+	page,
+}) => {
+	await page.goto(`/sign-in?next=${encodeURIComponent(COURSE)}`);
+	await page.getByLabel("Your name").fill("Grace Hopper");
+	await page.getByLabel("Email address").fill(`two-${Date.now()}@example.com`);
+	await page.getByRole("button", { name: "Sign in", exact: true }).click();
+	await page.getByRole("button", { name: "Enrol in this course" }).click();
+	await expect(page.getByRole("link", { name: "Start the course" })).toBeVisible();
+	// Timestamps are kept to the second: each step has to land in a later one.
+	await page.waitForTimeout(1100);
+	await page.goto("/courses/taking-a-path");
+	await page.getByRole("button", { name: "Enrol in this course" }).click();
+	await expect(page.getByRole("link", { name: "Start the course" })).toBeVisible();
+	const current = page.locator("[data-continue]").getByRole("heading", { level: 2 });
+	await page.goto("/");
+	await expect(current).toHaveText("Taking a path");
+	await page.waitForTimeout(1100);
+	await page.goto(COURSE);
+	await page.getByRole("link", { name: "Start the course" }).click();
+	const reading = page.locator("[data-activity=reading]").first();
+	await reading.getByRole("button", { name: "Mark as read" }).click();
+	await expect(reading.locator("[data-state]")).toHaveText("Done");
+	await page.goto("/");
+	await expect(current).toHaveText("A tour of this academy");
+});
+
 test("nothing secret reached the browser", async () => {
 	expect(pagesSeen.length).toBeGreaterThan(10);
 

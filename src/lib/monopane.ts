@@ -538,8 +538,11 @@ export interface EnrollmentProgress {
 	total: number;
 }
 
-/** An enrollment, with its progress when the API gives it. */
-export type EnrollmentWithProgress = Enrollment & { progress?: EnrollmentProgress };
+/** An enrollment, with its progress and when it last had any, when the API gives them. */
+export type EnrollmentWithProgress = Enrollment & {
+	progress?: EnrollmentProgress;
+	lastActivityAt?: string | null;
+};
 
 /**
  * The user's enrollments, each with its progress. Progress is asked for
