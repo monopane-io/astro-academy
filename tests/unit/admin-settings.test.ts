@@ -7,6 +7,7 @@ import {
 	choices,
 	documentFrom,
 	fieldErrors,
+	ownHeaderPrompt,
 	summaryOf,
 	valuesOf,
 	workDomain,
@@ -170,5 +171,39 @@ describe("removing a domain that Open Badges name", () => {
 		const other = new AdminRequestFailed(409, "Nope.", [], "OTHER", { badges: 2 });
 		expect(badgesNamingDomain(other)).toBeNull();
 		expect(badgesNamingDomain(new AdminRequestFailed(400, "Bad."))).toBeNull();
+	});
+});
+
+describe("Bring your own header (#639)", () => {
+	it("tells the agent how the website is built and what its header holds", () => {
+		const prompt = ownHeaderPrompt(
+			"https://nuxt.com/",
+			"nuxt",
+			[{ label: "Docs", url: "https://nuxt.com/docs" }],
+			{ label: "Get started", url: "https://nuxt.com/docs/getting-started" },
+			"https://nuxt.com/logo.svg",
+		);
+		expect(prompt).toContain(
+			"Built with: Nuxt (Vue). Add Astro's Vue integration: npx astro add vue.",
+		);
+		expect(prompt).toContain("layouts/default.vue");
+		expect(prompt).toContain("Its header's links: Docs (https://nuxt.com/docs)");
+		expect(prompt).toContain(
+			"Its call to action: Get started (https://nuxt.com/docs/getting-started)",
+		);
+		expect(prompt).toContain("Its logo: https://nuxt.com/logo.svg");
+		expect(prompt).toContain("academyNav(Astro)");
+	});
+
+	it("says what to do with a website it cannot tell, or a site builder's", () => {
+		expect(ownHeaderPrompt("https://acme.com/", "other", [], null, null)).toContain(
+			"Built with: not known.",
+		);
+		expect(ownHeaderPrompt("https://acme.com/", undefined, [], null, null)).toContain(
+			"Built with: not known.",
+		);
+		expect(ownHeaderPrompt("https://acme.com/", "webflow", [], null, null)).toContain(
+			"rebuild it as an Astro component",
+		);
 	});
 });

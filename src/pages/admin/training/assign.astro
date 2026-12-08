@@ -23,7 +23,7 @@ const canWrite = await mayChange(Astro, "project.content.write");
 	<PageHeader
 		title="Assign training"
 		trail={[{ href: "/admin/training", label: "Required training" }]}
-		description="Someone not enrolled yet is enrolled, past a course's price. Someone who has it already keeps what they have."
+		description="Someone not enrolled yet is enrolled, past a course's price and past the courses it needs first (marked “has courses before it”). Someone who has it already keeps what they have."
 	/>
 	{!canManage && (
 		<Empty

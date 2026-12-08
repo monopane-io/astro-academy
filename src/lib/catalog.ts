@@ -25,6 +25,11 @@ export interface CatalogCourse {
 	estimatedMinutes: number | null;
 	/** `open`, or `paid`: bought on the course's page before it can be taken. */
 	access: "open" | "paid";
+	/**
+	 * The courses to complete before enrolling in this one, in order, by
+	 * slug. Empty when there are none.
+	 */
+	prerequisites: string[];
 	imageUrl: string | null;
 	/** How hard, the language and who it is for, when the course says so. */
 	level?: string;
@@ -73,6 +78,12 @@ export interface CatalogConnector {
 	keys: string;
 }
 
+/** A course's prerequisites as Monopane gives them: IDs, in order. */
+function prerequisiteIds(course: Course): string[] {
+	const ids = (course as unknown as Record<string, unknown>).prerequisites;
+	return Array.isArray(ids) ? ids.filter((id): id is string => typeof id === "string") : [];
+}
+
 /** A metadata field a course may carry, when the API it was read from has it. */
 function optionalText(course: Course, field: string): string | undefined {
 	const value = (course as unknown as Record<string, unknown>)[field];
@@ -111,6 +122,10 @@ export function buildCatalog(input: {
 				tags: course.tags ?? [],
 				estimatedMinutes: course.estimatedMinutes ?? null,
 				access: input.isPaid(course) ? "paid" : "open",
+				// Only published ones: a course that is not holds nobody back.
+				prerequisites: prerequisiteIds(course)
+					.map((id) => slugs.get(id))
+					.filter((slug): slug is string => slug !== undefined),
 				imageUrl: course.imageUrl ?? null,
 			};
 			for (const field of ["level", "language", "audience"] as const) {
@@ -220,6 +235,7 @@ export function catalogText(catalog: Catalog): string {
 			course.language,
 			course.access === "paid" ? "paid" : null,
 			course.tags.length > 0 ? `topics: ${course.tags.join(", ")}` : null,
+			course.prerequisites.length > 0 ? `after: ${course.prerequisites.join(", ")}` : null,
 		].filter((fact): fact is string => Boolean(fact));
 		const about = [course.description ? oneLine(course.description) : null, facts.join("; ")]
 			.filter(Boolean)

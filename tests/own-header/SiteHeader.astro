@@ -1,0 +1,12 @@
+---
+import { academyNav } from "../../src/lib/academy-nav";
+import CompanyHeader from "./CompanyHeader.vue";
+
+/**
+ * SiteHeader as a company that brings its own header writes it (DESIGN.md,
+ * "Bring your own header"): its component, given the academy's links.
+ * tests/own-header/astro.config.mjs puts it in place of the starter's.
+ */
+---
+
+<CompanyHeader client:load nav={academyNav(Astro)} />

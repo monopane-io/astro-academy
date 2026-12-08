@@ -59,8 +59,9 @@ async function signedIn(
 	browser: Browser,
 	who: keyof typeof PEOPLE,
 	javaScriptEnabled = false,
+	baseURL = SITE,
 ): Promise<Page> {
-	const context = await browser.newContext({ baseURL: SITE, javaScriptEnabled });
+	const context = await browser.newContext({ baseURL, javaScriptEnabled });
 	const page = await context.newPage();
 	const [email, password] = PEOPLE[who];
 	await page.goto("/admin/settings");
@@ -206,7 +207,39 @@ test.describe("the admin area's settings", () => {
 		await expect(again.locator("[data-import-progress]")).toHaveCount(0);
 		await expect(again.getByRole("heading", { name: "Found on stripe.com" })).toBeVisible();
 		await expect(again.locator("[data-import-said]")).toContainText("finished");
+		// A template's academy has no code to change: no Bring your own header.
+		await expect(again.locator("[data-own-header]")).toHaveCount(0);
 		await context.close();
+	});
+
+	test("Import brand of a Nuxt site offers its own header to an academy run as its own code (#639)", async ({
+		browser,
+	}) => {
+		test.skip(
+			process.env.BRAND_IMPORT_TEST !== "required",
+			"Needs the API's stand-in browser: BRAND_IMPORT_TEST=required",
+		);
+		test.setTimeout(90_000);
+		// The starter's own build (not a template), on the same project.
+		const page = await signedIn(
+			browser,
+			"owner",
+			false,
+			process.env.SITE_URL ?? "http://127.0.0.1:4321",
+		);
+		await page.getByLabel("Your company's website").fill("nuxt.com");
+		await page.getByRole("button", { name: "Import brand" }).click();
+		await expect(async () => {
+			await page.goto("/admin/settings");
+			await expect(page.getByRole("heading", { name: "Found on nuxt.com" })).toBeVisible({
+				timeout: 1000,
+			});
+		}).toPass({ timeout: 70_000 });
+		const prompt = page.locator("[data-own-header]").getByLabel("Prompt for your coding agent");
+		await expect(prompt).toHaveValue(/Built with: Nuxt \(Vue\)\. Add Astro's Vue integration/);
+		await expect(prompt).toHaveValue(/The website: https:\/\/nuxt\.com\//);
+		await expect(prompt).toHaveValue(/academyNav\(Astro\)/);
+		await page.context().close();
 	});
 
 	test("Import brand shows a logo on the coloured bar it sits on (#672)", async ({ browser }) => {

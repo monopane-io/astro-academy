@@ -2,13 +2,18 @@
 import CourseHeader from "../../../../components/blocks/CourseHeader.astro";
 import Facts from "../../../../components/blocks/Facts.astro";
 import FormCard from "../../../../components/blocks/FormCard.astro";
+import ItemList from "../../../../components/blocks/ItemList.astro";
+import ItemRow from "../../../../components/blocks/ItemRow.astro";
 import Notice from "../../../../components/blocks/Notice.astro";
 import Section from "../../../../components/blocks/Section.astro";
 import Button from "../../../../components/ui/Button.astro";
 import Field from "../../../../components/ui/Field.astro";
+import Input from "../../../../components/ui/Input.astro";
+import Menu from "../../../../components/ui/Menu.astro";
+import MenuItem from "../../../../components/ui/MenuItem.astro";
 import RadioGroup from "../../../../components/ui/RadioGroup.astro";
 import Admin from "../../../../layouts/Admin.astro";
-import { courseDetailsPage } from "../../../../lib/admin/content";
+import { MAX_PREREQUISITES, courseDetailsPage } from "../../../../lib/admin/content";
 import { mayChange } from "../../../../lib/admin/pages";
 import { IMAGE_ACCEPT } from "../../../../lib/admin/upload";
 
@@ -145,6 +150,57 @@ const shown = (value: string | undefined) => value || "Not stated";
 			<Button slot="actions" variant="primary" type="submit">Save course</Button>
 		</FormCard>
 	</Section>}
+
+	<Section
+		title="Prerequisites"
+		id="prerequisites"
+		description="The courses a person completes before they can enrol in this one, in the order to take them. Until then the course's page lists them and offers no way in. People already enrolled keep their place, and enrolling or assigning someone from this area lets them in anyway."
+	>
+		<ItemList ordered data-admin-prerequisites>
+			{data.prerequisites.length === 0 && (
+				<li class="px-4 py-3 text-muted-foreground sm:px-5">None: anyone can enrol.</li>
+			)}
+			{data.prerequisites.map((item) => (
+				<ItemRow
+					title={item.title}
+					href={item.href}
+					meta={item.published ? null : "This course is not published, so it holds nobody back."}
+					data-admin-prerequisite={item.title}
+				>
+					{canChange && <Menu slot="actions" label={`Actions for ${item.title}`}>
+						<MenuItem fields={{ do: "move-prerequisite", id: item.id, direction: "up" }} disabled={item.first}>
+							Move up
+						</MenuItem>
+						<MenuItem fields={{ do: "move-prerequisite", id: item.id, direction: "down" }} disabled={item.last}>
+							Move down
+						</MenuItem>
+						<MenuItem fields={{ do: "remove-prerequisite", id: item.id }}>Remove</MenuItem>
+					</Menu>}
+				</ItemRow>
+			))}
+			{canChange && <li class="px-4 py-3 sm:px-5">
+				{
+					data.addable.length > 0 ? (
+						<form class="flex flex-wrap gap-2" method="post">
+							<input type="hidden" name="do" value="add-prerequisite" />
+							<Input as="select" class="min-w-0 flex-1" name="id" required aria-label="Course to complete first">
+								{data.addable.map((course) => (
+									<option value={course.id}>{course.title}</option>
+								))}
+							</Input>
+							<Button type="submit">Add course</Button>
+						</form>
+					) : (
+						<p class="text-muted-foreground text-sm">
+							{data.prerequisites.length >= MAX_PREREQUISITES
+								? `A course can have up to ${MAX_PREREQUISITES} courses before it.`
+								: "There is no other course to add."}
+						</p>
+					)
+				}
+			</li>}
+		</ItemList>
+	</Section>
 
 	{canChange && <Section
 		title="Discussion"

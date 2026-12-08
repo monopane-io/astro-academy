@@ -7,3 +7,4 @@ dist/
 test-results/
 playwright-report/
 .prod.vars
+dist-own-header/

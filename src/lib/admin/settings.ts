@@ -556,6 +556,8 @@ interface ApiImport {
 	};
 	typeface: { heading: string | null; body: string | null };
 	navigation: { links: NavigationLink[]; action: NavigationLink | null };
+	/** What the website is built with (`nuxt`, `next`, `astro`, ..., `other`). */
+	site?: { framework: string };
 	checked: boolean;
 }
 
@@ -656,6 +658,88 @@ export interface ImportView {
 	};
 	/** The values to use, as the settings form's fields: sent back with Apply or Edit first. */
 	fields: Record<string, string>;
+	/** "Bring your own header": a prompt for the person's coding agent, for an academy run as its own code. */
+	ownHeader: string;
+}
+
+/**
+ * Each framework a website may be built with: its name, how its header comes
+ * into the academy (Astro's integration for it), and where the header usually
+ * is in its repository. A site builder's header is no component: it is rebuilt.
+ */
+const FRAMEWORKS: Record<string, { name: string; add: string; where: string }> = {
+	nuxt: {
+		name: "Nuxt (Vue)",
+		add: "Add Astro's Vue integration: npx astro add vue.",
+		where:
+			"In a Nuxt repository the header is usually in components/ or app/components/ (AppHeader.vue, TheHeader.vue, Navbar.vue), used from layouts/default.vue or app.vue.",
+	},
+	next: {
+		name: "Next.js (React)",
+		add: "Add Astro's React integration: npx astro add react.",
+		where:
+			"In a Next.js repository the header is usually in components/ or app/ (Header.tsx, Navbar.tsx), used from app/layout.tsx or pages/_app.tsx.",
+	},
+	astro: {
+		name: "Astro",
+		add: "No integration is needed: it is an Astro component already.",
+		where: "In an Astro repository the header is usually src/components/Header.astro.",
+	},
+	sveltekit: {
+		name: "SvelteKit (Svelte)",
+		add: "Add Astro's Svelte integration: npx astro add svelte.",
+		where:
+			"In a SvelteKit repository the header is usually in src/lib/components/ (Header.svelte), used from src/routes/+layout.svelte.",
+	},
+	gatsby: {
+		name: "Gatsby (React)",
+		add: "Add Astro's React integration: npx astro add react.",
+		where:
+			"In a Gatsby repository the header is usually src/components/header.js, used from src/components/layout.js.",
+	},
+	webflow: {
+		name: "Webflow",
+		add: "Webflow's header is not a component to import: rebuild it as an Astro component from the live site's markup and styles.",
+		where: "",
+	},
+	wordpress: {
+		name: "WordPress",
+		add: "A WordPress theme's header is PHP, not a component to import: rebuild it as an Astro component from the live site's markup and styles.",
+		where: "",
+	},
+};
+
+/** The prompt that takes the website's own header onto a copy of the academy (DESIGN.md, "Bring your own header"). */
+export function ownHeaderPrompt(
+	url: string,
+	framework: string | undefined,
+	links: NavigationLink[],
+	action: NavigationLink | null,
+	logoUrl: string | null,
+): string {
+	const known = FRAMEWORKS[framework ?? ""];
+	const lines = [
+		"Put my company's website header on this academy, in place of its own.",
+		"",
+		'This repository is a copy of Monopane\'s Astro academy starter. Follow its DESIGN.md, section "Bring your own header", and the monopane-own-header skill (npx skills add monopane-io/agent-skills).',
+		"",
+		`The website: ${url}`,
+		known
+			? `Built with: ${known.name}. ${known.add}`
+			: "Built with: not known. If its header is a Vue, React or Svelte component, add Astro's integration for it (npx astro add vue, react or svelte); otherwise rebuild it as an Astro component from the live site's markup and styles.",
+		...(known?.where ? [known.where] : []),
+		...(links.length > 0
+			? [`Its header's links: ${links.map((l) => `${l.label} (${l.url})`).join(", ")}`]
+			: []),
+		...(action ? [`Its call to action: ${action.label} (${action.url})`] : []),
+		...(logoUrl ? [`Its logo: ${logoUrl}`] : []),
+		"",
+		"1. Bring the header component in: from the website's repository, or a package it shares, if you can reach one; otherwise rebuild it from the live site's markup. Tell me which you did.",
+		"2. Render it in src/components/blocks/SiteHeader.astro and give it academyNav(Astro) from src/lib/academy-nav.ts: the academy's pages, the signed-in person, Sign in and Sign out. Keep every one reachable on a wide window and on a phone.",
+		"3. Keep the rules DESIGN.md gives for it: no cookie with a Domain, no shared page that depends on a cookie, Sign out as a form that posts.",
+		"4. Run npm test, npm run check and npm run build, then push a branch so a preview deployment shows it.",
+	];
+	return lines.join("\n");
 }
 
 const FONT_FAMILIES: Record<string, string> = {
@@ -758,6 +842,8 @@ export function importView(found: ApiImport): ImportView {
 		...Object.fromEntries(navigation),
 	};
 
+	const ownHeader = ownHeaderPrompt(found.url, found.site?.framework, links, action, logoUrl);
+
 	// The header as the site shows it: a dark site in its dark mode's colour.
 	const fill = (scheme === "dark" ? (darkColor ?? color) : color) ?? "#0e6b5c";
 	const typeface = found.typeface?.body ?? found.typeface?.heading ?? null;
@@ -803,6 +889,7 @@ export function importView(found: ApiImport): ImportView {
 			name: name ?? found.domain,
 		},
 		fields,
+		ownHeader,
 	};
 }
 

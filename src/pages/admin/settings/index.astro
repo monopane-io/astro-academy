@@ -212,6 +212,28 @@ const description = template
 							</Section>
 						)
 					}
+					{
+						data.imported && !template && (
+							<Section
+								title="Bring your own header"
+								id="own-header"
+								description="Run as your own code, the academy can wear your website's own header, the real component rather than a copy of its look. Give this to your coding agent in the academy's repository: it brings the header in and gives it the academy's links."
+							>
+								<Card class="max-w-form" data-own-header>
+									<Field
+										as="textarea"
+										label="Prompt for your coding agent"
+										name="ownHeaderPrompt"
+										value={data.imported.ownHeader}
+										rows={14}
+										code
+										readonly
+										hint="Select it all and copy it. The agent changes nothing here: it works in your repository and pushes a branch, whose preview shows the header."
+									/>
+								</Card>
+							</Section>
+						)
+					}
 				</div>
 				<p class="sr-only" role="status" data-import-said></p>
 				{/* data-astro-reload: the browser sends it, so Preview opens in a tab of its own. */}

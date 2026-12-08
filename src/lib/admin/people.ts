@@ -35,6 +35,8 @@ interface Named {
 	id: string;
 	title: string;
 	status: string;
+	/** The courses to complete before enrolling, for a course. Newer than some Monopanes. */
+	prerequisites?: string[];
 }
 interface ImportResult {
 	created: ApiUser[];
@@ -102,6 +104,21 @@ export function addedWhenTheySignIn(context: PageContext): string {
 
 // --- Enrolling ------------------------------------------------------------------------
 
+/**
+ * A course's name in a list to enrol or assign from, saying when it needs
+ * other (published) courses completed first: enrolling or assigning from the
+ * admin area lets the person in anyway.
+ */
+export function withCoursesBefore(
+	course: { title: string; prerequisites?: string[] },
+	courses: { id: string; status: string }[],
+): string {
+	const before = (course.prerequisites ?? []).some((id) =>
+		courses.some((item) => item.id === id && item.status === "published"),
+	);
+	return before ? `${course.title} (has courses before it)` : course.title;
+}
+
 /** What someone can be enrolled in: published courses and paths, by title. */
 export async function enrollable(api: AdminApi): Promise<{ value: string; label: string }[]> {
 	const [courses, paths] = await Promise.all([
@@ -113,7 +130,10 @@ export async function enrollable(api: AdminApi): Promise<{ value: string; label:
 			.filter((item) => item.status === "published")
 			.sort((a, b) => a.title.localeCompare(b.title));
 	return [
-		...live(courses).map((course) => ({ value: `course:${course.id}`, label: course.title })),
+		...live(courses).map((course) => ({
+			value: `course:${course.id}`,
+			label: withCoursesBefore(course, courses),
+		})),
 		...live(paths).map((path) => ({ value: `path:${path.id}`, label: `${path.title} (path)` })),
 	];
 }

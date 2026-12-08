@@ -564,8 +564,39 @@ export async function findEnrollment(
 }
 
 /**
+ * Monopane would not enrol the user: the course needs others completed first
+ * (its prerequisites). `courseIds` are the ones still to complete, in order.
+ */
+export class PrerequisitesNotMet extends Error {
+	constructor(readonly courseIds: string[]) {
+		super("The courses before this one are not all completed");
+		this.name = "PrerequisitesNotMet";
+	}
+}
+
+/** The courses still to complete, when an error reply says the prerequisites are not met. */
+function unmetPrerequisites(error: unknown): string[] | null {
+	const body = (error as { error?: { code?: unknown; details?: { courseIds?: unknown } } } | null)
+		?.error;
+	if (body?.code !== "PREREQUISITES_NOT_MET") return null;
+	const ids = body.details?.courseIds;
+	return Array.isArray(ids) ? ids.filter((id): id is string => typeof id === "string") : [];
+}
+
+/**
+ * The courses a user completes before enrolling in this one, in order: their
+ * IDs, published or not. Read from the course as Monopane gives it; the SDK
+ * version this was written against does not type the field yet.
+ */
+export function prerequisitesOf(course: Course): string[] {
+	const ids = (course as { prerequisites?: unknown }).prerequisites;
+	return Array.isArray(ids) ? ids.filter((id): id is string => typeof id === "string") : [];
+}
+
+/**
  * Enrol the user. Enrolling twice returns the enrollment that already exists;
- * one that was dropped (by an admin, say) is brought back.
+ * one that was dropped (by an admin, say) is brought back. Throws
+ * `PrerequisitesNotMet` when the course needs others completed first.
  */
 export async function enrol(userId: string, courseId: string): Promise<Enrollment> {
 	const existing = await findEnrollment(userId, courseId);
@@ -575,6 +606,8 @@ export async function enrol(userId: string, courseId: string): Promise<Enrollmen
 		body: { userId },
 	});
 	if (created.data) return created.data;
+	const unmet = unmetPrerequisites(created.error);
+	if (unmet) throw new PrerequisitesNotMet(unmet);
 	// CONFLICT: the user has an enrollment in the course. Another 409 (a
 	// learning path's order) is a refusal.
 	if ((created.error as { error?: { code?: string } })?.error?.code === "CONFLICT") {
@@ -586,6 +619,8 @@ export async function enrol(userId: string, courseId: string): Promise<Enrollmen
 				body: { status: "active" },
 			});
 			if (back.data) return back.data;
+			const unmetAgain = unmetPrerequisites(back.error);
+			if (unmetAgain) throw new PrerequisitesNotMet(unmetAgain);
 			throw new Error(`Could not enrol again (${back.response?.status}).`);
 		}
 	}
@@ -964,6 +999,12 @@ export interface PathEnrollment {
 		required: boolean;
 		state: PathCourseState;
 		enrollmentId: string | null;
+		/**
+		 * For a `locked` course: the courses it waits for, in order (those
+		 * before it in a sequential path, then its own prerequisites). Missing
+		 * from an API older than prerequisites.
+		 */
+		waitingFor?: string[];
 	}[];
 }
 
@@ -1168,6 +1209,8 @@ export type Checkout =
 	| { already: true }
 	/** An earlier payment of theirs for it is still on its way (a bank debit takes days). */
 	| { pending: true }
+	/** The course needs others completed first: those still to complete, in order. */
+	| { waiting: string[] }
 	/** It cannot be bought right now. `reason` is for the site's log, not for the user. */
 	| { refused: string };
 
@@ -1195,6 +1238,7 @@ export async function startCheckout(
 	const code = typeof error?.code === "string" ? error.code : "";
 	if (code === "ALREADY_PURCHASED" || code === "ALREADY_ENROLLED") return { already: true };
 	if (code === "PAYMENT_PENDING") return { pending: true };
+	if (code === "PREREQUISITES_NOT_MET") return { waiting: unmetPrerequisites(result.error) ?? [] };
 	return {
 		refused: `${result.response?.status ?? "no answer"} ${code}: ${
 			typeof error?.message === "string" ? error.message : "no reason given"

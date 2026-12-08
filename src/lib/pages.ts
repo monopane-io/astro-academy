@@ -89,6 +89,7 @@ import {
 	type OutlineSection,
 	type Path,
 	type PathEnrollment,
+	PrerequisitesNotMet,
 	type Progress,
 	type QuizAttempt,
 	type QuizRefusal,
@@ -136,6 +137,7 @@ import {
 	managesSomeone,
 	newReplies,
 	openBadge,
+	prerequisitesOf,
 	progressByActivity,
 	publishedTags,
 	readDiscussion,
@@ -718,7 +720,23 @@ function pathSteps(
 		if (!course) return [];
 		const standing = enrollment?.courses?.find((c) => c.courseId === entry.courseId);
 		const state = standing ? (STEP_STATE[standing.state] ?? "todo") : "todo";
-		const said = enrollment ? [STEP_LABEL[state]] : [];
+		// For a locked course, the courses it waits for, by title, in order (those
+		// before it in the path, then its own): only the published ones, as a
+		// course that is not holds nobody back.
+		const waitingFor =
+			state === "locked"
+				? (standing?.waitingFor ?? []).flatMap((id) => {
+						const title = published.find((c) => c.id === id)?.title;
+						return title ? [title] : [];
+					})
+				: [];
+		const said = enrollment
+			? [
+					waitingFor.length > 0
+						? `Opens when you complete ${andList(waitingFor)}`
+						: STEP_LABEL[state],
+				]
+			: [];
 		if (!entry.required) said.push("Optional");
 		return [
 			{
@@ -851,6 +869,48 @@ export async function pathCompletePage(
 const ORDER_PARAM = "order";
 /** In the address when a payment could not be started (`refused`) or an earlier one is still on its way (`pending`). */
 const REFUSED_PARAM = "buy";
+/** In the address when Monopane would not enrol: the courses before this one are not all completed. */
+const WAITING_PARAM = "enrol";
+
+/** One course to complete before another, as its page lists it. */
+export interface CourseBefore {
+	title: string;
+	href: string;
+	/** Completed by the signed-in user; false for a visitor. */
+	done: boolean;
+}
+
+/** "A", "A and B", "A, B and C". */
+function andList(items: string[]): string {
+	return items.length < 2
+		? (items[0] ?? "")
+		: `${items.slice(0, -1).join(", ")} and ${items[items.length - 1]}`;
+}
+
+/**
+ * The courses to complete before this one, in order, each with whether the
+ * user completed it. Only published ones: a course that is not holds nobody
+ * back, and has no page to link to.
+ */
+async function coursesBefore(course: Course, userId: string | null): Promise<CourseBefore[]> {
+	const ids = prerequisitesOf(course);
+	if (ids.length === 0) return [];
+	const [published, enrollments] = await Promise.all([
+		listPublishedCourses(),
+		userId ? listEnrollments(userId) : Promise.resolve([]),
+	]);
+	return ids.flatMap((id) => {
+		const found = published.find((c) => c.id === id);
+		if (!found) return [];
+		return [
+			{
+				title: found.title,
+				href: `/courses/${found.slug}`,
+				done: enrollments.some((e) => e.courseId === id && e.status === "completed"),
+			},
+		];
+	});
+}
 
 export interface CoursePage {
 	/** Where an admin edits this, when one is signed in. Null for everyone else. */
@@ -871,6 +931,15 @@ export interface CoursePage {
 	confirming: { href: string } | null;
 	/** A payment could not be started. */
 	refused: boolean;
+	/** The courses to complete first, in order. Empty when there are none. */
+	before: CourseBefore[];
+	/**
+	 * Every course before this one is completed (or there are none): only then
+	 * are enrolling and the prices offered, to someone not enrolled yet.
+	 */
+	ready: boolean;
+	/** Monopane would not enrol: a course before this one is not completed. */
+	waiting: boolean;
 	/** Where someone with an access code for it goes: a paid course they do not hold, with access codes on. */
 	redeemHref: string | null;
 	outline: Outline[];
@@ -907,7 +976,13 @@ export async function coursePage(context: PageContext): Promise<PageResult<Cours
 	if (context.request.method === "POST") {
 		const offers = await offersRead;
 		if (!user) return respond(context.redirect(signInUrl(here)));
-		if (paidFor && !(await findEnrollment(user.userId, course.id))) {
+		const waiting = respond<CoursePage>(context.redirect(`${here}?${WAITING_PARAM}=waiting`, 303));
+		const enrolled = await findEnrollment(user.userId, course.id);
+		// Asked here first, so nobody is sent to pay for a course they cannot take yet.
+		if (!enrolled && (await coursesBefore(course, user.userId)).some((item) => !item.done)) {
+			return waiting;
+		}
+		if (paidFor && !enrolled) {
 			const form = await context.request.formData();
 			const buyable = offers.filter((item) => item.purchasable);
 			const offer = buyable.find((item) => item.id === form.get("offer")) ?? buyable[0];
@@ -924,11 +999,18 @@ export async function coursePage(context: PageContext): Promise<PageResult<Cours
 			if ("pending" in checkout) {
 				return respond(context.redirect(`${here}?${REFUSED_PARAM}=pending`, 303));
 			}
+			if ("waiting" in checkout) return waiting;
 			// For whoever runs the site: the user is only told it did not work.
 			console.error(`A payment for ${course.slug} could not be started: ${checkout.refused}`);
 			return refused;
 		}
-		await enrol(user.userId, course.id);
+		try {
+			await enrol(user.userId, course.id);
+		} catch (error) {
+			// Changed meanwhile: Monopane is the one that decides.
+			if (error instanceof PrerequisitesNotMet) return waiting;
+			throw error;
+		}
 		return respond(context.redirect(here, 303));
 	}
 
@@ -937,11 +1019,12 @@ export async function coursePage(context: PageContext): Promise<PageResult<Cours
 	// Without an order to read, the enrollment is read with everything else.
 	const orderId = context.url.searchParams.get(ORDER_PARAM);
 	const findTheirs = () => (user ? findEnrollment(user.userId, course.id) : Promise.resolve(null));
-	const [offers, sections, order, enrolledBefore, ratings] = await Promise.all([
+	const [offers, sections, order, enrolledBefore, before, ratings] = await Promise.all([
 		offersRead,
 		getOutline(course.id),
 		user && orderId ? readOrder(orderId) : Promise.resolve(null),
 		orderId ? Promise.resolve(null) : findTheirs(),
+		coursesBefore(course, user?.userId ?? null),
 		courseRatings(),
 	]);
 	const theirs = order && user && order.userId === user.userId && order.courseId === course.id;
@@ -980,6 +1063,9 @@ export async function coursePage(context: PageContext): Promise<PageResult<Cours
 					? { href: here }
 					: null,
 		refused: context.url.searchParams.get(REFUSED_PARAM) === "refused" && !enrollment,
+		before,
+		ready: before.every((item) => item.done),
+		waiting: context.url.searchParams.get(WAITING_PARAM) === "waiting" && !enrollment,
 		redeemHref:
 			paidFor && !enrollment && context.locals.settings.features.accessCodes ? REDEEM_PAGE : null,
 	});

@@ -1,5 +1,5 @@
 ---
-import { sitePages } from "../../lib/ui";
+import { academyNav } from "../../lib/academy-nav";
 import Avatar from "../ui/Avatar.astro";
 import AvatarLabel from "../ui/AvatarLabel.astro";
 import Button from "../ui/Button.astro";
@@ -23,17 +23,15 @@ import MenuItem from "../ui/MenuItem.astro";
  * With a header colour in the brand (a logo made for a coloured bar), the
  * bar, its menu and the drawer are filled with it, everything in them in
  * white or black, whichever reads on it (global.css, data-header-fill).
+ *
+ * The one place the site's header is chosen (Base.astro renders it on every
+ * user page): what it shows comes from academyNav, so a company's own header
+ * can take its place and show the same (DESIGN.md, "Bring your own header").
  */
-const { config, user, admin, settings, brand, points } = Astro.locals;
+const { brand, admin } = Astro.locals;
 const filled = Boolean(brand?.headerColor);
-const pages = sitePages(
-	Astro.url.pathname,
-	Boolean(user),
-	Boolean(admin),
-	Boolean(user?.manager),
-	Boolean(points?.enabled && points.leaderboard),
-);
-const { links: companyLinks, action } = settings?.navigation ?? { links: [], action: null };
+const { name, pages, user, signIn, signOut, company } = academyNav(Astro);
+const { links: companyLinks, action } = company;
 const navLink =
 	"flex items-center justify-center rounded-md px-2.5 py-1.5 font-semibold text-muted-foreground text-sm transition-colors hover:bg-muted hover:text-foreground aria-[current=page]:bg-muted aria-[current=page]:text-foreground";
 const drawerLink =
@@ -51,7 +49,7 @@ const drawerLink =
 	<div class="mx-auto flex h-14 max-w-page items-center justify-between p-3 pl-4 sm:px-6 lg:h-16">
 		<a class="mr-4 flex min-w-0 items-center gap-2.5 rounded-xs font-bold text-lg tracking-tight" href="/">
 			<Logo />
-			<span class="truncate">{config.siteName}</span>
+			<span class="truncate">{name}</span>
 		</a>
 
 		{/* A wide window: the pages, then the account. */}
@@ -105,7 +103,7 @@ const drawerLink =
 							<AvatarLabel name={user.name} detail={user.email} />
 						</div>
 						<div class="flex flex-col pt-1">
-							<MenuItem action="/sign-out" stay={false}>
+							<MenuItem action={signOut} stay={false}>
 								<Icon name="log-out" class="text-muted-foreground" />
 								Sign out
 							</MenuItem>
@@ -113,13 +111,13 @@ const drawerLink =
 					</Menu>
 				) : admin ? (
 					// Signed in to run the academy, not to learn in it.
-					<Button variant="ghost" size="sm" href="/sign-in" data-astro-prefetch="false">
-						Sign in to learn
+					<Button variant="ghost" size="sm" href={signIn.href} data-astro-prefetch="false">
+						{signIn.label}
 					</Button>
 				) : (
 					// Beside the company's call to action, signing in is the second button.
-					<Button variant={action ? "secondary" : "primary"} size="md" href="/sign-in" data-astro-prefetch="false">
-						Sign in
+					<Button variant={action ? "secondary" : "primary"} size="md" href={signIn.href} data-astro-prefetch="false">
+						{signIn.label}
 					</Button>
 				)
 			}
@@ -131,7 +129,7 @@ const drawerLink =
 				<div class="flex flex-col gap-5 px-4 pt-4">
 					<a class="flex items-center gap-2 font-bold text-lg tracking-tight" href="/">
 						<Logo size="sm" />
-						{config.siteName}
+						{name}
 					</a>
 				</div>
 				<nav aria-label="Main">
@@ -171,7 +169,7 @@ const drawerLink =
 					{
 						user ? (
 							<>
-								<form method="post" action="/sign-out">
+								<form method="post" action={signOut}>
 									<button class={`${drawerLink} cursor-pointer text-left`} type="submit">
 										<Icon name="log-out" size="lg" class="mr-2 opacity-70" />
 										Sign out
@@ -185,10 +183,10 @@ const drawerLink =
 							<Button
 								variant={admin || action ? "secondary" : "primary"}
 								class="w-full"
-								href="/sign-in"
+								href={signIn.href}
 								data-astro-prefetch="false"
 							>
-								{admin ? "Sign in to learn" : "Sign in"}
+								{signIn.label}
 							</Button>
 						)
 					}

@@ -434,6 +434,56 @@ a valid credential's facts: add it to LinkedIn, download it as a signed Open
 Badge, have the file checked elsewhere; three quiet buttons, since reading the
 page is what the page is for).
 
+### Bring your own header
+
+A company whose website has its own header can put that header on the
+academy: the real component, not a copy of its look. `SiteHeader` is the one
+place the site's header is chosen (`Base` renders it on every user page,
+lessons included), and what the academy needs from any header is data:
+`academyNav(Astro)` in `src/lib/academy-nav.ts` gives its name, its pages
+(Courses, My learning, Leaderboard when it is on, My team for a manager,
+Admin for an admin, each with
+`current`), the signed-in user, Sign in (shown while no one is signed in)
+and Sign out (shown while someone is), and the company's links and call to
+action from the settings. The starter's own `SiteHeader` renders exactly that.
+
+To wear the company's header instead:
+
+1. Add Astro's integration for the website's framework: `npx astro add vue`
+   (Nuxt), `react` (Next.js, Gatsby) or `svelte` (SvelteKit). An Astro site's
+   header needs none. A site builder's (Webflow, WordPress) is no component:
+   rebuild it as an Astro component from the live site's markup and styles.
+2. Bring the component in, best from a package the website shares, so the two
+   never drift; otherwise copy it from the website's repository.
+3. Replace the body of `src/components/blocks/SiteHeader.astro` with it, given
+   `academyNav(Astro)` as a prop (`client:load` when it needs a script on the
+   page, as a menu button does). Put the academy's pages in its menu or in a
+   second row; every one stays reachable in a wide window and on a phone.
+   The admin area (`Admin`) has its own navigation and stays as it is.
+
+The rules every page keeps hold for the header too:
+
+- The client router swaps pages in place, and a lesson that frames a lab or
+  an embedded page loads whole (`fullPageLoad`): the header must render the
+  same either way, so keep its state in the component, never in a script
+  that runs once.
+- Sign out is a form that POSTs to `signOut`, never a link: a link is fetched
+  ahead on hover. Sign in is a link with `data-astro-prefetch="false"`.
+- Nothing in it sets a cookie with `Domain`, or reads one to decide what a
+  signed-out page shows: signed-out pages are kept and shared for a few
+  seconds (`src/lib/caching.ts`), and the academy's cookies are its own.
+- A hydrated component's props are written into the page: give it
+  `academyNav`'s answer and nothing more.
+- The Content-Security-Policy (`src/middleware.ts`) limits what a page may
+  frame; a header that frames something (a chat, a search box) needs its
+  origin there.
+
+`tests/own-header` is a worked example: a Vue header in place of `SiteHeader`,
+built with `npx astro build --config tests/own-header/astro.config.mjs`
+after `npm install --no-save @astrojs/vue vue`, and
+`tests/e2e/own-header.spec.ts` signs in, learns and signs out through it, in
+a wide window and on a phone.
+
 ### Colours
 
 `background` (the page), `card` (surfaces and fields), `foreground`,

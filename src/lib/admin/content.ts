@@ -47,6 +47,8 @@ export interface ApiCourse {
 	language?: string | null;
 	audience?: string | null;
 	objectives?: string[];
+	/** The courses to complete before enrolling in this one, in order. Newer than some Monopanes. */
+	prerequisites?: string[];
 	status: Status;
 }
 interface ApiModule {
@@ -484,9 +486,27 @@ export function courseOutlinePage(context: PageContext): Promise<PageResult<Cour
 
 // --- A course's details -----------------------------------------------------
 
+/** A course to complete before this one, as its details page lists it. */
+export interface CourseBeforeRow {
+	id: string;
+	title: string;
+	href: string;
+	/** A course that is not published holds nobody back. */
+	published: boolean;
+	first: boolean;
+	last: boolean;
+}
+
+/** At most this many courses before one (Monopane's limit). */
+export const MAX_PREREQUISITES = 10;
+
 export interface CourseDetailsData extends AdminPage {
 	course: CourseHead;
 	values: Record<string, string>;
+	/** The courses a person completes before enrolling in this one, in order. */
+	prerequisites: CourseBeforeRow[];
+	/** The academy's other courses that can be added to them. */
+	addable: { id: string; title: string }[];
 }
 
 export function courseDetailsPage(context: PageContext): Promise<PageResult<CourseDetailsData>> {
@@ -508,6 +528,36 @@ export function courseDetailsPage(context: PageContext): Promise<PageResult<Cour
 			if (text(form, "do") === "save-badge") {
 				await api.send("PATCH", base, { achievement: achievementFromForm(form) });
 				return go(context, `${coursePath(courseId)}/details`, "Badge saved", "badge");
+			}
+			const before = text(form, "do").match(/^(add|move|remove)-prerequisite$/)?.[1];
+			if (before) {
+				const current = (await api.get<ApiCourse>(base)).prerequisites ?? [];
+				const id = text(form, "id");
+				let next = current;
+				let message = "";
+				if (before === "add") {
+					if (!id) throw new AdminRequestFailed(400, "Choose a course to add.");
+					next = [...current, id];
+					message = "Course added before this one";
+				} else if (before === "move") {
+					next = moved(current, id, text(form, "direction"));
+					message = "Course moved";
+				} else {
+					next = current.filter((item) => item !== id);
+					message = "Course removed from before this one";
+				}
+				try {
+					await api.send("PUT", `${base}/prerequisites`, { courseIds: next });
+				} catch (error) {
+					if (error instanceof AdminRequestFailed && error.code === "PREREQUISITE_CYCLE") {
+						throw new AdminRequestFailed(
+							422,
+							"That course already needs this one first, directly or through others, so it cannot come before it.",
+						);
+					}
+					throw error;
+				}
+				return go(context, `${coursePath(courseId)}/details`, message, "prerequisites");
 			}
 			await api.send("PATCH", base, {
 				title: text(form, "title"),
@@ -541,8 +591,41 @@ export function courseDetailsPage(context: PageContext): Promise<PageResult<Cour
 
 		const course = await found(context, api.get<ApiCourse>(base));
 		if (course instanceof Response) return course;
+		const ids = course.prerequisites ?? [];
+		// Every course only for someone offered the form that adds one; anyone
+		// else reads just the courses listed (at most ten), so a page read often
+		// costs no more than it did.
+		const may = await mayChange(context, "project.content.write");
+		const all = may
+			? await api.all<ApiCourse>("/courses")
+			: (
+					await Promise.all(
+						ids.map((id) =>
+							api.get<ApiCourse>(`/courses/${id}`).catch((error: unknown) => {
+								// Deleted meanwhile: left out, as from the list.
+								if (error instanceof AdminRequestFailed && error.status === 404) return null;
+								throw error;
+							}),
+						),
+					)
+				).filter((item): item is ApiCourse => item !== null);
+		const byId = new Map(all.map((item) => [item.id, item]));
 		return {
 			course: courseHead(course),
+			prerequisites: ids.map((id, i) => ({
+				id,
+				title: byId.get(id)?.title ?? "A course that is no longer there",
+				href: `/admin/courses/${id}`,
+				published: byId.get(id)?.status === "published",
+				first: i === 0,
+				last: i === ids.length - 1,
+			})),
+			addable:
+				!may || ids.length >= MAX_PREREQUISITES
+					? []
+					: all
+							.filter((item) => item.id !== course.id && !ids.includes(item.id))
+							.map((item) => ({ id: item.id, title: item.title })),
 			values: valuesAfter(
 				{
 					title: course.title,

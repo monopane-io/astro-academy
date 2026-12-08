@@ -29,6 +29,8 @@ test("serves /catalog.json with published courses and paths only", async ({ requ
 	const tour = catalog.courses.find((course: { slug: string }) => course.slug === "academy-tour");
 	expect(tour.url).toBe(`${baseURL}/courses/academy-tour`);
 	expect(["open", "paid"]).toContain(tour.access);
+	// The courses before each, by slug: none in the seeded academy's tour.
+	expect(tour.prerequisites).toEqual([]);
 
 	const path = catalog.paths.find((entry: { slug: string }) => entry.slug === "academy-basics");
 	expect(path.url).toBe(`${baseURL}/paths/academy-basics`);

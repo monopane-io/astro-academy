@@ -19,6 +19,8 @@ interface Props {
 const { page } = Astro.props;
 const { progress, sale } = page;
 const forSale = sale !== null && sale.prices.length > 0 && page.hasLessons;
+// Not enrolled, and a course before this one is not completed yet: nothing to enrol in or buy.
+const notYet = !page.enrolled && !page.ready && page.hasLessons;
 ---
 
 {page.paid && <Toast data-payment="paid">Payment received. You are enrolled.</Toast>}
@@ -34,6 +36,13 @@ const forSale = sale !== null && sale.prices.length > 0 && page.hasLessons;
 	page.refused && (
 		<Alert variant="error" class="mt-8" role="alert" data-payment="refused">
 			The payment could not be started, and nothing was charged. Try again in a while.
+		</Alert>
+	)
+}
+{
+	page.waiting && (
+		<Alert variant="error" class="mt-8" role="alert" data-enrol="waiting">
+			You can't enrol in this course yet: complete the courses listed under "Before this course" first.
 		</Alert>
 	)
 }
@@ -60,6 +69,18 @@ const forSale = sale !== null && sale.prices.length > 0 && page.hasLessons;
 			<Button variant="primary" size="lg" href={page.nextHref}>
 				{progress && progress.done > 0 ? "Continue" : "Start the course"}
 			</Button>
+		) : notYet ? (
+			<p class="text-muted-foreground" data-course-not-yet>
+				{page.signedIn
+					? "This course opens once you have completed the courses before it."
+					: "This course opens once you have completed the courses before it. Sign in to see where you stand."}
+				{page.redeemHref && (
+					<>
+						{" "}
+						<TextLink href={page.redeemHref} data-redeem-link>Have an access code?</TextLink>
+					</>
+				)}
+			</p>
 		) : forSale && sale ? (
 			<ul class="flex w-full flex-col gap-4" data-course-prices>
 				{sale.prices.map((price, index) => (

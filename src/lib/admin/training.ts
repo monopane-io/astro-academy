@@ -26,6 +26,7 @@ import {
 	signedIn,
 	text,
 } from "./pages";
+import { withCoursesBefore } from "./people";
 import { plainReference } from "./plain-words";
 
 type State = "assigned" | "completed" | "overdue" | "excused" | "expired" | "withdrawn";
@@ -97,6 +98,8 @@ interface Named {
 	id: string;
 	title: string;
 	status: string;
+	/** The courses to complete before enrolling, for a course. Newer than some Monopanes. */
+	prerequisites?: string[];
 }
 
 const trainingPath = "/admin/training";
@@ -220,7 +223,7 @@ export async function assignable(api: AdminApi, also?: string) {
 	return [
 		...offered("course", courses).map((course) => ({
 			value: `course:${course.id}`,
-			label: course.title,
+			label: withCoursesBefore(course, courses),
 		})),
 		...offered("path", paths).map((path) => ({
 			value: `path:${path.id}`,

@@ -1,4 +1,5 @@
 ---
+import Checklist from "../../../components/blocks/Checklist.astro";
 import CourseAction from "../../../components/blocks/CourseAction.astro";
 import CourseOutline from "../../../components/blocks/CourseOutline.astro";
 import Objectives from "../../../components/blocks/Objectives.astro";
@@ -63,6 +64,25 @@ const lowerFirst = (text: string) =>
 	}
 
 	<Objectives class="mt-8" title="What you'll learn" items={course.objectives} />
+	{
+		data.before.length > 0 && (
+			<section class="mt-8" data-course-before>
+				<h2 class="text-heading">Before this course</h2>
+				<p class="mt-1 text-muted-foreground">
+					{data.enrolled
+						? "The courses this one builds on."
+						: data.ready
+							? "You have completed the courses this one builds on."
+							: "Complete these first, in this order. This course opens once they are done."}
+				</p>
+				<Checklist
+					class="mt-4"
+					linkDone
+					steps={data.before.map((item) => ({ label: item.title, href: item.href, done: item.done }))}
+				/>
+			</section>
+		)
+	}
 	<CourseAction page={data} />
 	{
 		data.discussionHref && (

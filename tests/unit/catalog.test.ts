@@ -31,7 +31,13 @@ const courses = [
 		estimatedMinutes: 90,
 		level: "beginner",
 	}),
-	course({ id: "crs_b", slug: "advanced", title: "Advanced", access: "paid" }),
+	course({
+		id: "crs_b",
+		slug: "advanced",
+		title: "Advanced",
+		access: "paid",
+		prerequisites: ["crs_a", "crs_c"],
+	}),
 	course({ id: "crs_c", slug: "draft", title: "Draft", status: "draft" }),
 ];
 
@@ -84,6 +90,9 @@ describe("the catalogue for agents", () => {
 			level: "beginner",
 		});
 		expect(catalog.courses[1]?.access).toBe("paid");
+		// The courses before it, by slug, in order: never one that is not published.
+		expect(catalog.courses[0]?.prerequisites).toEqual([]);
+		expect(catalog.courses[1]?.prerequisites).toEqual(["intro"]);
 		expect(catalog.courses[1]).not.toHaveProperty("level");
 		expect(catalog.paths).toHaveLength(1);
 		// In order, and without a course that is not published.
@@ -100,7 +109,9 @@ describe("the catalogue for agents", () => {
 		expect(text).toContain(
 			"- [Intro basics](https://learn.example.com/courses/intro): Start here. beginner; 1 h 30 min; topics: setup",
 		);
-		expect(text).toContain("- [Advanced](https://learn.example.com/courses/advanced): paid");
+		expect(text).toContain(
+			"- [Advanced](https://learn.example.com/courses/advanced): paid; after: intro",
+		);
 		expect(text).toContain("## Learning paths");
 		expect(text).toContain("Courses, in order: intro, advanced.");
 		expect(text).not.toContain("draft");

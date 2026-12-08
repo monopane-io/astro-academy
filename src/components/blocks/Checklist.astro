@@ -3,14 +3,16 @@ import Progress from "../ui/Progress.astro";
 
 /**
  * Steps towards something, drawn on the track: each fills in as it is done,
- * and one still to do links to where it is done.
+ * and one still to do links to where it is done (with `linkDone`, a done one
+ * too, such as a course already completed).
  */
 interface Props {
 	steps: { label: string; hint?: string; done: boolean; href?: string }[];
+	linkDone?: boolean;
 	[attribute: string]: unknown;
 }
 
-const { steps, ...rest } = Astro.props;
+const { steps, linkDone = false, ...rest } = Astro.props;
 const done = steps.filter((step) => step.done).length;
 ---
 
@@ -22,7 +24,7 @@ const done = steps.filter((step) => step.done).length;
 			steps.map((step) => (
 				<li data-track={step.done ? "done" : "todo"} data-step={step.done ? "done" : "to-do"}>
 					<span class:list={["font-medium", step.done && "text-muted-foreground"]}>
-						{step.href && !step.done ? (
+						{step.href && (linkDone || !step.done) ? (
 							<a class="hover:text-primary" href={step.href}>
 								{step.label}
 							</a>
