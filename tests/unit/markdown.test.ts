@@ -48,6 +48,7 @@ const FEATURES = [
 	"> Mind **this**.\n> And this.",
 	"```js\nconst a = 1;\n\n<b>*x*</b>\n```",
 	"```\n\n```",
+	"````md\n```js\nx\n```\n````",
 	"**bold** *italic* `code` [a link](https://example.com/a?b=1&c=2)",
 	"***both*** and **bold with `code`** and *italic with [a link](https://example.com)*",
 	"[**bold link**](https://example.com) and [`code link`](http://example.com)",
@@ -86,6 +87,11 @@ describe("the Markdown round trip", () => {
 			expect(writeMarkdown(parseMarkdown(written))).toBe(written);
 		});
 	}
+
+	it("keeps a code block that holds fences of its own", () => {
+		const document = [{ type: "code" as const, lang: "", text: "a\n```\n\nb\n`````  \nc" }];
+		expect(parseMarkdown(writeMarkdown(document))).toEqual(document);
+	});
 
 	it("reads every feature it offers", () => {
 		const html = renderText(FEATURES.join("\n\n"));

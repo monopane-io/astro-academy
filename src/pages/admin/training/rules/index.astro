@@ -55,7 +55,11 @@ const canManage = await mayChange(Astro, "project.assignments.manage");
 				{data.rules.map((rule) => (
 					<tr data-admin-rule={rule.name}>
 						<td>
-							<a class="font-medium hover:text-primary" href={rule.href}>{rule.name}</a>
+							{rule.href ? (
+								<a class="font-medium hover:text-primary" href={rule.href}>{rule.name}</a>
+							) : (
+								<span class="font-medium">{rule.name}</span>
+							)}
 							<span class="block text-muted-foreground text-sm">{rule.who}</span>
 						</td>
 						<td class="hidden md:table-cell">{rule.title}</td>

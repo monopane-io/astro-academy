@@ -14,7 +14,7 @@ import { videoPlayer } from "./video";
  *   - `#`, `##` and `###` headings, on a line of their own
  *   - lists: lines starting with `- ` (or `* `), or `1. ` for a numbered one
  *   - a callout: lines starting with `> `
- *   - a block of code between lines of three backticks
+ *   - a block of code between lines of three backticks (or more)
  *   - **bold**, *italic*, `code`, [a link](https://...), and a picture by its
  *     address: ![what it shows](https://...)
  *   - a video's address alone on a line, apart from the text around it: the
@@ -192,10 +192,13 @@ export function parseMarkdown(source: string): Block[] {
 	const text = source
 		.replace(/\r\n?/g, "\n")
 		.replace(PRIVATE, "")
-		.replace(/^```([^\n]*)\n([\s\S]*?)\n```[ \t]*$/gm, (_all, lang: string, body: string) => {
-			code.push({ type: "code", lang, text: body });
-			return `\n\n${code.length - 1}\n\n`;
-		});
+		.replace(
+			/^(`{3,})([^`\n]*)\n([\s\S]*?)\n\1`*[ \t]*$/gm,
+			(_all, _fence, lang: string, body: string) => {
+				code.push({ type: "code", lang, text: body });
+				return `\n\n${code.length - 1}\n\n`;
+			},
+		);
 	const blocks: Block[] = [];
 	for (const block of text.split(/\n{2,}/)) {
 		const lifted = /^(\d+)$/.exec(block.trim());
@@ -321,9 +324,15 @@ export function writeMarkdown(blocks: Block[]): string {
 			case "quote":
 				text = writeLines(block.lines, (line) => `> ${line}`);
 				break;
-			case "code":
-				text = `\`\`\`${block.lang}\n${block.text}\n\`\`\``;
+			case "code": {
+				// Longer than any fence the code itself has, so none of its lines closes it.
+				let fence = "```";
+				for (const [run] of block.text.matchAll(/^`{3,}/gm)) {
+					if (run.length >= fence.length) fence = `${run}\``;
+				}
+				text = `${fence}${block.lang}\n${block.text}\n${fence}`;
 				break;
+			}
 			case "video":
 				text = videoAddress(block.url) ?? "";
 				break;

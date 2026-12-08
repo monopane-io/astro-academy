@@ -207,19 +207,22 @@ async function managerNames(api: AdminApi, rules: ApiRule[]): Promise<Map<string
 const recurrenceText = (months: number | null) =>
 	months ? `Every ${months} ${months === 1 ? "month" : "months"}` : "Once";
 
-/** What can be assigned: the published courses and paths, by title. */
-export async function assignable(api: AdminApi) {
+/** What can be assigned: the published courses and paths, by title; and `also`, whatever its status. */
+export async function assignable(api: AdminApi, also?: string) {
 	const [courses, paths] = await Promise.all([
 		api.all<Named>("/courses"),
 		api.all<Named>("/paths"),
 	]);
-	const published = (items: Named[]) =>
+	const offered = (kind: string, items: Named[]) =>
 		items
-			.filter((item) => item.status === "published")
+			.filter((item) => item.status === "published" || `${kind}:${item.id}` === also)
 			.sort((a, b) => a.title.localeCompare(b.title));
 	return [
-		...published(courses).map((course) => ({ value: `course:${course.id}`, label: course.title })),
-		...published(paths).map((path) => ({
+		...offered("course", courses).map((course) => ({
+			value: `course:${course.id}`,
+			label: course.title,
+		})),
+		...offered("path", paths).map((path) => ({
 			value: `path:${path.id}`,
 			label: `${path.title} (path)`,
 		})),
@@ -388,8 +391,8 @@ export interface ReportRow {
 	/** Still open for people who were deactivated: in none of the other counts. */
 	deactivated: number;
 	olderVersion: number;
-	/** The assignments behind the row. */
-	href: string;
+	/** The assignments behind the row; null when its course or path was deleted. */
+	href: string | null;
 }
 
 export interface ReportData extends AdminPage {
@@ -458,7 +461,9 @@ export function reportPage(context: PageContext): Promise<PageResult<ReportData>
 				expired: row.expired,
 				deactivated: row.deactivated ?? 0,
 				olderVersion: row.olderVersion,
-				href: `${assignmentsPath}?target=${row.courseId ? `course:${row.courseId}` : `path:${row.pathId}`}`,
+				href: row.title
+					? assignmentsHref("", row.courseId ? `course:${row.courseId}` : `path:${row.pathId}`)
+					: null,
 			})),
 			csvHref: `${trainingPath}/report.csv${query.size > 0 ? `?${query}` : ""}`,
 			done: doneMessage(context),
@@ -541,18 +546,20 @@ export function assignmentsPage(context: PageContext): Promise<PageResult<Assign
 		const state = TRAINING_STATES.some((s) => s.value === asked.get("state"))
 			? (asked.get("state") as string)
 			: "";
-		const targets = await assignable(api);
-		const target = targets.some((t) => t.value === asked.get("target"))
-			? (asked.get("target") as string)
-			: "";
+		const target = asked.get("target") ?? "";
+		const targets = await assignable(api, target);
+		// A target that is gone lists nothing, never everything.
+		const gone = target !== "" && !targets.some((t) => t.value === target);
+		if (gone) targets.push({ value: target, label: "A deleted course or path" });
 		const cursor = asked.get("after") ?? undefined;
-		const filter = target ? targetOf(target) : {};
-		const page = await api.get<Page<ApiAssignment>>("/assignments", {
-			limit: PAGE_SIZE,
-			cursor,
-			state: state || undefined,
-			...filter,
-		});
+		const page: Page<ApiAssignment> = gone
+			? { data: [], hasMore: false, nextCursor: null }
+			: await api.get<Page<ApiAssignment>>("/assignments", {
+					limit: PAGE_SIZE,
+					cursor,
+					state: state || undefined,
+					...(target ? targetOf(target) : {}),
+				});
 		const users = await people(
 			api,
 			page.data.map((a) => a.userId),
@@ -750,7 +757,7 @@ export interface RuleRow {
 	who: string;
 	due: string;
 	repeats: string;
-	href: string;
+	href: string | null;
 }
 
 export interface RulesData extends AdminPage {
@@ -783,7 +790,9 @@ export function rulesPage(context: PageContext): Promise<PageResult<RulesData>> 
 					? `By ${longDate(rule.dueAt)}`
 					: `Within ${rule.dueDays} ${rule.dueDays === 1 ? "day" : "days"}${rule.dueFrom === "startDate" ? " of starting" : ""}`,
 				repeats: recurrenceText(rule.recurrenceMonths),
-				href: `${assignmentsPath}?target=${rule.courseId ? `course:${rule.courseId}` : `path:${rule.pathId}`}`,
+				href: rule.title
+					? assignmentsHref("", rule.courseId ? `course:${rule.courseId}` : `path:${rule.pathId}`)
+					: null,
 			})),
 			done: doneMessage(context),
 			error: result.error,

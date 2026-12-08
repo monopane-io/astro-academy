@@ -63,9 +63,13 @@ const canManage = await mayChange(Astro, "project.assignments.manage");
 			data.rows.map((row) => (
 				<tr data-training-row={row.title}>
 					<td>
-						<a class="font-medium hover:text-primary" href={row.href}>
-							{row.title}
-						</a>
+						{row.href ? (
+							<a class="font-medium hover:text-primary" href={row.href}>
+								{row.title}
+							</a>
+						) : (
+							<span class="font-medium">{row.title}</span>
+						)}
 						{row.group && <span class="block text-muted-foreground text-sm">{row.group}</span>}
 						{row.deactivated > 0 && (
 							<span class="block text-muted-foreground text-xs" data-deactivated>
