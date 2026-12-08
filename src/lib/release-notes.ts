@@ -22,6 +22,8 @@ export const RELEASE_NOTES: readonly ReleaseNote[] = [
 	{
 		date: "2026-12-08",
 		changes: [
+			"A short survey after a course: a rating from 1 to 5 and a few questions of your own, asked once a person completes it. Turn it on in Settings, Course survey; a course can ask its own on its Survey tab.",
+			"Survey answers are kept without names unless you choose otherwise. Reports has a Course feedback tab with the averages, what people wrote and a spreadsheet, and ratings can show on course tiles.",
 			"Settings has a Dark mode colour: the main colour in dark mode, when your brand's dark look has its own, with a picture of the academy in light and in dark beside it. Import brand fills it from a dark website.",
 			"Removing an admin, under People, Admins, now asks first. A person's page, Assign training, a new rule and an empty learning path now say when there is nothing to choose or show.",
 			"Settings has a Header colour: the header is filled with it, its words in white or black, whichever reads, so a logo made for a coloured bar shows as it does on your website. Import brand fills it when your website's logo sits on one.",

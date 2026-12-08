@@ -68,6 +68,7 @@ import {
 	type AssessmentResult,
 	type Assignment,
 	type Course,
+	type CourseRating,
 	type Credential,
 	type Enrollment,
 	type EnrollmentProgress,
@@ -84,12 +85,17 @@ import {
 	type QuizRefusal,
 	SEARCH_MAX_LENGTH,
 	type SearchHit,
+	type SurveyAnswer,
+	type SurveyQuestion,
 	type TeamMember,
 	acknowledge,
 	acknowledgedAt,
+	answerSurvey,
 	completeActivity,
+	courseRatings,
 	enrol,
 	enrolInPath,
+	enrollmentSurvey,
 	findEnrollment,
 	finishSingleSignOn,
 	forgetContent,
@@ -252,6 +258,8 @@ export interface CourseCard {
 	price: string | null;
 	/** The user bought this course. Shown in place of the price. */
 	purchased: boolean;
+	/** Its average rating and how many rated it, while the academy shows ratings. */
+	rating?: CourseRating | null;
 	/**
 	 * Where a search found it, when that was in a lesson: the lesson's name and
 	 * the words around the match (null for a paid course's lesson, never quoted).
@@ -490,12 +498,13 @@ export async function homePage(context: PageContext): Promise<PageResult<HomePag
 			on ? listPublishedPaths() : Promise.resolve([]),
 			user && on ? listPathEnrollments(user.userId) : Promise.resolve([]),
 		]);
-	const [tags, published, enrollments, pathsIfNoTopic, hitsWanted] = await Promise.all([
+	const [tags, published, enrollments, pathsIfNoTopic, hitsWanted, ratings] = await Promise.all([
 		features.catalog ? publishedTags() : Promise.resolve([]),
 		listPublishedCourses(),
 		user ? listEnrollments(user.userId) : Promise.resolve([]),
 		pathsFor(wanted === null && features.paths),
 		searchFor(wanted),
+		courseRatings(),
 	]);
 	const tag = wanted && tags.includes(wanted) ? wanted : null;
 	const courses = tag ? published.filter((course) => course.tags.includes(tag)) : published;
@@ -503,13 +512,14 @@ export async function homePage(context: PageContext): Promise<PageResult<HomePag
 	const enrolled = new Map(enrollments.map((e) => [e.courseId, e]));
 	// Every price at once, and only when some course has one and selling is on.
 	const offers = features.selling && courses.some(isPaid) ? await listAllOffers() : [];
-	const all = courses.map((course) =>
-		courseCard(
+	const all = courses.map((course) => ({
+		...courseCard(
 			course,
 			enrolled.get(course.id),
 			offers.filter((offer) => offer.courseId === course.id),
 		),
-	);
+		rating: ratings.get(course.id) ?? null,
+	}));
 	// With the catalogue off, only the courses the user is enrolled in.
 	const cards = features.catalog ? all : all.filter((card) => card.enrolled);
 	// With a search, the courses it found, best first, each with where it matched.
@@ -905,11 +915,12 @@ export async function coursePage(context: PageContext): Promise<PageResult<Cours
 	// Without an order to read, the enrollment is read with everything else.
 	const orderId = context.url.searchParams.get(ORDER_PARAM);
 	const findTheirs = () => (user ? findEnrollment(user.userId, course.id) : Promise.resolve(null));
-	const [offers, sections, order, enrolledBefore] = await Promise.all([
+	const [offers, sections, order, enrolledBefore, ratings] = await Promise.all([
 		offersRead,
 		getOutline(course.id),
 		user && orderId ? readOrder(orderId) : Promise.resolve(null),
 		orderId ? Promise.resolve(null) : findTheirs(),
+		courseRatings(),
 	]);
 	const theirs = order && user && order.userId === user.userId && order.courseId === course.id;
 	// Someone who has just paid finds the course everywhere at once, My
@@ -924,7 +935,10 @@ export async function coursePage(context: PageContext): Promise<PageResult<Cours
 	const next = nextLesson(lessons, states);
 
 	return page({
-		course: courseCard(course, enrollment ? { status: enrollment.status } : undefined),
+		course: {
+			...courseCard(course, enrollment ? { status: enrollment.status } : undefined),
+			rating: ratings.get(course.id) ?? null,
+		},
 		editHref: context.locals.admin ? `/admin/courses/${course.id}` : null,
 		outline: outline(course, sections, states),
 		hasLessons: lessons.length > 0,
@@ -1773,6 +1787,8 @@ export interface LearningItem {
 	started: boolean;
 	completedOn: string | null;
 	certificateHref: string;
+	/** A completed course whose survey is still to answer: where it is. */
+	rateHref: string | null;
 }
 
 export interface LearningPathItem {
@@ -1824,6 +1840,20 @@ export async function myLearningPage(context: PageContext): Promise<PageResult<M
 		listMyAssignments(user.userId).catch((): Assignment[] => []),
 		managesSomeone(user.userId),
 	]);
+	// The completed courses whose survey is still to answer.
+	// shortcut: one read per completed course; a list of the user's own surveys if people complete dozens.
+	const toRate = new Set(
+		(
+			await Promise.all(
+				enrollments
+					.filter((enrollment) => enrollment.status === "completed")
+					.map(async (enrollment) => {
+						const survey = await enrollmentSurvey(enrollment.id).catch(() => null);
+						return survey?.asked && !survey.answered ? enrollment.id : null;
+					}),
+			)
+		).filter((id): id is string => id !== null),
+	);
 	// A course that has since been unpublished drops off the list; its progress is kept in Monopane.
 	// The numbers come with the enrollments; the next lesson is worked out only when followed.
 	const items = enrollments.flatMap((enrollment): LearningItem[] => {
@@ -1840,6 +1870,7 @@ export async function myLearningPage(context: PageContext): Promise<PageResult<M
 				started: progress.completed > 0,
 				completedOn: enrollment.completedAt ? longDate(enrollment.completedAt) : null,
 				certificateHref: `/courses/${course.slug}/complete`,
+				rateHref: toRate.has(enrollment.id) ? `/courses/${course.slug}/complete#survey` : null,
 			},
 		];
 	});
@@ -2204,9 +2235,68 @@ export async function agentPage(context: PageContext): Promise<PageResult<AgentP
 
 // --- Completion and certificates --------------------------------------------
 
+/** One question of the survey after a course, as its form shows it. */
+export interface SurveyField {
+	/** The form field's name. */
+	field: string;
+	type: SurveyQuestion["type"];
+	text: string;
+	required: boolean;
+	options: string[];
+	multiple: boolean;
+	lowLabel: string | null;
+	highLabel: string | null;
+	/** What the person gave before (their named answers, or the form they sent). */
+	given: string[];
+}
+
+/** The survey on the completion page. */
+export interface SurveyView {
+	anonymous: boolean;
+	/** The form; null once answered, unless the person is changing named answers. */
+	fields: SurveyField[] | null;
+	/** Named answers can be changed: where the form opens again. */
+	changeHref: string | null;
+	error: string | null;
+}
+
+const surveyFields = (questions: SurveyQuestion[], given: Map<string, string[]>): SurveyField[] =>
+	questions.map((question) => ({
+		field: `q-${question.id}`,
+		type: question.type,
+		text: question.text,
+		required: question.required,
+		options: question.options ?? [],
+		multiple: question.multiple ?? false,
+		lowLabel: question.lowLabel ?? null,
+		highLabel: question.highLabel ?? null,
+		given: given.get(question.id) ?? [],
+	}));
+
+/** The answers in a survey's form: a rating as a number, a choice as a list. Unanswered ones left out. */
+function surveyAnswersFrom(form: FormData, questions: SurveyQuestion[]): SurveyAnswer[] {
+	return questions.flatMap((question): SurveyAnswer[] => {
+		const values = form
+			.getAll(`q-${question.id}`)
+			.filter((value): value is string => typeof value === "string")
+			.map((value) => value.trim())
+			.filter(Boolean);
+		if (values.length === 0) return [];
+		if (question.type === "rating") return [{ questionId: question.id, value: Number(values[0]) }];
+		if (question.type === "choice") return [{ questionId: question.id, value: values }];
+		return [{ questionId: question.id, value: values[0].slice(0, 2000) }];
+	});
+}
+
+const givenOf = (answers: SurveyAnswer[]) =>
+	new Map(answers.map((answer) => [answer.questionId, [answer.value].flat().map(String)]));
+
 export interface CompletePage {
 	course: { title: string; href: string };
 	userName: string;
+	completed: boolean;
+	/** The survey asked after the course, once it is completed; null when none is. */
+	survey: SurveyView | null;
 	/** Activities done and to do, until the course is completed, when known. */
 	progress: LessonState | null;
 	/** Null until the course is completed. */
@@ -2222,18 +2312,53 @@ export async function completePage(context: PageContext): Promise<PageResult<Com
 
 	const enrollment = await findEnrollment(user.userId, course.id);
 	if (!enrollment) return respond(context.redirect(coursePath));
+	const completed = enrollment.status === "completed";
 
 	// Monopane issues a credential only for a completed enrollment, and returns
 	// the same one each time it is asked.
-	const credential: Credential | null =
-		enrollment.status === "completed" && context.locals.settings.features.certificates
-			? await issueCredential(enrollment.id)
-			: null;
+	const [credential, survey]: [Credential | null, Awaited<ReturnType<typeof enrollmentSurvey>>] =
+		await Promise.all([
+			completed && context.locals.settings.features.certificates
+				? issueCredential(enrollment.id)
+				: null,
+			completed ? enrollmentSurvey(enrollment.id).catch(() => null) : null,
+		]);
 	const verifyPath = credential ? `/credentials/${credential.code}` : "";
+
+	// The survey's answers. Kept only once: an anonymous answer cannot be changed.
+	let surveyError: string | null = null;
+	let typed: Map<string, string[]> | null = null;
+	if (context.request.method === "POST" && survey?.asked) {
+		const answers = surveyAnswersFrom(await context.request.formData(), survey.questions);
+		const missing = survey.questions.some(
+			(question) => question.required && !answers.some((a) => a.questionId === question.id),
+		);
+		if (!missing && (await answerSurvey(enrollment.id, answers)) === "done") {
+			return respond(context.redirect(`${coursePath}/complete#survey`, 303));
+		}
+		surveyError = missing
+			? "Answer every question that is not marked optional, then send them again."
+			: "Your answers could not be saved: they may have been sent already.";
+		typed = givenOf(answers);
+	}
+	const changing = context.url.searchParams.has("change") && survey?.anonymous === false;
 
 	return page({
 		course: { title: course.title, href: coursePath },
 		userName: user.name,
+		completed,
+		survey: survey?.asked
+			? {
+					anonymous: survey.anonymous,
+					fields:
+						!survey.answered || changing || surveyError
+							? surveyFields(survey.questions, typed ?? givenOf(survey.answers ?? []))
+							: null,
+					changeHref:
+						survey.answered && !survey.anonymous ? `${coursePath}/complete?change#survey` : null,
+					error: surveyError,
+				}
+			: null,
 		progress: enrollment.progress
 			? { done: enrollment.progress.completed, total: enrollment.progress.total }
 			: null,

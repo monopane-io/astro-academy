@@ -2,6 +2,7 @@
 import Certificate from "../../../components/blocks/Certificate.astro";
 import Message from "../../../components/blocks/Message.astro";
 import PageIntro from "../../../components/blocks/PageIntro.astro";
+import Survey from "../../../components/blocks/Survey.astro";
 import Button from "../../../components/ui/Button.astro";
 import ProgressRing from "../../../components/ui/ProgressRing.astro";
 import TextLink from "../../../components/ui/TextLink.astro";
@@ -16,31 +17,36 @@ const { course, certificate } = data;
 
 <Base title={`${course.title}: certificate`}>
 	{
-		certificate ? (
+		data.completed ? (
 			<>
 				<PageIntro
 					class="no-print"
 					title={`You completed ${course.title}`}
 					back={{ href: course.href, label: course.title }}
 				/>
-				<div class="mt-8">
-					<Certificate
-						issuer={config.siteName}
-						name={data.userName}
-						course={course.title}
-						issuedOn={certificate.issuedOn}
-						code={certificate.code}
-					/>
-				</div>
-				<p class="no-print mt-8">
-					Anyone can check this certificate at{" "}
-					<TextLink class="break-all" href={certificate.verifyPath}>
-						{certificate.verifyUrl}
-					</TextLink>
-				</p>
-				<p class="no-print mt-2 text-muted-foreground text-sm">
-					To keep a copy, use your browser's Print command and choose "Save as PDF".
-				</p>
+				{certificate && (
+					<>
+						<div class="mt-8">
+							<Certificate
+								issuer={config.siteName}
+								name={data.userName}
+								course={course.title}
+								issuedOn={certificate.issuedOn}
+								code={certificate.code}
+							/>
+						</div>
+						<p class="no-print mt-8">
+							Anyone can check this certificate at{" "}
+							<TextLink class="break-all" href={certificate.verifyPath}>
+								{certificate.verifyUrl}
+							</TextLink>
+						</p>
+						<p class="no-print mt-2 text-muted-foreground text-sm">
+							To keep a copy, use your browser's Print command and choose "Save as PDF".
+						</p>
+					</>
+				)}
+				{data.survey && <Survey survey={data.survey} action={`${course.href}/complete`} />}
 			</>
 		) : (
 			<Message

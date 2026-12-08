@@ -1,0 +1,23 @@
+---
+import { cx } from "../../lib/ui";
+import Icon from "./Icon.astro";
+
+/**
+ * A course's average rating: a star, the average to one decimal place and,
+ * in brackets, how many rated it. Read aloud as a sentence.
+ */
+interface Props {
+	average: number;
+	count: number;
+	class?: string;
+}
+
+const { average, count, class: extra } = Astro.props;
+const shown = average.toFixed(1);
+---
+
+<span class={cx("inline-flex items-center gap-1", extra)} data-course-rating={shown}>
+	<Icon name="star" size="sm" class="fill-current" />
+	<span aria-hidden="true">{shown} ({count})</span>
+	<span class="sr-only">Rated {shown} out of 5 by {count} people</span>
+</span>

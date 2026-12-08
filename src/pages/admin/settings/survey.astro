@@ -1,0 +1,74 @@
+---
+import Facts from "../../../components/blocks/Facts.astro";
+import FormCard from "../../../components/blocks/FormCard.astro";
+import Notice from "../../../components/blocks/Notice.astro";
+import PageHeader from "../../../components/blocks/PageHeader.astro";
+import Section from "../../../components/blocks/Section.astro";
+import SurveyEditor from "../../../components/blocks/SurveyEditor.astro";
+import Tabs from "../../../components/blocks/Tabs.astro";
+import Alert from "../../../components/ui/Alert.astro";
+import Button from "../../../components/ui/Button.astro";
+import Checkbox from "../../../components/ui/Checkbox.astro";
+import Admin from "../../../layouts/Admin.astro";
+import { mayChange } from "../../../lib/admin/pages";
+import { settingsTabs } from "../../../lib/admin/settings";
+import { academySurveyPage } from "../../../lib/admin/surveys";
+
+const { response, data } = await academySurveyPage(Astro);
+if (response) return response;
+const canChange = await mayChange(Astro, "project.surveys.manage");
+const { editor } = data;
+---
+
+<Admin title="Course survey" minutesLeft={data.minutesLeft}>
+	<Notice done={data.done} error={data.error} />
+	<PageHeader
+		title="Settings"
+		description="A short survey asked once a person completes a course: a rating from 1 to 5 and a few questions of your own. A course can ask its own instead, or nothing, on its Survey tab."
+	/>
+	<Tabs label="Settings" items={settingsTabs(Astro.url.pathname)} />
+
+	{
+		canChange ? (
+			<Section>
+				<FormCard do="save-survey" data-academy-survey>
+					<Checkbox label="Ask it after every course" name="enabled" value="yes" checked={data.enabled} />
+					<Checkbox
+						label="Keep answers without people's names"
+						name="anonymous"
+						value="yes"
+						checked={editor.anonymous}
+					/>
+					<p class="-mt-2 text-muted-foreground text-sm">
+						Anonymous answers show only once three people or more have answered, and cannot be
+						changed. With names, you see who said what, and people can change their answers. A change
+						applies to answers given from now on.
+					</p>
+					<Checkbox
+						label="Show each course's average rating on its tile"
+						name="showRatings"
+						value="yes"
+						checked={data.showRatings}
+					/>
+					<p class="-mt-2 text-muted-foreground text-sm">Only once five people or more have rated it.</p>
+					<Button slot="actions" variant="primary" type="submit">Save</Button>
+				</FormCard>
+			</Section>
+		) : (
+			<Section>
+				<Alert class="mb-6" data-admin-read-only>
+					Your role in this project lets you see the course survey, not change it.
+				</Alert>
+				<Facts
+					items={[
+						{ name: "Asked after every course", value: data.enabled ? "Yes" : "No" },
+						{ name: "Answers", value: editor.anonymous ? "Without names" : "With names" },
+						{ name: "Ratings on course tiles", value: data.showRatings ? "Shown" : "Not shown" },
+					]}
+				/>
+			</Section>
+		)
+	}
+
+	<SurveyEditor editor={editor} canChange={canChange} />
+</Admin>

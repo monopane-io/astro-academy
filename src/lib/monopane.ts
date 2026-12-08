@@ -1572,3 +1572,97 @@ export async function acknowledgedAt(
 	});
 	return result.data?.data[0]?.acknowledgedAt ?? null;
 }
+
+// --- The survey after a course ----------------------------------------------------
+
+/** A question of the survey asked once a course is completed; the first is the overall rating. */
+export interface SurveyQuestion {
+	id: string;
+	type: "rating" | "choice" | "text";
+	text: string;
+	required: boolean;
+	/** A rating's words for 1 and for 5. */
+	lowLabel?: string;
+	highLabel?: string;
+	/** A choice's options, and whether several may be chosen. */
+	options?: string[];
+	multiple?: boolean;
+}
+
+/** A rating is a number, a choice the options chosen, a text its words. */
+export interface SurveyAnswer {
+	questionId: string;
+	value: number | string | string[];
+}
+
+export interface EnrollmentSurvey {
+	/** Whether a survey is asked after this course. */
+	asked: boolean;
+	/** Kept without the person's name: it cannot be changed. */
+	anonymous: boolean;
+	questions: SurveyQuestion[];
+	answered: boolean;
+	/** The person's own answers, when the survey keeps names. */
+	answers: SurveyAnswer[] | null;
+}
+
+/** The survey asked after an enrollment's course; null when it cannot be read. */
+export async function enrollmentSurvey(enrollmentId: string): Promise<EnrollmentSurvey | null> {
+	const result = await client.get<{ 200: EnrollmentSurvey }, unknown, false>({
+		security: bearer,
+		url: "/projects/{projectId}/enrollments/{enrollmentId}/survey",
+		path: { projectId: project(), enrollmentId },
+	});
+	return result.data ?? null;
+}
+
+/**
+ * Sends the person's answers. `refused`: Monopane did not take them (a
+ * required question left out, or answered already).
+ */
+export async function answerSurvey(
+	enrollmentId: string,
+	answers: SurveyAnswer[],
+): Promise<"done" | "refused"> {
+	const result = await client.put<{ 200: unknown; 201: unknown }, unknown, false>({
+		security: bearer,
+		url: "/projects/{projectId}/enrollments/{enrollmentId}/survey-response",
+		path: { projectId: project(), enrollmentId },
+		body: { answers },
+		headers: { "Content-Type": "application/json" },
+	});
+	const status = result.response?.status ?? 0;
+	if (status === 200 || status === 201) return "done";
+	if (status === 409 || status === 422) return "refused";
+	throw new Error(`Could not save the survey (${status}).`);
+}
+
+export interface CourseRating {
+	/** 1 to 5, to two decimal places at most. */
+	average: number;
+	count: number;
+}
+
+/**
+ * Each published course's average rating, by course, while the academy shows
+ * them (only courses rated five times or more). Kept five minutes. Empty when
+ * it cannot be read: ratings are never worth a page failing.
+ */
+export function courseRatings(): Promise<Map<string, CourseRating>> {
+	return cached(
+		"course-ratings",
+		async () => {
+			const result = await client.get<
+				{ 200: { data: ({ courseId: string } & CourseRating)[] } },
+				unknown,
+				false
+			>({
+				security: bearer,
+				url: "/projects/{projectId}/course-ratings",
+				path: { projectId: project() },
+			});
+			return new Map((result.data?.data ?? []).map((row) => [row.courseId, row]));
+		},
+		300,
+	);
+}

@@ -1,0 +1,96 @@
+---
+import type { SurveyEditor } from "../../lib/admin/surveys";
+import Button from "../ui/Button.astro";
+import Checkbox from "../ui/Checkbox.astro";
+import Field from "../ui/Field.astro";
+import Menu from "../ui/Menu.astro";
+import DeleteAction from "./DeleteAction.astro";
+import FormCard from "./FormCard.astro";
+import ItemList from "./ItemList.astro";
+import ItemRow from "./ItemRow.astro";
+import Section from "./Section.astro";
+
+/**
+ * The questions of a survey asked after a course, for the academy's and a
+ * course's own: the overall rating first (its words can change, it cannot be
+ * removed), then up to nine more, each added with its own form. Without
+ * `canChange`, the list alone.
+ */
+interface Props {
+	editor: SurveyEditor;
+	canChange: boolean;
+}
+
+const { editor, canChange } = Astro.props;
+---
+
+<Section
+	title="Questions"
+	id="questions"
+	description="Everyone who completes the course is asked these once. The overall rating comes first, on a scale of 1 to 5."
+>
+	<ItemList ordered data-survey-questions>
+		{
+			editor.questions.map((question, index) => (
+				<ItemRow title={`${index + 1}. ${question.text}`} meta={question.about} data-survey-question>
+					{canChange && !question.overall && (
+						<Menu slot="actions" label={`Actions for question ${index + 1}`}>
+							<DeleteAction part="item" do="remove-question" of={question.id} label="Remove question" />
+						</Menu>
+					)}
+					{canChange && !question.overall && (
+						<DeleteAction
+							slot="actions"
+							part="dialog"
+							do="remove-question"
+							of={question.id}
+							fields={{ questionId: question.id }}
+							name={`question ${index + 1}`}
+							confirm="Remove"
+							consequence="Answers already given keep it; nobody is asked it again."
+						/>
+					)}
+				</ItemRow>
+			))
+		}
+	</ItemList>
+</Section>
+
+{
+	canChange && (
+		<Section title="The overall rating" id="rating">
+			<FormCard do="rating-words">
+				<Field label="Its words" name="text" value={editor.ratingText} required maxlength="2000" />
+				<Button slot="actions" type="submit">Save the words</Button>
+			</FormCard>
+		</Section>
+	)
+}
+
+{
+	canChange && editor.room && (
+		<Section title="Add a question" id="add-question">
+			<FormCard do="add-question" data-survey-add>
+				<Field label="Kind" name="kind" as="select">
+					{editor.kinds.map((kind) => (
+						<option value={kind.value}>{kind.label}</option>
+					))}
+				</Field>
+				<Field label="Question" name="text" required maxlength="2000" />
+				<Field
+					label="Options, one per line"
+					name="options"
+					as="textarea"
+					rows={4}
+					optional
+					hint="For a choice: 2 to 10."
+				/>
+				<Checkbox label="Several options may be chosen" name="multiple" value="yes" />
+				<Field label="Words for 1" name="lowLabel" optional maxlength="100" hint="For a rating: Not at all." />
+				<Field label="Words for 5" name="highLabel" optional maxlength="100" hint="For a rating: Very much." />
+				<Checkbox label="Must be answered" name="required" value="yes" />
+				<Button slot="actions" type="submit">Add question</Button>
+			</FormCard>
+		</Section>
+	)
+}

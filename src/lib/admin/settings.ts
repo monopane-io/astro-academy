@@ -40,6 +40,11 @@ export function settingsTabs(path: string) {
 	return [
 		{ href: SETTINGS_PATH, label: "Academy", current: path === SETTINGS_PATH },
 		{ href: DOMAIN_PATH, label: "Domain", current: path.startsWith(DOMAIN_PATH) },
+		{
+			href: `${SETTINGS_PATH}/survey`,
+			label: "Course survey",
+			current: path.startsWith(`${SETTINGS_PATH}/survey`),
+		},
 	];
 }
 

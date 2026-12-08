@@ -218,6 +218,8 @@ export interface CourseHead {
 	href: string;
 	detailsHref: string;
 	dispatchesHref: string;
+	/** What a person is asked once they complete it. */
+	surveyHref: string;
 	/** The course as users see it; null while it is a draft. */
 	viewHref: string | null;
 	/** The course as a learner would see it, drafts included, with nothing recorded. */
@@ -238,6 +240,7 @@ export function courseHead(course: ApiCourse): CourseHead {
 		href: coursePath(course.id),
 		detailsHref: `${coursePath(course.id)}/details`,
 		dispatchesHref: `${coursePath(course.id)}/dispatches`,
+		surveyHref: `${coursePath(course.id)}/survey`,
 		viewHref: course.status === "published" ? `/courses/${course.slug}` : null,
 		previewHref: `${coursePath(course.id)}/preview`,
 	};

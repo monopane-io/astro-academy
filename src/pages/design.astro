@@ -24,6 +24,7 @@ import PathAction from "../components/blocks/PathAction.astro";
 import PathOutline from "../components/blocks/PathOutline.astro";
 import Section from "../components/blocks/Section.astro";
 import Stats from "../components/blocks/Stats.astro";
+import Survey from "../components/blocks/Survey.astro";
 import Table from "../components/blocks/Table.astro";
 import TableFilters from "../components/blocks/TableFilters.astro";
 import VideoTranscript from "../components/blocks/VideoTranscript.astro";
@@ -46,6 +47,7 @@ import MenuItem from "../components/ui/MenuItem.astro";
 import Progress from "../components/ui/Progress.astro";
 import ProgressRing from "../components/ui/ProgressRing.astro";
 import RadioGroup from "../components/ui/RadioGroup.astro";
+import Rating from "../components/ui/Rating.astro";
 import Skeleton from "../components/ui/Skeleton.astro";
 import Tag from "../components/ui/Tag.astro";
 import TextLink from "../components/ui/TextLink.astro";
@@ -67,7 +69,7 @@ const tile = (
 	title: string,
 	enrolled: CourseCard["enrolled"],
 	progress: CourseCard["progress"],
-	extra: Partial<Pick<CourseCard, "price" | "purchased" | "match">> = {},
+	extra: Partial<Pick<CourseCard, "price" | "purchased" | "match" | "rating">> = {},
 ): CourseCard => ({
 	slug: title,
 	title,
@@ -106,6 +108,7 @@ const forSale = (prices: NonNullable<CoursePage["sale"]>["prices"] | null): Cour
 });
 const tiles = [
 	tile("Not enrolled", null, null),
+	tile("Rated", null, null, { rating: { average: 4.6, count: 128 } }),
 	tile("In progress", "active", { done: 3, total: 8 }),
 	tile("Completed", "completed", { done: 8, total: 8 }),
 	tile("With a price", null, null, { price: "$49.00", purchased: false }),
@@ -292,6 +295,7 @@ const designPath: PathPage = {
 				<ProgressRing value={2} max={6} size="xs" />
 				<ProgressRing value={1} max={6} />
 				<ProgressRing value={5} max={6} size="lg" />
+				<Rating average={4.6} count={128} />
 			</div>
 			<Banner>A banner: something everyone should know.</Banner>
 			<Banner variant="info">A quieter banner.</Banner>
@@ -566,6 +570,26 @@ const designPath: PathPage = {
 					notice: null,
 				}}
 			/>
+		</div>
+	</Section>
+
+	<Section title="A survey after a course" description="The Quiz's layout: the overall rating as five choices in a row, then the academy's questions; then a thank-you.">
+		<div class="flex max-w-prose flex-col gap-4">
+			<Survey
+				action="#"
+				survey={{
+					anonymous: true,
+					error: null,
+					changeHref: null,
+					fields: [
+						{ field: "q-rating", type: "rating", text: "How would you rate this course?", required: true, options: [], multiple: false, lowLabel: null, highLabel: null, given: ["4"] },
+						{ field: "q-pace", type: "rating", text: "The pace was", required: false, options: [], multiple: false, lowLabel: "Too slow", highLabel: "Too fast", given: [] },
+						{ field: "q-helped", type: "choice", text: "What helped most?", required: false, options: ["The readings", "The quizzes", "The labs"], multiple: true, lowLabel: null, highLabel: null, given: ["The quizzes"] },
+						{ field: "q-better", type: "text", text: "What would make it better?", required: false, options: [], multiple: false, lowLabel: null, highLabel: null, given: [] },
+					],
+				}}
+			/>
+			<Survey action="#" survey={{ anonymous: false, error: null, changeHref: "#", fields: null }} />
 		</div>
 	</Section>
 

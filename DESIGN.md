@@ -274,6 +274,8 @@ layer and add it here and on `/design`.
   beside the academy's name, which is always written next to it; `mark` for
   the brand-coloured square when there is no logo), `Progress`, `ProgressRing`
   (`xs` is a ring without the number, before a line that says "3 of 8 done"),
+  `Rating` (a course's average: a star from `Icon`, never an emoji, the
+  average to one decimal and how many rated it, read aloud as a sentence),
   `Skeleton`.
 - **Telling people things:** `Alert` (stays on the page), `Toast` (a change
   that worked), `Tooltip`.
@@ -342,7 +344,9 @@ next one is on its way.
 `AdminNav` (with `AdminNavBody`), `PageHeader` (with `Breadcrumbs`), `Tabs`,
 `FormCard` (`upload` when it sends a file, as the list of people does),
 `DeleteAction`, `Checklist`, `CourseHeader` (with "Preview as a learner"),
-`LessonHeader`, `PathHeader`, `QuestionFields`, `PackageUpload` (a SCORM
+`LessonHeader`, `PathHeader`, `QuestionFields`, `SurveyEditor` (the questions
+of the survey after a course: the overall rating first, which cannot be
+removed, a form for its words, and one to add a question), `PackageUpload` (a SCORM
 package's zip, sent from the browser straight to Monopane, then checked
 there), `ImportProgress` (Import brand's steps on the track and the seconds
 since it started, while it runs as a job, and the page's import area in its
@@ -411,7 +415,10 @@ is plain text and stays so; `Acknowledgement`: a statement the user
 confirms, set apart in a quiet box under what to read first, with one
 secondary button in the activity's own words ("I confirm"); the statement is
 sent back exactly as shown, and once confirmed the header says when),
-`Certificate`, `CredentialShare` (under
+`Survey` (the short survey under the certificate once a course is completed:
+the Quiz's layout, a row of five choices for a rating, a line saying whether
+the answers keep the person's name, then a thank-you; "Change your answers"
+only when they do), `Certificate`, `CredentialShare` (under
 a valid credential's facts: add it to LinkedIn, download it as a signed Open
 Badge, have the file checked elsewhere; three quiet buttons, since reading the
 page is what the page is for).

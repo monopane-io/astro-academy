@@ -1,0 +1,57 @@
+---
+import CourseHeader from "../../../../components/blocks/CourseHeader.astro";
+import Facts from "../../../../components/blocks/Facts.astro";
+import FormCard from "../../../../components/blocks/FormCard.astro";
+import Notice from "../../../../components/blocks/Notice.astro";
+import Section from "../../../../components/blocks/Section.astro";
+import SurveyEditor from "../../../../components/blocks/SurveyEditor.astro";
+import Button from "../../../../components/ui/Button.astro";
+import Checkbox from "../../../../components/ui/Checkbox.astro";
+import RadioGroup from "../../../../components/ui/RadioGroup.astro";
+import TextLink from "../../../../components/ui/TextLink.astro";
+import Admin from "../../../../layouts/Admin.astro";
+import { mayChange } from "../../../../lib/admin/pages";
+import { courseSurveyPage } from "../../../../lib/admin/surveys";
+
+const { response, data } = await courseSurveyPage(Astro);
+if (response) return response;
+const canChange = await mayChange(Astro, "project.surveys.manage");
+const modes = [
+	{ value: "academy", label: "The academy's survey", hint: "As set in Settings, when it is on." },
+	{ value: "own", label: "Its own questions" },
+	{ value: "none", label: "Nothing", hint: "No survey after this course." },
+];
+---
+
+<Admin title={`${data.course.title}: survey`} minutesLeft={data.minutesLeft}>
+	<Notice done={data.done} error={data.error} />
+	<CourseHeader course={data.course} tab="survey" canChange={canChange} />
+
+	<p class="mb-8 max-w-prose text-muted-foreground text-sm">
+		What a person is asked once they complete this course. The academy's survey is set in{" "}
+		<TextLink href={data.academyHref}>Settings, Course survey</TextLink>.
+	</p>
+
+	{
+		canChange ? (
+			<Section>
+				<FormCard do="save-mode" data-course-survey>
+					<RadioGroup label="After this course, ask" name="mode" options={modes} value={data.mode} />
+					<Checkbox
+						label="Keep its own answers without people's names"
+						name="anonymous"
+						value="yes"
+						checked={data.editor.anonymous}
+					/>
+					<Button slot="actions" variant="primary" type="submit">Save</Button>
+				</FormCard>
+			</Section>
+		) : (
+			<Section>
+				<Facts items={[{ name: "After this course", value: modes.find((m) => m.value === data.mode)?.label ?? "" }]} />
+			</Section>
+		)
+	}
+
+	{data.mode === "own" && <SurveyEditor editor={data.editor} canChange={canChange} />}
+</Admin>

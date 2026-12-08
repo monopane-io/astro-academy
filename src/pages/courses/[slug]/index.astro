@@ -3,6 +3,7 @@ import CourseAction from "../../../components/blocks/CourseAction.astro";
 import CourseOutline from "../../../components/blocks/CourseOutline.astro";
 import Objectives from "../../../components/blocks/Objectives.astro";
 import PageIntro from "../../../components/blocks/PageIntro.astro";
+import Rating from "../../../components/ui/Rating.astro";
 import Tag from "../../../components/ui/Tag.astro";
 import Base from "../../../layouts/Base.astro";
 import { coursePage } from "../../../lib/pages";
@@ -24,8 +25,11 @@ const lowerFirst = (text: string) =>
 		editLabel="Edit this course"
 	>
 		{
-			(course.duration || course.level || course.language || course.tags.length > 0) && (
+			(course.duration || course.level || course.language || course.rating || course.tags.length > 0) && (
 				<Fragment slot="meta">
+					{course.rating && (
+						<Rating class="mr-1 font-medium" average={course.rating.average} count={course.rating.count} />
+					)}
 					{course.duration && (
 						<span class="mr-1 font-medium" data-course-duration>
 							{course.duration}

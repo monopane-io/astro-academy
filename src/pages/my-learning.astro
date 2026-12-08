@@ -97,13 +97,18 @@ const { training, paths, inProgress, completed } = data;
 	{
 		completed.length > 0 && (
 			<LearningList title="Completed" data-completed>
-				{completed.map(({ course, completedOn, certificateHref, purchased }) => (
+				{completed.map(({ course, completedOn, certificateHref, purchased, rateHref }) => (
 					<LearningRow
 						title={course.title}
 						href={course.href}
 						meta={completedOn ? `Completed on ${completedOn}` : null}
 						state={purchased ? "Purchased" : null}
 					>
+						{rateHref && (
+							<Button slot="action" variant="ghost" size="lg" href={rateHref} data-rate-course>
+								Rate this course
+							</Button>
+						)}
 						<Button slot="action" variant="secondary" size="lg" href={certificateHref}>
 							See your certificate
 						</Button>

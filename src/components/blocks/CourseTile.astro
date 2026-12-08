@@ -3,6 +3,7 @@ import type { CourseCard } from "../../lib/pages";
 import { surface } from "../../lib/ui";
 import Badge from "../ui/Badge.astro";
 import ProgressRing from "../ui/ProgressRing.astro";
+import Rating from "../ui/Rating.astro";
 import Tag from "../ui/Tag.astro";
 
 /**
@@ -11,7 +12,7 @@ import Tag from "../ui/Tag.astro";
  * completed. A paid course shows its price to someone who does not have it,
  * and "Purchased" beside its name to someone who bought it. Found by a
  * search, it says under its line which lesson matched, and the words around
- * the match.
+ * the match. While the academy shows ratings, its average sits with its facts.
  */
 interface Props {
 	course: CourseCard;
@@ -81,13 +82,14 @@ const facts = [
 			)
 		}
 		{
-			(course.duration || course.level || course.language || course.enrolled || course.price) && (
+			(course.duration || course.level || course.language || course.rating || course.enrolled || course.price) && (
 				<div class="mt-auto flex items-center justify-between gap-3 pt-4 text-sm">
-					{(course.duration || course.level || course.language) && (
-						<span class="flex flex-wrap gap-x-1.5 text-muted-foreground" data-course-facts>
+					{(course.duration || course.level || course.language || course.rating) && (
+						<span class="flex flex-wrap items-center gap-x-1.5 text-muted-foreground" data-course-facts>
+							{course.rating && <Rating average={course.rating.average} count={course.rating.count} />}
 							{facts.map((fact, i) => (
 								<>
-									{i > 0 && <span aria-hidden="true">·</span>}
+									{(i > 0 || course.rating) && <span aria-hidden="true">·</span>}
 									<span {...{ [fact.attribute]: true }}>{fact.text}</span>
 								</>
 							))}
