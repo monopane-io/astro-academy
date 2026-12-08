@@ -15,6 +15,8 @@ interface Props {
 		href: string;
 		nextHref: string;
 		progress: { done: number; total: number };
+		/** Everything open is done and the next lesson opens later: when. */
+		opensNext?: string | null;
 	};
 }
 
@@ -33,6 +35,7 @@ const { done, total } = course.progress;
 			<p class="mt-1 text-muted-foreground text-sm tabular-nums" data-course-progress>
 				{done} of {total} activities done
 			</p>
+			{course.opensNext && <p class="mt-1 text-muted-foreground text-sm" data-course-waiting>{course.opensNext}</p>}
 		</div>
 	</div>
 	<Button variant="primary" size="lg" href={course.nextHref}>Continue</Button>

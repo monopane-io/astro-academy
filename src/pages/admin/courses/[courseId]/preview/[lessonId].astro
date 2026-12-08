@@ -29,6 +29,13 @@ const { course, lesson } = data;
 		}
 	</PageIntro>
 	<Objectives class="mt-8" title="In this lesson" items={lesson.objectives} />
+	{
+		lesson.opens && (
+			<Alert variant="info" class="mt-8" data-lesson-release>
+				For a learner: {lesson.opens.charAt(0).toLowerCase()}{lesson.opens.slice(1)}.
+			</Alert>
+		)
+	}
 
 	{data.activities.length === 0 && <Alert variant="info" class="mt-8">This lesson has nothing in it yet.</Alert>}
 	{data.activities.map((activity) => <Activity activity={activity} action={data.action} preview />)}

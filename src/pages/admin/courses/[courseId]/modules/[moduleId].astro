@@ -1,12 +1,14 @@
 ---
+import Facts from "../../../../../components/blocks/Facts.astro";
 import FormCard from "../../../../../components/blocks/FormCard.astro";
 import Notice from "../../../../../components/blocks/Notice.astro";
 import PageHeader from "../../../../../components/blocks/PageHeader.astro";
 import Alert from "../../../../../components/ui/Alert.astro";
 import Button from "../../../../../components/ui/Button.astro";
 import Field from "../../../../../components/ui/Field.astro";
+import RadioGroup from "../../../../../components/ui/RadioGroup.astro";
 import Admin from "../../../../../layouts/Admin.astro";
-import { modulePage } from "../../../../../lib/admin/content";
+import { RELEASE_CHOICES, modulePage } from "../../../../../lib/admin/content";
 import { mayChange } from "../../../../../lib/admin/pages";
 
 const { response, data } = await modulePage(Astro);
@@ -25,6 +27,19 @@ const { course, values } = data;
 			</Alert>
 		)
 	}
+	{
+		!canChange && (
+			<Facts
+				title="Details"
+				data-module-details
+				items={[
+					{ name: "Module title", value: values.title },
+					{ name: "What it covers", value: values.description || "Not stated" },
+					{ name: "When its lessons open", value: data.opens },
+				]}
+			/>
+		)
+	}
 	{canChange && <FormCard do="save-module">
 		<Field label="Module title" name="title" value={values.title} required maxlength="500" />
 		<Field
@@ -35,6 +50,28 @@ const { course, values } = data;
 			optional
 			maxlength="5000"
 		/>
+		<RadioGroup label="When its lessons open" name="opens" value={values.opens} options={RELEASE_CHOICES} />
+		<Field
+			label="Days after enrolling"
+			name="releaseAfterDays"
+			type="number"
+			value={values.releaseAfterDays}
+			optional
+			min="1"
+			max="3650"
+			narrow
+			hint="When its lessons open a number of days after enrolling: 7 opens them a week after each person enrolled."
+		/>
+		<Field
+			label="Opens on"
+			name="releaseDate"
+			type="date"
+			value={values.releaseDate}
+			optional
+			narrow
+			hint="When its lessons open on a date: from the start of that day."
+		/>
+		<input type="hidden" name="releaseDateWas" value={values.releaseDateWas} />
 		<Fragment slot="actions">
 			<Button href={course.href} variant="ghost">Cancel</Button>
 			<Button variant="primary" type="submit">Save module</Button>

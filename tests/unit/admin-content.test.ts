@@ -11,6 +11,8 @@ import {
 	moved,
 	percentToFraction,
 	questionFromForm,
+	releaseFromForm,
+	releaseValues,
 	savedConfig,
 	slugFrom,
 	valuesAfter,
@@ -221,5 +223,27 @@ describe("a question edited on its page", () => {
 		};
 		const edited = editedQuestion(form({ text: "New", answers: "a" }), existing);
 		expect(edited.explanation).toBeUndefined();
+	});
+});
+
+describe("when a lesson or module opens, from its form", () => {
+	it("sends the rule chosen, and keeps a time set elsewhere while the day is the same", () => {
+		const held = releaseValues({ releaseAfterDays: null, releaseDate: "2027-01-12T15:00:00.000Z" });
+		expect(held).toMatchObject({ opens: "date", releaseDate: "2027-01-12" });
+		// Saved again with the same day: the time stays as Monopane has it.
+		expect(releaseFromForm(form(held))).toEqual({});
+		expect(releaseFromForm(form({ ...held, releaseDate: "2027-01-13" }))).toEqual({
+			releaseDate: "2027-01-13",
+		});
+		expect(releaseFromForm(form({ opens: "days", releaseAfterDays: "7" }))).toEqual({
+			releaseAfterDays: 7,
+		});
+		expect(releaseFromForm(form({ opens: "now" }))).toEqual({
+			releaseAfterDays: null,
+			releaseDate: null,
+		});
+		expect(() => releaseFromForm(form({ opens: "days", releaseAfterDays: "0" }))).toThrow(
+			AdminRequestFailed,
+		);
 	});
 });

@@ -397,6 +397,100 @@ export function getOutline(courseId: string): Promise<OutlineSection[]> {
 }
 
 /**
+ * When a lesson opens for someone enrolled. `open`: now. `scheduled`: at
+ * `opensAt`. `waiting`: the course is taken in order, and `waitingFor` (a
+ * lesson before it) is not finished yet; `opensAt` when a time applies too.
+ */
+export type LessonOpening =
+	| { state: "open" }
+	| { state: "scheduled"; opensAt: string }
+	| { state: "waiting"; waitingFor: string; opensAt: string | null };
+
+/** A lesson's or module's own rule for when it opens: a number of days after enrolling, or a time. */
+export interface ReleaseRule {
+	afterDays: number | null;
+	date: string | null;
+}
+
+/**
+ * The rule a lesson or module carries, or null when it opens with the
+ * course. Read from the item as Monopane gives it: the SDK version this
+ * site is on does not type the fields yet.
+ */
+export function releaseRuleOf(item: Lesson | Module): ReleaseRule | null {
+	const { releaseAfterDays, releaseDate } = item as {
+		releaseAfterDays?: number | null;
+		releaseDate?: string | null;
+	};
+	if (typeof releaseAfterDays === "number") return { afterDays: releaseAfterDays, date: null };
+	if (typeof releaseDate === "string") return { afterDays: null, date: releaseDate };
+	return null;
+}
+
+/** Whether the course's lessons are taken in order (newer than the SDK's types). */
+export function isSequential(course: Course): boolean {
+	return (course as { sequential?: boolean }).sequential === true;
+}
+
+/**
+ * Whether anything in the course opens later than enrolling: it is taken in
+ * order, or one of its lessons or modules has a rule. Read from what the
+ * site has already, so most courses ask Monopane nothing more.
+ */
+function holdsLessonsBack(course: Course, sections: OutlineSection[]): boolean {
+	return (
+		isSequential(course) ||
+		sections.some(
+			(section) =>
+				(section.module !== null && releaseRuleOf(section.module) !== null) ||
+				section.lessons.some((lesson) => releaseRuleOf(lesson) !== null),
+		)
+	);
+}
+
+/**
+ * Where each lesson of a course stands for someone enrolled: open, or when
+ * it opens. Monopane works it out from the enrollment, the lessons done and
+ * the clock, so it is read fresh every time, never kept for others. Lessons
+ * missing from the map are open; a course that holds nothing back asks
+ * nothing. Newer than the SDK this site is on, so read through its client.
+ */
+export async function lessonOpenings(
+	course: Course,
+	sections: OutlineSection[],
+	enrollmentId: string,
+): Promise<Map<string, LessonOpening>> {
+	const openings = new Map<string, LessonOpening>();
+	if (!holdsLessonsBack(course, sections)) return openings;
+	const { data, response } = await client.get({
+		security: [{ scheme: "bearer", type: "http" }],
+		url: "/projects/{projectId}/enrollments/{enrollmentId}/lessons",
+		path: { projectId: project(), enrollmentId },
+	});
+	// A Monopane older than lessons that open later holds none back.
+	if (response?.status === 404 && !data) return openings;
+	if (!data) throw new Error(`Monopane answered ${response?.status} for an enrollment's lessons.`);
+	const rows = (data as { data?: unknown[] }).data ?? [];
+	for (const row of rows as {
+		lessonId: string;
+		state: string;
+		opensAt: string | null;
+		waitingFor: string | null;
+	}[]) {
+		if (row.state === "waiting" && row.waitingFor) {
+			openings.set(row.lessonId, {
+				state: "waiting",
+				waitingFor: row.waitingFor,
+				opensAt: row.opensAt,
+			});
+		} else if (row.state === "scheduled" && row.opensAt) {
+			openings.set(row.lessonId, { state: "scheduled", opensAt: row.opensAt });
+		}
+	}
+	return openings;
+}
+
+/**
  * A lesson's published activities in order. Asked for with `answers=omit`, so
  * quiz answer keys never reach this site's code, let alone its HTML.
  */

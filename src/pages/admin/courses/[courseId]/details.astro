@@ -7,6 +7,7 @@ import ItemRow from "../../../../components/blocks/ItemRow.astro";
 import Notice from "../../../../components/blocks/Notice.astro";
 import Section from "../../../../components/blocks/Section.astro";
 import Button from "../../../../components/ui/Button.astro";
+import Checkbox from "../../../../components/ui/Checkbox.astro";
 import Field from "../../../../components/ui/Field.astro";
 import Input from "../../../../components/ui/Input.astro";
 import Menu from "../../../../components/ui/Menu.astro";
@@ -49,6 +50,10 @@ const shown = (value: string | undefined) => value || "Not stated";
 						{ name: "Language", value: shown(values.language) },
 						{ name: "Who it is for", value: shown(values.audience) },
 						{ name: "What people will learn", value: shown(values.objectives) },
+						{
+							name: "Lessons in order",
+							value: values.sequential === "on" ? "Yes: each opens once the one before it is finished" : "No",
+						},
 						{ name: "Cover picture", value: values.imageUrl || "None" },
 					]}
 				/>
@@ -117,6 +122,11 @@ const shown = (value: string | undefined) => value || "Not stated";
 				value={values.objectives}
 				optional
 				hint="One per line, up to 10. Shown on the course's page."
+			/>
+			<Checkbox
+				label="Lessons in order: each opens once every lesson before it is finished"
+				name="sequential"
+				checked={values.sequential === "on"}
 			/>
 			{
 				values.imageUrl && (

@@ -5,8 +5,9 @@ import LessonHeader from "../../../../../../components/blocks/LessonHeader.astro
 import Notice from "../../../../../../components/blocks/Notice.astro";
 import Button from "../../../../../../components/ui/Button.astro";
 import Field from "../../../../../../components/ui/Field.astro";
+import RadioGroup from "../../../../../../components/ui/RadioGroup.astro";
 import Admin from "../../../../../../layouts/Admin.astro";
-import { lessonDetailsPage } from "../../../../../../lib/admin/content";
+import { RELEASE_CHOICES, lessonDetailsPage } from "../../../../../../lib/admin/content";
 import { mayChange } from "../../../../../../lib/admin/pages";
 
 const { response, data } = await lessonDetailsPage(Astro);
@@ -62,6 +63,28 @@ const { course, lesson, values } = data;
 				</Field>
 			)
 		}
+		<RadioGroup label="When it opens" name="opens" value={values.opens} options={RELEASE_CHOICES} />
+		<Field
+			label="Days after enrolling"
+			name="releaseAfterDays"
+			type="number"
+			value={values.releaseAfterDays}
+			optional
+			min="1"
+			max="3650"
+			narrow
+			hint="When the lesson opens a number of days after enrolling: 7 opens it a week after each person enrolled."
+		/>
+		<Field
+			label="Opens on"
+			name="releaseDate"
+			type="date"
+			value={values.releaseDate}
+			optional
+			narrow
+			hint="When the lesson opens on a date: from the start of that day."
+		/>
+		<input type="hidden" name="releaseDateWas" value={values.releaseDateWas} />
 		<Button slot="actions" variant="primary" type="submit">Save lesson</Button>
 	</FormCard>}
 	{
@@ -74,6 +97,7 @@ const { course, lesson, values } = data;
 					{ name: "What it covers", value: values.description || "Not stated" },
 					{ name: "What people will learn", value: values.objectives || "Not stated" },
 					{ name: "How long it takes, in minutes", value: values.estimatedMinutes || "Not stated" },
+					{ name: "When it opens", value: data.opens },
 				]}
 			/>
 		)

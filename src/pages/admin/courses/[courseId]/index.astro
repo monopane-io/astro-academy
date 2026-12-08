@@ -86,6 +86,7 @@ const status = (published: boolean) => (published ? "published" : "draft");
 			>
 				{section.module && (
 					<div class="flex items-center gap-2" slot="actions" data-admin-module={section.module.title}>
+						{section.module.opens && <Badge variant="neutral" data-release-mark>{section.module.opens}</Badge>}
 						<Badge variant={section.module.published ? "success" : "neutral"}>
 							{section.module.published ? "Published" : "Draft"}
 						</Badge>
@@ -130,9 +131,12 @@ const status = (published: boolean) => (published ? "published" : "draft");
 				<ItemList ordered>
 					{section.lessons.map((lesson) => (
 						<ItemRow title={lesson.title} href={lesson.href} id={lesson.id} data-admin-lesson={lesson.title}>
-							<Badge slot="status" variant={lesson.published ? "success" : "neutral"} data-state>
-								{lesson.published ? "Published" : "Draft"}
-							</Badge>
+							<Fragment slot="status">
+								{lesson.opens && <Badge variant="neutral" data-release-mark>{lesson.opens}</Badge>}
+								<Badge variant={lesson.published ? "success" : "neutral"} data-state>
+									{lesson.published ? "Published" : "Draft"}
+								</Badge>
+							</Fragment>
 							{canChange && (
 								<Menu slot="actions" label={`Actions for ${lesson.title}`}>
 									<MenuItem href={lesson.href}>Edit</MenuItem>

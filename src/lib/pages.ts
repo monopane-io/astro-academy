@@ -84,6 +84,7 @@ import {
 	type Launch,
 	type Leaderboard,
 	type Lesson,
+	type LessonOpening,
 	MAX_AGENT_KEYS,
 	type MyPoints,
 	type OutlineSection,
@@ -93,6 +94,7 @@ import {
 	type Progress,
 	type QuizAttempt,
 	type QuizRefusal,
+	type ReleaseRule,
 	SEARCH_MAX_LENGTH,
 	type SearchHit,
 	type SurveyAnswer,
@@ -117,12 +119,14 @@ import {
 	getPublishedCourse,
 	getPublishedPath,
 	isPaid,
+	isSequential,
 	issueCredential,
 	issuePathCredential,
 	labStanding,
 	latestPracticeResult,
 	launchActivity,
 	launchProviderCourse,
+	lessonOpenings,
 	listAgentKeys,
 	listAllOffers,
 	listEnrollments,
@@ -144,6 +148,7 @@ import {
 	readEnrollment,
 	readOrder,
 	redeemAccessCode,
+	releaseRuleOf,
 	remindMyTeam,
 	revokeAgentKey,
 	runLabCheck,
@@ -294,6 +299,14 @@ export interface OutlineLesson {
 	/** "Done", "Not started", "1 of 2 done", or "" when the visitor is not enrolled. */
 	statusLabel: string;
 	current: boolean;
+	/** The lesson is not open yet for the user: it shows a lock, and `opens` says when. */
+	locked: boolean;
+	/**
+	 * When it opens: "Opens on 12 January", "Opens when you finish Setting
+	 * up"; in a preview, the rule ("Opens 7 days after enrolling"). Null when
+	 * there is nothing to say.
+	 */
+	opens: string | null;
 }
 
 export interface Outline {
@@ -358,50 +371,137 @@ function lessonStatusLabel(state: LessonState | undefined): string {
 	return `${state.done} of ${state.total} done`;
 }
 
+/** A day in words, "12 January", with the year when it is not this one. In UTC, as every date here. */
+function dayOf(iso: string, now = new Date()): string {
+	const at = new Date(iso);
+	return at.toLocaleDateString("en-GB", {
+		day: "numeric",
+		month: "long",
+		...(at.getUTCFullYear() === now.getUTCFullYear() ? {} : { year: "numeric" }),
+		timeZone: "UTC",
+	});
+}
+
 /**
- * A course's lessons as its pages show them. `hrefOf` is where a lesson
- * opens: its page on the site, or its preview in the admin area.
+ * When a lesson that is not open yet opens, in words: "Opens on 12 January"
+ * or "Opens when you finish Setting up". Null for an open one.
+ */
+function opensText(
+	opening: LessonOpening | undefined,
+	lessons: { id: string; title: string }[],
+): string | null {
+	if (!opening || opening.state === "open") return null;
+	if (opening.state === "waiting") {
+		const before = lessons.find((lesson) => lesson.id === opening.waitingFor);
+		return `Opens when you finish ${before?.title ?? "the lesson before it"}`;
+	}
+	return `Opens on ${dayOf(opening.opensAt)}`;
+}
+
+/** A lesson's or module's rule in words: "7 days after enrolling", "on 12 January". */
+function ruleText(rule: ReleaseRule, on = "on "): string {
+	if (rule.afterDays !== null) {
+		return `${rule.afterDays} ${rule.afterDays === 1 ? "day" : "days"} after enrolling`;
+	}
+	return `${on}${dayOf(rule.date ?? "")}`;
+}
+
+/**
+ * Each lesson's rule for when it opens, in words, for the admin area's
+ * preview, where nothing is locked: "Opens 7 days after enrolling", "Opens
+ * once the lessons before it are finished". Lessons that open with the
+ * course are left out.
+ */
+export function releaseNotes(course: Course, sections: OutlineSection[]): Map<string, string> {
+	const notes = new Map<string, string>();
+	const inOrder = isSequential(course);
+	let first = true;
+	for (const section of sections) {
+		const moduleRule = section.module ? releaseRuleOf(section.module) : null;
+		for (const lesson of section.lessons) {
+			const rules = [releaseRuleOf(lesson), moduleRule].filter((rule) => rule !== null);
+			const times =
+				rules.length === 2
+					? `at the later of ${ruleText(rules[0], "")} and ${ruleText(rules[1], "")}`
+					: rules.length === 1
+						? ruleText(rules[0])
+						: null;
+			const after = inOrder && !first ? "once the lessons before it are finished" : null;
+			first = false;
+			if (times && after) notes.set(lesson.id, `Opens ${times}, ${after}`);
+			else if (times || after) notes.set(lesson.id, `Opens ${times ?? after}`);
+		}
+	}
+	return notes;
+}
+
+/** How a course's outline is drawn, beyond the user's progress. */
+interface OutlineOptions {
+	/** Where a lesson opens: its page on the site, or its preview in the admin area. */
+	hrefOf?: (lessonId: string) => string;
+	/** For someone enrolled: the lessons not open yet (lessonOpenings). */
+	openings?: Map<string, LessonOpening>;
+	/** In a preview: each lesson's rule for when it opens, in words. Nothing is locked. */
+	notes?: Map<string, string>;
+}
+
+/**
+ * A course's lessons as its pages show them. A lesson not open yet for the
+ * user is locked, with when it opens, and stays a link: its page says so.
  */
 export function outline(
 	course: Course,
 	sections: OutlineSection[],
 	states: Map<string, LessonState>,
 	currentLessonId?: string,
-	hrefOf: (lessonId: string) => string = (lessonId) => `/courses/${course.slug}/${lessonId}`,
+	options: OutlineOptions = {},
 ): Outline[] {
+	const hrefOf = options.hrefOf ?? ((lessonId: string) => `/courses/${course.slug}/${lessonId}`);
+	const all = sections.flatMap((section) => section.lessons);
 	return sections.map((section) => ({
 		moduleTitle: section.module?.title ?? null,
 		moduleDescription: section.module?.description ?? null,
-		lessons: section.lessons.map((lesson) => ({
-			id: lesson.id,
-			title: lesson.title,
-			description: lesson.description ?? null,
-			href: hrefOf(lesson.id),
-			status: lessonStatus(states.get(lesson.id)),
-			statusLabel: lessonStatusLabel(states.get(lesson.id)),
-			current: lesson.id === currentLessonId,
-		})),
+		lessons: section.lessons.map((lesson) => {
+			const opens = opensText(options.openings?.get(lesson.id), all);
+			return {
+				id: lesson.id,
+				title: lesson.title,
+				description: lesson.description ?? null,
+				href: hrefOf(lesson.id),
+				status: lessonStatus(states.get(lesson.id)),
+				statusLabel: opens ? "" : lessonStatusLabel(states.get(lesson.id)),
+				current: lesson.id === currentLessonId,
+				locked: opens !== null,
+				opens: opens ?? options.notes?.get(lesson.id) ?? null,
+			};
+		}),
 	}));
 }
 
 /**
  * Where a user stands in a course they are enrolled in: activities done and
- * to do, and the lesson "Continue" opens.
+ * to do, the lesson "Continue" opens, and, when everything open is done and
+ * a lesson is still to open, when it does.
  */
 async function standing(
 	course: Course,
 	enrollmentId: string,
-): Promise<{ progress: LessonState; nextHref: string | null }> {
+): Promise<{ progress: LessonState; nextHref: string | null; opensNext: string | null }> {
 	const [sections, done] = await Promise.all([
 		getOutline(course.id),
 		progressByActivity(enrollmentId),
 	]);
-	const states = await lessonStates(course.id, sections, done);
-	const next = nextLesson(
-		sections.flatMap((section) => section.lessons),
-		states,
-	);
-	return { progress: totals(states), nextHref: next ? `/courses/${course.slug}/${next.id}` : null };
+	const [states, openings] = await Promise.all([
+		lessonStates(course.id, sections, done),
+		lessonOpenings(course, sections, enrollmentId),
+	]);
+	const lessons = sections.flatMap((section) => section.lessons);
+	const next = nextLesson(lessons, states, openings);
+	return {
+		progress: totals(states),
+		nextHref: next ? `/courses/${course.slug}/${next.id}` : null,
+		opensNext: next ? null : waitingText(lessons, openings),
+	};
 }
 
 /**
@@ -420,14 +520,33 @@ export async function continuePage(context: PageContext): Promise<PageResult<nev
 	return respond(context.redirect(next ?? `/courses/${course.slug}`));
 }
 
-/** The first lesson with something left to do, else the first lesson. */
-function nextLesson(lessons: Lesson[], states: Map<string, LessonState>): Lesson | undefined {
-	return (
-		lessons.find((lesson) => {
-			const state = states.get(lesson.id);
-			return !state || state.done < state.total;
-		}) ?? lessons[0]
-	);
+/**
+ * The first open lesson with something left to do, else the first lesson.
+ * None when everything open is done and a lesson is still to open: it
+ * cannot be continued yet (`waitingText` says when).
+ */
+function nextLesson(
+	lessons: Lesson[],
+	states: Map<string, LessonState>,
+	openings: Map<string, LessonOpening> = new Map(),
+): Lesson | undefined {
+	const left = (lesson: Lesson) => {
+		const state = states.get(lesson.id);
+		return !state || state.done < state.total;
+	};
+	const open = lessons.find((lesson) => !openings.has(lesson.id) && left(lesson));
+	if (open) return open;
+	if (lessons.some((lesson) => openings.has(lesson.id))) return undefined;
+	return lessons[0];
+}
+
+/** "Your next lesson, Week two, opens on 12 January": the first lesson not open yet. */
+function waitingText(lessons: Lesson[], openings: Map<string, LessonOpening>): string | null {
+	const lesson = lessons.find((item) => openings.has(item.id));
+	if (!lesson) return null;
+	const opens = opensText(openings.get(lesson.id), lessons);
+	if (!opens) return null;
+	return `Your next lesson, ${lesson.title}, ${opens.replace(/^Opens/, "opens")}.`;
 }
 
 // --- Home -------------------------------------------------------------------
@@ -444,7 +563,14 @@ export interface HomePage {
 	 * The course the signed-in user worked on last, of those they are
 	 * part-way through: shown in the header, with Continue.
 	 */
-	current: { title: string; href: string; nextHref: string; progress: LessonState } | null;
+	current: {
+		title: string;
+		href: string;
+		nextHref: string;
+		progress: LessonState;
+		/** Everything open is done and the next lesson opens later: when. */
+		opensNext: string | null;
+	} | null;
 	/** The other courses the signed-in user is part-way through. */
 	continuing: { title: string; href: string }[];
 	/** Every course as a step on a path, with where the signed-in user stands on each. */
@@ -574,6 +700,7 @@ export async function homePage(context: PageContext): Promise<PageResult<HomePag
 					href: `/courses/${currentCourse.slug}`,
 					nextHref: currentStanding.nextHref ?? `/courses/${currentCourse.slug}`,
 					progress: currentStanding.progress,
+					opensNext: currentStanding.opensNext,
 				}
 			: null;
 	return page({
@@ -951,6 +1078,8 @@ export interface CoursePage {
 	progress: LessonState | null;
 	/** Where "Start" or "Continue" goes. */
 	nextHref: string | null;
+	/** Everything open is done and the next lesson opens later: when. */
+	opensNext: string | null;
 	certificateHref: string;
 	/** The course's Discussion page, for someone enrolled while it has one. */
 	discussionHref: string | null;
@@ -1034,10 +1163,13 @@ export async function coursePage(context: PageContext): Promise<PageResult<Cours
 
 	const lessons = sections.flatMap((section) => section.lessons);
 	const enrollment = orderId ? await findTheirs() : enrolledBefore;
-	const states = enrollment
-		? await lessonStates(course.id, sections, await progressByActivity(enrollment.id))
-		: new Map<string, LessonState>();
-	const next = nextLesson(lessons, states);
+	const [states, openings] = enrollment
+		? await Promise.all([
+				progressByActivity(enrollment.id).then((done) => lessonStates(course.id, sections, done)),
+				lessonOpenings(course, sections, enrollment.id),
+			])
+		: [new Map<string, LessonState>(), new Map<string, LessonOpening>()];
+	const next = nextLesson(lessons, states, openings);
 
 	return page({
 		course: {
@@ -1045,13 +1177,14 @@ export async function coursePage(context: PageContext): Promise<PageResult<Cours
 			rating: ratings.get(course.id) ?? null,
 		},
 		editHref: context.locals.admin ? `/admin/courses/${course.id}` : null,
-		outline: outline(course, sections, states),
+		outline: outline(course, sections, states, undefined, { openings }),
 		hasLessons: lessons.length > 0,
 		signedIn: user !== null,
 		enrolled: enrollment !== null,
 		completed: enrollment?.status === "completed",
 		progress: enrollment ? totals(states) : null,
 		nextHref: next ? `${here}/${next.id}` : null,
+		opensNext: next ? null : waitingText(lessons, openings),
 		certificateHref: `${here}/complete`,
 		discussionHref: enrollment && discussionOn(course) ? `${here}/discussion` : null,
 		sale: saleFor(paidFor, enrollment !== null, offers),
@@ -1359,6 +1492,11 @@ export interface LessonPage {
 	/** Where this page's forms post to. */
 	action: string;
 	outline: Outline[];
+	/**
+	 * The lesson is not open yet for the user: when it opens, and the next
+	 * thing they can do. Its activities are not shown.
+	 */
+	locked: { opens: string; next: { title: string; href: string } | null } | null;
 	activities: ActivityView[];
 	/** True once every activity in the course is done. */
 	courseCompleted: boolean;
@@ -1665,6 +1803,41 @@ export async function lessonPage(context: PageContext): Promise<PageResult<Lesso
 	let enrollment = enrolled;
 	if (!enrollment) return respond(context.redirect(coursePath));
 
+	// A lesson not open yet for the user shows when it opens, and no
+	// activities. A form sent to it does nothing; Monopane refuses the work too.
+	const openings = await lessonOpenings(course, sections, enrollment.id);
+	const opens = opensText(openings.get(lesson.id), lessons);
+	if (opens) {
+		if (context.request.method === "POST") return respond(context.redirect(here, 303));
+		const progress = await progressByActivity(enrollment.id);
+		const states = await lessonStates(course.id, sections, progress);
+		// The way on: the first open lesson with something left to do.
+		const next = nextLesson(lessons, states, openings);
+		const link = (item: Lesson | undefined) =>
+			item ? { title: item.title, href: `${coursePath}/${item.id}` } : null;
+		return page({
+			course: { title: course.title, href: coursePath },
+			lesson: {
+				title: lesson.title,
+				description: lesson.description ?? null,
+				objectives: objectivesOf(lesson),
+				duration: lessonDuration(lesson),
+			},
+			editHref: context.locals.admin ? `/admin/courses/${course.id}/lessons/${lesson.id}` : null,
+			action: here,
+			outline: outline(course, sections, states, lesson.id, { openings }),
+			locked: { opens, next: next && next.id !== lesson.id ? link(next) : null },
+			activities: [],
+			// Its thread shows beside it once it opens; the course's Discussion page has them all.
+			discussion: null,
+			discussionHref: null,
+			courseCompleted: enrollment.status === "completed",
+			certificateHref: `${coursePath}/complete`,
+			previous: link(lessons[index - 1]),
+			following: link(lessons[index + 1]),
+		});
+	}
+
 	const activities = await listLessonActivities(course.id, lesson.id);
 	let graded: { activityId: string; submission: GradedSubmission } | null = null;
 	let stale: string | null = null;
@@ -1825,7 +1998,7 @@ export async function lessonPage(context: PageContext): Promise<PageResult<Lesso
 	// each quiz not passed yet (its questions, or why it cannot be taken now;
 	// asking again hands back the open attempt); and when each
 	// acknowledgement confirmed already was confirmed.
-	const [states, quizList, confirmedList] = await Promise.all([
+	const [states, quizList, confirmedList, openingsNow] = await Promise.all([
 		lessonStates(course.id, sections, progress),
 		Promise.all(
 			activities
@@ -1851,6 +2024,8 @@ export async function lessonPage(context: PageContext): Promise<PageResult<Lesso
 						] as const,
 				),
 		),
+		// A quiz graded here may have opened the next lesson of a course taken in order.
+		form ? lessonOpenings(course, sections, enrollmentId) : openings,
 	]);
 	const quizzes = new Map(quizList);
 	const confirmed = new Map(confirmedList);
@@ -1871,7 +2046,8 @@ export async function lessonPage(context: PageContext): Promise<PageResult<Lesso
 		},
 		editHref: context.locals.admin ? `/admin/courses/${course.id}/lessons/${lesson.id}` : null,
 		action: here,
-		outline: outline(course, sections, states, lesson.id),
+		outline: outline(course, sections, states, lesson.id, { openings: openingsNow }),
+		locked: null,
 		activities: activities
 			.map((activity) =>
 				activityView(

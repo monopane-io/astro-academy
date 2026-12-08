@@ -388,6 +388,11 @@
 		@apply bg-primary;
 	}
 
+	/* A step that is not open yet: its marker drawn dashed, beside its lock. */
+	.track > li[data-locked]::before {
+		@apply border-dashed;
+	}
+
 	/* What an author wrote: headings, paragraphs and lists inside a reading. */
 	.reading {
 		@apply max-w-prose text-lg leading-8;

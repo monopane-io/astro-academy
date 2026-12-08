@@ -19,6 +19,7 @@ import {
 	courseCard,
 	lessonDuration,
 	outline,
+	releaseNotes,
 } from "../pages";
 import type { AdminApi } from "./api";
 import { byPosition } from "./content";
@@ -79,7 +80,11 @@ export function coursePreviewPage(context: PageContext): Promise<PageResult<Cour
 		const here = previewPath(course.id);
 		return {
 			course: courseCard(course),
-			outline: outline(course, sections, new Map(), undefined, (lessonId) => `${here}/${lessonId}`),
+			// Every lesson is shown; one that opens later for a learner says when.
+			outline: outline(course, sections, new Map(), undefined, {
+				hrefOf: (lessonId) => `${here}/${lessonId}`,
+				notes: releaseNotes(course, sections),
+			}),
 			startHref: lessons[0] ? `${here}/${lessons[0].id}` : null,
 			editHref: `/admin/courses/${course.id}`,
 			hasDrafts:
@@ -101,6 +106,8 @@ export interface LessonPreview extends PreviewFrame {
 		objectives: string[];
 		duration: string | null;
 		draft: boolean;
+		/** For a learner it opens later: when, in words ("Opens 7 days after enrolling"). */
+		opens: string | null;
 	};
 	action: string;
 	outline: Outline[];
@@ -133,6 +140,7 @@ export function lessonPreviewPage(context: PageContext): Promise<PageResult<Less
 			.sort(byPosition);
 		const link = (item: Lesson | undefined) =>
 			item ? { title: item.title, href: `${here}/${item.id}` } : null;
+		const notes = releaseNotes(course, sections);
 		return {
 			course: { title: course.title, href: here },
 			lesson: {
@@ -141,11 +149,15 @@ export function lessonPreviewPage(context: PageContext): Promise<PageResult<Less
 				objectives: objectivesOf(lesson),
 				duration: lessonDuration(lesson),
 				draft: lesson.status !== "published",
+				opens: notes.get(lesson.id) ?? null,
 			},
 			// A form sent here (a button can be enabled in the browser's tools)
 			// draws the page again and sends nothing.
 			action: `${here}/${lesson.id}`,
-			outline: outline(course, sections, new Map(), lesson.id, (lessonId) => `${here}/${lessonId}`),
+			outline: outline(course, sections, new Map(), lesson.id, {
+				hrefOf: (lessonId) => `${here}/${lessonId}`,
+				notes,
+			}),
 			activities: activities
 				.map((activity) =>
 					activityView(

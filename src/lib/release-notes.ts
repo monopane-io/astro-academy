@@ -31,6 +31,8 @@ export const RELEASE_NOTES: readonly ReleaseNote[] = [
 			"Removing an admin, under People, Admins, now asks first. A person's page, Assign training, a new rule and an empty learning path now say when there is nothing to choose or show.",
 			"Settings has a Header colour: the header is filled with it, its words in white or black, whichever reads, so a logo made for a coloured bar shows as it does on your website. Import brand fills it when your website's logo sits on one.",
 			"Prices in Bahraini, Jordanian, Kuwaiti, Omani and Tunisian money now show at their right value, with three decimal places. They showed ten times too high.",
+			"Lessons can open later: When it opens, on a lesson's or module's details, sets a number of days after enrolling or a date.",
+			"Lessons in order, on a course's details, opens each lesson once the one before is finished. Learners see when a locked lesson opens.",
 			"Fixed: moving quickly from page to page, in the admin area or the academy, no longer brings up an error page now and then.",
 		],
 	},

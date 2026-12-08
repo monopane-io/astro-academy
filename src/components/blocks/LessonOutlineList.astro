@@ -1,7 +1,11 @@
 ---
 import type { LessonPage } from "../../lib/pages";
+import Icon from "../ui/Icon.astro";
 
-/** The list inside <LessonOutline>: each module's lessons on the track, the current one marked. */
+/**
+ * The list inside <LessonOutline>: each module's lessons on the track, the
+ * current one marked. A lesson not open yet carries a lock and when it opens.
+ */
 interface Props {
 	outline: LessonPage["outline"];
 }
@@ -16,15 +20,21 @@ const said = { todo: "not started", started: "in progress", done: "done" };
 			{section.moduleTitle && <h2 class="mt-5 mb-1 text-label first:mt-0">{section.moduleTitle}</h2>}
 			<ol class="track">
 				{section.lessons.map((item) => (
-					<li data-lesson-state={item.status}>
+					<li data-lesson-state={item.status} data-locked={item.locked ? "" : undefined}>
 						<a
 							class="text-muted-foreground hover:text-foreground aria-[current=page]:font-semibold aria-[current=page]:text-foreground"
 							href={item.href}
 							aria-current={item.current ? "page" : undefined}
 						>
 							{item.title}
-							<span class="sr-only"> ({said[item.status]})</span>
+							{!item.locked && <span class="sr-only"> ({said[item.status]})</span>}
 						</a>
+						{item.opens && (
+							<span class="flex basis-full items-center gap-1 text-muted-foreground text-xs" data-lesson-opens>
+								{item.locked && <Icon name="lock" size="sm" />}
+								{item.opens}
+							</span>
+						)}
 					</li>
 				))}
 			</ol>

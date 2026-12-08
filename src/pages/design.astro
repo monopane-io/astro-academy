@@ -7,6 +7,7 @@ import Certificate from "../components/blocks/Certificate.astro";
 import Checklist from "../components/blocks/Checklist.astro";
 import CourseAction from "../components/blocks/CourseAction.astro";
 import CourseGrid from "../components/blocks/CourseGrid.astro";
+import CourseOutline from "../components/blocks/CourseOutline.astro";
 import CoursePath from "../components/blocks/CoursePath.astro";
 import CredentialShare from "../components/blocks/CredentialShare.astro";
 import CurrentCourse from "../components/blocks/CurrentCourse.astro";
@@ -16,6 +17,7 @@ import Facts from "../components/blocks/Facts.astro";
 import FeaturedCourse from "../components/blocks/FeaturedCourse.astro";
 import Feed from "../components/blocks/Feed.astro";
 import LearningRow from "../components/blocks/LearningRow.astro";
+import LessonOutlineList from "../components/blocks/LessonOutlineList.astro";
 import LinkCard from "../components/blocks/LinkCard.astro";
 import Message from "../components/blocks/Message.astro";
 import Objectives from "../components/blocks/Objectives.astro";
@@ -91,6 +93,41 @@ const tile = (
 	purchased: false,
 	...extra,
 });
+// A course's lessons for someone enrolled: one done, one under way, one that
+// waits for it, and one that opens on a date.
+const designLesson = (
+	id: string,
+	title: string,
+	status: "todo" | "started" | "done",
+	statusLabel: string,
+	opens: string | null = null,
+) => ({
+	id,
+	title,
+	description: null,
+	href: "#",
+	status,
+	statusLabel: opens ? "" : statusLabel,
+	current: id === "two",
+	locked: opens !== null,
+	opens,
+});
+const designOutline = [
+	{
+		moduleTitle: "Week one",
+		moduleDescription: null,
+		lessons: [
+			designLesson("one", "Setting up", "done", "Done"),
+			designLesson("two", "Your first project", "started", "1 of 3 done"),
+			designLesson("three", "Sharing it", "todo", "", "Opens when you finish Your first project"),
+		],
+	},
+	{
+		moduleTitle: "Week two",
+		moduleDescription: null,
+		lessons: [designLesson("four", "Going further", "todo", "", "Opens on 12 January")],
+	},
+];
 // A course's page as a visitor who does not have it yet finds it.
 const forSale = (prices: NonNullable<CoursePage["sale"]>["prices"] | null): CoursePage => ({
 	editHref: null,
@@ -102,6 +139,7 @@ const forSale = (prices: NonNullable<CoursePage["sale"]>["prices"] | null): Cour
 	completed: false,
 	progress: null,
 	nextHref: null,
+	opensNext: null,
 	certificateHref: "#",
 	discussionHref: null,
 	sale: prices ? { prices } : null,
@@ -512,6 +550,13 @@ const sampleDiscussion = discussionView(
 			<li data-track="started"><span class="font-medium text-lg">One in progress</span></li>
 			<li data-track="todo"><span class="font-medium text-lg">One not started</span></li>
 		</ol>
+	</Section>
+
+	<Section title="Lessons that open later" description="Ours: CourseOutline and LessonOutline on the track. A lesson not open yet has a dashed step, a lock and when it opens, and stays a link to its page, which says the same.">
+		<CourseOutline outline={designOutline} enrolled />
+		<div class="mt-6 max-w-xs">
+			<LessonOutlineList outline={designOutline} />
+		</div>
 	</Section>
 
 	<Section title="A learning path" description="PathAction (Reference: shadcn/ui card, as CourseAction) and PathOutline (ours: the courses of a path on the track; a locked course is an empty step with a line saying when it opens; a course to buy shows its price and a Buy button that posts to the course page).">

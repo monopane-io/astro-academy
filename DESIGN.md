@@ -380,18 +380,26 @@ the buttons a learner would press, turned off.
 `SiteHeader`, `SiteFooter`, `Hero` (the name and line; its `aside` slot
 holds `CurrentCourse` for a signed-in user, the course they worked on last
 with its progress and Continue, the home page's one primary action, which
-stacks under the name on a phone), `PageIntro`, `CoursePath`, `Continue` (the
+stacks under the name on a phone; once everything open in it is done, a
+quiet line says when the next lesson opens), `PageIntro`, `CoursePath`, `Continue` (the
 other courses in progress, under the header, with secondary buttons),
 `FeaturedCourse`, `CourseGrid`, `CourseTile` (a paid course shows its price,
 "From ..." with several, or "Purchased" once bought; found by a search in a
 lesson, a line under its description, marked on the left: In "the lesson":
 the words around the match, with no words for a paid course's lesson),
-`CourseAction`,
-`CourseOutline`, `Objectives` (what a course or lesson teaches: a quiet
+`CourseAction` (when everything open is done and a lesson opens later, a
+lock and when, in place of Continue), `CourseOutline` (a lesson not open yet
+for the user is locked: its marker on the track dashed, a lock and "Opens on
+12 January" or "Opens when you finish Setting up" beside its name, and it
+stays a link, whose page says the same with no activities; in the admin
+area's preview the same line gives each lesson's rule, "Opens 7 days after
+enrolling", with no lock),
+`Objectives` (what a course or lesson teaches: a quiet
 heading and a plain list, nothing when there are none), `PathAction`, `PathOutline`, `LearningList`, `LearningRow` (`state` for a word beside
 the name: "Purchased"; `tone="destructive"` when it needs doing now:
 "Overdue"), `LessonOutline` (with
-`LessonOutlineList`), `LessonNav`, `Activity` (with `ActivityHeader`,
+`LessonOutlineList`; a lesson not open yet shows as `CourseOutline`'s does,
+the lock and when it opens on a small line under its name), `LessonNav`, `Activity` (with `ActivityHeader`,
 `VideoPlayer` (a file plays its caption files as tracks), `VideoTranscript`
 (under a video: its chapters and its transcript, each behind a line that opens
 it; a chapter of a file starts the video there), `Quiz`: the questions as a form,

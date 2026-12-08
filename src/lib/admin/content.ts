@@ -47,18 +47,25 @@ export interface ApiCourse {
 	language?: string | null;
 	audience?: string | null;
 	objectives?: string[];
+	/** Its lessons are taken in order. Newer than some Monopanes: read with a default. */
+	sequential?: boolean;
 	/** The courses to complete before enrolling in this one, in order. Newer than some Monopanes. */
 	prerequisites?: string[];
 	status: Status;
 }
-interface ApiModule {
+/** When a lesson or module opens for someone enrolled. Newer than some Monopanes. */
+interface ApiRelease {
+	releaseAfterDays?: number | null;
+	releaseDate?: string | null;
+}
+interface ApiModule extends ApiRelease {
 	id: string;
 	title: string;
 	description?: string | null;
 	position: number;
 	status: Status;
 }
-interface ApiLesson {
+interface ApiLesson extends ApiRelease {
 	id: string;
 	moduleId: string | null;
 	title: string;
@@ -102,6 +109,92 @@ interface ApiDrafts {
 
 export const byPosition = (a: { position: number }, b: { position: number }) =>
 	a.position - b.position;
+
+// --- When a lesson or module opens ------------------------------------------
+
+/** The form's three choices for when something opens. */
+export const RELEASE_CHOICES = [
+	{ value: "now", label: "Straight away", hint: "As soon as someone enrolls." },
+	{
+		value: "days",
+		label: "A number of days after enrolling",
+		hint: "Counted for each person from the moment they enrolled.",
+	},
+	{ value: "date", label: "On a date", hint: "The same day for everyone enrolled." },
+];
+
+/** The date part of a time Monopane gives (UTC), for a date field. */
+const dateOnly = (iso: string) => iso.slice(0, 10);
+
+/** The form's values for when a lesson or module opens. */
+export function releaseValues(item: ApiRelease): Record<string, string> {
+	const days = typeof item.releaseAfterDays === "number" ? item.releaseAfterDays : null;
+	const date = typeof item.releaseDate === "string" ? item.releaseDate : null;
+	return {
+		opens: days !== null ? "days" : date !== null ? "date" : "now",
+		releaseAfterDays: days !== null ? String(days) : "",
+		releaseDate: date !== null ? dateOnly(date) : "",
+		// The time Monopane holds, sent back so a save that keeps the day keeps the time.
+		releaseDateWas: date ?? "",
+	};
+}
+
+/** What the form says about when it opens, as Monopane takes it. */
+export function releaseFromForm(form: FormData): {
+	releaseAfterDays?: number | null;
+	releaseDate?: string | null;
+} {
+	const choice = text(form, "opens");
+	if (choice === "days") {
+		const days = whole(form, "releaseAfterDays");
+		if (!days || days < 1 || days > 3650) {
+			throw new AdminRequestFailed(400, "Give the number of days after enrolling, from 1 to 3650.");
+		}
+		return { releaseAfterDays: days };
+	}
+	if (choice === "date") {
+		const date = text(form, "releaseDate");
+		if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) {
+			throw new AdminRequestFailed(400, "Choose the date it opens on.");
+		}
+		// The same day as before keeps the time set elsewhere (an agent, the API), not midnight.
+		const was = text(form, "releaseDateWas");
+		if (was && dateOnly(was) === date) return {};
+		return { releaseDate: date };
+	}
+	if (choice === "now") return { releaseAfterDays: null, releaseDate: null };
+	// A form without the choice (an older page) leaves it as it is.
+	return {};
+}
+
+/** When it opens, as a fact: "Straight away", "7 days after enrolling", "On 12 January 2027". */
+export function releaseFact(item: ApiRelease): string {
+	if (typeof item.releaseAfterDays === "number") {
+		return `${item.releaseAfterDays} ${item.releaseAfterDays === 1 ? "day" : "days"} after enrolling`;
+	}
+	if (typeof item.releaseDate === "string") {
+		const day = new Date(item.releaseDate).toLocaleDateString("en-GB", {
+			dateStyle: "long",
+			timeZone: "UTC",
+		});
+		return `On ${day}`;
+	}
+	return "Straight away";
+}
+
+/** When it opens, in a word for a row of the course's outline: "Day 7", "From 12 Jan". Null for straight away. */
+export function releaseMark(item: ApiRelease): string | null {
+	if (typeof item.releaseAfterDays === "number") return `Day ${item.releaseAfterDays}`;
+	if (typeof item.releaseDate === "string") {
+		const day = new Date(item.releaseDate).toLocaleDateString("en-GB", {
+			day: "numeric",
+			month: "short",
+			timeZone: "UTC",
+		});
+		return `From ${day}`;
+	}
+	return null;
+}
 
 // --- A badge ----------------------------------------------------------------
 
@@ -306,6 +399,8 @@ export interface EditorLesson {
 	href: string;
 	first: boolean;
 	last: boolean;
+	/** It opens later for someone enrolled: "Day 7", "From 12 Jan". */
+	opens: string | null;
 }
 
 export interface EditorSection {
@@ -318,6 +413,8 @@ export interface EditorSection {
 		first: boolean;
 		last: boolean;
 		editHref: string;
+		/** Its lessons open later for someone enrolled: "Day 7", "From 12 Jan". */
+		opens: string | null;
 	} | null;
 	lessons: EditorLesson[];
 }
@@ -449,6 +546,7 @@ export function courseOutlinePage(context: PageContext): Promise<PageResult<Cour
 				href: lessonPath(courseId, lesson.id),
 				first: index === 0,
 				last: index === group.length - 1,
+				opens: releaseMark(lesson),
 			}));
 		const loose = lessons.filter((lesson) => lesson.moduleId === null);
 		const sections: EditorSection[] = [
@@ -462,6 +560,7 @@ export function courseOutlinePage(context: PageContext): Promise<PageResult<Cour
 					first: index === 0,
 					last: index === modules.length - 1,
 					editHref: `${coursePath(courseId)}/modules/${module.id}`,
+					opens: releaseMark(module),
 				},
 				lessons: rows(lessons.filter((lesson) => lesson.moduleId === module.id)),
 			})),
@@ -573,6 +672,7 @@ export function courseDetailsPage(context: PageContext): Promise<PageResult<Cour
 				language: optional(form, "language") ?? null,
 				audience: optional(form, "audience") ?? null,
 				objectives: lines(form, "objectives"),
+				sequential: form.get("sequential") === "on",
 			});
 			// A cover picture sent with the form: Monopane keeps it and makes it the
 			// course's picture, in place of the address above and of the cover before.
@@ -638,6 +738,7 @@ export function courseDetailsPage(context: PageContext): Promise<PageResult<Cour
 					language: course.language ?? "",
 					audience: course.audience ?? "",
 					objectives: (course.objectives ?? []).join("\n"),
+					sequential: course.sequential ? "on" : "",
 					discussion: course.discussion ?? "off",
 					...achievementValues(course.achievement),
 				},
@@ -655,6 +756,8 @@ export function courseDetailsPage(context: PageContext): Promise<PageResult<Cour
 export interface ModuleData extends AdminPage {
 	course: CourseHead;
 	values: Record<string, string>;
+	/** When its lessons open, as a fact, for someone who may not change it. */
+	opens: string;
 }
 
 export function modulePage(context: PageContext): Promise<PageResult<ModuleData>> {
@@ -666,6 +769,7 @@ export function modulePage(context: PageContext): Promise<PageResult<ModuleData>
 			await api.send("PATCH", path, {
 				title: text(form, "title"),
 				description: text(form, "description"),
+				...releaseFromForm(form),
 			});
 			return go(context, coursePath(courseId), "Module saved", moduleId);
 		});
@@ -680,9 +784,10 @@ export function modulePage(context: PageContext): Promise<PageResult<ModuleData>
 		return {
 			course: courseHead(course),
 			values: valuesAfter(
-				{ title: module.title, description: module.description ?? "" },
+				{ title: module.title, description: module.description ?? "", ...releaseValues(module) },
 				result.typed,
 			),
+			opens: releaseFact(module),
 			error: result.error,
 			minutesLeft: minutesLeft(session.expires),
 		};
@@ -893,6 +998,8 @@ export interface LessonDetailsData extends AdminPage {
 	lesson: LessonHead;
 	modules: { id: string; title: string }[];
 	values: Record<string, string>;
+	/** When it opens, as a fact, for someone who may not change it. */
+	opens: string;
 }
 
 export function lessonDetailsPage(context: PageContext): Promise<PageResult<LessonDetailsData>> {
@@ -914,6 +1021,7 @@ export function lessonDetailsPage(context: PageContext): Promise<PageResult<Less
 				moduleId: optional(form, "moduleId") ?? null,
 				objectives: lines(form, "objectives"),
 				estimatedMinutes: whole(form, "estimatedMinutes") ?? null,
+				...releaseFromForm(form),
 			});
 			return go(context, `${lessonPath(courseId, lessonId)}/details`, "Lesson saved");
 		});
@@ -934,9 +1042,11 @@ export function lessonDetailsPage(context: PageContext): Promise<PageResult<Less
 					estimatedMinutes: read.lesson.estimatedMinutes
 						? String(read.lesson.estimatedMinutes)
 						: "",
+					...releaseValues(read.lesson),
 				},
 				result.typed,
 			),
+			opens: releaseFact(read.lesson),
 			done: doneMessage(context),
 			error: result.error,
 			minutesLeft: minutesLeft(session.expires),

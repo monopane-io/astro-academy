@@ -1,9 +1,13 @@
 ---
 import type { Outline } from "../../lib/pages";
+import Icon from "../ui/Icon.astro";
 
 /**
  * A course's lessons on its own page, module by module, joined by the track
  * that fills in as the user goes. Lessons are links once the user is enrolled.
+ * A lesson not open yet for the user carries a lock and when it opens ("Opens
+ * on 12 January"); it stays a link, and its page says the same. In a preview
+ * the same line says each lesson's rule, with no lock.
  */
 interface Props {
 	outline: Outline[];
@@ -20,7 +24,7 @@ const { outline, enrolled } = Astro.props;
 			{section.moduleDescription && <p class="mt-1 text-muted-foreground">{section.moduleDescription}</p>}
 			<ol class="track mt-3">
 				{section.lessons.map((lesson) => (
-					<li data-lesson-state={lesson.status}>
+					<li data-lesson-state={lesson.status} data-locked={lesson.locked ? "" : undefined}>
 						{enrolled ? (
 							<a class="font-medium text-lg hover:text-primary" href={lesson.href}>
 								{lesson.title}
@@ -28,7 +32,15 @@ const { outline, enrolled } = Astro.props;
 						) : (
 							<span class="font-medium text-lg">{lesson.title}</span>
 						)}
-						{enrolled && <span class="text-muted-foreground text-sm">{lesson.statusLabel}</span>}
+						{enrolled && lesson.statusLabel && (
+							<span class="text-muted-foreground text-sm">{lesson.statusLabel}</span>
+						)}
+						{lesson.opens && (
+							<span class="inline-flex items-center gap-1 text-muted-foreground text-sm" data-lesson-opens>
+								{lesson.locked && <Icon name="lock" size="sm" />}
+								{lesson.opens}
+							</span>
+						)}
 						{!enrolled && lesson.description && (
 							<span class="basis-full text-muted-foreground">{lesson.description}</span>
 						)}

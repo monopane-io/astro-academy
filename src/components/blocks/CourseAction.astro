@@ -3,6 +3,7 @@ import type { CoursePage } from "../../lib/pages";
 import Alert from "../ui/Alert.astro";
 import Button from "../ui/Button.astro";
 import Card from "../ui/Card.astro";
+import Icon from "../ui/Icon.astro";
 import ProgressRing from "../ui/ProgressRing.astro";
 import TextLink from "../ui/TextLink.astro";
 import Toast from "../ui/Toast.astro";
@@ -69,6 +70,11 @@ const notYet = !page.enrolled && !page.ready && page.hasLessons;
 			<Button variant="primary" size="lg" href={page.nextHref}>
 				{progress && progress.done > 0 ? "Continue" : "Start the course"}
 			</Button>
+		) : page.enrolled && page.opensNext ? (
+			<p class="inline-flex items-center gap-2 text-muted-foreground" data-course-waiting>
+				<Icon name="lock" />
+				{page.opensNext}
+			</p>
 		) : notYet ? (
 			<p class="text-muted-foreground" data-course-not-yet>
 				{page.signedIn
