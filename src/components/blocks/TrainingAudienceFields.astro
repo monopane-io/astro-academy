@@ -1,0 +1,37 @@
+---
+import Field from "../ui/Field.astro";
+
+/**
+ * The fields that say who a training reaches, under its "Who" choice: a work
+ * detail and its value, a group field and its value, and the directory group
+ * (only when the directory has groups). Put it in a FormCard.
+ */
+interface Props {
+	values: Record<string, string | undefined>;
+	groups: { value: string; label: string }[];
+}
+
+const { values, groups } = Astro.props;
+---
+
+<Field label="Work detail" name="workField" as="select" optional narrow>
+	<option value="department" selected={values.workField === "department"}>Department</option>
+	<option value="location" selected={values.workField === "location"}>Location</option>
+	<option value="title" selected={values.workField === "title"}>Job title</option>
+	<option value="costCenter" selected={values.workField === "costCenter"}>Cost center</option>
+	<option value="managerId" selected={values.workField === "managerId"}>Manager</option>
+</Field>
+<Field label="Work detail value" name="workValue" value={values.workValue} optional narrow hint="Finance, or for a manager their email address." />
+<Field label="Group field" name="groupKey" value={values.groupKey} optional narrow hint="The name of the field in your users' data: department." />
+<Field label="Group value" name="groupValue" value={values.groupValue} optional narrow hint="Finance" />
+{groups.length > 0 && (
+	<Field label="Directory group" name="directoryGroup" as="select" optional hint="Kept by your company directory: people it adds are assigned, people it removes lose what is open.">
+		{
+			groups.map((group) => (
+				<option value={group.value} selected={values.directoryGroup === group.value}>
+					{group.label}
+				</option>
+			))
+		}
+	</Field>
+)}

@@ -348,7 +348,10 @@ next one is on its way.
 
 `AdminNav` (with `AdminNavBody`), `PageHeader` (with `Breadcrumbs`), `Tabs`,
 `FormCard` (`upload` when it sends a file, as the list of people does),
-`DeleteAction`, `Checklist`, `CourseHeader` (with "Preview as a learner"),
+`DeleteAction`, `LtiRegistrationFields` (what an LMS gives you for an LTI 1.3
+registration, inside a `FormCard`), `TrainingAudienceFields` (the work detail,
+group and directory group fields that say who a training reaches), `Checklist`,
+`CourseHeader` (with "Preview as a learner"),
 `LessonHeader`, `PathHeader`, `QuestionFields`, `SurveyEditor` (the questions
 of the survey after a course: the overall rating first, which cannot be
 removed, a form for its words, and one to add a question), `PackageUpload` (a SCORM

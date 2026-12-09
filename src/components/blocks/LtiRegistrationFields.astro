@@ -1,0 +1,49 @@
+---
+import Checkbox from "../ui/Checkbox.astro";
+import Field from "../ui/Field.astro";
+
+/**
+ * What their LMS gives you when it adds this academy as an LTI 1.3 tool: put
+ * it in a FormCard. `values` fill the fields; the deployment hint, the
+ * storage explanation and the data attribute that marks it are the page's own.
+ */
+interface Props {
+	values: Record<string, string | undefined>;
+	deploymentHint: string;
+	storageHint: string;
+	storageAttribute: string;
+}
+
+const { values, deploymentHint, storageHint, storageAttribute } = Astro.props;
+---
+
+<Field label="Platform ID (issuer)" name="issuer" value={values.issuer} required placeholder="https://lms.example.com" code />
+<Field label="Client ID" name="clientId" value={values.clientId} required code />
+<Field label="Deployment IDs" name="deploymentIds" value={values.deploymentIds} optional code hint={deploymentHint} />
+<Field
+	label="Authentication request URL"
+	name="authLoginUrl"
+	value={values.authLoginUrl}
+	required
+	code
+	placeholder="https://lms.example.com/mod/lti/auth.php"
+/>
+<Field
+	label="Access token URL"
+	name="authTokenUrl"
+	value={values.authTokenUrl}
+	optional
+	code
+	placeholder="https://lms.example.com/mod/lti/token.php"
+	hint="Without it, no grades are sent and the people in their courses cannot be read."
+/>
+<Field
+	label="Public keyset URL"
+	name="jwksUrl"
+	value={values.jwksUrl}
+	required
+	code
+	placeholder="https://lms.example.com/mod/lti/certs.php"
+/>
+<Checkbox label="Only launches from inside their LMS" name="requireStorage" checked={values.requireStorage === "on"} />
+<p class="max-w-prose text-sm text-muted-foreground" {...{ [storageAttribute]: "" }}>{storageHint}</p>

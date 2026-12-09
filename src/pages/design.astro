@@ -19,6 +19,7 @@ import Feed from "../components/blocks/Feed.astro";
 import LearningRow from "../components/blocks/LearningRow.astro";
 import LessonOutlineList from "../components/blocks/LessonOutlineList.astro";
 import LinkCard from "../components/blocks/LinkCard.astro";
+import LtiRegistrationFields from "../components/blocks/LtiRegistrationFields.astro";
 import Message from "../components/blocks/Message.astro";
 import Objectives from "../components/blocks/Objectives.astro";
 import PageSkeleton from "../components/blocks/PageSkeleton.astro";
@@ -30,6 +31,7 @@ import Stats from "../components/blocks/Stats.astro";
 import Survey from "../components/blocks/Survey.astro";
 import Table from "../components/blocks/Table.astro";
 import TableFilters from "../components/blocks/TableFilters.astro";
+import TrainingAudienceFields from "../components/blocks/TrainingAudienceFields.astro";
 import Tutor from "../components/blocks/Tutor.astro";
 import VideoTranscript from "../components/blocks/VideoTranscript.astro";
 import Alert from "../components/ui/Alert.astro";
@@ -553,6 +555,26 @@ const sampleDiscussion = discussionView(
 			<li data-track="started"><span class="font-medium text-lg">One in progress</span></li>
 			<li data-track="todo"><span class="font-medium text-lg">One not started</span></li>
 		</ol>
+	</Section>
+
+	<Section title="Fields written once" description="Ours: groups of Fields that two admin pages share, inside a FormCard. LtiRegistrationFields is what an LMS gives you; TrainingAudienceFields says who a training reaches.">
+		<div class="grid gap-4 md:grid-cols-2">
+			<Card title="LTI registration">
+				<FieldGroup>
+					<LtiRegistrationFields
+						values={{}}
+						deploymentHint="Separated by spaces. Left empty, any deployment of this client may launch."
+						storageHint="Refuses a launch that does not go through their LMS's storage."
+						storageAttribute="data-design-storage-hint"
+					/>
+				</FieldGroup>
+			</Card>
+			<Card title="Who a training reaches">
+				<FieldGroup>
+					<TrainingAudienceFields values={{}} groups={[{ value: "finance", label: "Finance" }]} />
+				</FieldGroup>
+			</Card>
+		</div>
 	</Section>
 
 	<Section title="Lessons that open later" description="Ours: CourseOutline and LessonOutline on the track. A lesson not open yet has a dashed step, a lock and when it opens, and stays a link to its page, which says the same.">

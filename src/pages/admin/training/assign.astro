@@ -3,6 +3,7 @@ import Empty from "../../../components/blocks/Empty.astro";
 import FormCard from "../../../components/blocks/FormCard.astro";
 import Notice from "../../../components/blocks/Notice.astro";
 import PageHeader from "../../../components/blocks/PageHeader.astro";
+import TrainingAudienceFields from "../../../components/blocks/TrainingAudienceFields.astro";
 import Button from "../../../components/ui/Button.astro";
 import Field from "../../../components/ui/Field.astro";
 import RadioGroup from "../../../components/ui/RadioGroup.astro";
@@ -68,27 +69,7 @@ const canWrite = await mayChange(Astro, "project.content.write");
 			]}
 		/>
 		<Field label="Email addresses or references" name="people" as="textarea" rows={4} value={values.people} optional />
-		<Field label="Work detail" name="workField" as="select" optional narrow>
-			<option value="department" selected={values.workField === "department"}>Department</option>
-			<option value="location" selected={values.workField === "location"}>Location</option>
-			<option value="title" selected={values.workField === "title"}>Job title</option>
-			<option value="costCenter" selected={values.workField === "costCenter"}>Cost center</option>
-			<option value="managerId" selected={values.workField === "managerId"}>Manager</option>
-		</Field>
-		<Field label="Work detail value" name="workValue" value={values.workValue} optional narrow hint="Finance, or for a manager their email address." />
-		<Field label="Group field" name="groupKey" value={values.groupKey} optional narrow hint="The name of the field in your users' data: department." />
-		<Field label="Group value" name="groupValue" value={values.groupValue} optional narrow hint="Finance" />
-		{data.groups.length > 0 && (
-			<Field label="Directory group" name="directoryGroup" as="select" optional hint="Kept by your company directory: people it adds are assigned, people it removes lose what is open.">
-				{
-					data.groups.map((group) => (
-						<option value={group.value} selected={values.directoryGroup === group.value}>
-							{group.label}
-						</option>
-					))
-				}
-			</Field>
-		)}
+		<TrainingAudienceFields values={values} groups={data.groups} />
 		<Field label="Due by the end of" name="dueAt" type="date" value={values.dueAt} required />
 		<Field
 			label="Repeat every (months)"

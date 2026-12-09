@@ -2,13 +2,13 @@
 import DeleteAction from "../../../components/blocks/DeleteAction.astro";
 import Facts from "../../../components/blocks/Facts.astro";
 import FormCard from "../../../components/blocks/FormCard.astro";
+import LtiRegistrationFields from "../../../components/blocks/LtiRegistrationFields.astro";
 import Notice from "../../../components/blocks/Notice.astro";
 import PageHeader from "../../../components/blocks/PageHeader.astro";
 import Section from "../../../components/blocks/Section.astro";
 import Alert from "../../../components/ui/Alert.astro";
 import Badge from "../../../components/ui/Badge.astro";
 import Button from "../../../components/ui/Button.astro";
-import Checkbox from "../../../components/ui/Checkbox.astro";
 import Field from "../../../components/ui/Field.astro";
 import Menu from "../../../components/ui/Menu.astro";
 import Admin from "../../../layouts/Admin.astro";
@@ -98,49 +98,12 @@ const { platform, tool, registered, link, values } = data;
 	{canManage && <Section title="Or type in what their LMS gives you" id="values">
 		<div class="grid gap-6">
 			<FormCard do="register-platform">
-				<Field label="Platform ID (issuer)" name="issuer" value={values.issuer} required placeholder="https://lms.example.com" code />
-				<Field label="Client ID" name="clientId" value={values.clientId} required code />
-				<Field
-					label="Deployment IDs"
-					name="deploymentIds"
-					value={values.deploymentIds}
-					optional
-					code
-					hint="Separated by spaces. Left empty, any deployment of this client may launch."
+				<LtiRegistrationFields
+					values={values}
+					deploymentHint="Separated by spaces. Left empty, any deployment of this client may launch."
+					storageHint="Refuses a course's launch, or a teacher's content selection, that does not go through their LMS's storage, so one started anywhere else cannot be passed off as theirs. Turn it on only if their LMS opens these inside its own page: one that opens them in a new window is refused."
+					storageAttribute="data-admin-platform-storage-hint"
 				/>
-				<Field
-					label="Authentication request URL"
-					name="authLoginUrl"
-					value={values.authLoginUrl}
-					required
-					code
-					placeholder="https://lms.example.com/mod/lti/auth.php"
-				/>
-				<Field
-					label="Access token URL"
-					name="authTokenUrl"
-					value={values.authTokenUrl}
-					optional
-					code
-					placeholder="https://lms.example.com/mod/lti/token.php"
-					hint="Without it, no grades are sent and the people in their courses cannot be read."
-				/>
-				<Field
-					label="Public keyset URL"
-					name="jwksUrl"
-					value={values.jwksUrl}
-					required
-					code
-					placeholder="https://lms.example.com/mod/lti/certs.php"
-				/>
-				<Checkbox
-					label="Only launches from inside their LMS"
-					name="requireStorage"
-					checked={values.requireStorage === "on"}
-				/>
-				<p class="max-w-prose text-sm text-muted-foreground" data-admin-platform-storage-hint>
-					Refuses a course's launch, or a teacher's content selection, that does not go through their LMS's storage, so one started anywhere else cannot be passed off as theirs. Turn it on only if their LMS opens these inside its own page: one that opens them in a new window is refused.
-				</p>
 				<Button slot="actions" variant="primary" type="submit">{registered ? "Save changes" : "Register"}</Button>
 			</FormCard>
 			{
