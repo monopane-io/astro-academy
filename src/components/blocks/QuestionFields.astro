@@ -1,10 +1,13 @@
 ---
 import { QUESTION_KINDS, type QuestionKind } from "../../lib/admin/content";
+import { IMAGE_ACCEPT } from "../../lib/admin/upload";
+import Checkbox from "../ui/Checkbox.astro";
 import Field from "../ui/Field.astro";
 
 /**
  * The fields of one quiz question. A new question chooses its kind; an
- * existing one keeps it, and only shows the fields that kind uses.
+ * existing one keeps it, and only shows the fields that kind uses. Its form
+ * sends files (FormCard upload): the picture above the question.
  */
 interface Props {
 	values: Record<string, string>;
@@ -15,12 +18,23 @@ interface Props {
 }
 
 const { values, kind, first = false } = Astro.props;
-const withChoices = kind === null || kind === "multiple_choice" || kind === "multi_select";
-const answersLabel = {
+const withChoices =
+	kind === null || kind === "multiple_choice" || kind === "multi_select" || kind === "matching";
+const answersLabel: Record<QuestionKind, string> = {
 	multiple_choice: "The right answer",
+	true_false: "The right answer",
 	multi_select: "The right answers, one per line",
 	fill_in_blank: "Answers that count as right, one per line",
 	short_answer: "Words the answer must contain, one per line",
+	matching: "Pairs, one per line: the item, then = and what it matches",
+	ordering: "Items in the right order, one per line",
+	numeric: "The right number",
+};
+const answersHint: Partial<Record<QuestionKind, string>> = {
+	matching:
+		"For example: 404 = Not found. Learners pair each item with one of the matches, shuffled.",
+	ordering: "Learners see them shuffled.",
+	numeric: 'A number, such as 1.5 or 1,5. A comma is a decimal mark: "1,500" is one and a half.',
 };
 ---
 
@@ -39,29 +53,83 @@ const answersLabel = {
 {
 	withChoices && (
 		<Field
-			label="Choices, one per line"
+			label={kind === "matching" ? "Extra matches that fit no item, one per line" : "Choices, one per line"}
 			name="options"
 			as="textarea"
-			rows={4}
+			rows={kind === "matching" ? 2 : 4}
 			value={values.options}
-			required={kind !== null}
-			hint={kind === null ? "Leave empty for fill in the blank and short answer." : undefined}
+			required={kind === "multiple_choice" || kind === "multi_select"}
+			optional={kind === "matching"}
+			hint={
+				kind === null
+					? "For one or several right answers. For true or false, leave empty for True and False. For matching, extra matches that fit no item. Leave empty for the other kinds."
+					: kind === "matching"
+						? "Up to 5, to make guessing harder."
+						: undefined
+			}
 		/>
 	)
 }
+{
+	kind === "numeric" ? (
+		<Field label={answersLabel.numeric} name="answers" value={values.answers} required inputmode="decimal" narrow hint={answersHint.numeric} />
+	) : (
+		<Field
+			label={kind ? answersLabel[kind] : "Right answers, one per line"}
+			name="answers"
+			as="textarea"
+			rows={kind === "multiple_choice" ? 1 : 3}
+			value={values.answers}
+			required
+			hint={
+				kind === null
+					? "For a question with choices, the right one, written exactly as it appears above. For a short answer, words the answer must contain. For matching, each pair as the item, then = and what it matches. For ordering, the items in the right order: learners see them shuffled. For a number, the right number."
+					: answersHint[kind]
+			}
+		/>
+	)
+}
+{
+	(kind === null || kind === "numeric") && (
+		<>
+			<Field
+				label="How far off still counts as right"
+				name="tolerance"
+				value={values.tolerance}
+				optional
+				inputmode="decimal"
+				narrow
+				hint={`${kind === null ? "For a number only. " : ""}Left empty, only the number itself. 0.1 for 1.5 counts 1.4 to 1.6.`}
+			/>
+			<Field
+				label="Unit"
+				name="unit"
+				value={values.unit}
+				optional
+				maxlength="20"
+				narrow
+				hint={`${kind === null ? "For a number only. " : ""}Shown after the box, such as km or ms.`}
+			/>
+		</>
+	)
+}
 <Field
-	label={kind ? answersLabel[kind] : "Right answers, one per line"}
-	name="answers"
-	as="textarea"
-	rows={kind === "multiple_choice" ? 1 : 3}
-	value={values.answers}
-	required
-	hint={
-		kind === null
-			? "For a question with choices, write the right one exactly as it appears above. For a short answer, write words the answer must contain."
-			: undefined
-	}
+	label={values.imageUrl ? "Replace the picture" : "Picture"}
+	name="image"
+	type="file"
+	accept={IMAGE_ACCEPT}
+	optional
+	hint="A PNG, JPEG, GIF, WebP or AVIF picture up to 10 MB, shown above the question."
 />
+<Field
+	label="What the picture shows"
+	name="imageAlt"
+	value={values.imageAlt}
+	optional
+	maxlength="300"
+	hint="For someone who cannot see it. Needed with a picture."
+/>
+{values.imageUrl && <Checkbox label="Remove the picture" name="removeImage" />}
 <Field
 	label="Explanation"
 	name="explanation"

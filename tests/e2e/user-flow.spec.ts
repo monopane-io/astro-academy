@@ -288,10 +288,19 @@ test("the user flow, from sign-in to a verified credential", async ({ page, brow
 	await expect(quizReading.locator("[data-state]")).toHaveText("Done");
 	const quiz = page.locator("[data-activity=quiz]");
 	await expect(quiz.locator("[data-state]")).toHaveText("Not attempted");
-	// All four kinds of question are drawn.
-	for (const kind of ["multiple_choice", "multi_select", "fill_in_blank", "short_answer"]) {
+	// Every kind of question is drawn, and the picture with its description.
+	for (const kind of [
+		"multiple_choice",
+		"multi_select",
+		"short_answer",
+		"matching",
+		"ordering",
+		"numeric",
+	]) {
 		await expect(quiz.locator(`[data-question=${kind}]`)).toHaveCount(1);
 	}
+	await expect(quiz.locator("[data-question=fill_in_blank]")).toHaveCount(2);
+	await expect(quiz.getByRole("img", { name: /The Monopane logo/ })).toBeVisible();
 
 	// Explanations come only with a result.
 	await expect(quiz.locator("[data-explanation]")).toHaveCount(0);
@@ -330,6 +339,18 @@ test("the user flow, from sign-in to a verified credential", async ({ page, brow
 	await quiz
 		.getByRole("textbox", { name: /In a few words/ })
 		.fill("You get a credential with a code");
+	await quiz.getByRole("combobox", { name: "A module" }).selectOption("Lessons");
+	await quiz.getByRole("combobox", { name: "A lesson" }).selectOption("Activities");
+	await quiz.getByRole("combobox", { name: "A quiz" }).selectOption("Questions");
+	for (const [place, item] of [
+		"Enrol in the course",
+		"Work through its lessons",
+		"Get your credential",
+	].entries()) {
+		await quiz.getByRole("combobox", { name: item }).selectOption({ index: place + 1 });
+	}
+	await quiz.getByRole("textbox", { name: /What score do you need/ }).fill("75");
+	await quiz.getByRole("textbox", { name: /What is it called/ }).fill("Monopane");
 	await quiz.getByRole("button", { name: "Submit answers again" }).click();
 	await expect(quiz.locator("[data-quiz-result=passed]")).toContainText("You scored 100%");
 	await expect(quiz.locator("[data-state]").first()).toHaveText("Passed");

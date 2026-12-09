@@ -30,7 +30,7 @@ import {
 } from "./pages";
 import { type ItemPrices, itemPrices, priceAction } from "./prices";
 import { activityResultsHref } from "./results";
-import { chosenFile, uploadFile, withFile } from "./upload";
+import { chosenFile, declaredType, uploadFile, withFile } from "./upload";
 
 export type Status = "draft" | "published" | "archived";
 
@@ -800,14 +800,27 @@ export function modulePage(context: PageContext): Promise<PageResult<ModuleData>
 
 // --- A lesson's activities --------------------------------------------------
 
-export type QuestionKind = "multiple_choice" | "multi_select" | "fill_in_blank" | "short_answer";
+/** A kind of question as stored, and "true_false", made as one right answer of two choices. */
+export type QuestionKind =
+	| "multiple_choice"
+	| "true_false"
+	| "multi_select"
+	| "fill_in_blank"
+	| "short_answer"
+	| "matching"
+	| "ordering"
+	| "numeric";
 type ActivityType = ApiActivity["type"];
 
 export const QUESTION_KINDS: { value: QuestionKind; label: string }[] = [
 	{ value: "multiple_choice", label: "One right answer" },
+	{ value: "true_false", label: "True or false" },
 	{ value: "multi_select", label: "Several right answers" },
 	{ value: "fill_in_blank", label: "Fill in the blank" },
 	{ value: "short_answer", label: "Short answer" },
+	{ value: "matching", label: "Matching" },
+	{ value: "ordering", label: "Ordering" },
+	{ value: "numeric", label: "Number" },
 ];
 const KIND_LABELS = Object.fromEntries(
 	QUESTION_KINDS.map((kind) => [kind.value, kind.label]),
@@ -1140,12 +1153,82 @@ export function packageFacts(pkg: ApiPackage): PackageFacts {
 	};
 }
 
-/** A question as Monopane stores it, from the fields of a form. */
+/** A number as typed: "1.5" or "1,5", spaces ignored; null when it is not one. */
+export function numberFrom(typed: string): number | null {
+	const compact = typed.replace(/\s+/g, "");
+	if (!/^[+-]?(\d+([.,]\d*)?|[.,]\d+)$/.test(compact)) return null;
+	return Number(compact.replace(",", "."));
+}
+
+/** A matching question's pair, "the item = what it matches", from one line. */
+function pairFrom(line: string): { prompt: string; match: string } {
+	const spaced = line.includes(" = ");
+	const at = spaced ? line.indexOf(" = ") : line.indexOf("=");
+	const prompt = at < 0 ? "" : line.slice(0, at).trim();
+	const match = at < 0 ? "" : line.slice(at + (spaced ? 3 : 1)).trim();
+	if (!prompt || !match) {
+		throw new AdminRequestFailed(
+			400,
+			`"${line}" is not a pair. Write each pair on its own line as the item, then = and what it matches.`,
+		);
+	}
+	return { prompt, match };
+}
+
+/** A question as Monopane stores it, from the fields of a form. Its picture is added after (questionPicture). */
 export function questionFromForm(form: FormData, id: string, kind: string): RawQuestion {
 	// Shown under the question once the quiz is sent; left empty, there is none.
 	const explanation = optional(form, "explanation");
-	const base = { id, text: text(form, "text"), ...(explanation ? { explanation } : {}) };
+	const imageAlt = optional(form, "imageAlt");
+	const base = {
+		id,
+		text: text(form, "text"),
+		...(explanation ? { explanation } : {}),
+		...(imageAlt ? { imageAlt } : {}),
+	};
 	const answers = lines(form, "answers");
+	if (kind === "true_false") {
+		// Editable, for an academy in another language; True and False when left empty.
+		const options = lines(form, "options");
+		return {
+			...base,
+			type: "multiple_choice",
+			options: options.length > 0 ? options : ["True", "False"],
+			correctAnswer: answers[0] ?? "",
+		};
+	}
+	if (kind === "matching") {
+		const distractors = lines(form, "options");
+		return {
+			...base,
+			type: kind,
+			pairs: answers.map(pairFrom),
+			...(distractors.length > 0 ? { distractors } : {}),
+		};
+	}
+	if (kind === "ordering") return { ...base, type: kind, items: answers };
+	if (kind === "numeric") {
+		const correctValue = numberFrom(answers[0] ?? "");
+		if (correctValue === null) {
+			throw new AdminRequestFailed(400, "The right number has to be a number, such as 1.5.");
+		}
+		const typedTolerance = text(form, "tolerance");
+		const tolerance = typedTolerance ? numberFrom(typedTolerance) : 0;
+		if (tolerance === null || tolerance < 0) {
+			throw new AdminRequestFailed(
+				400,
+				"How far off still counts as right has to be a number, 0 or more, such as 0.1.",
+			);
+		}
+		const unit = optional(form, "unit");
+		return {
+			...base,
+			type: kind,
+			correctValue,
+			...(tolerance > 0 ? { tolerance } : {}),
+			...(unit ? { unit } : {}),
+		};
+	}
 	if (kind === "multiple_choice") {
 		return {
 			...base,
@@ -1162,14 +1245,41 @@ export function questionFromForm(form: FormData, id: string, kind: string): RawQ
 	throw new AdminRequestFailed(400, "Choose what kind of question this is.");
 }
 
-/** A question as its form saves it, over the one it replaces. */
+/** A question as its form saves it, over the one it replaces: its picture stays unless removed. */
 export function editedQuestion(form: FormData, existing: RawQuestion): RawQuestion {
 	const question = questionFromForm(form, existing.id, existing.type);
-	return existing.match === undefined ? question : { ...question, match: existing.match };
+	const removed = form.get("removeImage") !== null;
+	if (existing.match !== undefined) question.match = existing.match;
+	if (existing.imageUrl !== undefined && !removed) question.imageUrl = existing.imageUrl;
+	return question;
 }
 
-/** A right answer has to be one of the choices, letter for letter. */
+/**
+ * The question with the picture its form sent, kept with Monopane as a file
+ * of the lesson; as it was when none was chosen, but for a description with
+ * no picture to describe.
+ */
+async function questionPicture(
+	api: AdminApi,
+	form: FormData,
+	lessonId: string,
+	question: RawQuestion,
+): Promise<RawQuestion> {
+	const file = chosenFile(form, "image");
+	if (!file) return question.imageUrl ? question : { ...question, imageAlt: undefined };
+	if (declaredType(file) === "application/pdf") {
+		throw new AdminRequestFailed(400, "A question's picture has to be a picture, not a PDF.");
+	}
+	if (!question.imageAlt) throw new AdminRequestFailed(400, NO_DESCRIPTION);
+	const upload = await uploadFile(api, file, { purpose: "lesson", lessonId });
+	return { ...question, imageUrl: upload.url };
+}
+
+const NO_DESCRIPTION = "Say what the picture shows, for someone who cannot see it.";
+
+/** A right answer has to be one of the choices, letter for letter; a picture needs its description. */
 function checkQuestion(question: RawQuestion): void {
+	if (question.imageUrl && !question.imageAlt) throw new AdminRequestFailed(400, NO_DESCRIPTION);
 	const options = stringList(question.options);
 	const chosen =
 		question.type === "multiple_choice"
@@ -1365,8 +1475,9 @@ export function activityPage(context: PageContext): Promise<PageResult<ActivityD
 				const type = text(form, "type");
 				let config: Record<string, unknown>;
 				if (type === "quiz") {
-					const question = questionFromForm(form, newQuestionId(), text(form, "kind"));
-					checkQuestion(question);
+					const made = questionFromForm(form, newQuestionId(), text(form, "kind"));
+					checkQuestion(made);
+					const question = await questionPicture(api, form, lessonId, made);
 					config = {
 						passingThreshold: percentToFraction(form),
 						...quizLimits(form),
@@ -1566,19 +1677,32 @@ export interface QuestionData extends AdminPage {
 	values: Record<string, string>;
 }
 
+/** A question's right answers as its form shows them, one per line. */
+function answerLines(question: RawQuestion): string[] {
+	if (question.type === "multiple_choice") return [stringOf(question.correctAnswer)];
+	if (question.type === "multi_select") return stringList(question.correctAnswers);
+	if (question.type === "fill_in_blank") return stringList(question.acceptedAnswers);
+	if (question.type === "matching") {
+		const pairs = Array.isArray(question.pairs)
+			? (question.pairs as Record<string, unknown>[])
+			: [];
+		return pairs.map((pair) => `${stringOf(pair.prompt)} = ${stringOf(pair.match)}`);
+	}
+	if (question.type === "ordering") return stringList(question.items);
+	if (question.type === "numeric") return [String(question.correctValue ?? "")];
+	return stringList(question.acceptedPatterns);
+}
+
 function questionValues(question: RawQuestion): Record<string, string> {
-	const answers =
-		question.type === "multiple_choice"
-			? [stringOf(question.correctAnswer)]
-			: question.type === "multi_select"
-				? stringList(question.correctAnswers)
-				: question.type === "fill_in_blank"
-					? stringList(question.acceptedAnswers)
-					: stringList(question.acceptedPatterns);
+	const extra = question.type === "matching" ? question.distractors : question.options;
 	return {
 		text: question.text,
-		options: stringList(question.options).join("\n"),
-		answers: answers.join("\n"),
+		options: stringList(extra).join("\n"),
+		answers: answerLines(question).join("\n"),
+		tolerance: typeof question.tolerance === "number" ? String(question.tolerance) : "",
+		unit: stringOf(question.unit),
+		imageUrl: stringOf(question.imageUrl),
+		imageAlt: stringOf(question.imageAlt),
 		explanation: stringOf(question.explanation),
 	};
 }
@@ -1605,14 +1729,15 @@ export function questionPage(context: PageContext): Promise<PageResult<QuestionD
 			const quiz = await readQuiz();
 			let questions = questionsOf(quiz.config);
 			if (making) {
-				const question = questionFromForm(form, newQuestionId(), text(form, "kind"));
-				checkQuestion(question);
-				questions = [...questions, question];
+				const made = questionFromForm(form, newQuestionId(), text(form, "kind"));
+				checkQuestion(made);
+				questions = [...questions, await questionPicture(api, form, lessonId, made)];
 			} else {
 				const existing = questions.find((question) => question.id === questionId);
 				if (!existing) throw new AdminRequestFailed(404, "That question is no longer there.");
-				const question = editedQuestion(form, existing);
-				checkQuestion(question);
+				const edited = editedQuestion(form, existing);
+				checkQuestion(edited);
+				const question = await questionPicture(api, form, lessonId, edited);
 				questions = questions.map((item) => (item.id === questionId ? question : item));
 			}
 			await api.send("PATCH", `${base}/${activityId}`, {

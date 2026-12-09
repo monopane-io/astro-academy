@@ -187,6 +187,7 @@ import {
 	exhaustedText,
 	fieldName,
 	passingThreshold,
+	quizGiven,
 	readQuestions,
 	waitText,
 } from "./quiz";
@@ -2523,7 +2524,7 @@ export async function lessonPage(context: PageContext): Promise<PageResult<Lesso
 		if (activity.type === "quiz") {
 			const answers = answersFromForm(readQuestions(activity.config ?? {}), form);
 			for (const answer of answers) {
-				given.set(answer.questionId, "answers" in answer ? answer.answers : [answer.answer]);
+				given.set(answer.questionId, quizGiven(answer));
 			}
 			const attemptId = form.get("attemptId");
 			const sent = await submitQuiz(
@@ -3404,6 +3405,18 @@ function trainingItems(
 
 // --- Connecting the user's own AI agent ----------------------------------------
 
+/**
+ * The connector's address as this site gives it (lib/agent.ts): `/mcp` here
+ * on a production address of the project's, never on the deployment's own.
+ */
+function siteConnectorUrl(context: PageContext): string {
+	const { config } = context.locals;
+	const own =
+		config.productionDeploymentHost !== null &&
+		context.url.hostname !== config.productionDeploymentHost;
+	return connectorUrl(config.apiUrl, config.projectId, own ? context.url.origin : null);
+}
+
 export interface AgentPage {
 	/** The connector's address, the same for everyone. */
 	connectorUrl: string;
@@ -3458,7 +3471,7 @@ export async function agentPage(context: PageContext): Promise<PageResult<AgentP
 					setups: agentSetups(
 						{
 							name: serverName(config.siteName),
-							url: connectorUrl(config.apiUrl, config.projectId),
+							url: siteConnectorUrl(context),
 							key: made.rawKey,
 						},
 						context.locals.t,
@@ -3476,7 +3489,7 @@ export async function agentPage(context: PageContext): Promise<PageResult<AgentP
 			? context.locals.t("agentPage.revoked")
 			: null;
 	return page({
-		connectorUrl: connectorUrl(config.apiUrl, config.projectId),
+		connectorUrl: siteConnectorUrl(context),
 		keys: keys.map((key) => ({
 			id: key.id,
 			name: key.name,
@@ -3817,7 +3830,7 @@ async function siteCatalog(context: PageContext) {
 		paths,
 		isPaid,
 		connector: {
-			url: connectorUrl(context.locals.config.apiUrl, context.locals.config.projectId),
+			url: siteConnectorUrl(context),
 			keys: `${context.url.origin}${AGENT_PAGE}`,
 		},
 	});

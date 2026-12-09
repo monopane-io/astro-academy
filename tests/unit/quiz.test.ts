@@ -7,6 +7,8 @@ import {
 	exhaustedText,
 	fieldName,
 	passingThreshold,
+	placeValue,
+	quizGiven,
 	readQuestions,
 	waitText,
 } from "../../src/lib/quiz";
@@ -95,6 +97,100 @@ describe("answersFromForm", () => {
 		expect(answers[1]).toEqual({ questionId: "q2", type: "multi_select", answers: ["x"] });
 		expect((answers[2] as { answer: string }).answer).toHaveLength(500);
 		expect((answers[3] as { answer: string }).answer).toHaveLength(2000);
+	});
+});
+
+describe("matching, ordering and numbers", () => {
+	// As Monopane serves them: prompts and shuffled options, shuffled items, no keys.
+	const questions = readQuestions({
+		questions: [
+			{
+				id: "m",
+				type: "matching",
+				text: "Match",
+				prompts: ["404", "500"],
+				options: ["Server error", "Teapot", "Not found"],
+			},
+			{ id: "o", type: "ordering", text: "Order", items: ["Switch on", "Plug in", "Log in"] },
+			{
+				id: "n",
+				type: "numeric",
+				text: "How many?",
+				unit: "words",
+				imageUrl: "https://example.com/p.png",
+				imageAlt: "A heading",
+			},
+		],
+	});
+
+	it("reads what each kind is served with, and a picture", () => {
+		expect(questions.map((q) => q.type)).toEqual(["matching", "ordering", "numeric"]);
+		expect(questions[0]?.prompts).toEqual(["404", "500"]);
+		expect(questions[1]?.items).toEqual(["Switch on", "Plug in", "Log in"]);
+		expect(questions[2]?.unit).toBe("words");
+		expect(questions[2]?.image).toEqual({ url: "https://example.com/p.png", alt: "A heading" });
+		expect(questions[0]?.image).toBeNull();
+	});
+
+	it("sends each prompt's choice, the items in the places given, and the number as typed", () => {
+		const answers = answersFromForm(
+			questions,
+			form([
+				[fieldName("m"), "Not found"],
+				[fieldName("m"), "made up"],
+				[fieldName("o"), placeValue(2, "Switch on")],
+				[fieldName("o"), placeValue(1, "Plug in")],
+				[fieldName("o"), placeValue(3, "Log in")],
+				[fieldName("n"), " 1,5 "],
+			]),
+		);
+		expect(answers).toEqual([
+			{
+				questionId: "m",
+				type: "matching",
+				matches: [
+					{ prompt: "404", match: "Not found" },
+					{ prompt: "500", match: "" },
+				],
+			},
+			{ questionId: "o", type: "ordering", order: ["Plug in", "Switch on", "Log in"] },
+			{ questionId: "n", type: "numeric", answer: "1,5" },
+		]);
+		expect(answers.map(quizGiven)).toEqual([
+			["Not found", ""],
+			["Plug in", "Switch on", "Log in"],
+			["1,5"],
+		]);
+	});
+
+	it("sends no order unless every item has a place of its own", () => {
+		const answers = answersFromForm(
+			questions,
+			form([
+				[fieldName("o"), placeValue(1, "Switch on")],
+				[fieldName("o"), placeValue(1, "Plug in")],
+				[fieldName("o"), ""],
+			]),
+		);
+		expect(answers[1]).toEqual({ questionId: "o", type: "ordering", order: [] });
+	});
+
+	it("names places in the page's language", () => {
+		const place = (lang: string) => (n: number) =>
+			pageLanguage(lang).t("quiz.placeNumber", { place: n });
+		expect([1, 2, 3, 4, 11, 12, 13, 21, 22].map(place("en"))).toEqual([
+			"1st",
+			"2nd",
+			"3rd",
+			"4th",
+			"11th",
+			"12th",
+			"13th",
+			"21st",
+			"22nd",
+		]);
+		expect([1, 2].map(place("fr"))).toEqual(["1er", "2e"]);
+		expect([1, 2].map(place("de"))).toEqual(["1.", "2."]);
 	});
 });
 

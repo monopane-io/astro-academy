@@ -60,7 +60,7 @@ const [canChange, canSchedule] = await Promise.all([
 			</Alert>
 		)
 	}
-	{canChange && <FormCard do={making ? "add-activity" : "save-activity"} fields={making ? { type } : {}} upload={type === "reading"}>
+	{canChange && <FormCard do={making ? "add-activity" : "save-activity"} fields={making ? { type } : {}} upload={type === "reading" || type === "quiz"}>
 		<Field label="Title" name="title" value={values.title} required maxlength="500" autofocus={making} />
 
 		{

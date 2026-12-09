@@ -32,6 +32,7 @@ const config: Config = {
 	templateVersion: null,
 	preview: false,
 	ownLook: false,
+	productionDeploymentHost: null,
 	previewUrl: null,
 };
 

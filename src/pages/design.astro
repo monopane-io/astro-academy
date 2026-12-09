@@ -28,6 +28,8 @@ import Pager from "../components/blocks/Pager.astro";
 import PathAction from "../components/blocks/PathAction.astro";
 import PathOutline from "../components/blocks/PathOutline.astro";
 import PaymentStatus from "../components/blocks/PaymentStatus.astro";
+import QuestionFields from "../components/blocks/QuestionFields.astro";
+import Quiz from "../components/blocks/Quiz.astro";
 import Section from "../components/blocks/Section.astro";
 import SessionFields from "../components/blocks/SessionFields.astro";
 import Stats from "../components/blocks/Stats.astro";
@@ -68,6 +70,7 @@ import Document from "../layouts/Document.astro";
 import { NO_BRAND } from "../lib/brand";
 import { discussionView } from "../lib/discussion";
 import type { CourseCard, CoursePage, PathPage } from "../lib/pages";
+import type { QuestionType } from "../lib/quiz";
 import { ADMIN_SKELETONS, USER_SKELETONS } from "../lib/skeleton";
 
 // Every component in every variant, on one page, to look the system over.
@@ -737,6 +740,83 @@ const sampleDiscussion = discussionView(
 					notice: null,
 				}}
 			/>
+		</div>
+	</Section>
+
+	<Section title="A quiz" description="Ours: Quiz, each kind of question as a form. Matching is a list to choose from per item, ordering a place per item; both work by keyboard and without script. A picture sits above its question.">
+		<div class="flex max-w-prose flex-col gap-4">
+			<Quiz
+				action="#"
+				preview
+				quiz={{
+					id: "act_quiz",
+					type: "quiz",
+					title: "Check what you have learned",
+					done: false,
+					questions: [
+						{ id: "one", type: "multiple_choice", text: "What is a lesson made of?", options: ["Activities", "Modules"] },
+						{ id: "some", type: "multi_select", text: "Which are kinds of activity?", options: ["Reading", "Quiz", "Webinar"] },
+						{ id: "blank", type: "fill_in_blank", text: "A course is complete when every ___ in it is done." },
+						{ id: "short", type: "short_answer", text: "In a few words: what do you get at the end?" },
+						{ id: "match", type: "matching", text: "Match each part with what it holds.", prompts: ["A module", "A lesson"], options: ["Activities", "Certificates", "Lessons"] },
+						{ id: "order", type: "ordering", text: "Put these in order.", items: ["Get your credential", "Enrol in the course", "Work through its lessons"] },
+						{ id: "number", type: "numeric", text: "What score do you need to pass?", unit: "%" },
+						{
+							id: "picture",
+							type: "fill_in_blank",
+							text: "What is the service in the picture called?",
+							image: { url: "https://monopane.io/share.png", alt: "The Monopane logo above the words: Build your academy today." },
+						},
+					].map((question) => ({
+						options: [],
+						prompts: [],
+						items: [],
+						unit: null,
+						image: null,
+						...question,
+						type: question.type as QuestionType,
+						field: `answer:${question.id}`,
+						given: [],
+						correct: null,
+						explanation: null,
+					})),
+					status: "unattempted",
+					result: null,
+					bestScore: null,
+					showForm: true,
+					canSubmit: true,
+					submitLabel: "Submit answers",
+					attemptId: null,
+					attempts: null,
+					blocked: null,
+					retry: false,
+					notice: null,
+				}}
+			/>
+		</div>
+	</Section>
+
+	<Section title="A question's fields" description="Admin: QuestionFields, inside the FormCard that adds or saves a question. A new question shows every field with a word on which kinds use it; a saved one only its kind's.">
+		<div class="grid gap-4 md:grid-cols-2">
+			<Card title="A new question">
+				<FieldGroup>
+					<QuestionFields values={{ kind: "multiple_choice" }} kind={null} />
+				</FieldGroup>
+			</Card>
+			<Card title="A matching question, with a picture">
+				<FieldGroup>
+					<QuestionFields
+						values={{
+							text: "Match each status code with what it means.",
+							answers: "404 = Not found\n500 = Server error",
+							options: "Teapot",
+							imageUrl: "https://monopane.io/share.png",
+							imageAlt: "A table of status codes.",
+						}}
+						kind="matching"
+					/>
+				</FieldGroup>
+			</Card>
 		</div>
 	</Section>
 

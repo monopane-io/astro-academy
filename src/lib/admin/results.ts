@@ -35,7 +35,7 @@ interface ApiRow {
 
 export interface ApiQuestion {
 	inQuiz: boolean;
-	type: "multiple_choice" | "multi_select" | "fill_in_blank" | "short_answer" | null;
+	type: string | null;
 	text: string | null;
 	answered: number;
 	correct: number;
@@ -156,6 +156,9 @@ const KINDS: Record<string, string> = {
 	multi_select: "Every answer that applies",
 	fill_in_blank: "Fill in the blank",
 	short_answer: "Short answer",
+	matching: "Matching",
+	ordering: "Ordering",
+	numeric: "Number",
 };
 
 const TYPE_NAMES: Record<string, string> = { quiz: "Quiz", scorm: "SCORM package" };

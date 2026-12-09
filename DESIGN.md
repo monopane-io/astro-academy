@@ -367,7 +367,15 @@ group and directory group fields that say who a training reaches), `Checklist`,
 `CourseHeader` (with "Preview as a learner"),
 `LessonHeader`, `PathHeader`, `Prices` (a course's or path's prices on its
 admin page: the list, the form that adds one, the question before archiving
-one), `QuestionFields`, `SurveyEditor` (the questions
+one), `QuestionFields` (a quiz question's fields inside its `FormCard`, which
+sends files: a new question chooses its kind, True or false among them, a
+one-right-answer question with True and False filled in, and shows every
+field with a word on which kinds use it; a saved one shows only its kind's:
+choices and the right ones, a matching question's pairs one per line as the
+item, then = and what it matches, with extra matches, an ordering's items in
+the right order, a number with how far off still counts and its unit; and for
+every kind a picture, what it shows, and Remove the picture once it has one),
+`SurveyEditor` (the questions
 of the survey after a course: the overall rating first, which cannot be
 removed, a form for its words, and one to add a question), `SessionFields` (a
 live session's date, start time, time zone, length, places, meeting link,
@@ -431,7 +439,12 @@ the name: "Purchased"; `tone="destructive"` when it needs doing now:
 the lock and when it opens on a small line under its name), `LessonNav`, `Activity` (with `ActivityHeader`,
 `VideoPlayer` (a file plays its caption files as tracks), `VideoTranscript`
 (under a video: its chapters and its transcript, each behind a line that opens
-it; a chapter of a file starts the video there), `Quiz`: the questions as a form,
+it; a chapter of a file starts the video there), `Quiz`: the questions as a form
+(one choice or several as radios and boxes, typed answers as a box, a matching
+question as a list to choose from beside each item, an ordering as a place,
+1st, 2nd..., beside each item, both working by keyboard and without script, a
+number as a box with its unit after it and "A number, such as 1.5" under it,
+and a picture above any question, described by its alt text),
 "Attempt 2 of 3" above them when the quiz limits attempts, each question's
 explanation in a muted box once submitted, and an `Alert` instead of the
 button while the user must wait or has no attempt left; `QuizResult`,

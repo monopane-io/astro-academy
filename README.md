@@ -495,7 +495,9 @@ Both are built from the same reads as the home page (`lib/catalog.ts`) and kept 
 
 ## Learning with your own agent
 
-Monopane can also teach a course through a person's own AI agent: each project has a user connector, an MCP server at `https://api.monopane.io/projects/<projectId>/learn/mcp`, that finds the courses, teaches them one activity at a time, takes the quizzes with the person and records their progress. It takes the person's own key, never the site's.
+Monopane can also teach a course through a person's own AI agent: each project has a user connector, an MCP server at `https://api.monopane.io/projects/<projectId>/learn/mcp`, and at `/mcp` on each of the project's production addresses when Monopane hosts the academy (`https://learn.acme.com/mcp`, `https://acme.monopane.dev/mcp`), that finds the courses, teaches them one activity at a time, takes the quizzes with the person and records their progress. It takes the person's own key, never the site's.
+
+The "Connect your agent" page and `/catalog.json` give the address on the site's own host when Monopane serves it as the project's production (`MONOPANE_DEPLOYMENT_TARGET=production`) on one of the project's addresses, and the `api.monopane.io` address otherwise: on the deployment's own permanent address (`MONOPANE_DEPLOYMENT_HOST`), under `npm run dev`, or on a site hosted elsewhere. On those addresses `/mcp` is always the connector, before anything the site serves.
 
 "Connect your agent" (`/my-learning/agent`, linked from My learning) hands that key out:
 

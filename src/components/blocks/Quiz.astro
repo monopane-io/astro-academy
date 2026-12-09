@@ -1,6 +1,7 @@
 ---
 import type { QuizView } from "../../lib/pages";
-import { checkbox, radio } from "../../lib/ui";
+import { placeValue } from "../../lib/quiz";
+import { checkbox, fieldId, radio } from "../../lib/ui";
 import Alert from "../ui/Alert.astro";
 import Button from "../ui/Button.astro";
 import Input from "../ui/Input.astro";
@@ -24,6 +25,11 @@ interface Props {
 
 const { quiz, action, preview = false, lang } = Astro.props;
 const { t } = Astro.locals;
+/** An element's id, unique on a lesson page that has two quizzes. */
+const idOf = (questionId: string, part: string) => fieldId(`${quiz.id}-${questionId}`, part);
+/** A matching prompt or an ordering item, with its choice beside it (below it on a phone). */
+const row =
+	"flex flex-col gap-2 rounded-md border border-border bg-card p-4 font-medium text-sm leading-snug sm:flex-row sm:items-center sm:justify-between";
 const choice =
 	"flex cursor-pointer items-start justify-between gap-3 rounded-md border border-border bg-card p-4 font-medium text-sm leading-snug has-checked:border-primary has-checked:bg-primary/5 dark:has-checked:bg-primary/10";
 ---
@@ -57,6 +63,17 @@ const choice =
 			<input type="hidden" name="activityId" value={quiz.id} />
 			{quiz.attemptId && <input type="hidden" name="attemptId" value={quiz.attemptId} />}
 			{quiz.questions.map((question) => (
+				<div class="flex min-w-0 flex-col gap-4">
+				{question.image && (
+					<img
+						class="max-h-96 w-auto max-w-full self-start rounded-lg border border-border"
+						src={question.image.url}
+						alt={question.image.alt}
+						lang={lang}
+						loading="lazy"
+						data-question-image
+					/>
+				)}
 				<fieldset class="flex min-w-0 flex-col gap-3" data-question={question.type}>
 					<legend class="mb-3 font-medium text-lg">
 						<span lang={lang}>{question.text}</span>
@@ -119,6 +136,66 @@ const choice =
 							value={question.given[0] ?? ""}
 						/>
 					)}
+					{question.type === "matching" &&
+						question.prompts.map((prompt, i) => (
+							<div class={row}>
+								<span id={idOf(question.id, `prompt-${i}`)} lang={lang}>
+									{prompt}
+								</span>
+								<Input as="select" name={question.field} aria-labelledby={idOf(question.id, `prompt-${i}`)}>
+									<option value="">{t("quiz.choose")}</option>
+									{question.options.map((option) => (
+										<option value={option} selected={question.given[i] === option} lang={lang}>
+											{option}
+										</option>
+									))}
+								</Input>
+							</div>
+						))}
+					{question.type === "ordering" && (
+						<>
+							<p class="-mt-2 mb-1 text-muted-foreground text-sm">{t("quiz.orderHint")}</p>
+							{question.items.map((item, i) => (
+								<div class={row}>
+									<span id={idOf(question.id, `item-${i}`)} lang={lang}>
+										{item}
+									</span>
+									<Input as="select" name={question.field} aria-labelledby={idOf(question.id, `item-${i}`)}>
+										<option value="">{t("quiz.place")}</option>
+										{question.items.map((_, place) => (
+											<option
+												value={placeValue(place + 1, item)}
+												selected={question.given.indexOf(item) === place}
+											>
+												{t("quiz.placeNumber", { place: place + 1 })}
+											</option>
+										))}
+									</Input>
+								</div>
+							))}
+						</>
+					)}
+					{question.type === "numeric" && (
+						<>
+							<div class="flex items-center gap-2">
+								<Input
+									type="text"
+									inputmode="decimal"
+									name={question.field}
+									aria-label={question.text}
+									aria-describedby={idOf(question.id, "hint")}
+									autocomplete="off"
+									maxlength="50"
+									narrow
+									value={question.given[0] ?? ""}
+								/>
+								{question.unit && <span lang={lang}>{question.unit}</span>}
+							</div>
+							<p class="-mt-1 text-muted-foreground text-sm" id={idOf(question.id, "hint")}>
+								{t("quiz.numberHint")}
+							</p>
+						</>
+					)}
 					{question.explanation && (
 						<div class="rounded-lg bg-muted px-4 py-3 text-sm" data-explanation>
 							<p class="text-label mb-1">{t("quiz.explanation")}</p>
@@ -126,6 +203,7 @@ const choice =
 						</div>
 					)}
 				</fieldset>
+				</div>
 			))}
 			{quiz.retry && (
 				<p>

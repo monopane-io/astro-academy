@@ -2,7 +2,8 @@
  * Connecting a person's own AI agent to the academy.
  *
  * Monopane gives each project a connector for its users: an MCP server at
- * `<API>/projects/<project>/learn/mcp` that an agent (Claude, Cursor, VS Code's
+ * `<API>/projects/<project>/learn/mcp`, and at `/mcp` on each of the
+ * project's production addresses when Monopane serves the site, that an agent (Claude, Cursor, VS Code's
  * assistant ...) uses to find the academy's courses, teach the person one
  * lesson at a time, take quizzes with them and record their progress. It
  * takes the person's own key, which the "Connect your agent" page makes for
@@ -16,8 +17,17 @@ import type { Translate } from "./i18n";
 /** The page where a signed-in person makes and revokes their agent's keys. */
 export const AGENT_PAGE = "/my-learning/agent";
 
-/** The address of the project's connector for its users. */
-export function connectorUrl(apiUrl: string, projectId: string): string {
+/**
+ * The address of the project's connector for its users: `/mcp` on the site's
+ * own address when Monopane serves it as the project's production (its
+ * domain or its address there, `siteOrigin`), otherwise the API's.
+ */
+export function connectorUrl(
+	apiUrl: string,
+	projectId: string,
+	siteOrigin?: string | null,
+): string {
+	if (siteOrigin) return `${siteOrigin.replace(/\/+$/, "")}/mcp`;
 	return `${apiUrl.replace(/\/+$/, "")}/projects/${encodeURIComponent(projectId)}/learn/mcp`;
 }
 

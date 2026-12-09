@@ -40,6 +40,18 @@ Lesson 2: "Quizzes"
      word.)" Accept: activity, activities.
   4. short_answer: "In a few words: what do you get when you complete a
      course?" Accept answers containing: credential.
+  5. matching: "Match each part of a course with what it holds." Pairs: A
+     module, Lessons; A lesson, Activities; A quiz, Questions. Distractor:
+     Certificates.
+  6. ordering: "Put these in the order they happen when you take a course."
+     Items, in order: Enrol in the course, Work through its lessons, Get your
+     credential.
+  7. numeric: "What score do you need to pass this quiz?" Correct: 75, unit %.
+  8. fill_in_blank, with a picture: "The courses on this site are kept in the
+     service this picture comes from. What is it called? (One word.)" Accept:
+     Monopane. Picture: https://monopane.io/share.png, described as "The
+     Monopane logo above the words: Build your academy today. Educational
+     infrastructure for builders."
 
 Lesson 3: "Your credential"
 - A reading, "Credentials and how to check one", about 1 minute: a credential

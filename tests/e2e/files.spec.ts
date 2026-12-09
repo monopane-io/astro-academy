@@ -5,6 +5,8 @@ import { expect, test } from "@playwright/test";
  * a picture and a PDF to a reading, finds them on the Files page and deletes
  * one after being asked. The files are served from the project's content
  * address, never from this site, and a user sees the picture in the lesson.
+ * And a quiz's questions of each kind, made and changed in the editor, one
+ * with a picture sent with its form.
  *
  * It needs Monopane's file storage (the bucket SCORM packages are kept in).
  * Against an API without it, the test skips itself, unless
@@ -193,4 +195,108 @@ test("an admin uploads a cover, a picture and a PDF, and deletes one from Files"
 		.poll(() => shown.evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth))
 		.toBe(2);
 	await userContext.close();
+});
+
+test("an admin makes and changes a question of each kind, one with a picture", async ({ page }) => {
+	test.skip(!EMAIL || !PASSWORD, "MONOPANE_ADMIN_EMAIL and MONOPANE_ADMIN_PASSWORD are not set");
+	const done = page.locator("[data-admin-done]");
+	const heading = page.getByRole("heading", { level: 1 });
+	const rows = page.locator("[data-admin-question]");
+
+	await page.goto("/admin");
+	await page.getByLabel("Email").fill(EMAIL);
+	await page.getByLabel("Password").fill(PASSWORD);
+	await page.getByRole("button", { name: "Sign in", exact: true }).click();
+	await page.getByRole("button", { name: "Allow" }).click();
+	await expect(page).toHaveURL(/\/admin$/);
+	await page.getByRole("link", { name: "Create course" }).first().click();
+	await page.getByLabel("Course title").fill(`Kinds of question ${Date.now()}`);
+	await page.getByLabel("What it covers").fill("Every kind.");
+	await page.getByRole("button", { name: "Create course" }).click();
+	await page.getByLabel("New lesson").fill("Check");
+	await page.getByRole("button", { name: "Add lesson" }).last().click();
+	await expect(page).toHaveURL(/\/lessons\/lsn_/);
+
+	// The first question: true or false, its two choices filled in.
+	await page.getByRole("link", { name: "Add quiz", exact: true }).click();
+	await page.getByLabel("Title").fill("Every kind");
+	await page.getByLabel("Kind of first question").selectOption("true_false");
+	await page.getByLabel("First question", { exact: true }).fill("Water is wet.");
+	await page.getByLabel("Right answers, one per line").fill("True");
+	await page.getByRole("button", { name: "Add quiz" }).click();
+	await expect(done).toHaveText("Quiz added as a draft");
+	await expect(rows).toHaveCount(1);
+	await expect(rows.first()).toContainText("One right answer");
+	const quizUrl = page.url().split("?")[0] ?? "";
+
+	/** Adds a question of a kind from the editor's new-question page. */
+	const add = async (kind: string, text: string, answers: string, more?: () => Promise<void>) => {
+		await page.getByRole("link", { name: "Add question" }).click();
+		await expect(heading).toHaveText("New question");
+		await page.getByLabel("Kind of question").selectOption(kind);
+		await page.getByLabel("Question", { exact: true }).fill(text);
+		await page.getByLabel("Right answers, one per line").fill(answers);
+		await more?.();
+		await page.getByRole("button", { name: "Add question" }).click();
+		await expect(done).toHaveText("Question added");
+	};
+
+	// Matching, with a picture: refused without saying what it shows.
+	await page.getByRole("link", { name: "Add question" }).click();
+	await page.getByLabel("Kind of question").selectOption("matching");
+	await page.getByLabel("Question", { exact: true }).fill("Match the codes.");
+	await page.getByLabel("Right answers, one per line").fill("404 = Not found\n500 = Server error");
+	await page.getByLabel("Choices, one per line").fill("Teapot");
+	await page
+		.getByLabel("Picture (optional)", { exact: true })
+		.setInputFiles({ name: "codes.png", mimeType: "image/png", buffer: PNG });
+	await page.getByRole("button", { name: "Add question" }).click();
+	await expect(page.locator("[data-admin-error]")).toContainText("Say what the picture shows");
+	await page
+		.getByLabel("Picture (optional)", { exact: true })
+		.setInputFiles({ name: "codes.png", mimeType: "image/png", buffer: PNG });
+	await page.getByLabel("What the picture shows").fill("A table of status codes.");
+	await page.getByRole("button", { name: "Add question" }).click();
+	const unavailable = page.getByText("Uploads are not available yet");
+	await expect(done.or(unavailable)).toBeVisible();
+	if (await unavailable.count()) {
+		test.skip(process.env.SCORM_TEST !== "required", "This Monopane has no file storage");
+	}
+	await expect(done).toHaveText("Question added");
+
+	await add("ordering", "Put the steps in order.", "Plug it in\nSwitch it on\nLog in");
+	await add("numeric", "How many sides has a square?", "4", async () => {
+		await page.getByLabel("Unit").fill("sides");
+	});
+	await expect(rows).toHaveCount(4);
+	await expect(rows.nth(1)).toContainText("Matching");
+	await expect(rows.nth(2)).toContainText("Ordering");
+	await expect(rows.nth(3)).toContainText("Number");
+
+	// Changed: the matching question keeps its picture and pairs, the number gets a margin.
+	await rows.nth(1).getByRole("link").first().click();
+	await expect(heading).toHaveText("Question");
+	await expect(
+		page.getByLabel("Pairs, one per line: the item, then = and what it matches"),
+	).toHaveValue("404 = Not found\n500 = Server error");
+	await expect(page.getByLabel("Extra matches that fit no item, one per line")).toHaveValue(
+		"Teapot",
+	);
+	await expect(page.getByLabel("What the picture shows")).toHaveValue("A table of status codes.");
+	await expect(page.getByLabel("Remove the picture")).not.toBeChecked();
+	await page.getByLabel("Question", { exact: true }).fill("Match each code.");
+	await page.getByRole("button", { name: "Save question" }).click();
+	await expect(done).toHaveText("Question saved");
+	await rows.nth(3).getByRole("link").first().click();
+	await expect(page.getByLabel("The right number")).toHaveValue("4");
+	await page.getByLabel("How far off still counts as right").fill("0,5");
+	await page.getByRole("button", { name: "Save question" }).click();
+	await expect(done).toHaveText("Question saved");
+	await rows.nth(3).getByRole("link").first().click();
+	await expect(page.getByLabel("How far off still counts as right")).toHaveValue("0.5");
+	await expect(page.getByLabel("Unit")).toHaveValue("sides");
+	// The picture is still there after its question was changed.
+	await page.goto(quizUrl);
+	await rows.nth(1).getByRole("link").first().click();
+	await expect(page.getByLabel("Remove the picture")).toBeVisible();
 });

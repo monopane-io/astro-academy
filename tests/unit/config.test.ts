@@ -47,6 +47,7 @@ describe("readConfig", () => {
 			templateVersion: null,
 			preview: false,
 			ownLook: false,
+			productionDeploymentHost: null,
 			previewUrl: null,
 		});
 	});
@@ -56,6 +57,14 @@ describe("readConfig", () => {
 			readConfig({ ...base, MONOPANE_TEMPLATE: "academy", MONOPANE_DEPLOYMENT_TARGET: "preview" }),
 		).toMatchObject({ template: "academy", preview: true, ownLook: false });
 		expect(readConfig({ ...base, MONOPANE_OWN_LOOK: "1" }).ownLook).toBe(true);
+		const production = { ...base, MONOPANE_DEPLOYMENT_HOST: "acme-abcd1234.monopane.dev" };
+		expect(
+			readConfig({ ...production, MONOPANE_DEPLOYMENT_TARGET: "production" })
+				.productionDeploymentHost,
+		).toBe("acme-abcd1234.monopane.dev");
+		expect(
+			readConfig({ ...production, MONOPANE_DEPLOYMENT_TARGET: "preview" }).productionDeploymentHost,
+		).toBeNull();
 		expect(readConfig({ ...base, MONOPANE_DEPLOYMENT_TARGET: "production" })).toMatchObject({
 			template: null,
 			templateVersion: null,

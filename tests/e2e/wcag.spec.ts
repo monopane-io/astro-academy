@@ -401,7 +401,9 @@ const STAMP = `${Date.now().toString(36)}-${process.pid}`;
 // a quiz links to, and a project with many lessons hides them deep down.
 let quiz = "";
 // A quiz's results and a SCORM package's, checked by address as well: the
-// walk checks one page of a kind, and the two show different things.
+// walk checks one page of a kind, and the two show different things. So are
+// the tour quiz's lesson and the form of each of its questions, one of each
+// kind (and one with a picture), and a new question's.
 const RESULTS: string[] = [];
 let tourQuiz: { courseId: string; path: string; id: string } | null = null;
 // The reports narrowed to a client company and to a manager's team (#602):
@@ -420,11 +422,13 @@ test.beforeAll(async ({ request }) => {
 		const base = `/courses/${tour.id}`;
 		const lessons = await api<{ data: { id: string }[] }>(request, "GET", `${base}/lessons`);
 		for (const lesson of lessons.data) {
-			const activities = await api<{ data: { id: string; type: string }[] }>(
-				request,
-				"GET",
-				`${base}/lessons/${lesson.id}/activities`,
-			);
+			const activities = await api<{
+				data: {
+					id: string;
+					type: string;
+					config: { questions?: { id: string; type: string; imageUrl?: string }[] };
+				}[];
+			}>(request, "GET", `${base}/lessons/${lesson.id}/activities`);
 			const found = activities.data.find((a) => a.type === "quiz");
 			if (found) {
 				quiz = `/admin${base}/lessons/${lesson.id}/activities/${found.id}`;
@@ -442,6 +446,11 @@ test.beforeAll(async ({ request }) => {
 				RESULTS.push(
 					`/admin/reports/activities/${found.id}`,
 					`/admin/reports/activities/${pkg.id}`,
+					`/admin${base}/preview/${lesson.id}`,
+					`${quiz}/questions/new`,
+					...(found.config.questions ?? [])
+						.filter((q) => ["matching", "ordering", "numeric"].includes(q.type) || q.imageUrl)
+						.map((q) => `${quiz}/questions/${q.id}`),
 				);
 				break;
 			}
@@ -534,7 +543,11 @@ test.beforeAll(async ({ request }) => {
 				answers: config.questions.map((q) =>
 					q.type === "multi_select"
 						? { questionId: q.id, type: q.type, answers: [q.options?.[0] ?? "a"] }
-						: { questionId: q.id, type: q.type, answer: q.options?.[0] ?? "leaves" },
+						: q.type === "matching"
+							? { questionId: q.id, type: q.type, matches: [] }
+							: q.type === "ordering"
+								? { questionId: q.id, type: q.type, order: [] }
+								: { questionId: q.id, type: q.type, answer: q.options?.[0] ?? "leaves" },
 				),
 			});
 		}

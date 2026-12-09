@@ -39,6 +39,7 @@ import type { Identity } from "./auth/types";
 import { BOOKMARK_HEADER, asNobody, bookmarkFor, noteBookmark } from "./bookmark";
 import { type Brand, NO_BRAND, toBrand } from "./brand";
 import { type Config, SetupError } from "./config";
+import type { QuizAnswer } from "./quiz";
 import type { Offer } from "./selling";
 import { SETTINGS_VERSION } from "./settings";
 
@@ -837,13 +838,13 @@ export async function startQuizAttempt(
 export async function submitQuiz(
 	enrollmentId: string,
 	activityId: string,
-	answers: SubmissionAnswer[],
+	answers: QuizAnswer[],
 	attemptId: string | null,
 ): Promise<{ submission: GradedSubmission } | QuizRefusal> {
 	const result = await createSubmission({
 		path: { projectId: project(), enrollmentId },
-		// `attemptId` is newer than the SDK's types.
-		body: { activityId, answers, ...(attemptId ? { attemptId } : {}) } as {
+		// `attemptId` and the newer kinds of answer are newer than the SDK's types.
+		body: { activityId, answers, ...(attemptId ? { attemptId } : {}) } as unknown as {
 			activityId: string;
 			answers: SubmissionAnswer[];
 		},

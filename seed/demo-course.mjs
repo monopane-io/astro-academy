@@ -133,6 +133,43 @@ export const courses = [
 											explanation:
 												"Completing a course issues a **credential** in your name, with a code anyone can check.",
 										},
+										{
+											id: "what-holds-what",
+											type: "matching",
+											text: "Match each part of a course with what it holds.",
+											pairs: [
+												{ prompt: "A module", match: "Lessons" },
+												{ prompt: "A lesson", match: "Activities" },
+												{ prompt: "A quiz", match: "Questions" },
+											],
+											distractors: ["Certificates"],
+										},
+										{
+											id: "course-steps",
+											type: "ordering",
+											text: "Put these in the order they happen when you take a course.",
+											items: [
+												"Enrol in the course",
+												"Work through its lessons",
+												"Get your credential",
+											],
+										},
+										{
+											id: "pass-mark",
+											type: "numeric",
+											text: "What score do you need to pass this quiz?",
+											correctValue: 75,
+											unit: "%",
+										},
+										{
+											id: "where-courses-live",
+											type: "fill_in_blank",
+											text: "The courses on this site are kept in the service this picture comes from. What is it called? (One word.)",
+											imageUrl: "https://monopane.io/share.png",
+											imageAlt:
+												"The Monopane logo above the words: Build your academy today. Educational infrastructure for builders.",
+											acceptedAnswers: ["Monopane"],
+										},
 									],
 								},
 							},

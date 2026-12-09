@@ -11,6 +11,18 @@ describe("connecting a user's agent", () => {
 		);
 	});
 
+	it("gives /mcp on the site's own address when Monopane serves its production", () => {
+		expect(connectorUrl("https://api.monopane.io", "prj_abc", "https://learn.acme.com")).toBe(
+			"https://learn.acme.com/mcp",
+		);
+		expect(connectorUrl("https://api.monopane.io", "prj_abc", "https://acme.monopane.dev/")).toBe(
+			"https://acme.monopane.dev/mcp",
+		);
+		expect(connectorUrl("https://api.monopane.io", "prj_abc", null)).toBe(
+			"https://api.monopane.io/projects/prj_abc/learn/mcp",
+		);
+	});
+
 	it("names the server after the site", () => {
 		expect(serverName("Acme Academy")).toBe("acme-academy");
 		expect(serverName("École d'été!")).toBe("ecole-d-ete");

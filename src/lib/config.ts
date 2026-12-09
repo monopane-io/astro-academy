@@ -56,6 +56,14 @@ export interface Config {
 	 */
 	ownLook: boolean;
 	/**
+	 * Set when Monopane serves this as the project's production
+	 * (MONOPANE_DEPLOYMENT_TARGET=production): the deployment's own permanent
+	 * address (MONOPANE_DEPLOYMENT_HOST). Its other addresses, the project's
+	 * own, also carry the project's connector for users at `/mcp`
+	 * (lib/agent.ts); this one does not. Null otherwise.
+	 */
+	productionDeploymentHost: string | null;
+	/**
 	 * Where this academy's preview runs (PREVIEW_URL), when Monopane does not
 	 * say: for running both copies on one machine. Null: Monopane's preview
 	 * address, once it has one.
@@ -185,6 +193,10 @@ export function readConfig(env: RawEnv): Config {
 		templateVersion: text(env, "MONOPANE_TEMPLATE_VERSION") || null,
 		preview: text(env, "MONOPANE_DEPLOYMENT_TARGET") === "preview",
 		ownLook: text(env, "MONOPANE_OWN_LOOK") === "1",
+		productionDeploymentHost:
+			text(env, "MONOPANE_DEPLOYMENT_TARGET") === "production"
+				? text(env, "MONOPANE_DEPLOYMENT_HOST").toLowerCase() || null
+				: null,
 		previewUrl: webAddress(text(env, "PREVIEW_URL"))
 			? text(env, "PREVIEW_URL").replace(/\/+$/, "")
 			: null,

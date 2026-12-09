@@ -25,6 +25,8 @@ interface Env {
 	/** Set by Monopane when it runs the academy from a template (src/lib/settings.ts). */
 	MONOPANE_TEMPLATE?: string;
 	MONOPANE_DEPLOYMENT_TARGET?: string;
+	/** Set by Monopane: the deployment's own permanent address (src/lib/config.ts). */
+	MONOPANE_DEPLOYMENT_HOST?: string;
 }
 
 declare module "cloudflare:workers" {

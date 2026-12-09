@@ -1,5 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { type Browser, type Locator, type Page, expect, test } from "@playwright/test";
+import type { Messages } from "../../src/lib/i18n";
 import en from "../../src/messages/en";
 import fr from "../../src/messages/fr";
 
@@ -113,7 +114,7 @@ async function open(page: Page, path: string) {
 }
 
 /** A new person, signed in (demo mode) in a browser that asks for `locale`. */
-async function signedIn(browser: Browser, locale: string, words: typeof en): Promise<Page> {
+async function signedIn(browser: Browser, locale: string, words: Messages): Promise<Page> {
 	const context = await browser.newContext({ locale });
 	const page = await context.newPage();
 	await page.goto("/sign-in");

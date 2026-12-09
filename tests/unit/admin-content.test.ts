@@ -106,6 +106,71 @@ describe("a quiz question, from the editor's form", () => {
 	it("refuses a kind it does not know", () => {
 		expect(() => questionFromForm(form({ text: "x" }), "q1", "essay")).toThrow(AdminRequestFailed);
 	});
+
+	it("makes true or false a question with one right answer, True and False its choices", () => {
+		expect(questionFromForm(form({ text: "Wet?", answers: "True" }), "q1", "true_false")).toEqual({
+			id: "q1",
+			type: "multiple_choice",
+			text: "Wet?",
+			options: ["True", "False"],
+			correctAnswer: "True",
+		});
+		// Its choices are the author's, in another language say.
+		const french = form({ text: "Mouillé ?", options: "Vrai\nFaux", answers: "Vrai" });
+		expect(questionFromForm(french, "q1", "true_false")).toMatchObject({
+			options: ["Vrai", "Faux"],
+			correctAnswer: "Vrai",
+		});
+	});
+
+	it("reads matching pairs, an ordering's items and a number, with a picture's description", () => {
+		const matching = form({
+			text: "Match",
+			answers: "404 = Not found\na=b = c\n500=Server error",
+			options: "Teapot",
+			imageAlt: "A table",
+		});
+		expect(questionFromForm(matching, "q1", "matching")).toEqual({
+			id: "q1",
+			type: "matching",
+			text: "Match",
+			imageAlt: "A table",
+			pairs: [
+				{ prompt: "404", match: "Not found" },
+				{ prompt: "a=b", match: "c" },
+				{ prompt: "500", match: "Server error" },
+			],
+			distractors: ["Teapot"],
+		});
+		expect(
+			questionFromForm(form({ text: "Order", answers: "One\nTwo" }), "q1", "ordering"),
+		).toMatchObject({
+			type: "ordering",
+			items: ["One", "Two"],
+		});
+		const numeric = form({ text: "How much?", answers: " 1,5 ", tolerance: "0,1", unit: "kg" });
+		expect(questionFromForm(numeric, "q1", "numeric")).toMatchObject({
+			type: "numeric",
+			correctValue: 1.5,
+			tolerance: 0.1,
+			unit: "kg",
+		});
+		expect(questionFromForm(form({ text: "?", answers: "3" }), "q1", "numeric")).not.toHaveProperty(
+			"tolerance",
+		);
+	});
+
+	it("refuses a pair without =, and a number that is not one", () => {
+		expect(() =>
+			questionFromForm(form({ text: "M", answers: "404 Not found" }), "q1", "matching"),
+		).toThrow(/is not a pair/);
+		expect(() =>
+			questionFromForm(form({ text: "N", answers: "1,500.5" }), "q1", "numeric"),
+		).toThrow(/has to be a number/);
+		expect(() =>
+			questionFromForm(form({ text: "N", answers: "2", tolerance: "-1" }), "q1", "numeric"),
+		).toThrow(/0 or more/);
+	});
 });
 
 describe("a badge, from the editor's form", () => {
@@ -223,6 +288,26 @@ describe("a question edited on its page", () => {
 		};
 		const edited = editedQuestion(form({ text: "New", answers: "a" }), existing);
 		expect(edited.explanation).toBeUndefined();
+	});
+
+	it("keeps its picture, unless it is removed", () => {
+		const existing = {
+			id: "q_1",
+			type: "ordering" as const,
+			text: "Old",
+			items: ["a", "b"],
+			imageUrl: "https://example.com/p.png",
+			imageAlt: "A picture",
+		};
+		const fields = { text: "New", answers: "a\nb", imageAlt: "A picture" };
+		expect(editedQuestion(form(fields), existing)).toMatchObject({
+			imageUrl: "https://example.com/p.png",
+			imageAlt: "A picture",
+		});
+		const removed = editedQuestion(form({ ...fields, removeImage: "on" }), existing);
+		expect(removed.imageUrl).toBeUndefined();
+		// Kept for a new picture sent with the same form; saved without one, it goes.
+		expect(removed.imageAlt).toBe("A picture");
 	});
 });
 

@@ -13,9 +13,11 @@
  * quantity, a year or a code, is given as a string), and a message that
  * counts something has one text per plural form (`{ one, other }`, and
  * `zero`, `two`, `few` or `many` where a language has them), chosen by
- * `{count}`. A sentence with a link in it is one message with a `{link}` the
- * page fills (`around`). Dates, numbers, prices, lists and language names
- * come from `Intl` in the page's language (`src/lib/format.ts`).
+ * `{count}`; one that names a place (1st, 2nd) has one per ordinal
+ * form, chosen by `{place}`. A sentence with a link in it is one message
+ * with a `{link}` the page fills (`around`). Dates, numbers, prices, lists
+ * and language names come from `Intl` in the page's language
+ * (`src/lib/format.ts`).
  *
  * Which language a page is in (`chooseLanguage`): the visitor's choice
  * (`?lang=fr`, kept in the `lang` cookie, `__Host-lang` over https), else
@@ -111,17 +113,18 @@ export function pageLanguage(lang: string): PageLanguage {
 	const tag = Object.hasOwn(LANGUAGES, lang) ? lang : ENGLISH;
 	const messages = LANGUAGES[tag] ?? (en as Messages);
 	const plurals = new Intl.PluralRules(tag);
+	const ordinals = new Intl.PluralRules(tag, { type: "ordinal" });
 	const numbers = new Intl.NumberFormat(tag);
 	const t: Translate = (key, values = {}) => {
 		const message: string | Plural | undefined = messages[key] ?? (en as Messages)[key];
 		// A key no file has (a status Monopane added since, say) shows nothing rather than failing the page.
 		if (message === undefined) return "";
 		if (typeof message === "string") return fill(message, values, numbers);
-		return fill(
-			message[plurals.select(Number(values.count ?? 0))] ?? message.other,
-			values,
-			numbers,
-		);
+		const form =
+			values.place !== undefined
+				? ordinals.select(Number(values.place))
+				: plurals.select(Number(values.count ?? 0));
+		return fill(message[form] ?? message.other, values, numbers);
 	};
 	return { lang: tag, dir: textDirection(tag), t };
 }

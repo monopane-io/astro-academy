@@ -34,7 +34,7 @@ const title = making ? "New question" : "Question";
 			</Alert>
 		)
 	}
-	{canChange && <FormCard do={making ? "add-question" : "save-question"}>
+	{canChange && <FormCard do={making ? "add-question" : "save-question"} upload>
 		<QuestionFields values={data.values} kind={data.kind} />
 		<Fragment slot="actions">
 			<Button href={data.quiz.href} variant="ghost">Cancel</Button>
