@@ -186,10 +186,15 @@ export function usersPage(context: PageContext): Promise<PageResult<UsersData>> 
 			: "";
 		const department = (asked.get("department") ?? "").trim().slice(0, 200);
 		const location = (asked.get("location") ?? "").trim().slice(0, 200);
-		const manager = (asked.get("manager") ?? "").trim().slice(0, 100);
+		const askedManager = (asked.get("manager") ?? "").trim().slice(0, 100);
+		const [may, managerName] = await Promise.all([
+			permissionsOf(api),
+			managerNamed(api, askedManager),
+		]);
+		// A team whose manager is no longer here is no filter: Monopane refuses it.
+		const manager = managerName ? askedManager : "";
 		const narrowing = { search, course, status, department, location, manager };
 		const narrowed = Boolean(search || course || status || department || location || manager);
-		const [may, managerName] = await Promise.all([permissionsOf(api), managerNamed(api, manager)]);
 		const page = await api.get<Page<ApiUser>>("/users", {
 			limit: PAGE_SIZE,
 			cursor,
@@ -221,7 +226,7 @@ export function usersPage(context: PageContext): Promise<PageResult<UsersData>> 
 			location,
 			team: manager
 				? {
-						name: managerName ?? "Someone",
+						name: managerName ?? "",
 						clearHref: usersHref({ ...narrowing, manager: "" }, sort),
 					}
 				: null,

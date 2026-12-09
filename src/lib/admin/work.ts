@@ -419,6 +419,10 @@ export async function managerNamed(api: AdminApi, managerId: string): Promise<st
 	if (!managerId) return null;
 	const manager = await api
 		.get<WorkUser>(`/users/${encodeURIComponent(managerId)}`)
-		.catch(() => null);
+		.catch((failure) => {
+			// Only a manager who is gone is no one: any other failure is shown, not a list of everyone.
+			if (failure instanceof AdminRequestFailed && failure.status === 404) return null;
+			throw failure;
+		});
 	return manager ? nameOf(manager) : null;
 }
