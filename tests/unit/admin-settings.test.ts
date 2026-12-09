@@ -204,6 +204,18 @@ describe("Bring your own header (#639)", () => {
 		expect(prompt).toContain("academyNav(Astro)");
 	});
 
+	it("sends the agent to the academy's own source on a template (#704)", () => {
+		const source = "https://api.monopane.io/projects/prj_1/source/commits";
+		const prompt = ownHeaderPrompt("https://nuxt.com/", "nuxt", [], null, null, source);
+		expect(prompt).toContain(`The academy's source: ${source} (the newest commit is the first).`);
+		expect(prompt).toContain("its steps for an academy on a template");
+		expect(prompt).toContain("Built with: Nuxt (Vue). Rebuild its header as an Astro component");
+		expect(prompt).not.toContain("npx astro add");
+		expect(prompt).toContain("commit the files you changed on top of the newest commit");
+		expect(prompt).not.toContain("push a branch");
+		expect(prompt).not.toContain("This repository is a copy");
+	});
+
 	it("says what to do with a website it cannot tell, or a site builder's", () => {
 		expect(ownHeaderPrompt("https://acme.com/", "other", [], null, null)).toContain(
 			"Built with: not known.",

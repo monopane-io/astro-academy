@@ -625,7 +625,12 @@ const IMPORT_SHOWN_FOR_MS = 24 * 60 * 60 * 1000;
  * it found nothing. One that ended over a day ago, or before the settings
  * last changed (it was applied, or something else was saved), is not shown.
  */
-async function newestImport(api: AdminApi, changedAt: string | null, template: boolean) {
+async function newestImport(
+	api: AdminApi,
+	changedAt: string | null,
+	template: boolean,
+	source: string,
+) {
 	const shown = {
 		domain: null as string | null,
 		importing: null as SettingsData["importing"],
@@ -653,7 +658,7 @@ async function newestImport(api: AdminApi, changedAt: string | null, template: b
 		return shown;
 	}
 	if (job.status === "completed" && job.result) {
-		shown.imported = importView(job.result, template);
+		shown.imported = importView(job.result, template, source);
 	} else if (running) {
 		shown.importFailed = `The import of ${domain} stopped before it finished. Try again.`;
 	} else {
@@ -707,7 +712,7 @@ export interface ImportView {
 	 * its own stylesheet, and what changed in it; null when none was made.
 	 */
 	source: { previewUrl: string; diff: string } | null;
-	/** "Bring your own header": a prompt for the person's coding agent, for an academy run as its own code. */
+	/** "Bring your own header": a prompt for the person's coding agent. */
 	ownHeader: string;
 }
 
@@ -758,35 +763,53 @@ const FRAMEWORKS: Record<string, { name: string; add: string; where: string }> =
 	},
 };
 
-/** The prompt that takes the website's own header onto a copy of the academy (DESIGN.md, "Bring your own header"). */
+/**
+ * The prompt that takes the website's own header onto the academy (DESIGN.md,
+ * "Bring your own header"): in a copy of the starter, or, run by Monopane
+ * from its template, in the academy's own source at `source` (its commits).
+ */
 export function ownHeaderPrompt(
 	url: string,
 	framework: string | undefined,
 	links: NavigationLink[],
 	action: NavigationLink | null,
 	logoUrl: string | null,
+	source: string | null = null,
 ): string {
 	const known = FRAMEWORKS[framework ?? ""];
 	const lines = [
 		"Put my company's website header on this academy, in place of its own.",
 		"",
-		'This repository is a copy of Monopane\'s Astro academy starter. Follow its DESIGN.md, section "Bring your own header", and the monopane-own-header skill (npx skills add monopane-io/agent-skills).',
+		...(source
+			? [
+					'Monopane runs this academy from its template and keeps its source. Follow the monopane-own-header skill (npx skills add monopane-io/agent-skills), its steps for an academy on a template, and the source\'s DESIGN.md, section "Bring your own header".',
+					`The academy's source: ${source} (the newest commit is the first). You need a key of this project that can deploy, made in the project's settings in the Monopane console.`,
+				]
+			: [
+					'This repository is a copy of Monopane\'s Astro academy starter. Follow its DESIGN.md, section "Bring your own header", and the monopane-own-header skill (npx skills add monopane-io/agent-skills).',
+				]),
 		"",
 		`The website: ${url}`,
-		known
-			? `Built with: ${known.name}. ${known.add}`
-			: "Built with: not known. If its header is a Vue, React or Svelte component, add Astro's integration for it (npx astro add vue, react or svelte); otherwise rebuild it as an Astro component from the live site's markup and styles.",
-		...(known?.where ? [known.where] : []),
+		source
+			? `Built with: ${known?.name ?? "not known"}. Rebuild its header as an Astro component from the live site's markup and styles: the academy's packages and build settings stay Monopane's template's.`
+			: known
+				? `Built with: ${known.name}. ${known.add}`
+				: "Built with: not known. If its header is a Vue, React or Svelte component, add Astro's integration for it (npx astro add vue, react or svelte); otherwise rebuild it as an Astro component from the live site's markup and styles.",
+		...(!source && known?.where ? [known.where] : []),
 		...(links.length > 0
 			? [`Its header's links: ${links.map((l) => `${l.label} (${l.url})`).join(", ")}`]
 			: []),
 		...(action ? [`Its call to action: ${action.label} (${action.url})`] : []),
 		...(logoUrl ? [`Its logo: ${logoUrl}`] : []),
 		"",
-		"1. Bring the header component in: from the website's repository, or a package it shares, if you can reach one; otherwise rebuild it from the live site's markup. Tell me which you did.",
+		source
+			? "1. Rebuild the header as an Astro component from the live site's markup and styles, with its logo and links."
+			: "1. Bring the header component in: from the website's repository, or a package it shares, if you can reach one; otherwise rebuild it from the live site's markup. Tell me which you did.",
 		"2. Render it in src/components/blocks/SiteHeader.astro and give it academyNav(Astro) from src/lib/academy-nav.ts: the academy's pages, the signed-in person, Sign in and Sign out. Keep every one reachable on a wide window and on a phone.",
 		"3. Keep the rules DESIGN.md gives for it: no cookie with a Domain, no shared page that depends on a cookie, Sign out as a form that posts.",
-		"4. Run npm test, npm run check and npm run build, then push a branch so a preview deployment shows it.",
+		source
+			? "4. Run npm test, npm run check and npm run build, then commit the files you changed on top of the newest commit, so a preview deployment shows it."
+			: "4. Run npm test, npm run check and npm run build, then push a branch so a preview deployment shows it.",
 	];
 	return lines.join("\n");
 }
@@ -827,8 +850,16 @@ function nearest(list: { value: string; label: string }[], value: number): strin
 	)[0]?.label as string;
 }
 
-/** An import's answer as the page shows it, every value checked again before it reaches the page. */
-export function importView(found: ApiImport, template = false): ImportView {
+/**
+ * An import's answer as the page shows it, every value checked again before
+ * it reaches the page. `sourceUrl`: a template's academy's own source (its
+ * commits' address), for the prompt.
+ */
+export function importView(
+	found: ApiImport,
+	template = false,
+	sourceUrl: string | null = null,
+): ImportView {
 	const p = found.proposal;
 	const color = typeof p.color === "string" && HEX.test(p.color) ? p.color : null;
 	const darkColor = typeof p.darkColor === "string" && HEX.test(p.darkColor) ? p.darkColor : null;
@@ -902,7 +933,14 @@ export function importView(found: ApiImport, template = false): ImportView {
 		typeof found.source.diff === "string"
 			? { previewUrl: found.source.previewUrl, diff: found.source.diff }
 			: null;
-	const ownHeader = ownHeaderPrompt(found.url, found.site?.framework, links, action, logoUrl);
+	const ownHeader = ownHeaderPrompt(
+		found.url,
+		found.site?.framework,
+		links,
+		action,
+		logoUrl,
+		template ? sourceUrl : null,
+	);
 
 	// The header as the site shows it: a dark site in its dark mode's colour.
 	const fill = (scheme === "dark" ? (darkColor ?? color) : color) ?? "#0e6b5c";
@@ -1117,7 +1155,12 @@ export function settingsPage(context: PageContext): Promise<PageResult<SettingsD
 
 		const now = await current(api, template);
 		const found = now.canChange
-			? await newestImport(api, now.updatedAt, template)
+			? await newestImport(
+					api,
+					now.updatedAt,
+					template,
+					`${config.apiUrl}/projects/${config.projectId}/source/commits`,
+				)
 			: { domain: null, importing: null, imported: null, importFailed: null };
 		const values = typed ?? (edited ? { ...now.values, ...edited } : now.values);
 		return {

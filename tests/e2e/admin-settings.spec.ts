@@ -210,8 +210,12 @@ test.describe("the admin area's settings", () => {
 		await expect(again.locator("[data-import-progress]")).toHaveCount(0);
 		await expect(again.getByRole("heading", { name: "Found on stripe.com" })).toBeVisible();
 		await expect(again.locator("[data-import-said]")).toContainText("finished");
-		// A template's academy has no code to change: no Bring your own header.
-		await expect(again.locator("[data-own-header]")).toHaveCount(0);
+		// A template's academy: its agent commits to the source Monopane keeps (#704).
+		const prompt = again.locator("[data-own-header]").getByLabel("Prompt for your coding agent");
+		await expect(prompt).toHaveValue(
+			/The academy's source: https?:\/\/\S+\/projects\/\S+\/source\/commits /,
+		);
+		await expect(prompt).toHaveValue(/commit the files you changed on top of the newest commit/);
 		await context.close();
 	});
 

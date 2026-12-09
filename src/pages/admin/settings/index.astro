@@ -249,11 +249,15 @@ const description = template
 						)
 					}
 					{
-						data.imported && !template && (
+						data.imported && (
 							<Section
 								title="Bring your own header"
 								id="own-header"
-								description="Run as your own code, the academy can wear your website's own header, the real component rather than a copy of its look. Give this to your coding agent in the academy's repository: it brings the header in and gives it the academy's links."
+								description={
+									template
+										? "The academy can wear your website's own header, rebuilt from your website's pages, with the academy's links in it. Give this to your coding agent: it changes the academy's own code, which Monopane keeps."
+										: "Run as your own code, the academy can wear your website's own header, the real component rather than a copy of its look. Give this to your coding agent in the academy's repository: it brings the header in and gives it the academy's links."
+								}
 							>
 								<Card class="max-w-form" data-own-header>
 									<Field
@@ -264,7 +268,11 @@ const description = template
 										rows={14}
 										code
 										readonly
-										hint="Select it all and copy it. The agent changes nothing here: it works in your repository and pushes a branch, whose preview shows the header."
+										hint={
+											template
+												? "Select it all and copy it. Nothing is live until you promote the preview the agent makes, under Deployments in the Monopane console."
+												: "Select it all and copy it. The agent changes nothing here: it works in your repository and pushes a branch, whose preview shows the header."
+										}
 									/>
 								</Card>
 							</Section>

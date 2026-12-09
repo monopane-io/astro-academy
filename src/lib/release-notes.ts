@@ -20,6 +20,12 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: readonly ReleaseNote[] = [
 	{
+		date: "2026-12-09",
+		changes: [
+			"After Import brand, Settings offers Bring your own header: a prompt for your coding agent, which puts your website's own header on the academy and shows it first at a preview address. Promote it in the Monopane console to make it live.",
+		],
+	},
+	{
 		date: "2026-12-08",
 		changes: [
 			"Settings has an AI tutor tab: people ask on the catalogue and each lesson, and it answers from your own courses with links to the lessons it used. It needs a monthly AI budget, and never answers an open quiz.",
