@@ -14,10 +14,13 @@ import FieldGroup from "../../components/ui/FieldGroup.astro";
 import Base from "../../layouts/Base.astro";
 import { agentPage } from "../../lib/pages";
 
-/** Connect your own AI agent: make a key for it, see it once, revoke it. */
+/**
+ * Connect your own AI agent: make a key for it, see it once, revoke it; and
+ * the agents allowed on the connect page, to disconnect.
+ */
 const { response, data } = await agentPage(Astro);
 if (response) return response;
-const { connectorUrl, keys, full, created, done, error } = data;
+const { connectorUrl, keys, full, created, agents, done, error } = data;
 const { t } = Astro.locals;
 ---
 
@@ -95,6 +98,39 @@ const { t } = Astro.locals;
 									question={t("connectAgent.revokeQuestion", { name: key.name })}
 									consequence={t("connectAgent.revokeConsequence")}
 									confirm={t("connectAgent.revoke")}
+								/>
+							</Fragment>
+						</ItemRow>
+					))}
+				</ItemList>
+			)
+		}
+	</Section>
+
+	<Section title={t("connectAgent.agents")} id="agents">
+		{
+			agents.length === 0 ? (
+				<Empty title={t("connectAgent.noAgents")} description={t("connectAgent.noAgentsText")} icon="key" />
+			) : (
+				<ItemList data-connected-agents>
+					{agents.map((agent) => (
+						<ItemRow title={agent.name} meta={agent.meta} data-connected-agent={agent.id}>
+							<Fragment slot="actions">
+								<Button
+									size="sm"
+									data-dialog-open={`confirm-disconnect-${agent.id}`}
+									aria-label={t("connectAgent.disconnectAgent", { name: agent.name })}
+								>
+									{t("connectAgent.disconnect")}
+								</Button>
+								<DeleteAction
+									part="dialog"
+									do="disconnect"
+									of={agent.id}
+									fields={{ agentId: agent.id }}
+									question={t("connectAgent.disconnectQuestion", { name: agent.name })}
+									consequence={t("connectAgent.disconnectConsequence")}
+									confirm={t("connectAgent.disconnect")}
 								/>
 							</Fragment>
 						</ItemRow>

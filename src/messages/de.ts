@@ -233,8 +233,28 @@ export default {
 		"Ein Agent mit diesem Schlüssel kann hier nicht mehr in Ihrem Namen lernen.",
 	"connectAgent.connector": "Der Connector",
 	"connectAgent.connectorText":
-		"Ein Agent, der nach der Adresse eines MCP-Servers und einem Header fragt, bekommt diese Adresse mit dem Header Authorization: Bearer und Ihrem Schlüssel.",
+		"Fügen Sie diese Adresse zu Claude, ChatGPT oder einem anderen Agenten hinzu, der die Adresse eines Connectors nimmt: Er schickt Sie hierher, um sich anzumelden und ihn zuzulassen. Ein Agent, der stattdessen nach einem Header fragt oder sich hier nicht anmelden kann, bekommt den Header Authorization: Bearer und einen Ihrer Schlüssel.",
 	"connectAgent.address": "Adresse",
+	"connectAgent.agents": "Verbundene Agenten",
+	"connectAgent.noAgents": "Keine Agenten verbunden",
+	"connectAgent.noAgentsText":
+		"Ein Agent, den Sie zulassen, nachdem Sie diese Akademie über ihre Adresse hinzugefügt haben, erscheint hier, bis Sie ihn trennen.",
+	"connectAgent.disconnect": "Trennen",
+	"connectAgent.disconnectAgent": "{name} trennen",
+	"connectAgent.disconnectQuestion": "{name} trennen?",
+	"connectAgent.disconnectConsequence":
+		"Er kann hier nicht mehr in Ihrem Namen lernen, bis Sie ihn wieder zulassen.",
+	"connectPage.title": "Ihren Agenten zulassen",
+	"connectPage.asks": "{client} möchte bei {site} in Ihrem Namen lernen.",
+	"connectPage.can":
+		"Wenn Sie es zulassen, kann er hier Kurse finden, Ihnen Lektion für Lektion beibringen, die Quiz mit Ihnen machen und Ihren Fortschritt festhalten, in Ihrem Namen. Das Lernen anderer sieht er nicht. Unter „Ihren Agenten verbinden“ können Sie ihn jederzeit trennen.",
+	"connectPage.unverified":
+		"{client} hat sich diesen Namen selbst gegeben: Niemand hat geprüft, wer dahintersteht. Lassen Sie ihn nur zu, wenn Sie diese Akademie gerade zu Ihrem Agenten hinzugefügt haben.",
+	"connectPage.returnsTo": "Ihre Antwort bringt Sie zurück zu {host}.",
+	"connectPage.allow": "Zulassen",
+	"connectPage.deny": "Ablehnen",
+	"connectPage.ended":
+		"Diese Anfrage ist beendet: Sie wurde schon beantwortet oder hat zu lange gewartet. Fügen Sie die Akademie erneut zu Ihrem Agenten hinzu, um neu zu beginnen.",
 	"agent.whereClaudeCode": "In einem Terminal ausführen",
 	"agent.whereClaudeDesktop":
 		"In claude_desktop_config.json (Settings, Developer, Edit config), danach die App neu starten",
@@ -902,6 +922,8 @@ export default {
 		"Sie haben bereits {count} Schlüssel. Widerrufen Sie einen, den Sie nicht mehr nutzen, und erstellen Sie dann einen neuen.",
 	"agentPage.revoked": "Der Schlüssel ist widerrufen.",
 	"agentPage.keyMeta": "Erstellt am {date}, beginnt mit {prefix}",
+	"agentPage.agentMeta": "Verbunden am {date}, führt zurück zu {host}",
+	"agentPage.disconnected": "Der Agent ist getrennt.",
 	// Completing a course, a credential and signing in (lib/pages.ts)
 	"completePage.surveyMissing":
 		"Beantworten Sie jede Frage, die nicht als optional markiert ist, und senden Sie Ihre Antworten dann erneut.",

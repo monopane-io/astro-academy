@@ -5,10 +5,14 @@
  * `<API>/projects/<project>/learn/mcp`, and at `/mcp` on each of the
  * project's production addresses when Monopane serves the site, that an agent (Claude, Cursor, VS Code's
  * assistant ...) uses to find the academy's courses, teach the person one
- * lesson at a time, take quizzes with them and record their progress. It
- * takes the person's own key, which the "Connect your agent" page makes for
+ * lesson at a time, take quizzes with them and record their progress. An
+ * agent that adds it by its address alone (Claude, ChatGPT ...) is sent to
+ * sign in: Monopane sends the person to this site's connect page
+ * (`/connect`), where they allow it as themselves. One that takes a header
+ * uses the person's own key, which the "Connect your agent" page makes for
  * them (`/my-learning/agent`, lib/pages.ts): a key that acts as that person
- * only, shown once, and good until they revoke it there.
+ * only, shown once, and good until they revoke it there. That page lists
+ * and disconnects the agents allowed on the connect page too.
  *
  * Nothing here holds a key; these functions only lay out what the page shows.
  */
@@ -16,6 +20,9 @@ import type { Translate } from "./i18n";
 
 /** The page where a signed-in person makes and revokes their agent's keys. */
 export const AGENT_PAGE = "/my-learning/agent";
+
+/** Where Monopane sends a person to allow an agent that added the connector by its address. */
+export const CONNECT_PAGE = "/connect";
 
 /**
  * The address of the project's connector for its users: `/mcp` on the site's

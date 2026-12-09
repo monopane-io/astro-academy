@@ -232,8 +232,28 @@ export default {
 		"Un agent qui utilise cette clé ne pourra plus apprendre ici en votre nom.",
 	"connectAgent.connector": "Le connecteur",
 	"connectAgent.connectorText":
-		"Un agent qui demande l’adresse d’un serveur MCP et un en-tête prend cette adresse, avec l’en-tête Authorization: Bearer et votre clé.",
+		"Ajoutez cette adresse à Claude, ChatGPT ou un autre agent qui accepte l’adresse d’un connecteur : il vous envoie ici pour vous connecter et l’autoriser. Un agent qui demande plutôt un en-tête, ou qui ne peut pas se connecter ici, prend l’en-tête Authorization: Bearer et l’une de vos clés.",
 	"connectAgent.address": "Adresse",
+	"connectAgent.agents": "Agents connectés",
+	"connectAgent.noAgents": "Aucun agent connecté",
+	"connectAgent.noAgentsText":
+		"Un agent que vous autorisez après avoir ajouté cette académie par son adresse apparaît ici jusqu’à ce que vous le déconnectiez.",
+	"connectAgent.disconnect": "Déconnecter",
+	"connectAgent.disconnectAgent": "Déconnecter {name}",
+	"connectAgent.disconnectQuestion": "Déconnecter {name} ?",
+	"connectAgent.disconnectConsequence":
+		"Il ne pourra plus apprendre ici en votre nom, jusqu’à ce que vous l’autorisiez de nouveau.",
+	"connectPage.title": "Autoriser votre agent",
+	"connectPage.asks": "{client} demande à apprendre sur {site} en votre nom.",
+	"connectPage.can":
+		"Si vous l’autorisez, il pourra trouver des cours ici, vous enseigner une leçon à la fois, passer les quiz avec vous et enregistrer votre progression, en votre nom. Il ne voit l’apprentissage de personne d’autre. Vous pouvez le déconnecter à tout moment depuis Connecter votre agent.",
+	"connectPage.unverified":
+		"{client} s’est donné ce nom lui-même : personne n’a vérifié qui l’a créé. Ne l’autorisez que si vous venez d’ajouter cette académie à votre agent.",
+	"connectPage.returnsTo": "Votre réponse vous ramène à {host}.",
+	"connectPage.allow": "Autoriser",
+	"connectPage.deny": "Refuser",
+	"connectPage.ended":
+		"Cette demande a pris fin : elle a déjà reçu une réponse, ou elle a attendu trop longtemps. Ajoutez de nouveau l’académie à votre agent pour recommencer.",
 	"agent.whereClaudeCode": "À lancer dans un terminal",
 	"agent.whereClaudeDesktop":
 		"Dans claude_desktop_config.json (Settings, Developer, Edit config), puis redémarrez l’application",
@@ -897,6 +917,8 @@ export default {
 		"Vous avez déjà {count} clés. Révoquez-en une que vous n’utilisez plus, puis créez-en une nouvelle.",
 	"agentPage.revoked": "La clé est révoquée.",
 	"agentPage.keyMeta": "Créée le {date}, commence par {prefix}",
+	"agentPage.agentMeta": "Connecté le {date}, renvoie vers {host}",
+	"agentPage.disconnected": "L’agent est déconnecté.",
 	// Completing a course, a credential and signing in (lib/pages.ts)
 	"completePage.surveyMissing":
 		"Répondez à chaque question qui n’est pas facultative, puis renvoyez vos réponses.",

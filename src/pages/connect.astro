@@ -1,0 +1,44 @@
+---
+import Alert from "../components/ui/Alert.astro";
+import Button from "../components/ui/Button.astro";
+import Auth from "../layouts/Auth.astro";
+import { connectPage } from "../lib/pages";
+
+/** An agent asks to learn here as the signed-in person: allow or deny. */
+const { response, data } = await connectPage(Astro);
+if (response) return response;
+const { request } = data;
+const { config, t } = Astro.locals;
+---
+
+<Auth title={t("connectPage.title")}>
+	{
+		request ? (
+			<div class="mt-6 flex flex-col gap-4 text-sm" data-connect-request>
+				<p>
+					{t("connectPage.asks", { client: request.clientName, site: config.siteName })}
+				</p>
+				<p class="text-muted-foreground">{t("connectPage.can")}</p>
+				<Alert variant="info" data-connect-unverified>
+					{t("connectPage.unverified", { client: request.clientName })}
+				</Alert>
+				<p class="text-muted-foreground" data-connect-host={request.redirectHost}>
+					{t("connectPage.returnsTo", { host: request.redirectHost })}
+				</p>
+				{/* The browser sends it, so it can follow on to the agent's address. */}
+				<form method="post" data-astro-reload class="flex flex-wrap justify-end gap-2">
+					<Button type="submit" name="do" value="deny">
+						{t("connectPage.deny")}
+					</Button>
+					<Button variant="primary" type="submit" name="do" value="allow">
+						{t("connectPage.allow")}
+					</Button>
+				</form>
+			</div>
+		) : (
+			<Alert variant="error" class="mt-6" role="alert" data-connect-ended>
+				{t("connectPage.ended")}
+			</Alert>
+		)
+	}
+</Auth>

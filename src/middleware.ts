@@ -178,7 +178,12 @@ export const onRequest = defineMiddleware(async (context, next) => {
 				...contentOrigins(config.projectId, config.apiUrl),
 				...(context.locals.frameOrigins ?? []),
 			];
-			response.headers.set("Content-Security-Policy", frameSourcePolicy(players));
+			const policy = frameSourcePolicy(players);
+			// A page that allows something at a click (the connect page) is never inside another.
+			response.headers.set(
+				"Content-Security-Policy",
+				context.locals.unframed ? `${policy}; frame-ancestors 'none'` : policy,
+			);
 		}
 		return withPageCaching(response, {
 			method: context.request.method,

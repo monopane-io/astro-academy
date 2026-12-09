@@ -10,7 +10,14 @@
  */
 import { env } from "cloudflare:workers";
 import type { APIContext } from "astro";
-import { AGENT_PAGE, type AgentSetup, agentSetups, connectorUrl, serverName } from "./agent";
+import {
+	AGENT_PAGE,
+	type AgentSetup,
+	CONNECT_PAGE,
+	agentSetups,
+	connectorUrl,
+	serverName,
+} from "./agent";
 import { getAuthAdapter } from "./auth";
 import { loginRedirect, verifyHandoff } from "./auth/jwt";
 import {
@@ -109,10 +116,13 @@ import {
 	type TeamMember,
 	acknowledge,
 	acknowledgedAt,
+	answerConnectRequest,
 	answerSurvey,
 	changeDiscussionSettings,
 	completeActivity,
+	connectRequest,
 	courseRatings,
+	disconnectAgent,
 	discussionSettings,
 	enrol,
 	enrolInPath,
@@ -139,6 +149,7 @@ import {
 	listAllOffers,
 	listBoughtCodes,
 	listBoughtDispatches,
+	listConnectedAgents,
 	listEnrollments,
 	listLessonActivities,
 	listMyAssignments,
@@ -3426,6 +3437,8 @@ export interface AgentPage {
 	full: boolean;
 	/** The key just made, shown this once, with how to add it to each agent. */
 	created: { name: string; key: string; setups: AgentSetup[] } | null;
+	/** The agents the user allowed on the connect page, newest first. */
+	agents: { id: string; name: string; meta: string }[];
 	done: string | null;
 	error: string | null;
 }
@@ -3438,7 +3451,8 @@ export interface AgentPage {
  * redirect: the key never goes in an address, where it could reach a log or a
  * history. The page, like every page a signed-in user sees, is `private,
  * no-store` (lib/caching.ts), so the key is kept nowhere but where the user
- * pastes it. Revoking answers with a redirect back here.
+ * pastes it. Revoking answers with a redirect back here. The agents allowed on
+ * the connect page are listed beside the keys, and disconnected the same way.
  */
 export async function agentPage(context: PageContext): Promise<PageResult<AgentPage>> {
 	const { user, config } = context.locals;
@@ -3457,6 +3471,10 @@ export async function agentPage(context: PageContext): Promise<PageResult<AgentP
 		if (action === "revoke") {
 			await revokeAgentKey(user.userId, String(form.get("keyId") ?? ""));
 			return respond(context.redirect(`${AGENT_PAGE}?done=revoked`, 303));
+		}
+		if (action === "disconnect") {
+			await disconnectAgent(user.userId, String(form.get("agentId") ?? ""));
+			return respond(context.redirect(`${AGENT_PAGE}?done=disconnected`, 303));
 		}
 		if (action === "create") {
 			const name =
@@ -3483,11 +3501,17 @@ export async function agentPage(context: PageContext): Promise<PageResult<AgentP
 		}
 	}
 
-	const keys = await listAgentKeys(user.userId);
+	const [keys, agents] = await Promise.all([
+		listAgentKeys(user.userId),
+		listConnectedAgents(user.userId),
+	]);
+	const doneParam = context.url.searchParams.get("done");
 	const done =
-		context.url.searchParams.get("done") === "revoked"
+		doneParam === "revoked"
 			? context.locals.t("agentPage.revoked")
-			: null;
+			: doneParam === "disconnected"
+				? context.locals.t("agentPage.disconnected")
+				: null;
 	return page({
 		connectorUrl: siteConnectorUrl(context),
 		keys: keys.map((key) => ({
@@ -3500,9 +3524,59 @@ export async function agentPage(context: PageContext): Promise<PageResult<AgentP
 		})),
 		full: keys.length >= MAX_AGENT_KEYS,
 		created,
+		agents: agents.map((agent) => ({
+			id: agent.id,
+			name: agent.clientName,
+			meta: context.locals.t("agentPage.agentMeta", {
+				date: longDate(agent.connectedAt, context.locals.lang),
+				host: agent.redirectHost,
+			}),
+		})),
 		done: created ? null : done,
 		error,
 	});
+}
+
+export interface ConnectPage {
+	/** The agent's request, or null when there is none, or it was answered or ended. */
+	request: { clientName: string; redirectHost: string } | null;
+}
+
+/**
+ * `/connect?request=<id>`: an agent that added the academy's connector by its
+ * address asks to learn here as the person. Monopane sent them here; this
+ * site signs them in its own way, shows which agent asks and where it takes
+ * them back, and answers with its key, for this user or refused. Every limit
+ * is Monopane's: one answer, ten minutes, the agent's own return address.
+ * The page is never kept (lib/caching.ts) nor shown inside another page
+ * (middleware.ts).
+ */
+export async function connectPage(context: PageContext): Promise<PageResult<ConnectPage>> {
+	const { user } = context.locals;
+	context.locals.unframed = true;
+	if (!context.locals.settings.features.userConnector) return notFound(context);
+	const requestId = context.url.searchParams.get("request") ?? "";
+	if (!user) {
+		return respond(
+			context.redirect(signInUrl(`${CONNECT_PAGE}?request=${encodeURIComponent(requestId)}`)),
+		);
+	}
+	if (context.request.method === "POST") {
+		// Allowing an agent is the user's to give: only a form on this site may.
+		if (context.request.headers.get("Origin") !== context.url.origin) {
+			return respond(new Response("This form was not sent from this site.", { status: 403 }));
+		}
+		const form = await context.request.formData();
+		const answer =
+			String(form.get("do") ?? "") === "allow"
+				? { userId: user.userId }
+				: { refused: true as const };
+		const to = requestId ? await answerConnectRequest(requestId, answer) : null;
+		// On to the agent's own address, with the answer.
+		if (to) return respond(context.redirect(to, 303));
+		return page({ request: null });
+	}
+	return page({ request: requestId ? await connectRequest(requestId) : null });
 }
 
 // --- Completion and certificates --------------------------------------------

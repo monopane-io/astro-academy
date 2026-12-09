@@ -228,8 +228,28 @@ export default {
 		"Un agente que use esta clave ya no podrá aprender aquí como si fueras tú.",
 	"connectAgent.connector": "El conector",
 	"connectAgent.connectorText":
-		"Un agente que pida la dirección de un servidor MCP y una cabecera usa esta dirección, con la cabecera Authorization: Bearer y tu clave.",
+		"Añade esta dirección a Claude, ChatGPT u otro agente que acepte la dirección de un conector: te enviará aquí para iniciar sesión y permitirlo. Un agente que pida una cabecera, o que no pueda iniciar sesión aquí, usa en su lugar la cabecera Authorization: Bearer y una de tus claves.",
 	"connectAgent.address": "Dirección",
+	"connectAgent.agents": "Agentes conectados",
+	"connectAgent.noAgents": "No hay agentes conectados",
+	"connectAgent.noAgentsText":
+		"Un agente que permitas después de añadir esta academia por su dirección aparece aquí hasta que lo desconectes.",
+	"connectAgent.disconnect": "Desconectar",
+	"connectAgent.disconnectAgent": "Desconectar {name}",
+	"connectAgent.disconnectQuestion": "¿Desconectar {name}?",
+	"connectAgent.disconnectConsequence":
+		"Ya no podrá aprender aquí como si fueras tú, hasta que lo vuelvas a permitir.",
+	"connectPage.title": "Permitir a tu agente",
+	"connectPage.asks": "{client} pide aprender en {site} como si fueras tú.",
+	"connectPage.can":
+		"Si lo permites, podrá buscar cursos aquí, enseñarte una lección cada vez, hacer los cuestionarios contigo y registrar tu progreso, como si fueras tú. No ve el aprendizaje de nadie más. Puedes desconectarlo cuando quieras desde Conectar tu agente.",
+	"connectPage.unverified":
+		"{client} se dio este nombre a sí mismo: nadie ha comprobado quién lo hizo. Permítelo solo si acabas de añadir esta academia a tu agente.",
+	"connectPage.returnsTo": "Tu respuesta te lleva de vuelta a {host}.",
+	"connectPage.allow": "Permitir",
+	"connectPage.deny": "Rechazar",
+	"connectPage.ended":
+		"Esta solicitud ha terminado: ya se respondió o esperó demasiado. Vuelve a añadir la academia a tu agente para empezar de nuevo.",
 	"agent.whereClaudeCode": "Ejecutar en una terminal",
 	"agent.whereClaudeDesktop":
 		"En claude_desktop_config.json (Settings, Developer, Edit config), y después reiníciala",
@@ -880,6 +900,8 @@ export default {
 	"agentPage.full": "Ya tienes {count} claves. Revoca una que ya no uses y luego crea una nueva.",
 	"agentPage.revoked": "La clave está revocada.",
 	"agentPage.keyMeta": "Creada el {date}, empieza por {prefix}",
+	"agentPage.agentMeta": "Conectado el {date}, vuelve a {host}",
+	"agentPage.disconnected": "El agente está desconectado.",
 	// Completing a course, a credential and signing in (lib/pages.ts)
 	"completePage.surveyMissing":
 		"Responde todas las preguntas que no estén marcadas como opcionales y vuelve a enviarlas.",

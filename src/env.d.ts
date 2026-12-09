@@ -58,6 +58,8 @@ declare namespace App {
 		t: import("./lib/i18n").Translate;
 		/** Addresses this page frames besides video hosts: SCORM players, embedded labs (src/lib/frames.ts). */
 		frameOrigins?: string[];
+		/** The page may never be shown inside another (the connect page: middleware.ts). */
+		unframed?: boolean;
 		/**
 		 * The page is always loaded whole, never swapped in place: what it may
 		 * frame differs from other pages (an embedded lab), and the browser keeps

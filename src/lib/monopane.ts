@@ -1706,6 +1706,98 @@ export async function revokeAgentKey(userId: string, keyId: string): Promise<voi
 	if (status !== 200 && status !== 404) throw new Error(`Could not revoke the key (${status}).`);
 }
 
+// --- Agents added by the connector's address -------------------------------
+//
+// An agent that adds the connector by its address alone asks Monopane to
+// connect, and Monopane sends the person to this site's connect page
+// (`/connect`, lib/pages.ts). The site signs them in its own way and answers
+// with its key, for that user or refused; the agent then acts as that user
+// only, until they disconnect it. Newer than the SDK this site was written
+// against, so called through the SDK's own client.
+
+/** An agent's request to connect, as the connect page shows it. */
+export interface ConnectRequest {
+	id: string;
+	/** The agent's app, as it named itself: nobody has checked it. */
+	clientName: string;
+	/** Where the person goes back to with the answer. */
+	redirectHost: string;
+}
+
+/** An agent the user allowed. */
+export interface ConnectedAgent {
+	id: string;
+	clientName: string;
+	redirectHost: string;
+	connectedAt: string;
+}
+
+/** The request, or null when there is none, or it was answered or ended. */
+export async function connectRequest(requestId: string): Promise<ConnectRequest | null> {
+	const result = await client.get<{ 200: ConnectRequest }, unknown, false>({
+		security: bearer,
+		url: "/projects/{projectId}/connector-requests/{requestId}",
+		path: { projectId: project(), requestId },
+	});
+	if (result.data) {
+		const { id, clientName, redirectHost } = result.data;
+		return { id, clientName, redirectHost };
+	}
+	const status = result.response?.status ?? 0;
+	if (status === 404 || status === 409) return null;
+	throw new Error(`Could not read the request to connect (${status}).`);
+}
+
+/**
+ * Allows the request for the user, or refuses it. Returns where to send the
+ * browser (the agent's own address, with the answer), or null when the
+ * request has ended.
+ */
+export async function answerConnectRequest(
+	requestId: string,
+	answer: { userId: string } | { refused: true },
+): Promise<string | null> {
+	const result = await client.post<{ 200: { redirectTo: string } }, unknown, false>({
+		security: bearer,
+		url: "/projects/{projectId}/connector-requests/{requestId}/answer",
+		path: { projectId: project(), requestId },
+		body: answer,
+		headers: { "Content-Type": "application/json" },
+	});
+	if (result.data) return result.data.redirectTo;
+	const status = result.response?.status ?? 0;
+	if (status === 404 || status === 409) return null;
+	throw new Error(`Could not answer the request to connect (${status}).`);
+}
+
+/** The agents the user allowed, newest first. */
+export async function listConnectedAgents(userId: string): Promise<ConnectedAgent[]> {
+	const { data } = await client.get<{ 200: { data: ConnectedAgent[] } }, unknown, true>({
+		security: bearer,
+		url: "/projects/{projectId}/users/{userId}/connector-grants",
+		path: { projectId: project(), userId },
+		throwOnError: true,
+	});
+	return data.data.map(({ id, clientName, redirectHost, connectedAt }) => ({
+		id,
+		clientName,
+		redirectHost,
+		connectedAt,
+	}));
+}
+
+/** Disconnects one of the user's agents. One already gone is not an error. */
+export async function disconnectAgent(userId: string, grantId: string): Promise<void> {
+	const result = await client.delete<{ 204: unknown }, unknown, false>({
+		security: bearer,
+		url: "/projects/{projectId}/users/{userId}/connector-grants/{grantId}",
+		path: { projectId: project(), userId, grantId },
+	});
+	const status = result.response?.status ?? 0;
+	if (status !== 204 && status !== 404)
+		throw new Error(`Could not disconnect the agent (${status}).`);
+}
+
 // --- Required training ------------------------------------------------------
 //
 // A course or path the academy requires of a user, with a due date (and, for

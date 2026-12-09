@@ -225,8 +225,28 @@ export default {
 	"connectAgent.revokeConsequence": "An agent using this key can no longer learn here as you.",
 	"connectAgent.connector": "The connector",
 	"connectAgent.connectorText":
-		"An agent that asks for an MCP server's address and a header takes this address, with the header Authorization: Bearer and your key.",
+		"Add this address to Claude, ChatGPT or another agent that takes a connector's address: it sends you here to sign in and allow it. An agent that asks for a header instead, or one that cannot sign in here, takes the header Authorization: Bearer and one of your keys.",
 	"connectAgent.address": "Address",
+	"connectAgent.agents": "Connected agents",
+	"connectAgent.noAgents": "No agents connected",
+	"connectAgent.noAgentsText":
+		"An agent you allow after adding this academy by its address shows here until you disconnect it.",
+	"connectAgent.disconnect": "Disconnect",
+	"connectAgent.disconnectAgent": "Disconnect {name}",
+	"connectAgent.disconnectQuestion": "Disconnect {name}?",
+	"connectAgent.disconnectConsequence":
+		"It can no longer learn here as you, until you allow it again.",
+	"connectPage.title": "Allow your agent",
+	"connectPage.asks": "{client} asks to learn at {site} as you.",
+	"connectPage.can":
+		"If you allow it, it can find courses here, teach you one lesson at a time, take quizzes with you and record your progress, as you. It does not see anyone else's learning. You can disconnect it at any time from Connect your agent.",
+	"connectPage.unverified":
+		"{client} gave itself this name: nobody has checked who made it. Allow it only if you just added this academy to your agent.",
+	"connectPage.returnsTo": "Your answer takes you back to {host}.",
+	"connectPage.allow": "Allow",
+	"connectPage.deny": "Deny",
+	"connectPage.ended":
+		"This request has ended: it was answered already, or it waited too long. Add the academy to your agent again to start over.",
 	"agent.whereClaudeCode": "Run in a terminal",
 	"agent.whereClaudeDesktop":
 		"In claude_desktop_config.json (Settings, Developer, Edit config), then restart it",
@@ -860,6 +880,8 @@ export default {
 		"You have {count} keys already. Revoke one you no longer use, then make a new one.",
 	"agentPage.revoked": "The key is revoked.",
 	"agentPage.keyMeta": "Made on {date}, starts {prefix}",
+	"agentPage.agentMeta": "Connected on {date}, goes back to {host}",
+	"agentPage.disconnected": "The agent is disconnected.",
 	// Completing a course, a credential and signing in (lib/pages.ts)
 	"completePage.surveyMissing":
 		"Answer every question that is not marked optional, then send them again.",
