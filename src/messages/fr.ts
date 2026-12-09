@@ -1,6 +1,6 @@
 /**
- * French (français): src/messages/en.ts in French. Translated with the
- * starter; not yet reviewed by a native speaker (README, "Languages").
+ * French (français): src/messages/en.ts in French, translated by AI
+ * (README, "Languages").
  */
 import type { Messages } from "../lib/i18n";
 
@@ -922,9 +922,9 @@ export default {
 		one: "{used} sur {count} place utilisée",
 		other: "{used} sur {count} places utilisées",
 	},
-	"seatsPage.lmsOff": "{used} : désactivées par l’académie",
+	"seatsPage.lmsOff": "{used} : accès coupé par l’académie",
 	"seatsPage.lmsUntil": "{used}, jusqu’au {date}",
-	"seatsPage.lmsEnded": "{used}, terminées le {date}",
+	"seatsPage.lmsEnded": "{used}, accès terminé le {date}",
 	"selling.forDays": { one: "{price}, pour {count} jour", other: "{price}, pour {count} jours" },
 	"course.lms": "L’utiliser dans votre propre LMS",
 	"course.lmsText": {

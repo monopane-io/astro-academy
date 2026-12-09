@@ -18,9 +18,9 @@
  * come from `Intl` in the page's language (`src/lib/format.ts`).
  *
  * Which language a page is in (`chooseLanguage`): the visitor's choice
- * (`?lang=fr`, kept in the `lang` cookie), else the best match of their
- * browser's languages, else the academy's own; only ever one the academy
- * offers. The admin area is in English.
+ * (`?lang=fr`, kept in the `lang` cookie, `__Host-lang` over https), else
+ * the best match of their browser's languages, else the academy's own;
+ * only ever one the academy offers. The admin area is in English.
  */
 import type { AstroCookies } from "astro";
 import en from "../messages/en";
@@ -160,7 +160,7 @@ const base = (tag: string) => tag.split("-")[0]?.toLowerCase() ?? "";
 
 /**
  * The language of a page, among those the academy `offers`: the visitor's
- * own `choice` (the `lang` cookie); else, for each language the browser
+ * own `choice` (the language cookie); else, for each language the browser
  * asks for in order, the same tag, then one of the same base language
  * (`fr-CA` gets `fr`, `pt` gets `pt-BR`); else the academy's `own`.
  */

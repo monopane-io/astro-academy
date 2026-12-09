@@ -1,6 +1,6 @@
 /**
  * Spanish (español): src/messages/en.ts in Spanish. Translated with the
- * starter; not yet reviewed by a native speaker (README, "Languages").
+ * starter by AI (README, "Languages").
  */
 import type { Messages } from "../lib/i18n";
 
@@ -904,7 +904,7 @@ export default {
 		one: "{used} de {count} plaza usada",
 		other: "{used} de {count} plazas usadas",
 	},
-	"seatsPage.lmsOff": "{used}: desactivadas por la academia",
+	"seatsPage.lmsOff": "{used}: acceso desactivado por la academia",
 	"seatsPage.lmsUntil": "{used}, hasta el {date}",
 	"seatsPage.lmsEnded": "{used}, terminó el {date}",
 	"selling.forDays": { one: "{price}, por un día", other: "{price}, por {count} días" },

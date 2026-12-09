@@ -1,6 +1,6 @@
 /**
  * German (Deutsch): src/messages/en.ts in German. Translated with the
- * starter; not yet reviewed by a native speaker (README, "Languages").
+ * starter by AI (README, "Languages").
  */
 import type { Messages } from "../lib/i18n";
 

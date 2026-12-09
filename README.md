@@ -326,9 +326,8 @@ course's own text, are shown as written, marked with their own language. A
 page has one address in every language, so search engines index the
 academy's own. The admin area is in English.
 
-The French, German, Spanish and Brazilian Portuguese words were translated
-with the starter and have not yet been reviewed by a native speaker: have
-someone who speaks the language read them before your people do.
+The French, German, Spanish and Brazilian Portuguese words are translated
+by AI.
 
 To add a language: copy `src/messages/en.ts` to `src/messages/<tag>.ts`
 (a BCP 47 tag: `it`, `ja`, `ar`), translate each message (keep each
@@ -537,7 +536,7 @@ Things worth knowing before you change it:
 - **Quiz answers never reach the site.** Activities are requested with `answers=omit`, so Monopane leaves the answer keys out. Quizzes are marked by Monopane, which says which questions were right and nothing more.
 - **Course content is cached for 30 seconds** in the Worker's memory, because it is the same for every user. Past that it is still served at once, for up to five more minutes, while a fresh copy is read in the background for the next visitor (stale-while-revalidate), so only a first read or one after a quiet spell is waited for. The branding and settings are kept 5 seconds and never shown past that, so a change to them shows on the next page. A change made in the admin area clears what is kept, so it shows at once. Progress is never cached. Change `CONTENT_CACHE_SECONDS` and `STALE_SECONDS` in `lib/monopane.ts`.
 - **Reads happen together.** The middleware checks the key, reads the look and checks who is signed in at the same time, and the home, course and lesson pages read what does not depend on something else at the same time: a page waits for its slowest read, not for all of them in a row.
-- **A signed-out visitor's pages may be kept for 10 seconds.** The catalogue, a course and a learning path, shown to someone not signed in, and `/catalog.json` and `/llms.txt`, are sent with `Cache-Control: public, max-age=10, s-maxage=10` and `Vary: Cookie` (and `Accept-Language`, in an academy that offers more than one language: the catalogue for agents is English). Every other page, every page for a signed-in user or admin, and any reply that sets a cookie is sent with `private, no-store`, so nobody sees old progress. See `lib/caching.ts`.
+- **A signed-out visitor's pages may be kept for 10 seconds.** The catalogue, a course and a learning path, shown to someone not signed in, and `/catalog.json`, `/llms.txt` and `/search.json`, are sent with `Cache-Control: public, max-age=10, s-maxage=10` and `Vary: Cookie` (and `Accept-Language`, in an academy that offers more than one language: the catalogue for agents is English). Every other page, every page for a signed-in user or admin, and any reply that sets a cookie is sent with `private, no-store`, so nobody sees old progress. See `lib/caching.ts`.
 - **A signed-in person's reads are answered near them.** Monopane's database has read-only copies around the world. Every answer of Monopane's carries a bookmark (`X-Bookmark`: how far the database had got), and a read that sends it back is answered by the nearest copy that has got as far, so the page is quicker and still shows every change the person made, whichever copy of the site handled it. The site keeps a signed-in person's bookmark in a cookie and sends it with their reads; the course content it keeps for everyone is read without one. A missing or stale bookmark only makes a page slower. See `lib/bookmark.ts`.
 - **The cookies the site sets**, all `HttpOnly`, `SameSite=Lax`, `Path=/`, and `Secure` with the `__Host-` prefix over https (the prefix is left off on `http://localhost`):
 

@@ -1,7 +1,6 @@
 /**
  * Brazilian Portuguese (português do Brasil): src/messages/en.ts in
- * Brazilian Portuguese. Translated with the starter; not yet reviewed by a
- * native speaker (README, "Languages").
+ * Brazilian Portuguese, translated by AI (README, "Languages").
  */
 import type { Messages } from "../lib/i18n";
 
@@ -898,9 +897,9 @@ export default {
 		one: "{used} de {count} vaga usada",
 		other: "{used} de {count} vagas usadas",
 	},
-	"seatsPage.lmsOff": "{used}: desativadas pela academia",
+	"seatsPage.lmsOff": "{used}: acesso desativado pela academia",
 	"seatsPage.lmsUntil": "{used}, até {date}",
-	"seatsPage.lmsEnded": "{used}, encerradas em {date}",
+	"seatsPage.lmsEnded": "{used}, acesso encerrado em {date}",
 	"selling.forDays": { one: "{price}, por um dia", other: "{price}, por {count} dias" },
 	"course.lms": "Use no seu próprio LMS",
 	"course.lmsText": {
