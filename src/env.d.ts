@@ -54,6 +54,14 @@ declare namespace App {
 		lang: string;
 		/** Which way its text runs. */
 		dir: "ltr" | "rtl";
+		/**
+		 * The language the visitor reads courses in: the page's, or one a
+		 * published course is in that the academy has no words for
+		 * (src/middleware.ts). Each item's own `contentLanguage` says what it got.
+		 */
+		reading: string;
+		/** The languages to choose from: the academy's and its courses'; none when there is one. */
+		languages: string[];
 		/** Its words: a message in the page's language (src/messages). */
 		t: import("./lib/i18n").Translate;
 		/** Addresses this page frames besides video hosts: SCORM players, embedded labs (src/lib/frames.ts). */

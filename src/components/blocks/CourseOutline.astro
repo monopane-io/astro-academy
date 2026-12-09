@@ -7,32 +7,32 @@ import Icon from "../ui/Icon.astro";
  * that fills in as the user goes. Lessons are links once the user is enrolled.
  * A lesson not open yet for the user carries a lock and when it opens ("Opens
  * on 12 January"); it stays a link, and its page says the same. In a preview
- * the same line says each lesson's rule, with no lock. `lang` is the
- * language the course is written in: its titles and descriptions carry it.
+ * the same line says each lesson's rule, with no lock. Each module's and
+ * lesson's title and description carry its own `lang`: a course may be
+ * partly translated.
  */
 interface Props {
 	outline: Outline[];
 	enrolled: boolean;
-	lang?: string | null;
 }
 
-const { outline, enrolled, lang } = Astro.props;
+const { outline, enrolled } = Astro.props;
 ---
 
 {
 	outline.map((section) => (
 		<section class="mt-10">
-			{section.moduleTitle && <h2 class="text-heading" lang={lang}>{section.moduleTitle}</h2>}
-			{section.moduleDescription && <p class="mt-1 text-muted-foreground" lang={lang}>{section.moduleDescription}</p>}
+			{section.moduleTitle && <h2 class="text-heading" lang={section.moduleLang}>{section.moduleTitle}</h2>}
+			{section.moduleDescription && <p class="mt-1 text-muted-foreground" lang={section.moduleLang}>{section.moduleDescription}</p>}
 			<ol class="track mt-3">
 				{section.lessons.map((lesson) => (
 					<li data-lesson-state={lesson.status} data-locked={lesson.locked ? "" : undefined}>
 						{enrolled ? (
-							<a class="font-medium text-lg hover:text-primary" href={lesson.href} lang={lang}>
+							<a class="font-medium text-lg hover:text-primary" href={lesson.href} lang={lesson.lang}>
 								{lesson.title}
 							</a>
 						) : (
-							<span class="font-medium text-lg" lang={lang}>{lesson.title}</span>
+							<span class="font-medium text-lg" lang={lesson.lang}>{lesson.title}</span>
 						)}
 						{enrolled && lesson.statusLabel && (
 							<span class="text-muted-foreground text-sm">{lesson.statusLabel}</span>
@@ -44,7 +44,7 @@ const { outline, enrolled, lang } = Astro.props;
 							</span>
 						)}
 						{!enrolled && lesson.description && (
-							<span class="basis-full text-muted-foreground" lang={lang}>{lesson.description}</span>
+							<span class="basis-full text-muted-foreground" lang={lesson.lang}>{lesson.description}</span>
 						)}
 					</li>
 				))}

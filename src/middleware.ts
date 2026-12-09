@@ -16,12 +16,15 @@ import {
 	offeredLanguages,
 	pageLanguage,
 } from "./lib/i18n";
+import { courseLanguages } from "./lib/metadata";
 import {
 	checkApiKey,
 	configure,
 	getPointsSettings,
 	keepAlive,
+	listPublishedCourses,
 	readBranding,
+	readIn,
 	readTemplateSettings,
 } from "./lib/monopane";
 import { ACCESS_ENDED, SIGNED_OUT_PATH } from "./lib/pages";
@@ -106,13 +109,32 @@ export const onRequest = defineMiddleware(async (context, next) => {
 	};
 
 	// The page's language (lib/i18n.ts): the visitor's choice, else their
-	// browser's, else the academy's; only ever one it offers. Choosing one
+	// browser's, else the academy's; only ever one it offers. Courses are read
+	// in the visitor's language chosen the same way among those and every
+	// language a published course is in, else in the page's: a course may be
+	// offered in a language the academy's own words are not. Choosing one
 	// (`?lang=fr`) keeps it in a cookie for a year and goes back to the same
-	// address without it. The admin area is in English.
+	// address without it. The admin area is in English, and reads each course
+	// in its own words.
 	const { own, offers } = offeredLanguages(context.locals.settings);
 	const admin = isAdminPath(context.url.pathname);
+	const chosen = context.cookies.get(languageCookieName(context.url))?.value;
+	const browser = context.request.headers.get("Accept-Language");
+	const lang = admin ? ENGLISH : chooseLanguage(offers, own, chosen, browser);
+	// Read in the page's language, as the pages will most often read it again.
+	const courses = admin ? [] : await listPublishedCourses(lang).catch(() => []);
+	const languages = [
+		...new Set([
+			...offers,
+			// A course in one language offers nothing to choose.
+			...courses.flatMap((course) => {
+				const tags = courseLanguages(course);
+				return tags.length > 1 ? tags : [];
+			}),
+		]),
+	];
 	const choice =
-		admin || context.request.method !== "GET" ? null : languageChoice(context.url, offers);
+		admin || context.request.method !== "GET" ? null : languageChoice(context.url, languages);
 	if (choice) {
 		if (choice.keep) {
 			keepLanguage(context.cookies, context.url, choice.keep);
@@ -127,22 +149,13 @@ export const onRequest = defineMiddleware(async (context, next) => {
 			status: 303,
 			signedIn: false,
 			setsCookie: true,
-			languages: offers.length > 1,
+			languages: languages.length > 1,
 		});
 	}
-	Object.assign(
-		context.locals,
-		pageLanguage(
-			admin
-				? ENGLISH
-				: chooseLanguage(
-						offers,
-						own,
-						context.cookies.get(languageCookieName(context.url))?.value,
-						context.request.headers.get("Accept-Language"),
-					),
-		),
-	);
+	Object.assign(context.locals, pageLanguage(lang), {
+		reading: admin ? lang : chooseLanguage(languages, lang, chosen, browser),
+		languages: languages.length > 1 ? languages : [],
+	});
 	const signedIn = await signedInNow;
 	context.locals.user = signedIn.user;
 	// Points and the leaderboard are only ever shown to someone signed in.
@@ -175,7 +188,7 @@ export const onRequest = defineMiddleware(async (context, next) => {
 				session: sessionCookieName(context.url),
 				signedIn: context.locals.user !== null,
 			},
-			() => next(),
+			() => readIn(context.locals.reading, next),
 		);
 		// What the page may show in a frame: video hosts, and the project's SCORM
 		// players (with the address of any the page launched, should it differ).
@@ -197,7 +210,7 @@ export const onRequest = defineMiddleware(async (context, next) => {
 			status: response.status,
 			signedIn: context.locals.user !== null || context.locals.admin !== null,
 			setsCookie: [...context.cookies.headers()].length > 0,
-			languages: offers.length > 1,
+			languages: languages.length > 1,
 		});
 	}
 	if (!fromThisSite(context.request, context.url)) {

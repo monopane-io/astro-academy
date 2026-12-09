@@ -60,6 +60,12 @@ Lesson 3: "Your credential"
 
 Publish every activity, every lesson, the module, and then the course.
 
+Then translate "academy-tour" into French: the course, the module, and the
+lessons "Welcome" and "Quizzes" with every activity in them (the quiz's
+questions keep their IDs and their right answers at the same places; a
+matching question's pairs and an ordering question's items stay in English).
+Leave "Your credential" in English, and publish French.
+
 Then create a second course with the slug "taking-a-path", titled "Taking a
 path", with one lesson, "Paths", holding one reading, "Courses in order",
 about 2 minutes: a path is a set of courses taken one after another, some

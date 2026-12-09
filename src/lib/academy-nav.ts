@@ -1,5 +1,5 @@
 import type { AstroGlobal } from "astro";
-import { type Translate, nativeName, offeredLanguages } from "./i18n";
+import { type Translate, nativeName } from "./i18n";
 import type { NavigationLink } from "./settings";
 
 /** One of the academy's own pages in its navigation. */
@@ -30,15 +30,16 @@ export interface AcademyNav {
 	/** The company's own links and call to action, from the settings (Import brand copies them). */
 	company: { links: NavigationLink[]; action: NavigationLink | null };
 	/**
-	 * The languages the academy offers, each named in itself ("Français") and
-	 * linked to this page in it, with `lang` and `hreflang` set to `tag`; none
-	 * when it offers one.
+	 * The languages the academy offers and those its courses are in, each
+	 * named in itself ("Français") and linked to this page in it, with `lang`
+	 * and `hreflang` set to `tag`; `current` is the one the visitor reads
+	 * courses in. None when there is one.
 	 */
 	languages: { tag: string; name: string; href: string; current: boolean }[];
 }
 
 /** This page's address in another language: `?lang=` added, which the middleware keeps and takes away. */
-function inLanguage(url: URL, tag: string): string {
+export function inLanguage(url: URL, tag: string): string {
 	const params = new URLSearchParams(url.search);
 	params.set("lang", tag);
 	return `${url.pathname}?${params}`;
@@ -76,8 +77,7 @@ function sitePages(
 
 /** The academy's navigation for this request: `academyNav(Astro)` in any header. */
 export function academyNav({ url, locals }: Pick<AstroGlobal, "url" | "locals">): AcademyNav {
-	const { config, user, admin, settings, points, t, lang } = locals;
-	const { offers } = offeredLanguages(settings);
+	const { config, user, admin, settings, points, t, reading, languages } = locals;
 	return {
 		name: config.siteName,
 		pages: sitePages(
@@ -93,14 +93,11 @@ export function academyNav({ url, locals }: Pick<AstroGlobal, "url" | "locals">)
 		signIn: { href: "/sign-in", label: admin ? t("nav.signInToLearn") : t("nav.signIn") },
 		signOut: "/sign-out",
 		company: settings?.navigation ?? { links: [], action: null },
-		languages:
-			offers.length > 1
-				? offers.map((tag) => ({
-						tag,
-						name: nativeName(tag),
-						href: inLanguage(url, tag),
-						current: tag === lang,
-					}))
-				: [],
+		languages: languages.map((tag) => ({
+			tag,
+			name: nativeName(tag),
+			href: inLanguage(url, tag),
+			current: tag === reading,
+		})),
 	};
 }

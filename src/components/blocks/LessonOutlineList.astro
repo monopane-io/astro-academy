@@ -7,12 +7,11 @@ import Icon from "../ui/Icon.astro";
  * current one marked. A lesson not open yet carries a lock and when it opens.
  */
 interface Props {
+	/** Each module's and lesson's `lang` is the language its title is read in. */
 	outline: LessonPage["outline"];
-	/** The language the course is written in, for its modules' and lessons' titles. */
-	lang?: string | null;
 }
 
-const { outline, lang } = Astro.props;
+const { outline } = Astro.props;
 const { t } = Astro.locals;
 const said = {
 	todo: t("lessonOutlineList.notStarted"),
@@ -24,7 +23,7 @@ const said = {
 {
 	outline.map((section) => (
 		<>
-			{section.moduleTitle && <h2 class="mt-5 mb-1 text-label first:mt-0" lang={lang}>{section.moduleTitle}</h2>}
+			{section.moduleTitle && <h2 class="mt-5 mb-1 text-label first:mt-0" lang={section.moduleLang}>{section.moduleTitle}</h2>}
 			<ol class="track">
 				{section.lessons.map((item) => (
 					<li data-lesson-state={item.status} data-locked={item.locked ? "" : undefined}>
@@ -33,7 +32,7 @@ const said = {
 							href={item.href}
 							aria-current={item.current ? "page" : undefined}
 						>
-							<span lang={lang}>{item.title}</span>
+							<span lang={item.lang}>{item.title}</span>
 							{!item.locked && <span class="sr-only"> ({said[item.status]})</span>}
 						</a>
 						{item.opens && (

@@ -337,6 +337,28 @@ a key missing or extra, or a placeholder that differs from English's. A
 language written right to left (`ar`, `he`) turns the pages around by
 itself. A new word in a page goes into every file in the same change.
 
+#### A course in several languages
+
+A course is written in one language (its `language`) and may be translated
+into others in Monopane: one course, so a person keeps their progress, due
+dates and certificate whatever language they read it in. Its translations
+come through the Monopane API (`PUT .../translations/{language}` on the
+course, a module, a lesson or an activity, then `published: true` on the
+course's own; the content model guide says how) or the MCP connector's
+`set_translation` and `publish_translation` tools, with which your agent
+translates a course for you. The site never shows a language before it is
+published.
+
+Each person reads courses in their language: the one they chose, else
+their browser's, among the academy's languages and every language a
+published course is in, so a course can be offered in a language the
+academy's own words are not (the site's words then stay in the best
+language the academy has). Each part of a course is shown translated where
+it is, else in the course's own words, marked with its own language; a
+lesson not translated yet says so once. A course's page lists its
+languages, and a quiz is graded in the language it was shown in.
+`npm run seed` translates the tour into French, all but its last lesson.
+
 ### The academy's API key
 
 The site needs a key with these seven scopes, and checks for them when it starts:
@@ -489,7 +511,7 @@ The code is in `src/lib/admin/` (`sign-in.ts`, `session.ts`, `api.ts`, `pages.ts
 
 People ask AI agents what to learn. The site answers them in two files that list every published course and learning path, with its address, description, topics, length and whether it is paid, and nothing about anyone:
 
-- `/catalog.json`, for an agent or a tool to read: `{ version, name, description, url, llms, courses: [...], paths: [...], connector }`. Each course has `id`, `slug`, `title`, `description`, `url`, `tags`, `estimatedMinutes`, `access` (`open` or `paid`) and `imageUrl`, and `level`, `language` and `audience` when the course has them. Each path lists its courses' slugs in order. `connector` is `{ url, auth: "bearer", authMethods: ["oauth", "bearer"], keys }`: the user connector's address, how it signs people in (`oauth`: an agent given the address signs in on the academy at `/connect`, no key; `bearer`: a key sent as a header) and the page where a signed-in person makes the key.
+- `/catalog.json`, for an agent or a tool to read: `{ version, name, description, url, llms, courses: [...], paths: [...], connector }`. Each course has `id`, `slug`, `title`, `description`, `url`, `tags`, `estimatedMinutes`, `access` (`open` or `paid`) and `imageUrl`, `languages` (the languages it can be read in, its own first), and `level`, `language` and `audience` when the course has them. Each path lists its courses' slugs in order. `connector` is `{ url, auth: "bearer", authMethods: ["oauth", "bearer"], keys }`: the user connector's address, how it signs people in (`oauth`: an agent given the address signs in on the academy at `/connect`, no key; `bearer`: a key sent as a header) and the page where a signed-in person makes the key.
 - `/llms.txt`, the same list as text in the [llms.txt](https://llmstxt.org) format, to read straight into a prompt.
 
 Both are built from the same reads as the home page (`lib/catalog.ts`) and kept like it: 10 seconds for a visitor who is not signed in. Monopane's agent skills include `course-guide`, a template for your academy's own skill that recommends one or two courses from `/catalog.json`: copy it, set your address, and publish it for the people who take your courses.
@@ -541,7 +563,7 @@ Things worth knowing before you change it:
 - **Quiz answers never reach the site.** Activities are requested with `answers=omit`, so Monopane leaves the answer keys out. Quizzes are marked by Monopane, which says which questions were right and nothing more.
 - **Course content is cached for 30 seconds** in the Worker's memory, because it is the same for every user. Past that it is still served at once, for up to five more minutes, while a fresh copy is read in the background for the next visitor (stale-while-revalidate), so only a first read or one after a quiet spell is waited for. The branding and settings are kept 5 seconds and never shown past that, so a change to them shows on the next page. A change made in the admin area clears what is kept, so it shows at once. Progress is never cached. Change `CONTENT_CACHE_SECONDS` and `STALE_SECONDS` in `lib/monopane.ts`.
 - **Reads happen together.** The middleware checks the key, reads the look and checks who is signed in at the same time, and the home, course and lesson pages read what does not depend on something else at the same time: a page waits for its slowest read, not for all of them in a row.
-- **A signed-out visitor's pages may be kept for 10 seconds.** The catalogue, a course and a learning path, shown to someone not signed in, and `/catalog.json`, `/llms.txt` and `/search.json`, are sent with `Cache-Control: public, max-age=10, s-maxage=10` and `Vary: Cookie` (and `Accept-Language`, in an academy that offers more than one language: the catalogue for agents is English). Every other page, every page for a signed-in user or admin, and any reply that sets a cookie is sent with `private, no-store`, so nobody sees old progress. See `lib/caching.ts`.
+- **A signed-out visitor's pages may be kept for 10 seconds.** The catalogue, a course and a learning path, shown to someone not signed in, and `/catalog.json`, `/llms.txt` and `/search.json`, are sent with `Cache-Control: public, max-age=10, s-maxage=10` and `Vary: Cookie` (and `Accept-Language`, in an academy that offers more than one language or has a course in more than one: the catalogue for agents is English, each course in its own words). Every other page, every page for a signed-in user or admin, and any reply that sets a cookie is sent with `private, no-store`, so nobody sees old progress. See `lib/caching.ts`.
 - **A signed-in person's reads are answered near them.** Monopane's database has read-only copies around the world. Every answer of Monopane's carries a bookmark (`X-Bookmark`: how far the database had got), and a read that sends it back is answered by the nearest copy that has got as far, so the page is quicker and still shows every change the person made, whichever copy of the site handled it. The site keeps a signed-in person's bookmark in a cookie and sends it with their reads; the course content it keeps for everyone is read without one. A missing or stale bookmark only makes a page slower. See `lib/bookmark.ts`.
 - **The cookies the site sets**, all `HttpOnly`, `SameSite=Lax`, `Path=/`, and `Secure` with the `__Host-` prefix over https (the prefix is left off on `http://localhost`):
 

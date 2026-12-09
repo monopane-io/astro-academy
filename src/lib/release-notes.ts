@@ -29,6 +29,7 @@ export const RELEASE_NOTES: readonly ReleaseNote[] = [
 			"Setup has a CRM page: connect your HubSpot account, and each person's courses and completions are kept on their contact there, with a summary on their company, within minutes of each change.",
 			"The academy's pages now come in English, French, German, Spanish and Brazilian Portuguese. Choose its language and the ones it offers in Settings, Languages; the admin area stays in English.",
 			"Each person sees the language they choose at the foot of a page, else their browser's. Your academy's name and home page text, and each course, are shown as you wrote them.",
+			"A course translated into other languages is shown in each person's language, lesson by lesson, with a line where a lesson is not translated yet. Its page lists its languages, and people keep their progress when they switch.",
 			"Reports has a Quizzes and packages tab: each quiz's results by question, with the options people pick, the wrong answers given most and a note on a question most people get wrong.",
 			"A SCORM package's results show who completed it and the time the package itself recorded, the only time the academy shows. A lesson's quizzes and packages have a Results button.",
 			"Reports has a Trends tab: how many people enrolled, completed, did something and earned a certificate each week or month, for a course or path, with the numbers and a spreadsheet. Active learners are counted from today.",

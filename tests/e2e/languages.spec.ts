@@ -12,7 +12,12 @@ import fr from "../../src/messages/fr";
  * - choosing a language (`?lang=`), kept in a cookie; the browser's own
  *   languages; a language not offered never shown;
  * - a course written in Spanish says so (`lang="es"`) on an English page;
- * - a right-to-left language turns the pages around.
+ * - a right-to-left language turns the pages around;
+ * - a course in several languages (#610): the demo course in French but for
+ *   its last lesson; a course read in French, each part marked with its
+ *   language, a quiz graded and kept in the language it was shown in, and
+ *   switching to English keeping what was done; a course in a language the
+ *   academy has no words for.
  *
  * The academy must offer French and the right-to-left test language
  * `ar-XB` (English words under that tag, never shipped): the `starter` job
@@ -104,6 +109,111 @@ async function course(title: string, language?: string) {
 		lessons: [`${title}: first`, `${title}: second`],
 	};
 }
+
+/**
+ * A published course written in English, of three lessons: a reading; a
+ * quiz and a second quiz; a reading. French is published with the first two
+ * lessons translated, all but the second quiz; Italian with the course's
+ * title only.
+ */
+async function bilingual() {
+	const stamp = `${Date.now()}-${Math.round(Math.random() * 1e6)}`;
+	const slug = `bilingual-${stamp}`;
+	const title = `Bilingual ${stamp}`;
+	const made = await api("POST", "/courses", { title, slug, language: "en" });
+	const course = `/courses/${made.id}`;
+	const lesson = (name: string, position: number) =>
+		api("POST", `${course}/lessons`, { title: name, position, moduleId: null });
+	const quiz = (text: string, options: string[]) => ({
+		passingThreshold: 1,
+		questions: [{ id: "q1", type: "multiple_choice", text, options, correctAnswer: options[0] }],
+	});
+	const lessons = [
+		await lesson("Getting ready", 0),
+		await lesson("Checking", 1),
+		await lesson("Wrapping up", 2),
+	];
+	const [first, second, third] = lessons as [
+		(typeof lessons)[0],
+		(typeof lessons)[0],
+		(typeof lessons)[0],
+	];
+	const activity = (on: { id: string }, body: unknown) =>
+		api("POST", `${course}/lessons/${on.id}/activities`, body);
+	const reading = await activity(first, {
+		title: "Read this",
+		type: "reading",
+		config: { content: "The first thing to know." },
+	});
+	const translatedQuiz = await activity(second, {
+		title: "Check",
+		type: "quiz",
+		config: quiz("Two and two?", ["Four", "Five"]),
+	});
+	const englishQuiz = await activity(second, {
+		title: "Check again",
+		type: "quiz",
+		config: quiz("Three and three?", ["Six", "Seven"]),
+	});
+	const last = await activity(third, {
+		title: "Read this last",
+		type: "reading",
+		config: { content: "The last thing to know." },
+	});
+	for (const [on, item] of [
+		[first, reading],
+		[second, translatedQuiz],
+		[second, englishQuiz],
+		[third, last],
+	] as const) {
+		await api("PATCH", `${course}/lessons/${on.id}/activities/${item.id}`, { status: "published" });
+	}
+	for (const on of lessons)
+		await api("PATCH", `${course}/lessons/${on.id}`, { status: "published" });
+	await api("PUT", `${course}/lessons/${first.id}/translations/fr`, { title: "Se préparer" });
+	await api("PUT", `${course}/lessons/${first.id}/activities/${reading.id}/translations/fr`, {
+		title: "Lisez ceci",
+		config: { content: "La première chose à savoir." },
+	});
+	await api("PUT", `${course}/lessons/${second.id}/translations/fr`, { title: "Vérifier" });
+	await api(
+		"PUT",
+		`${course}/lessons/${second.id}/activities/${translatedQuiz.id}/translations/fr`,
+		{
+			title: "Vérification",
+			config: {
+				questions: [
+					{
+						id: "q1",
+						text: "Deux et deux ?",
+						options: ["Quatre", "Cinq"],
+						correctAnswer: "Quatre",
+					},
+				],
+			},
+		},
+	);
+	const french = `Bilingue ${stamp}`;
+	const italian = `Bilingue in italiano ${stamp}`;
+	await api("PUT", `${course}/translations/fr`, { title: french, published: true });
+	await api("PUT", `${course}/translations/it`, { title: italian, published: true });
+	await api("PATCH", course, { status: "published" });
+	return {
+		id: made.id,
+		title,
+		french,
+		italian,
+		href: `/courses/${slug}`,
+		first: `/courses/${slug}/${first.id}`,
+		second: `/courses/${slug}/${second.id}`,
+		third: `/courses/${slug}/${third.id}`,
+		quizzes: { fr: translatedQuiz.id, en: englishQuiz.id },
+	};
+}
+
+/** The language an element is read in: its own `lang`, else its nearest ancestor's. */
+const langOf = (locator: Locator) =>
+	locator.evaluate((element) => element.closest("[lang]")?.getAttribute("lang"));
 
 /** Opens `path` once the academy lists a course made a moment ago (it keeps its list about a minute). */
 async function open(page: Page, path: string) {
@@ -302,13 +412,151 @@ test.describe("the user pages in other languages", () => {
 		await page.getByRole("button", { name: en["courseAction.enrol"] }).click();
 		await expect(page.getByRole("link", { name: en["courseAction.start"] })).toBeVisible();
 		await page.goto(made.first);
-		// The language an element is read in: its own `lang`, else its nearest ancestor's.
-		const langOf = (locator: Locator) =>
-			locator.evaluate((element) => element.closest("[lang]")?.getAttribute("lang"));
 		expect(await langOf(page.getByRole("heading", { level: 1, name: made.lessons[0] }))).toBe("es");
 		expect(await langOf(page.getByText("The first thing to know."))).toBe("es");
 		// The page's own words stay the page's.
 		expect(await langOf(page.getByRole("button", { name: en["activity.markRead"] }))).toBe("en");
+		await page.context().close();
+	});
+
+	test("the demo course in French, but for its last lesson", async ({ browser }) => {
+		test.setTimeout(120_000);
+		const page = await signedIn(browser, "fr-FR", fr);
+		await page.goto("/courses/academy-tour");
+		await expect(
+			page.getByRole("heading", { level: 1, name: "Visite de cette académie" }),
+		).toHaveAttribute("lang", "fr");
+		await page.getByRole("button", { name: fr["courseAction.enrol"] }).click();
+		await page.getByRole("link", { name: "Bienvenue" }).first().click();
+		await expect(page.getByRole("heading", { level: 1, name: "Bienvenue" })).toBeVisible();
+		expect(await langOf(page.getByText("Ce site est une académie."))).toBe("fr");
+		await expect(page.locator("[data-lesson-not-translated]")).toHaveCount(0);
+		// Not translated yet: in English, marked so, and said once.
+		await page.goto("/courses/academy-tour");
+		await page.getByRole("link", { name: "Your credential" }).first().click();
+		const heading = page.getByRole("heading", { level: 1, name: "Your credential" });
+		expect(await langOf(heading)).toBe("en");
+		await expect(page.locator("html")).toHaveAttribute("lang", "fr");
+		await expect(page.locator("[data-lesson-not-translated]")).toHaveText(
+			fr["lessonView.notYetIn"].replace("{language}", "français"),
+		);
+		await page.context().close();
+	});
+
+	test("a course read in French, and in English once switched, keeps what was done", async ({
+		browser,
+	}) => {
+		test.setTimeout(300_000);
+		const made = await bilingual();
+		const page = await signedIn(browser, "fr-FR", fr);
+		await open(page, made.href);
+		await expect(page.getByRole("heading", { level: 1, name: made.french })).toHaveAttribute(
+			"lang",
+			"fr",
+		);
+		// Its languages, named in the page's language, the one shown marked.
+		const languages = page.getByRole("navigation", { name: fr["course.languages"] });
+		await expect(languages.getByRole("link", { name: "français" })).toHaveAttribute(
+			"aria-current",
+			"true",
+		);
+		await expect(languages.getByRole("link", { name: "anglais" })).toHaveAttribute(
+			"hreflang",
+			"en",
+		);
+		await expect(languages.getByRole("link", { name: "italien" })).toBeVisible();
+		await inFrench(page, made.href, made.french);
+		await page.getByRole("button", { name: fr["courseAction.enrol"] }).click();
+		await expect(page.getByRole("link", { name: fr["courseAction.start"] })).toBeVisible();
+
+		// A lesson translated: French, and nothing to say.
+		await inFrench(page, made.first, "La première chose à savoir.");
+		expect(await langOf(page.getByRole("heading", { level: 1, name: "Se préparer" }))).toBe("fr");
+		expect(await langOf(page.getByText("La première chose à savoir."))).toBe("fr");
+		await expect(page.locator("[data-lesson-not-translated]")).toHaveCount(0);
+		await page.getByRole("button", { name: fr["activity.markRead"] }).click();
+		await expect(page.locator("[data-activity=reading] [data-state]")).toHaveText(
+			fr["activity.done"],
+		);
+
+		// A lesson partly translated: each quiz in its own language, and the line that says so.
+		await inFrench(page, made.second, "Deux et deux ?");
+		await expect(page.locator("[data-lesson-not-translated]")).toHaveText(
+			fr["lessonView.notYetIn"].replace("{language}", "français"),
+		);
+		expect(await langOf(page.getByText("Deux et deux ?"))).toBe("fr");
+		expect(await langOf(page.getByText("Three and three?"))).toBe("en");
+		const passed = fr["quizResult.passed"].split("{score}")[0] as string;
+		const frenchQuiz = page.locator("[data-activity=quiz]", { hasText: "Deux et deux ?" });
+		await frenchQuiz.getByLabel("Quatre").check();
+		await frenchQuiz.getByRole("button", { name: fr["lessonPage.quizSubmit"] }).click();
+		await expect(frenchQuiz).toContainText(passed);
+		const englishQuiz = page.locator("[data-activity=quiz]", { hasText: "Three and three?" });
+		await englishQuiz.getByLabel("Six").check();
+		await englishQuiz.getByRole("button", { name: fr["lessonPage.quizSubmit"] }).click();
+		await expect(englishQuiz).toContainText(passed);
+		// Each kept in the language it was shown in.
+		const enrollments = (await api("GET", `/enrollments?courseId=${made.id}`)) as unknown as {
+			data: { id: string }[];
+		};
+		const submissions = (await api(
+			"GET",
+			`/enrollments/${enrollments.data[0]?.id}/submissions`,
+		)) as unknown as { data: { activityId: string; language: string | null }[] };
+		expect(
+			Object.fromEntries(submissions.data.map((sent) => [sent.activityId, sent.language])),
+		).toEqual({ [made.quizzes.fr]: "fr", [made.quizzes.en]: "en" });
+
+		// A lesson not translated yet: English, marked so, said once.
+		await inFrench(page, made.third, "The last thing to know.");
+		expect(await langOf(page.getByText("The last thing to know."))).toBe("en");
+		await expect(page.locator("[data-lesson-not-translated]")).toBeVisible();
+
+		// Switched to English on the course page: the two lessons done are still done.
+		await page.goto(made.href);
+		await page
+			.getByRole("navigation", { name: fr["course.languages"] })
+			.getByRole("link", { name: "anglais" })
+			.click();
+		await expect(page.getByRole("heading", { level: 1, name: made.title })).toBeVisible();
+		await expect(page.locator("html")).toHaveAttribute("lang", "en");
+		await expect(page.locator("[data-lesson-state=done]")).toHaveCount(2);
+		// The rest in English completes the course.
+		await page.goto(made.third);
+		await expect(page.locator("[data-lesson-not-translated]")).toHaveCount(0);
+		await page.getByRole("button", { name: en["activity.markRead"] }).click();
+		await expect(page.locator("[data-course-complete]")).toBeVisible();
+		await page.context().close();
+	});
+
+	test("a course in a language the academy has no words for", async ({ browser, request }) => {
+		test.setTimeout(240_000);
+		const made = await bilingual();
+		const page = await signedIn(browser, "en-US", en);
+		// Listed with the academy's own languages once the academy lists the course.
+		await expect(async () => {
+			await page.goto("/");
+			await expect(
+				page.getByRole("contentinfo").getByRole("link", { name: "Italiano" }),
+			).toHaveAttribute("hreflang", "it", { timeout: 5_000 });
+		}).toPass({ timeout: 90_000 });
+		const chosen = await request.get(`${made.href}?lang=it`, { maxRedirects: 0 });
+		expect(chosen.status()).toBe(303);
+		expect(chosen.headers()["set-cookie"]).toMatch(/^lang=it;/);
+		await page.goto(`${made.href}?lang=it`);
+		await expect(page).toHaveURL(new RegExp(`${made.href}$`));
+		// The site's words stay in a language the academy has, the course is in Italian.
+		await expect(page.locator("html")).toHaveAttribute("lang", "en");
+		await expect(page.getByRole("heading", { level: 1, name: made.italian })).toHaveAttribute(
+			"lang",
+			"it",
+		);
+		await expect(page.getByRole("button", { name: en["courseAction.enrol"] })).toBeVisible();
+		await expect(
+			page.getByRole("contentinfo").getByRole("link", { name: "Italiano" }),
+		).toHaveAttribute("aria-current", "true");
+		// Its lessons are not in Italian: each in English, marked so.
+		expect(await langOf(page.locator("main").getByText("Getting ready"))).toBe("en");
 		await page.context().close();
 	});
 

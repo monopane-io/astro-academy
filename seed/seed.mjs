@@ -80,6 +80,28 @@ async function ensureStatus(item, draft, update, path) {
 	await update({ throwOnError: true, path, body: { status: wanted } });
 }
 
+/**
+ * An item's words in other languages, as the demo gives them
+ * (`translations`), through the SDK's client: the SDK this was written
+ * against has no functions for translations yet. A PUT replaces them, so
+ * running it twice changes nothing. `published` publishes a course's language.
+ */
+async function translate(url, path, translations = {}, extra = {}) {
+	for (const [language, words] of Object.entries(translations)) {
+		await client.put({
+			security: [{ scheme: "bearer", type: "http" }],
+			throwOnError: true,
+			url: `${url}/translations/{language}`,
+			path: { ...path, language },
+			body: { ...words, ...extra },
+			headers: { "Content-Type": "application/json" },
+		});
+	}
+}
+
+const COURSE = "/projects/{projectId}/courses/{courseId}";
+const LESSON = `${COURSE}/lessons/{lessonId}`;
+
 async function seedLessons(courseId, moduleId, lessons, existingLessons, startAt) {
 	let position = startAt;
 	for (const spec of lessons) {
@@ -107,6 +129,7 @@ async function seedLessons(courseId, moduleId, lessons, existingLessons, startAt
 			}));
 		}
 		await ensureStatus(lesson, spec.draft, updateLesson, { ...path, lessonId: lesson.id });
+		await translate(LESSON, { ...path, lessonId: lesson.id }, spec.translations);
 
 		const activityPath = { ...path, lessonId: lesson.id };
 		const existing = await all(listActivities, activityPath);
@@ -137,6 +160,11 @@ async function seedLessons(courseId, moduleId, lessons, existingLessons, startAt
 				...activityPath,
 				activityId: activity.id,
 			});
+			await translate(
+				`${LESSON}/activities/{activityId}`,
+				{ ...activityPath, activityId: activity.id },
+				activitySpec.translations,
+			);
 			if (activitySpec.session)
 				await ensureSession({ ...activityPath, activityId: activity.id }, activitySpec.session);
 		}
@@ -215,6 +243,11 @@ async function seedCourse(spec) {
 			created++;
 		}
 		await ensureStatus(module, moduleSpec.draft, updateModule, { ...path, moduleId: module.id });
+		await translate(
+			`${COURSE}/modules/{moduleId}`,
+			{ ...path, moduleId: module.id },
+			moduleSpec.translations,
+		);
 		position = await seedLessons(
 			course.id,
 			module.id,
@@ -224,7 +257,9 @@ async function seedCourse(spec) {
 		);
 	}
 
-	// Published last, so a half-seeded course is never on the site.
+	// Published last, so a half-seeded course is never on the site; its
+	// languages too, once every item has its words.
+	await translate(COURSE, path, spec.translations, { published: true });
 	await ensureStatus(course, spec.draft, updateCourse, path);
 	console.log(`  ${spec.draft ? "draft    " : "published"}  /courses/${spec.slug}  ${spec.title}`);
 }

@@ -30,6 +30,8 @@ const courses = [
 		tags: ["setup"],
 		estimatedMinutes: 90,
 		level: "beginner",
+		language: "en",
+		languages: ["en", "fr"],
 	}),
 	course({
 		id: "crs_b",
@@ -88,8 +90,12 @@ describe("the catalogue for agents", () => {
 			access: "open",
 			estimatedMinutes: 90,
 			level: "beginner",
+			language: "en",
+			// Each language it can be read in: its own, then its published translations.
+			languages: ["en", "fr"],
 		});
 		expect(catalog.courses[1]?.access).toBe("paid");
+		expect(catalog.courses[1]?.languages).toEqual([]);
 		// The courses before it, by slug, in order: never one that is not published.
 		expect(catalog.courses[0]?.prerequisites).toEqual([]);
 		expect(catalog.courses[1]?.prerequisites).toEqual(["intro"]);
@@ -121,7 +127,7 @@ describe("the catalogue for agents", () => {
 			"To search them instead, best first, in the same shapes: https://learn.example.com/search.json?q={query}",
 		);
 		expect(text).toContain(
-			"- [Intro basics](https://learn.example.com/courses/intro): Start here. beginner; 1 h 30 min; topics: setup",
+			"- [Intro basics](https://learn.example.com/courses/intro): Start here. beginner; 1 h 30 min; in en, fr; topics: setup",
 		);
 		expect(text).toContain(
 			"- [Advanced](https://learn.example.com/courses/advanced): paid; after: intro",

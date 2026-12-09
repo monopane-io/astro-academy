@@ -2,6 +2,12 @@
  * The demo content, as plain data: courses, and a learning path made of two of them. seed.mjs creates it through the Monopane
  * SDK; connector-prompt.md describes the same content for the MCP connector.
  *
+ * The tour is translated into French (`translations`), all but its last
+ * lesson: a visitor reading in French sees it in French, and that lesson in
+ * English with a line saying it is not translated yet. A translation holds
+ * words only; a quiz's keeps its questions and its right answers at the same
+ * places.
+ *
  * Everything is published except what is marked `draft: true`. The drafts are
  * here on purpose: they show that unpublished content never appears on the
  * site, and the end-to-end test checks exactly that.
@@ -23,15 +29,50 @@ export const courses = [
 			"Take a quiz and see how it is marked",
 			"Earn a credential and check one",
 		],
+		translations: {
+			fr: {
+				title: "Visite de cette académie",
+				description:
+					"Dix minutes pour voir comment fonctionnent ici les cours, les leçons, les quiz et les attestations. Terminez-le pour obtenir votre première attestation.",
+				audience: "Toute personne qui découvre cette académie",
+				objectives: [
+					"Vous repérer dans un cours et ses leçons",
+					"Répondre à un quiz et voir comment il est corrigé",
+					"Obtenir une attestation et en vérifier une",
+				],
+			},
+		},
 		lessons: [
 			{
 				title: "Welcome",
 				description: "What you are looking at, and how to get around.",
 				objectives: ["Tell readings, videos, links and quizzes apart"],
 				estimatedMinutes: 4,
+				translations: {
+					fr: {
+						title: "Bienvenue",
+						description: "Ce que vous avez sous les yeux, et comment vous y retrouver.",
+						objectives: ["Distinguer les lectures, les vidéos, les liens et les quiz"],
+					},
+				},
 				activities: [
 					{
 						title: "How a course is put together",
+						translations: {
+							fr: {
+								title: "Comment un cours est construit",
+								config: {
+									content: [
+										"Ce site est une académie. Il contient des **cours**, et vous êtes dans le premier.",
+										"Un cours est une suite de leçons. Certaines leçons sont regroupées en modules, comme les chapitres d’un livre ; d’autres, comme celle-ci, sont seules.",
+										"Une leçon est une suite d’activités. Il en existe quatre sortes :",
+										"- une lecture, comme cette page\n- une vidéo\n- un lien vers autre chose\n- un quiz",
+										"Quand vous terminez une activité, le parcours de la page du cours se remplit. Quand toutes les activités sont faites, le cours est terminé et vous recevez une attestation.",
+										"Appuyez sur *Marquer comme lue* ci-dessous pour terminer cette lecture.",
+									].join("\n\n"),
+								},
+							},
+						},
 						type: "reading",
 						config: {
 							estimatedMinutes: 2,
@@ -47,6 +88,17 @@ export const courses = [
 					},
 					{
 						title: "A video, to show how one looks",
+						translations: {
+							fr: {
+								title: "Une vidéo, pour voir à quoi elle ressemble",
+								config: {
+									description:
+										"Les vidéos sont hébergées où vous voulez : YouTube, Vimeo, Loom, Wistia ou un fichier à vous. Celle-ci en tient lieu. Appuyez sur Marquer comme regardée quand vous avez terminé.",
+									transcript:
+										"Ce film n’a pas de dialogue : il est raconté en images et en musique.\n\nUne transcription accueille les mots d’une vidéo, pour que quiconque ne peut pas l’entendre, ou préfère lire, puisse la suivre, et pour qu’on puisse y faire des recherches.",
+								},
+							},
+						},
 						type: "video",
 						config: {
 							// Big Buck Bunny, from the Blender Foundation's own channel.
@@ -65,6 +117,15 @@ export const courses = [
 					},
 					{
 						title: "Where the content comes from",
+						translations: {
+							fr: {
+								title: "D’où vient le contenu",
+								config: {
+									description:
+										"Les cours de ce site sont conservés dans Monopane. Le site les lit par l’API Monopane et y enregistre votre progression.",
+								},
+							},
+						},
 						type: "external_link",
 						config: {
 							url: "https://monopane.io",
@@ -80,13 +141,34 @@ export const courses = [
 			{
 				title: "Proving what you know",
 				description: "Quizzes, completion and credentials.",
+				translations: {
+					fr: {
+						title: "Prouver ce que vous savez",
+						description: "Les quiz, la fin d’un cours et les attestations.",
+					},
+				},
 				lessons: [
 					{
 						title: "Quizzes",
 						description: "One quiz, with one question of each kind.",
+						translations: {
+							fr: { title: "Les quiz", description: "Un quiz, avec une question de chaque sorte." },
+						},
 						activities: [
 							{
 								title: "Before you start",
+								translations: {
+									fr: {
+										title: "Avant de commencer",
+										config: {
+											content: [
+												"## Comment les quiz sont corrigés",
+												"Un quiz est corrigé dès que vous l’envoyez. Vous voyez votre score, les questions réussies et un mot d’explication, mais pas les réponses attendues.",
+												"Vous réussissez à partir de 75 %. Sinon, changez vos réponses et renvoyez-le ; vous pouvez essayer autant de fois que vous voulez.",
+											].join("\n\n"),
+										},
+									},
+								},
 								type: "reading",
 								config: {
 									estimatedMinutes: 1,
@@ -99,6 +181,59 @@ export const courses = [
 							},
 							{
 								title: "Check what you have learned",
+								// In French, each question's words: a matching question's pairs and
+								// an ordering question's items stay as they are written.
+								translations: {
+									fr: {
+										title: "Vérifiez ce que vous avez appris",
+										config: {
+											questions: [
+												{
+													id: "lesson-parts",
+													text: "De quoi une leçon est-elle faite ?",
+													options: ["D’activités", "De modules", "De cours"],
+													correctAnswer: "D’activités",
+													explanation:
+														"Une leçon est une suite d’activités : lectures, vidéos, liens et quiz. Les modules regroupent des leçons, et un cours contient le tout.",
+												},
+												{
+													id: "activity-kinds",
+													text: "Lesquelles de ces propositions sont des sortes d’activités ?",
+													options: ["Lecture", "Quiz", "Lien", "Webinaire"],
+													correctAnswers: ["Lecture", "Quiz", "Lien"],
+												},
+												{
+													id: "completion",
+													text: "Un cours est terminé quand chaque ___ qu’il contient est faite. (Un mot.)",
+													acceptedAnswers: ["activité", "activités"],
+												},
+												{
+													id: "reward",
+													text: "En quelques mots : qu’obtenez-vous quand vous terminez un cours ?",
+													acceptedPatterns: ["attestation", "certificat"],
+													explanation:
+														"Terminer un cours délivre une **attestation** à votre nom, avec un code que tout le monde peut vérifier.",
+												},
+												{
+													id: "what-holds-what",
+													text: "Associez chaque partie d’un cours à ce qu’elle contient.",
+												},
+												{
+													id: "course-steps",
+													text: "Mettez ces étapes dans l’ordre où elles arrivent quand vous suivez un cours.",
+												},
+												{
+													id: "pass-mark",
+													text: "Quel score faut-il pour réussir ce quiz ?",
+												},
+												{
+													id: "where-courses-live",
+													text: "Les cours de ce site sont conservés dans le service d’où vient cette image. Comment s’appelle-t-il ? (Un mot.)",
+												},
+											],
+										},
+									},
+								},
 								type: "quiz",
 								config: {
 									passingThreshold: 0.75,

@@ -4,7 +4,9 @@ import {
 	captionsOf,
 	chaptersOf,
 	clockTime,
+	courseLang,
 	courseLanguage,
+	itemLang,
 	languageName,
 	lessonMinutes,
 	levelLabel,
@@ -23,6 +25,15 @@ describe("a course's and a lesson's metadata", () => {
 		expect(levelLabel({}, t)).toBeNull();
 		expect(courseLanguage({ language: "en" }, "en")).toBe("English");
 		expect(courseLanguage({ language: null }, "en")).toBeNull();
+		// A course translated: each language it can be read in, in the page's language.
+		expect(courseLanguage({ language: "en", languages: ["en", "fr"] }, "fr")).toBe(
+			"anglais et français",
+		);
+		// Its words as read: a translation's, else its own; an item falls back to its course's.
+		expect(courseLang({ language: "en", contentLanguage: "fr" })).toBe("fr");
+		expect(courseLang({ language: "en" })).toBe("en");
+		expect(itemLang({ contentLanguage: "en" }, "fr")).toBe("en");
+		expect(itemLang({}, "fr")).toBe("fr");
 		expect(objectivesOf({ objectives: ["One", " ", 3, "Two"] })).toEqual(["One", "Two"]);
 		expect(objectivesOf({})).toEqual([]);
 		expect(lessonMinutes({ estimatedMinutes: 12 })).toBe(12);

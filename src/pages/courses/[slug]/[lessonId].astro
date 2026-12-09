@@ -25,8 +25,8 @@ const [completedBefore, completedAfter] = around(t, "lessonView.completed", "lin
 <Lesson title={lesson.title} description={lesson.description}>
 	<LessonOutline slot="contents" course={course} outline={data.outline} />
 
-			{/* The lesson's title and text are in the course's language. */}
-			<div lang={course.lang}>
+			{/* The lesson's title and text are in the language it is read in: its own, a translation's or the course's. */}
+			<div lang={lesson.lang}>
 				<PageIntro
 					compact
 					title={lesson.title}
@@ -36,14 +36,15 @@ const [completedBefore, completedAfter] = around(t, "lessonView.completed", "lin
 				>
 					{
 						lesson.duration && (
-							<span slot="meta" class="text-muted-foreground" lang={course.lang ? lang : undefined} data-lesson-duration>
+							<span slot="meta" class="text-muted-foreground" lang={lesson.lang ? lang : undefined} data-lesson-duration>
 								{t("lessonView.about", { duration: lesson.duration })}
 							</span>
 						)
 					}
 				</PageIntro>
 			</div>
-			<Objectives class="mt-8" title={t("lessonView.inThisLesson")} items={lesson.objectives} lang={course.lang} />
+			{data.notYetIn && <Alert variant="info" class="mt-6" data-lesson-not-translated>{t("lessonView.notYetIn", { language: data.notYetIn })}</Alert>}
+			<Objectives class="mt-8" title={t("lessonView.inThisLesson")} items={lesson.objectives} lang={lesson.lang} />
 
 			{
 				data.locked && (
@@ -61,7 +62,7 @@ const [completedBefore, completedAfter] = around(t, "lessonView.completed", "lin
 				)
 			}
 			{!data.locked && data.activities.length === 0 && <Alert variant="info" class="mt-8">{t("lessonView.empty")}</Alert>}
-			{data.activities.map((activity) => <Activity activity={activity} action={data.action} lang={course.lang} />)}
+			{data.activities.map((activity) => <Activity activity={activity} action={data.action} lang={activity.lang ?? course.lang} />)}
 
 			{
 				data.courseCompleted && (

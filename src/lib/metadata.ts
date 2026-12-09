@@ -6,6 +6,7 @@
  * here with a check of its type rather than trusted.
  */
 
+import { andList } from "./format";
 import type { Translate } from "./i18n";
 
 const LEVELS = {
@@ -40,15 +41,41 @@ export function languageName(tag: string, lang: string): string {
 	}
 }
 
-/** The BCP 47 tag of the language a course is written in, or null: its text's `lang`. */
+/**
+ * The BCP 47 tag of the language of a course's words as read, or null: its
+ * text's `lang`. That is its `contentLanguage` (a translation, or its own
+ * words), else the language it is written in.
+ */
 export function courseLang(course: object): string | null {
-	return text((course as Fields).language);
+	return text((course as Fields).contentLanguage) ?? text((course as Fields).language);
 }
 
-/** The language a course is written in, by name in the page's language `lang`, or null. */
+/**
+ * The language of a module's, lesson's or activity's words as read: its
+ * `contentLanguage`, else `fallback` (its course's). A course partly
+ * translated has some items in its own words.
+ */
+export function itemLang(item: object, fallback: string | null): string | null {
+	return text((item as Fields).contentLanguage) ?? fallback;
+}
+
+/** The languages a course can be read in: its own first, then each published translation. */
+export function courseLanguages(course: object): string[] {
+	const languages = list((course as Fields).languages);
+	if (languages.length > 0) return languages;
+	const own = text((course as Fields).language);
+	return own ? [own] : [];
+}
+
+/** The languages a course can be read in, by name in the page's language `lang` ("English and French"), or null. */
 export function courseLanguage(course: object, lang: string): string | null {
-	const tag = courseLang(course);
-	return tag ? languageName(tag, lang) : null;
+	const tags = courseLanguages(course);
+	return tags.length > 0
+		? andList(
+				tags.map((tag) => languageName(tag, lang)),
+				lang,
+			)
+		: null;
 }
 
 /** Who a course is for, or null. */

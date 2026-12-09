@@ -98,9 +98,9 @@ test("a signed-out visitor can browse, and is asked to sign in for a lesson", as
 	// The tile shows the course's topic and how long it takes.
 	const tile = page.locator("[data-course-tile]").filter({ hasText: "A tour of this academy" });
 	await expect(tile.locator("[data-course-duration]")).toHaveText("10 min");
-	// Its level and language, as the course states them (#361).
+	// Its level and languages, as the course states them (#361): its own and the French it is translated into (#610).
 	await expect(tile.locator("[data-course-level]")).toHaveText("Beginner");
-	await expect(tile.locator("[data-course-language]")).toHaveText("English");
+	await expect(tile.locator("[data-course-language]")).toHaveText("English and French");
 	await expect(tile.getByRole("link", { name: "Getting started" })).toBeVisible();
 	// The catalogue can be narrowed to a topic; an unknown topic shows everything.
 	await page

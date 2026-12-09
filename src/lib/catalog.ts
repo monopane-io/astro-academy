@@ -12,6 +12,7 @@
 import type { Course } from "@monopane/sdk";
 import { formatMinutes } from "./format";
 import { ENGLISH, pageLanguage } from "./i18n";
+import { courseLanguages } from "./metadata";
 import type { Path, SearchHit } from "./monopane";
 
 /** The catalogue is for agents, in English, whatever the page's language; each course's text as written. */
@@ -35,7 +36,12 @@ export interface CatalogCourse {
 	 */
 	prerequisites: string[];
 	imageUrl: string | null;
-	/** How hard, the language and who it is for, when the course says so. */
+	/**
+	 * The languages it can be read in, as BCP 47 tags: the one it is written
+	 * in first, then each it is translated into. Empty when it does not say.
+	 */
+	languages: string[];
+	/** How hard, the language it is written in and who it is for, when the course says so. */
 	level?: string;
 	language?: string;
 	audience?: string;
@@ -142,6 +148,7 @@ export function buildCatalog(input: {
 					.map((id) => slugs.get(id))
 					.filter((slug): slug is string => slug !== undefined),
 				imageUrl: course.imageUrl ?? null,
+				languages: courseLanguages(course),
 			};
 			for (const field of ["level", "language", "audience"] as const) {
 				const value = optionalText(course, field);
@@ -251,7 +258,7 @@ export function catalogText(catalog: Catalog): string {
 		const facts = [
 			course.level,
 			course.estimatedMinutes ? formatMinutes(course.estimatedMinutes, ENGLISH_WORDS) : null,
-			course.language,
+			course.languages.length > 0 ? `in ${course.languages.join(", ")}` : null,
 			course.access === "paid" ? "paid" : null,
 			course.tags.length > 0 ? `topics: ${course.tags.join(", ")}` : null,
 			course.prerequisites.length > 0 ? `after: ${course.prerequisites.join(", ")}` : null,

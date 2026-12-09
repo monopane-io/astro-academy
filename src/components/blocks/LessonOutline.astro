@@ -23,9 +23,9 @@ const { course, outline } = Astro.props;
 <details class:list={[surface, "lg:hidden"]} data-outline="folded">
 	<summary class="cursor-pointer px-4 py-3 font-semibold text-sm">{Astro.locals.t("lessonOutline.contents")}</summary>
 	<div class="px-4 pb-3">
-		<LessonOutlineList outline={outline} lang={course.lang} />
+		<LessonOutlineList outline={outline} />
 	</div>
 </details>
 <div class="hidden lg:block" data-outline="open">
-	<LessonOutlineList outline={outline} lang={course.lang} />
+	<LessonOutlineList outline={outline} />
 </div>

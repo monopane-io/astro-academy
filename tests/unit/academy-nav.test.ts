@@ -14,6 +14,8 @@ function nav(path: string, locals: Record<string, unknown>) {
 			user: null,
 			admin: null,
 			...pageLanguage("en"),
+			reading: "en",
+			languages: [],
 			settings: {
 				language: "en",
 				languages: ["en"],
@@ -41,20 +43,26 @@ describe("the academy's navigation", () => {
 		expect(signedOut.languages).toEqual([]);
 	});
 
-	it("names its pages in the page's language, and links this page in each language it offers", () => {
+	it("names its pages in the page's language, and links this page in each language to choose", () => {
 		const french = nav("/courses/sql?from=home", {
 			...pageLanguage("fr"),
-			settings: {
-				language: "en",
-				languages: ["en", "fr", "de"],
-				navigation: { links: [], action: null },
-			},
+			reading: "fr",
+			languages: ["en", "fr", "de"],
 		});
 		expect(french.pages).toEqual([{ href: "/", label: "Cours", current: false }]);
 		expect(french.languages).toEqual([
 			{ tag: "en", name: "English", href: "/courses/sql?from=home&lang=en", current: false },
 			{ tag: "fr", name: "Français", href: "/courses/sql?from=home&lang=fr", current: true },
 			{ tag: "de", name: "Deutsch", href: "/courses/sql?from=home&lang=de", current: false },
+		]);
+	});
+
+	it("marks the language courses are read in, though the academy's words are in another", () => {
+		const japanese = nav("/", { reading: "ja", languages: ["en", "ja"] });
+		expect(japanese.pages[0]?.label).toBe("Courses");
+		expect(japanese.languages.map((item) => [item.name, item.current])).toEqual([
+			["English", false],
+			["日本語", true],
 		]);
 	});
 

@@ -1,0 +1,32 @@
+---
+import type { CoursePage } from "../../lib/pages";
+
+/**
+ * The languages a course can be read in, on its page beside its length and
+ * level: each named in the page's language and a link that makes it the
+ * visitor's (`?lang=`), the one shown marked. Choosing is a whole new page,
+ * never fetched ahead: the choice is kept in a cookie.
+ */
+interface Props {
+	languages: CoursePage["languages"];
+}
+
+const { languages } = Astro.props;
+---
+
+<nav class="me-1 inline-flex flex-wrap gap-x-2 text-muted-foreground" aria-label={Astro.locals.t("course.languages")} data-course-language>
+	{
+		languages.map((language) => (
+			<a
+				class="hover:underline aria-[current]:font-medium aria-[current]:text-foreground aria-[current]:underline"
+				href={language.href}
+				hreflang={language.tag}
+				aria-current={language.current ? "true" : undefined}
+				data-astro-reload
+				data-astro-prefetch="false"
+			>
+				{language.name}
+			</a>
+		))
+	}
+</nav>

@@ -126,6 +126,8 @@ export interface LiveSessionView {
 	id: string;
 	title: string;
 	done: boolean;
+	/** The language of its words, null when Monopane does not say (then the course's). */
+	lang: string | null;
 	type: "live_session";
 	/** What the session covers and how to prepare, as safe HTML. */
 	html: string | null;
@@ -224,7 +226,7 @@ const LABELS = {
 } as const;
 
 export function liveSessionView(
-	base: { id: string; title: string; done: boolean },
+	base: { id: string; title: string; done: boolean; lang: string | null },
 	config: Record<string, unknown>,
 	state: LiveSessionState | null | undefined,
 	here: string,

@@ -10,6 +10,7 @@
  */
 import { env } from "cloudflare:workers";
 import type { APIContext } from "astro";
+import { inLanguage } from "./academy-nav";
 import {
 	AGENT_PAGE,
 	type AgentSetup,
@@ -78,6 +79,9 @@ import {
 	courseAudience,
 	courseLang,
 	courseLanguage,
+	courseLanguages,
+	itemLang,
+	languageName,
 	lessonMinutes,
 	levelLabel,
 	objectivesOf,
@@ -169,6 +173,7 @@ import {
 	publishedTags,
 	readDiscussion,
 	readEnrollment,
+	readIn,
 	readOrder,
 	redeemAccessCode,
 	releaseRuleOf,
@@ -197,6 +202,7 @@ import {
 	drawsQuestions,
 	exhaustedText,
 	fieldName,
+	inWordsOf,
 	passingThreshold,
 	quizGiven,
 	readQuestions,
@@ -348,6 +354,8 @@ export interface OutlineLesson {
 	id: string;
 	title: string;
 	description: string | null;
+	/** The language of its title and description: its own `contentLanguage`, else the course's. */
+	lang: string | null;
 	href: string;
 	status: LessonStatus;
 	/** "Done", "Not started", "1 of 2 done", or "" when the visitor is not enrolled. */
@@ -367,6 +375,8 @@ export interface Outline {
 	/** Null for lessons that sit directly under the course. */
 	moduleTitle: string | null;
 	moduleDescription: string | null;
+	/** The language of the module's title and description. */
+	moduleLang: string | null;
 	lessons: OutlineLesson[];
 }
 
@@ -539,15 +549,18 @@ export function outline(
 ): Outline[] {
 	const hrefOf = options.hrefOf ?? ((lessonId: string) => `/courses/${course.slug}/${lessonId}`);
 	const all = sections.flatMap((section) => section.lessons);
+	const lang = courseLang(course);
 	return sections.map((section) => ({
 		moduleTitle: section.module?.title ?? null,
 		moduleDescription: section.module?.description ?? null,
+		moduleLang: section.module ? itemLang(section.module, lang) : null,
 		lessons: section.lessons.map((lesson) => {
 			const opens = opensText(options.openings?.get(lesson.id), all, words);
 			return {
 				id: lesson.id,
 				title: lesson.title,
 				description: lesson.description ?? null,
+				lang: itemLang(lesson, lang),
 				href: hrefOf(lesson.id),
 				status: lessonStatus(states.get(lesson.id)),
 				statusLabel: opens ? "" : lessonStatusLabel(states.get(lesson.id), words.t),
@@ -931,7 +944,14 @@ export interface PathStep {
 }
 
 export interface PathPage {
-	path: { title: string; description: string | null; imageUrl: string | null; href: string };
+	/** `lang`: the language of its title and text when Monopane says (a translation's), else null. */
+	path: {
+		title: string;
+		description: string | null;
+		imageUrl: string | null;
+		href: string;
+		lang: string | null;
+	};
 	steps: PathStep[];
 	sequential: boolean;
 	signedIn: boolean;
@@ -1093,6 +1113,7 @@ export async function pathPage(context: PageContext): Promise<PageResult<PathPag
 			description: path.description ?? null,
 			imageUrl: path.imageUrl,
 			href: here,
+			lang: itemLang(path, null),
 		},
 		steps,
 		sequential: path.sequential,
@@ -1250,6 +1271,12 @@ export interface CoursePage {
 	editHref: string | null;
 	course: CourseCard;
 	/**
+	 * The languages the course can be read in, by name in the page's
+	 * language, each a link that makes it the visitor's (`?lang=`); `current`
+	 * is the one shown. None when it is in one.
+	 */
+	languages: { tag: string; name: string; href: string; current: boolean }[];
+	/**
 	 * Set for a course that is paid for, when the visitor does not have it:
 	 * the prices it can be bought at. With none, it is not on sale yet (the
 	 * academy has not finished setting up payments).
@@ -1297,6 +1324,42 @@ export interface CoursePage {
 	certificateHref: string;
 	/** The course's Discussion page, for someone enrolled while it has one. */
 	discussionHref: string | null;
+}
+
+/** A course's languages as links that choose one (CoursePage's `languages`). */
+function languageLinks(
+	course: Course,
+	{ url, locals }: Pick<PageContext, "url" | "locals">,
+): CoursePage["languages"] {
+	const tags = courseLanguages(course);
+	if (tags.length < 2) return [];
+	// The visitor's language when the course is in it, else its own.
+	const shown = tags.includes(locals.reading) ? locals.reading : tags[0];
+	return tags.map((tag) => ({
+		tag,
+		name: languageName(tag, locals.lang),
+		href: inLanguage(url, tag),
+		current: tag === shown,
+	}));
+}
+
+/**
+ * The language a lesson is not yet translated into, by name in the page's
+ * language, when the course is published in the visitor's language but the
+ * lesson, or one of its activities, is still in the course's own words.
+ * Null when there is nothing to say.
+ */
+function notYetIn(
+	course: Course,
+	items: object[],
+	{ lang, reading }: Pick<App.Locals, "lang" | "reading">,
+): string | null {
+	if (!courseLanguages(course).slice(1).includes(reading)) return null;
+	const behind = items.some((item) => {
+		const shown = itemLang(item, null);
+		return shown !== null && shown !== reading;
+	});
+	return behind ? languageName(reading, lang) : null;
 }
 
 /**
@@ -1430,6 +1493,7 @@ export async function coursePage(context: PageContext): Promise<PageResult<Cours
 			rating: ratings.get(course.id) ?? null,
 		},
 		editHref: context.locals.admin ? `/admin/courses/${course.id}` : null,
+		languages: languageLinks(course, context),
 		outline: outline(course, sections, states, context.locals, undefined, { openings }),
 		hasLessons: lessons.length > 0,
 		signedIn: user !== null,
@@ -1913,6 +1977,8 @@ interface ActivityBase {
 	id: string;
 	title: string;
 	done: boolean;
+	/** The language of its words: its `contentLanguage`, null when Monopane does not say (then the course's). */
+	lang: string | null;
 }
 
 export interface ReadingView extends ActivityBase {
@@ -2119,7 +2185,7 @@ interface CheckRefused {
 export interface LessonPage {
 	/** Where an admin edits this, when one is signed in. Null for everyone else. */
 	editHref: string | null;
-	/** `lang`: the language the course is written in, for its text's `lang`, or null. */
+	/** `lang`: the language of the course's title as read, for its `lang`, or null. */
 	course: { title: string; href: string; lang: string | null };
 	lesson: {
 		title: string;
@@ -2128,7 +2194,15 @@ export interface LessonPage {
 		objectives: string[];
 		/** "12 min", or null when the lesson does not say. */
 		duration: string | null;
+		/** The language of its title, description and objectives, or null. */
+		lang: string | null;
 	};
+	/**
+	 * The visitor reads the course in a language it is published in, and
+	 * this lesson (or one of its activities) is not translated into it yet:
+	 * that language, by name in the page's language. Null otherwise.
+	 */
+	notYetIn: string | null;
 	/** Where this page's forms post to. */
 	action: string;
 	outline: Outline[];
@@ -2183,7 +2257,12 @@ export function activityView(
 	} = { states: new Map(), here: "", refused: null },
 ): ActivityView | null {
 	const config = activity.config ?? {};
-	const base = { id: activity.id, title: activity.title, done: isDone(record) };
+	const base = {
+		id: activity.id,
+		title: activity.title,
+		done: isDone(record),
+		lang: itemLang(activity, null),
+	};
 	const text = (value: unknown) => (typeof value === "string" ? value : null);
 	const { t, lang } = words;
 
@@ -2247,7 +2326,7 @@ export function activityView(
 		const shown = submission
 			? all.filter((question) => results.has(question.id))
 			: attempt
-				? readQuestions({ questions: attempt.questions })
+				? inWordsOf(readQuestions({ questions: attempt.questions }), all)
 				: pooled
 					? []
 					: all;
@@ -2484,7 +2563,9 @@ export async function lessonPage(context: PageContext): Promise<PageResult<Lesso
 				description: lesson.description ?? null,
 				objectives: objectivesOf(lesson),
 				duration: lessonDuration(lesson, context.locals.t),
+				lang: itemLang(lesson, courseLang(course)),
 			},
+			notYetIn: notYetIn(course, [lesson], context.locals),
 			editHref: context.locals.admin ? `/admin/courses/${course.id}/lessons/${lesson.id}` : null,
 			action: here,
 			outline: outline(course, sections, states, context.locals, lesson.id, { openings }),
@@ -2551,6 +2632,7 @@ export async function lessonPage(context: PageContext): Promise<PageResult<Lesso
 				activity.id,
 				answers,
 				typeof attemptId === "string" && attemptId ? attemptId : null,
+				itemLang(activity, null),
 			);
 			if ("submission" in sent) {
 				graded = { activityId: activity.id, submission: sent.submission };
@@ -2582,7 +2664,8 @@ export async function lessonPage(context: PageContext): Promise<PageResult<Lesso
 			// still the activity's, and says so if it changed meanwhile.
 			const statement = form.get("statement");
 			if (typeof statement !== "string") return notFound(context);
-			if ((await acknowledge(enrollment.id, activity.id, statement)) === "done") {
+			const shown = itemLang(activity, null);
+			if ((await acknowledge(enrollment.id, activity.id, statement, shown)) === "done") {
 				return respond(context.redirect(`${here}#${activity.id}`, 303));
 			}
 			changedStatement = activity.id;
@@ -2740,7 +2823,9 @@ export async function lessonPage(context: PageContext): Promise<PageResult<Lesso
 			description: lesson.description ?? null,
 			objectives: objectivesOf(lesson),
 			duration: lessonDuration(lesson, context.locals.t),
+			lang: itemLang(lesson, courseLang(course)),
 		},
+		notYetIn: notYetIn(course, [lesson, ...activities], context.locals),
 		editHref: context.locals.admin ? `/admin/courses/${course.id}/lessons/${lesson.id}` : null,
 		action: here,
 		outline: outline(course, sections, states, context.locals, lesson.id, {
@@ -3771,11 +3856,14 @@ export async function credentialPage(context: PageContext): Promise<PageResult<C
 	const issuedBy = result.projectName ?? "";
 	const issuedOn = longDate(credential.issuedAt, lang);
 	const kind = (credential as { kind?: string }).kind === "path" ? "path" : "course";
-	// The course's own language, for its title: a published course's, read from the kept list.
+	// The course's title in the visitor's language where it is translated, with
+	// its language: a published course's, read from the kept list. The badge
+	// and what is shared to LinkedIn keep the course's own words.
 	const course =
 		kind === "course"
 			? (await listPublishedCourses()).find((c) => c.id === credential.courseId)
 			: null;
+	const shownTitle = course?.title ?? courseTitle;
 	const pagePath = `/credentials/${credential.code}`;
 	// Monopane says whether the credential can be had as a signed badge. One
 	// that cannot (an older API, a credential outside production) has no link.
@@ -3788,14 +3876,14 @@ export async function credentialPage(context: PageContext): Promise<PageResult<C
 			code: credential.code,
 			// Older APIs give no kind: every credential was for a course.
 			kind,
-			courseTitle,
+			courseTitle: shownTitle,
 			lang: course ? courseLang(course) : null,
 			userName: result.userName ?? t("credentialPage.noName"),
 			issuedBy,
 			issuedOn,
 			summary: t("credentialPage.summary", {
 				name: result.userName ?? t("myLearningPage.someone"),
-				course: courseTitle,
+				course: shownTitle,
 				issuer: issuedBy,
 				date: issuedOn,
 			}),
@@ -3855,7 +3943,8 @@ export async function catalogFile(
 ): Promise<Response> {
 	const { features } = context.locals.settings;
 	if (!features.catalog) return new Response("Not found", { status: 404 });
-	const catalog = await siteCatalog(context);
+	// The same for everyone, so in each course's own words.
+	const catalog = await readIn(null, () => siteCatalog(context));
 	if (format === "text") {
 		return new Response(catalogText(catalog), {
 			headers: { "Content-Type": "text/plain; charset=utf-8" },
@@ -3890,10 +3979,13 @@ export async function searchFile(context: PageContext): Promise<Response> {
 			400,
 		);
 	}
-	const [catalog, hits] = await Promise.all([
-		siteCatalog(context),
-		searchCatalog(query, features.paths ? {} : { kind: "course" }),
-	]);
+	// The same for everyone, so in each course's own words.
+	const [catalog, hits] = await readIn(null, () =>
+		Promise.all([
+			siteCatalog(context),
+			searchCatalog(query, features.paths ? {} : { kind: "course" }),
+		]),
+	);
 	return publicJson(searchResults(catalog, query, hits));
 }
 

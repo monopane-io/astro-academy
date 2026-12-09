@@ -1,6 +1,7 @@
 ---
 import Checklist from "../../../components/blocks/Checklist.astro";
 import CourseAction from "../../../components/blocks/CourseAction.astro";
+import CourseLanguages from "../../../components/blocks/CourseLanguages.astro";
 import CourseOutline from "../../../components/blocks/CourseOutline.astro";
 import Objectives from "../../../components/blocks/Objectives.astro";
 import PageIntro from "../../../components/blocks/PageIntro.astro";
@@ -52,10 +53,14 @@ const lowerFirst = (text: string) =>
 							{course.level}
 						</span>
 					)}
-					{course.language && (
-						<span class="me-1 text-muted-foreground" data-course-language>
-							{course.language}
-						</span>
+					{data.languages.length > 0 ? (
+						<CourseLanguages languages={data.languages} />
+					) : (
+						course.language && (
+							<span class="me-1 text-muted-foreground" data-course-language>
+								{course.language}
+							</span>
+						)
 					)}
 					{course.tags.map((tag) => (
 						<Tag size="sm" href={tag.href}>
@@ -167,5 +172,5 @@ const lowerFirst = (text: string) =>
 			</p>
 		)
 	}
-	<CourseOutline outline={data.outline} enrolled={data.enrolled} lang={course.lang} />
+	<CourseOutline outline={data.outline} enrolled={data.enrolled} />
 </Base>

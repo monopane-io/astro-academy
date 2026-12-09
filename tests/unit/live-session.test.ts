@@ -54,7 +54,7 @@ const registration = (fields: Partial<LiveSessionRegistration>): LiveSessionRegi
 
 const view = (sessions: LiveSession[], registrations: LiveSessionRegistration[], now = NOW) =>
 	liveSessionView(
-		{ id: "act_1", title: "Onboarding workshop", done: false },
+		{ id: "act_1", title: "Onboarding workshop", done: false, lang: null },
 		{ description: "Bring a question." },
 		{ sessions, registrations },
 		"/courses/live/lsn_1",

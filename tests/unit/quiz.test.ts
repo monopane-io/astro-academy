@@ -6,6 +6,7 @@ import {
 	drawsQuestions,
 	exhaustedText,
 	fieldName,
+	inWordsOf,
 	passingThreshold,
 	placeValue,
 	quizGiven,
@@ -224,5 +225,28 @@ describe("attempts and waits", () => {
 	it("knows a quiz that draws its questions", () => {
 		expect(drawsQuestions({ drawCount: 2 })).toBe(true);
 		expect(drawsQuestions(config)).toBe(false);
+	});
+});
+
+describe("an attempt in the language the quiz is read in", () => {
+	it("takes the read's words for each question, and a choice's options, by question", () => {
+		const attempt = readQuestions({
+			questions: [
+				{ id: "q1", type: "multiple_choice", text: "Two and two?", options: ["Four", "Five"] },
+				{ id: "q3", type: "ordering", text: "In order", items: ["B", "A"] },
+				{ id: "q9", type: "short_answer", text: "Not in the read" },
+			],
+		});
+		const read = readQuestions({
+			questions: [
+				{ id: "q1", type: "multiple_choice", text: "Deux et deux ?", options: ["Quatre", "Cinq"] },
+				{ id: "q3", type: "ordering", text: "Dans l’ordre", items: ["A", "B"] },
+			],
+		});
+		const shown = inWordsOf(attempt, read);
+		expect(shown[0]).toMatchObject({ text: "Deux et deux ?", options: ["Quatre", "Cinq"] });
+		// An ordering question keeps the attempt's shuffled items.
+		expect(shown[1]).toMatchObject({ text: "Dans l’ordre", items: ["B", "A"] });
+		expect(shown[2]?.text).toBe("Not in the read");
 	});
 });

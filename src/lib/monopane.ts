@@ -1,3 +1,4 @@
+import { AsyncLocalStorage } from "node:async_hooks";
 /**
  * Everything the site asks of Monopane, in one file. Pages call these
  * functions and never the SDK directly, so this is the only place that holds
@@ -316,14 +317,37 @@ async function runKeyCheck(): Promise<void> {
 
 // --- Content: published only ------------------------------------------------
 
-/** Published courses, newest first. */
-export function listPublishedCourses(): Promise<Course[]> {
-	return cached("courses", () =>
+/**
+ * The language a visitor reads courses in (lib/i18n.ts), for the request in
+ * hand: kept in the request's own storage, as the bookmark is, since one
+ * copy of the site serves many people at once. The middleware sets it for
+ * the user pages; the admin area reads without one, in each course's own
+ * words. Never with `drafts`: the site's key shows published languages only.
+ */
+const reading = new AsyncLocalStorage<string>();
+
+/**
+ * Run `handle` (the rest of a request) with its content read in `language`;
+ * with null, in each course's own words (what is the same for everyone,
+ * whatever their language: the catalogue for agents).
+ */
+export function readIn<T>(language: string | null, handle: () => T): T {
+	return language ? reading.run(language, handle) : reading.exit(handle);
+}
+
+/** `language` for a content read: the request's, if it has one. */
+function inLanguage(language = reading.getStore()): { language?: string } {
+	return language ? { language } : {};
+}
+
+/** Published courses, newest first, in the request's language (or in `language`). */
+export function listPublishedCourses(language = reading.getStore()): Promise<Course[]> {
+	return cached(`courses@${language ?? ""}`, () =>
 		all(async (cursor) => {
 			const { data } = await listCourses({
 				throwOnError: true,
 				path: { projectId: project() },
-				query: { status: "published", limit: 100, cursor },
+				query: { status: "published", limit: 100, cursor, ...inLanguage(language) },
 			});
 			return data;
 		}),
@@ -341,11 +365,12 @@ export function getPublishedCourse(slug: string): Promise<Course | null> {
 	if (!/^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?$/.test(slug) || slug.length > 255) {
 		return Promise.resolve(null);
 	}
-	return cached(`course:${slug}`, async () => {
+	const language = inLanguage();
+	return cached(`course:${slug}@${language.language ?? ""}`, async () => {
 		const { data } = await listCourses({
 			throwOnError: true,
 			path: { projectId: project() },
-			query: { status: "published", slug, limit: 1 },
+			query: { status: "published", slug, limit: 1, ...language },
 		});
 		return data.data[0] ?? null;
 	});
@@ -363,14 +388,15 @@ export interface OutlineSection {
  * unpublished module is left out, as a user must not see it.
  */
 export function getOutline(courseId: string): Promise<OutlineSection[]> {
-	return cached(`outline:${courseId}`, async () => {
+	const language = inLanguage();
+	return cached(`outline:${courseId}@${language.language ?? ""}`, async () => {
 		const path = { projectId: project(), courseId };
 		const [modules, lessons] = await Promise.all([
 			all(async (cursor) => {
 				const { data } = await listModules({
 					throwOnError: true,
 					path,
-					query: { status: "published", limit: 100, cursor },
+					query: { status: "published", limit: 100, cursor, ...language },
 				});
 				return data;
 			}),
@@ -378,7 +404,7 @@ export function getOutline(courseId: string): Promise<OutlineSection[]> {
 				const { data } = await listLessons({
 					throwOnError: true,
 					path,
-					query: { status: "published", limit: 100, cursor },
+					query: { status: "published", limit: 100, cursor, ...language },
 				});
 				return data;
 			}),
@@ -496,12 +522,13 @@ export async function lessonOpenings(
  * quiz answer keys never reach this site's code, let alone its HTML.
  */
 export function listLessonActivities(courseId: string, lessonId: string): Promise<Activity[]> {
-	return cached(`activities:${courseId}:${lessonId}`, async () => {
+	const language = inLanguage();
+	return cached(`activities:${courseId}:${lessonId}@${language.language ?? ""}`, async () => {
 		const activities = await all(async (cursor) => {
 			const { data } = await listActivities({
 				throwOnError: true,
 				path: { projectId: project(), courseId, lessonId },
-				query: { status: "published", answers: "omit", limit: 100, cursor },
+				query: { status: "published", answers: "omit", limit: 100, cursor, ...language },
 			});
 			return data;
 		});
@@ -852,11 +879,18 @@ export async function submitQuiz(
 	activityId: string,
 	answers: QuizAnswer[],
 	attemptId: string | null,
+	language: string | null,
 ): Promise<{ submission: GradedSubmission } | QuizRefusal> {
 	const result = await createSubmission({
 		path: { projectId: project(), enrollmentId },
-		// `attemptId` and the newer kinds of answer are newer than the SDK's types.
-		body: { activityId, answers, ...(attemptId ? { attemptId } : {}) } as unknown as {
+		// `attemptId`, `language` and the newer kinds of answer are newer than
+		// the SDK's types. A quiz is graded in the language it was shown in.
+		body: {
+			activityId,
+			answers,
+			...(attemptId ? { attemptId } : {}),
+			...(language ? { language } : {}),
+		} as unknown as {
 			activityId: string;
 			answers: SubmissionAnswer[];
 		},
@@ -1117,14 +1151,15 @@ export interface PathEnrollment {
 
 /** Published paths, newest first. */
 export function listPublishedPaths(): Promise<Path[]> {
-	return cached("paths", () =>
+	const language = inLanguage();
+	return cached(`paths@${language.language ?? ""}`, () =>
 		all(async (cursor) => {
 			const { data } = await client.get<{ 200: Page<Path> }, unknown, true>({
 				security: bearer,
 				throwOnError: true,
 				url: "/projects/{projectId}/paths",
 				path: { projectId: project() },
-				query: { status: "published", limit: 100, cursor },
+				query: { status: "published", limit: 100, cursor, ...language },
 			});
 			return data;
 		}),
@@ -1137,13 +1172,14 @@ export function listPublishedPaths(): Promise<Path[]> {
  */
 export async function getPublishedPath(slug: string): Promise<Path | null> {
 	if (!/^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?$/.test(slug) || slug.length > 255) return null;
-	return cached(`path:${slug}`, async () => {
+	const language = inLanguage();
+	return cached(`path:${slug}@${language.language ?? ""}`, async () => {
 		const { data } = await client.get<{ 200: Page<Path> }, unknown, true>({
 			security: bearer,
 			throwOnError: true,
 			url: "/projects/{projectId}/paths",
 			path: { projectId: project() },
-			query: { status: "published", slug, limit: 1 },
+			query: { status: "published", slug, limit: 1, ...language },
 		});
 		return data.data[0] ?? null;
 	});
@@ -1194,6 +1230,7 @@ export async function searchCatalog(
 			limit: options.limit ?? 50,
 			...(options.tag ? { tag: options.tag } : {}),
 			...(options.kind ? { kind: options.kind } : {}),
+			...inLanguage(),
 		},
 	});
 	return data.data;
@@ -1941,12 +1978,13 @@ export async function acknowledge(
 	enrollmentId: string,
 	activityId: string,
 	statement: string,
+	language: string | null,
 ): Promise<"done" | "changed"> {
 	const result = await client.post<{ 201: unknown }, unknown, false>({
 		security: bearer,
 		url: "/projects/{projectId}/enrollments/{enrollmentId}/acknowledgements",
 		path: { projectId: project(), enrollmentId },
-		body: { activityId, statement },
+		body: { activityId, statement, ...(language ? { language } : {}) },
 		headers: { "Content-Type": "application/json" },
 	});
 	const status = result.response?.status ?? 0;

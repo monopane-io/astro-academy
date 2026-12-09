@@ -7,6 +7,7 @@ import Certificate from "../components/blocks/Certificate.astro";
 import Checklist from "../components/blocks/Checklist.astro";
 import CourseAction from "../components/blocks/CourseAction.astro";
 import CourseGrid from "../components/blocks/CourseGrid.astro";
+import CourseLanguages from "../components/blocks/CourseLanguages.astro";
 import CourseOutline from "../components/blocks/CourseOutline.astro";
 import CoursePath from "../components/blocks/CoursePath.astro";
 import CredentialShare from "../components/blocks/CredentialShare.astro";
@@ -123,11 +124,13 @@ const designLesson = (
 	current: id === "two",
 	locked: opens !== null,
 	opens,
+	lang: null,
 });
 const designOutline = [
 	{
 		moduleTitle: "Week one",
 		moduleDescription: null,
+		moduleLang: null,
 		lessons: [
 			designLesson("one", "Setting up", "done", "Done"),
 			designLesson("two", "Your first project", "started", "1 of 3 done"),
@@ -137,6 +140,7 @@ const designOutline = [
 	{
 		moduleTitle: "Week two",
 		moduleDescription: null,
+		moduleLang: null,
 		lessons: [designLesson("four", "Going further", "todo", "", "Opens on 12 January")],
 	},
 ];
@@ -144,6 +148,7 @@ const designOutline = [
 const forSale = (prices: NonNullable<CoursePage["sale"]>["prices"] | null): CoursePage => ({
 	editHref: null,
 	course: tile("A course", null, null),
+	languages: [],
 	outline: [],
 	hasLessons: true,
 	signedIn: true,
@@ -184,7 +189,7 @@ const tiles = [
 	}),
 ];
 const designPath: PathPage = {
-	path: { title: "Certified developer", description: null, imageUrl: null, href: "#" },
+	path: { title: "Certified developer", description: null, imageUrl: null, href: "#", lang: null },
 	sequential: true,
 	signedIn: true,
 	enrolled: true,
@@ -620,6 +625,18 @@ const sampleDiscussion = discussionView(
 		</div>
 	</Section>
 
+	<Section title="A course in several languages" description="Ours: CourseLanguages, a course's languages beside its length on its page, each a link that makes it the visitor's, the one shown marked; and the lesson's one line when it is not translated yet into the language the course is read in (an info Alert).">
+		<div class="text-sm">
+			<CourseLanguages
+				languages={[
+					{ tag: "en", name: "English", href: "#", current: false },
+					{ tag: "fr", name: "French", href: "#", current: true },
+				]}
+			/>
+		</div>
+		<Alert variant="info" class="mt-6" data-lesson-not-translated>{Astro.locals.t("lessonView.notYetIn", { language: "French" })}</Alert>
+	</Section>
+
 	<Section title="A learning path" description="PathAction (Reference: shadcn/ui card, as CourseAction) and PathOutline (ours: the courses of a path on the track; a locked course is an empty step with a line saying when it opens; a course to buy shows its price and a Buy button that posts to the course page).">
 		<PathAction page={designPath} />
 		<PathOutline steps={designPath.steps} />
@@ -734,6 +751,7 @@ const sampleDiscussion = discussionView(
 					type: "acknowledgement",
 					title: "Data protection policy",
 					done: false,
+					lang: null,
 					html: "<p>Read the policy before you confirm it.</p>",
 					statement: "I have read and understood the data protection policy, version 3.",
 					confirmLabel: "I confirm",
@@ -754,6 +772,7 @@ const sampleDiscussion = discussionView(
 					type: "quiz",
 					title: "Check what you have learned",
 					done: false,
+					lang: null,
 					questions: [
 						{ id: "one", type: "multiple_choice", text: "What is a lesson made of?", options: ["Activities", "Modules"] },
 						{ id: "some", type: "multi_select", text: "Which are kinds of activity?", options: ["Reading", "Quiz", "Webinar"] },
@@ -850,6 +869,7 @@ const sampleDiscussion = discussionView(
 					type: "live_session",
 					title: "Onboarding workshop",
 					done: false,
+					lang: null,
 					html: "<p>An hour with the team. Bring one question.</p>",
 					mine: {
 						session: {

@@ -435,6 +435,9 @@ for the user is locked: its marker on the track dashed, a lock and "Opens on
 stays a link, whose page says the same with no activities; in the admin
 area's preview the same line gives each lesson's rule, "Opens 7 days after
 enrolling", with no lock),
+`CourseLanguages` (beside a course's length on its page, when it can be read in
+more than one language: each named in the page's language, a link that makes
+it the visitor's with `?lang=`, the one shown marked; never fetched ahead),
 `Objectives` (what a course or lesson teaches: a quiet
 heading and a plain list, nothing when there are none), `PathAction`, `PathOutline`, `LearningList`, `LearningRow` (`state` for a word beside
 the name: "Purchased"; `tone="destructive"` when it needs doing now:
@@ -616,6 +619,13 @@ left in a user page's markup or in `pages.ts`.
   course's title, text and lessons) are shown as written, in an element
   carrying their own `lang` (`settings.language`, a course's `lang`) when
   that is not the page's.
+- **A course in several languages** is read in the visitor's language
+  (`Astro.locals.reading`: the page's, or one a published course is in that
+  the academy has no words for), item by item: each course, module, lesson
+  and activity carries the `lang` of its own words (`contentLanguage`), since
+  a course may be partly translated. A lesson shown in the course's own words
+  because it is not translated yet says so once, under its title: an info
+  `Alert`, "This lesson is not yet in French." (`lessonView.notYetIn`).
 - **Right to left.** Place things by start and end, never left and right,
   and give an icon that points along the line (`arrow-right`,
   `chevron-left`) to `Icon`, which turns it around on a page read right to
