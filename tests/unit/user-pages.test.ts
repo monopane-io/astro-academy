@@ -252,6 +252,8 @@ describe("the tutor", () => {
 				message: "What is a join?",
 				answer: "It combines two tables [1].",
 				sources: [{ courseSlug: "sql", courseTitle: "SQL", lessonId: "lsn_1", lessonTitle: "One" }],
+				courseId: null,
+				lessonId: null,
 			},
 		],
 	};

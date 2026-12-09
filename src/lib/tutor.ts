@@ -71,15 +71,27 @@ function tutorHref(here: URL, fresh = false): string {
 	return `${here.pathname}${query ? `?${query}` : ""}#tutor`;
 }
 
+// A lesson is the place; the catalogue has none. (The API fills `courseId` from an answer's
+// first source, so a catalogue question can carry a course.)
+export const askedFrom = (exchange: { lessonId: string | null }, place: { lessonId?: string }) =>
+	exchange.lessonId === (place.lessonId ?? null);
+
 /** The tutor for this page, or null while the academy has it off. `?tutor=new` starts over. */
 export async function tutorView(
 	userId: string,
 	here: URL,
 	problem: TutorProblem | null,
+	place: { lessonId?: string } = {},
 ): Promise<TutorView | null> {
 	const conversations = await tutorConversations(userId);
 	if (!conversations) return null;
-	const latest = here.searchParams.get("tutor") === "new" ? undefined : conversations[0];
+	const [first] = conversations;
+	const last = first?.messages.at(-1);
+	// Only a conversation last asked from this place (a lesson, or the catalogue) goes on here.
+	const latest =
+		here.searchParams.get("tutor") === "new" || !last || !askedFrom(last, place)
+			? undefined
+			: first;
 	return {
 		conversationId: latest?.id ?? null,
 		exchanges: (latest?.messages ?? []).map((exchange) => ({

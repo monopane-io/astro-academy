@@ -2122,6 +2122,8 @@ export interface TutorExchange {
 	message: string;
 	answer: string;
 	sources: TutorSource[];
+	/** The lesson it was asked from; null on the catalogue. */
+	lessonId: string | null;
 }
 
 export interface TutorConversation {
@@ -2130,14 +2132,16 @@ export interface TutorConversation {
 }
 
 /**
- * The user's conversations with the tutor of the last 30 days, the latest
- * first; null while the academy has the tutor off (or Monopane cannot say).
+ * What Monopane sends for the user's latest conversation with the tutor (of
+ * the last 30 days); null while the academy has the tutor off (or Monopane
+ * cannot say).
  */
 export async function tutorConversations(userId: string): Promise<TutorConversation[] | null> {
 	const result = await client.get<{ 200: { data: TutorConversation[] } }, unknown, false>({
 		security: bearer,
 		url: "/projects/{projectId}/users/{userId}/tutor/conversations",
 		path: { projectId: project(), userId },
+		query: { limit: 1 },
 	});
 	return result.data?.data ?? null;
 }

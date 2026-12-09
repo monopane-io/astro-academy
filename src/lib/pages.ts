@@ -2326,7 +2326,7 @@ export async function lessonPage(context: PageContext): Promise<PageResult<Lesso
 		),
 		// A quiz graded here may have opened the next lesson of a course taken in order.
 		form ? lessonOpenings(course, sections, enrollmentId) : openings,
-		tutorView(user.userId, context.url, tutorProblem).catch(() => null),
+		tutorView(user.userId, context.url, tutorProblem, { lessonId: lesson.id }).catch(() => null),
 	]);
 	const quizzes = new Map(quizList);
 	const confirmed = new Map(confirmedList);
