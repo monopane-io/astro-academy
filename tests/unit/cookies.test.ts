@@ -7,6 +7,7 @@ import { describe, expect, it, vi } from "vitest";
 vi.mock("../../src/lib/monopane", () => ({
 	findOrCreateUser: vi.fn(async () => ({ id: "usr_1" })),
 	managesSomeone: vi.fn(async () => false),
+	setUserLanguage: vi.fn(async () => {}),
 }));
 
 import type { AuthAdapter } from "../../src/lib/auth/types";
@@ -54,7 +55,7 @@ async function everyCookieWritten(url: URL): Promise<Written[]> {
 	const { cookies, written } = recordingCookies();
 	keepState("oidc", cookies, url, "sealed", 600);
 	takeState("oidc", cookies, url);
-	await signIn(identity, adapter, config, cookies, url);
+	await signIn(identity, adapter, config, cookies, url, "en");
 	signOut(cookies, url);
 	return written;
 }

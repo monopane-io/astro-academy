@@ -22,6 +22,7 @@ export const RELEASE_NOTES: readonly ReleaseNote[] = [
 	{
 		date: "2026-12-09",
 		changes: [
+			"Sign-in links, invitations and training reminders are emailed in each person's language: the one they choose on the academy, else the academy's. A person's work details show it, and you can change it there.",
 			"The CRM page connects Salesforce too, a production org or a sandbox, by a Salesforce administrator: learning is kept on each Contact or Lead, with a record per enrolment for reports and a summary on the Account.",
 			"Quizzes have three more kinds of question: matching, putting items in order, and a number, with how far off still counts as right. True or false is a kind in the question editor, and any question can have a picture.",
 			"Setup has a CRM page: connect your HubSpot account, and each person's courses and completions are kept on their contact there, with a summary on their company, within minutes of each change.",

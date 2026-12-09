@@ -64,6 +64,7 @@ const form = {
 	next: "/courses/intro",
 	// The words of the page the form was sent from.
 	t: pageLanguage("en").t,
+	lang: "en",
 };
 
 describe("demo sign-in", () => {
@@ -189,8 +190,10 @@ describe("magic-link sign-in", () => {
 
 	it("writes the email in the language of the page it was asked from", async () => {
 		const t = setup();
-		await t.adapter.start({ ...form, t: pageLanguage("fr").t });
+		await t.adapter.start({ ...form, t: pageLanguage("fr").t, lang: "fr" });
 		expect(t.sent[0]?.subject).toBe("Connexion à Acme Academy");
+		// For Monopane, which writes the same words when it sends the email.
+		expect(t.sent[0]?.language).toBe("fr");
 		expect(t.sent[0]?.text).toBe(
 			[
 				"Utilisez ce lien pour vous connecter à Acme Academy\u00a0:",
@@ -229,6 +232,7 @@ describe("the host's sign-in email", () => {
 				text: "ignored",
 				link: "https://academy.example/auth/verify?token=abc",
 				siteName: "Acme Academy",
+				language: "fr",
 			});
 		} finally {
 			globalThis.fetch = original;
@@ -242,6 +246,7 @@ describe("the host's sign-in email", () => {
 			to: "ada@example.com",
 			link: "https://academy.example/auth/verify?token=abc",
 			siteName: "Acme Academy",
+			language: "fr",
 		});
 	});
 

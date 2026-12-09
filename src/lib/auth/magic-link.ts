@@ -101,6 +101,7 @@ export function createMagicLinkAdapter(options: MagicLinkOptions): AuthAdapter {
 					to: email,
 					link,
 					siteName: options.siteName,
+					language: form.lang,
 					subject: form.t("signInEmail.subject", site),
 					text: [
 						form.t("signInEmail.intro", site),

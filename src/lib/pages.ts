@@ -225,6 +225,7 @@ import {
 	isPrefetch,
 	keepSession,
 	keepState,
+	keepUserLanguage,
 	noSignInForPrefetch,
 	readState,
 	signIn,
@@ -280,7 +281,14 @@ async function signInAndGo<T>(
 	next: string,
 ): Promise<PageResult<T>> {
 	try {
-		await signIn(identity, adapter, context.locals.config, context.cookies, context.url);
+		await signIn(
+			identity,
+			adapter,
+			context.locals.config,
+			context.cookies,
+			context.url,
+			context.locals.lang,
+		);
 	} catch (error) {
 		if (error instanceof AccessEnded) {
 			return respond(context.redirect(`${SIGNED_OUT_PATH}?${ACCESS_ENDED}`, 303));
@@ -4005,6 +4013,7 @@ export async function signInPage(context: PageContext): Promise<PageResult<SignI
 			origin: context.url.origin,
 			next,
 			t,
+			lang: context.locals.lang,
 		});
 		if (result.kind === "signed-in") {
 			return signInAndGo(context, result.identity, adapter, next);
@@ -4077,6 +4086,12 @@ export async function ssoCallbackPage(context: PageContext): Promise<PageResult<
 		return failed(false);
 	}
 	const email = user.email ?? "";
+	const [manager] = await Promise.all([
+		managesSomeone(user.id),
+		(user as { language?: string | null }).language
+			? null
+			: keepUserLanguage(user.id, context.locals.lang),
+	]);
 	await keepSession(
 		{
 			id: user.externalId,
@@ -4084,7 +4099,7 @@ export async function ssoCallbackPage(context: PageContext): Promise<PageResult<
 			email,
 			emailVerified: true,
 			userId: user.id,
-			manager: await managesSomeone(user.id),
+			manager,
 		},
 		config,
 		context.cookies,

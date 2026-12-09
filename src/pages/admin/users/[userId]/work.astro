@@ -56,6 +56,19 @@ const back = `/admin/users/${data.userId}`;
 					}
 				/>
 				{data.unaddressedManager && <Checkbox label="No manager" name="noManager" checked={data.removeManager} />}
+				<Field
+					label="Language"
+					name="language"
+					as="select"
+					hint="The language of the emails the academy sends them: sign-in links and training reminders."
+				>
+					<option value="" selected={!values.language}>Not set: the academy's</option>
+					{data.languages.map((language) => (
+						<option value={language.value} selected={values.language === language.value}>
+							{language.label}
+						</option>
+					))}
+				</Field>
 				<Fragment slot="actions">
 					<Button href={back} variant="ghost">Cancel</Button>
 					<Button variant="primary" type="submit">Save</Button>

@@ -19,6 +19,7 @@ import { resendSender } from "../auth/email";
 import { INVITATION_TTL, makeSignInLink } from "../auth/magic-link";
 import { normaliseEmail, normaliseName, referenceForEmail } from "../auth/types";
 import type { AuthMode } from "../config";
+import { offeredLanguages } from "../i18n";
 import type { PageContext, PageResult } from "../pages";
 import { type AdminApi, AdminRequestFailed, type Page } from "./api";
 import { type AdminPage, go, handle, minutesLeft, permissionsOf, signedIn, text } from "./pages";
@@ -184,7 +185,7 @@ export async function enrolPerson(
 export async function invite(
 	context: PageContext,
 	api: AdminApi,
-	person: { email: string; name: string | null },
+	person: { email: string; name: string | null; language?: string | null },
 ): Promise<void> {
 	const { config } = context.locals;
 	const store = env.MAGIC_LINKS;
@@ -209,6 +210,8 @@ export async function invite(
 				link,
 				siteName,
 				purpose: "invitation",
+				// The person's language, else the academy's (#609).
+				language: person.language || offeredLanguages(context.locals.settings).own,
 			});
 		} catch (failure) {
 			if (!(failure instanceof AdminRequestFailed)) throw failure;
@@ -531,7 +534,11 @@ export async function personAction(
 		if (user.deactivatedAt) {
 			throw new AdminRequestFailed(400, "Make them active again before inviting them.");
 		}
-		await invite(context, api, { email: user.email, name: user.displayName });
+		await invite(context, api, {
+			email: user.email,
+			name: user.displayName,
+			language: (user as { language?: string | null }).language,
+		});
 		return go(context, here, `Invitation sent to ${user.email}`);
 	}
 	return null;

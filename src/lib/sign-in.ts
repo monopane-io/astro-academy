@@ -2,7 +2,7 @@ import type { AstroCookieSetOptions, AstroCookies } from "astro";
 import type { AuthAdapter, Identity, User } from "./auth/types";
 import { bookmarkCookieName, bookmarkCookieOptions } from "./bookmark";
 import type { Config } from "./config";
-import { findOrCreateUser, managesSomeone, userStanding } from "./monopane";
+import { findOrCreateUser, managesSomeone, setUserLanguage, userStanding } from "./monopane";
 import {
 	SESSION_CHECK_EVERY,
 	SESSION_MAX_AGE,
@@ -119,8 +119,22 @@ export async function keepSession(
 }
 
 /**
+ * Keeps `language` as the language the user reads (#609): Monopane writes its
+ * emails to them in it, and changes nothing when it is theirs already. When
+ * it cannot be kept, the page goes on all the same.
+ */
+export async function keepUserLanguage(userId: string, language: string): Promise<void> {
+	try {
+		await setUserLanguage(userId, language);
+	} catch (error) {
+		console.warn("A user's language could not be kept:", error);
+	}
+}
+
+/**
  * Sign an identified person in: find or create their user in Monopane and
- * set the session cookie. The same for every sign-in adapter.
+ * set the session cookie. The same for every sign-in adapter. A user with
+ * no language gets the page's (`lang`).
  */
 export async function signIn(
 	identity: Identity,
@@ -128,11 +142,16 @@ export async function signIn(
 	config: Config,
 	cookies: AstroCookies,
 	url: URL,
+	lang: string,
 ): Promise<User> {
 	const record = await findOrCreateUser(identity, { emailVerified: adapter.forProduction });
 	// Deactivated in the admin area: they stay signed out.
 	if ((record as { deactivatedAt?: string | null }).deactivatedAt) throw new AccessEnded();
-	const user: User = { ...identity, userId: record.id, manager: await managesSomeone(record.id) };
+	const [manager] = await Promise.all([
+		managesSomeone(record.id),
+		(record as { language?: string | null }).language ? null : keepUserLanguage(record.id, lang),
+	]);
+	const user: User = { ...identity, userId: record.id, manager };
 	await keepSession(user, config, cookies, url);
 	return user;
 }

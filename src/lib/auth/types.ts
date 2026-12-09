@@ -50,6 +50,8 @@ export interface SignInForm {
 	next: string;
 	/** The words of the page the form was sent from: its messages, and the sign-in email this site writes. */
 	t: Translate;
+	/** That page's language, for the email Monopane writes. */
+	lang: string;
 }
 
 export interface AuthAdapter {
@@ -89,6 +91,8 @@ export interface EmailMessage {
 	 * admin area to someone added there: the email says which.
 	 */
 	purpose?: "sign_in" | "invitation";
+	/** The language to write it in, for a sender that writes the email itself (a BCP 47 tag). */
+	language?: string;
 }
 
 /** Sends one email. resendSender() in email.ts is the documented one. */

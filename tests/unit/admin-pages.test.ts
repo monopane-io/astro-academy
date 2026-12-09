@@ -439,6 +439,21 @@ describe("a person's work details", () => {
 			}),
 		);
 
+	it("save the language of the academy's emails to them, one the academy offers or none", async () => {
+		const calls = monopane(
+			{ "GET /users/usr_ann": { ...ann, managerId: null }, "PATCH /users/usr_ann": ann },
+			["project.users.write"],
+		);
+		await save("", { language: "fr" });
+		expect(calls.find((call) => call.method === "PATCH")?.body).toMatchObject({ language: "fr" });
+		await save("", { language: "" });
+		expect(calls.filter((call) => call.method === "PATCH")[1]?.body).toMatchObject({
+			language: null,
+		});
+		const refused = await save("", { language: "xx" });
+		expect(refused.data?.error).toBe("Choose one of the academy's languages.");
+	});
+
 	it("keep a manager who has no email address when the field was left as it was", async () => {
 		const calls = monopane(
 			{

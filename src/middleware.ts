@@ -27,7 +27,7 @@ import {
 import { ACCESS_ENDED, SIGNED_OUT_PATH } from "./lib/pages";
 import { sessionCookieName } from "./lib/session";
 import { brandOf, codeSettings, fileSettings, templateSettings } from "./lib/settings";
-import { currentUser, signedOutReply } from "./lib/sign-in";
+import { currentUser, keepUserLanguage, signedOutReply } from "./lib/sign-in";
 
 /**
  * The academy's own settings file, `academy.json` at the root (see
@@ -114,7 +114,13 @@ export const onRequest = defineMiddleware(async (context, next) => {
 	const choice =
 		admin || context.request.method !== "GET" ? null : languageChoice(context.url, offers);
 	if (choice) {
-		if (choice.keep) keepLanguage(context.cookies, context.url, choice.keep);
+		if (choice.keep) {
+			keepLanguage(context.cookies, context.url, choice.keep);
+			// Signed in, it is their language too: Monopane's emails to them follow
+			// it. Monopane changes nothing when it is theirs already.
+			const { user } = await signedInNow.catch(() => ({ user: null }));
+			if (user) await keepUserLanguage(user.userId, choice.keep);
+		}
 		return withPageCaching(context.redirect(choice.to, 303), {
 			method: "GET",
 			pathname: context.url.pathname,

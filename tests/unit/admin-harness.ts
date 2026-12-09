@@ -93,7 +93,12 @@ export function adminPage(
 				previewUrl: null,
 				...options.config,
 			} as Config,
-			settings: { features: { dispatches: true }, signIn: { emailLink: false } },
+			settings: {
+				features: { dispatches: true },
+				signIn: { emailLink: false },
+				language: "en",
+				languages: ["en", "fr"],
+			},
 		},
 		cookies: { get: () => undefined, set: () => {}, delete: () => {} },
 		redirect: (to: string, status = 302) =>

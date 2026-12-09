@@ -561,6 +561,18 @@ export async function findOrCreateUser(
 	return data as User;
 }
 
+/** Keeps the language a user reads (#609): the language of Monopane's emails to them. */
+export async function setUserLanguage(userId: string, language: string): Promise<void> {
+	await client.patch({
+		security: bearer,
+		url: "/projects/{projectId}/users/{userId}",
+		path: { projectId: project(), userId },
+		headers: { "Content-Type": "application/json" },
+		body: { language },
+		throwOnError: true,
+	});
+}
+
 /**
  * Whether a signed-in user may stay signed in: `active`, `deactivated` (by
  * whoever runs the academy), or `gone` (deleted). Read through the SDK's own

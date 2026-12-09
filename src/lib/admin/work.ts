@@ -9,6 +9,8 @@
  * Monopane checks a manager: someone of this academy, never one who would end
  * up managing themselves. Its refusals are shown as they come.
  */
+import { offeredLanguages } from "../i18n";
+import { languageName } from "../metadata";
 import type { PageContext, PageResult } from "../pages";
 import { type AdminApi, AdminRequestFailed, type Page } from "./api";
 import {
@@ -37,6 +39,8 @@ export interface WorkUser {
 	costCenter?: string | null;
 	startDate?: string | null;
 	managerId?: string | null;
+	/** The language they read: the language of Monopane's emails to them. */
+	language?: string | null;
 }
 
 /** The fields, in the order a page shows them, with their names in words. */
@@ -98,6 +102,7 @@ export async function workFacts(api: AdminApi, user: WorkUser): Promise<WorkFact
 		return [{ name: label, value: key === "startDate" ? longDate(value) : value }];
 	});
 	if (manager) facts.push({ name: "Manager", value: nameOf(manager) });
+	if (user.language) facts.push({ name: "Language", value: languageName(user.language, "en") });
 	const count = reports.data.length;
 	return {
 		facts,
@@ -119,7 +124,9 @@ export async function workFacts(api: AdminApi, user: WorkUser): Promise<WorkFact
 export interface WorkFormData {
 	name: string;
 	userId: string;
-	values: Record<WorkKey | "manager", string>;
+	values: Record<WorkKey | "manager" | "language", string>;
+	/** The languages to choose from: the academy's, and the person's own if another. */
+	languages: { value: string; label: string }[];
 	/** A manager the email field cannot show, by name; the form offers to remove them. */
 	unaddressedManager: string | null;
 	removeManager: boolean;
@@ -151,12 +158,23 @@ export function workPage(context: PageContext): Promise<PageResult<WorkFormData>
 			: null;
 		// The manager as the form shows them: blank when they have no address.
 		const shownManager = manager?.email ?? "";
+		const tags = [
+			...new Set([
+				...offeredLanguages(context.locals.settings).offers,
+				...(user.language ? [user.language] : []),
+			]),
+		];
 		const result = await handle(context, async (form) => {
 			if (!canChange || text(form, "do") !== "save-work") {
 				throw new AdminRequestFailed(400, "That cannot be done here.");
 			}
 			const change: Record<string, string | null> = {};
 			for (const { key } of WORK_FIELDS) change[key] = text(form, key).slice(0, 200) || null;
+			const language = text(form, "language");
+			if (language && !tags.includes(language)) {
+				throw new AdminRequestFailed(400, "Choose one of the academy's languages.");
+			}
+			change.language = language || null;
 			const managerEmail = text(form, "manager");
 			if (managerEmail === shownManager && text(form, "noManager") !== "on") {
 				// Left as it was shown: the manager stays, even one the form cannot show.
@@ -181,11 +199,13 @@ export function workPage(context: PageContext): Promise<PageResult<WorkFormData>
 			costCenter: user.costCenter ?? "",
 			startDate: user.startDate ?? "",
 			manager: shownManager,
+			language: user.language ?? "",
 		};
 		return {
 			name: nameOf(user),
 			userId: user.id,
 			values: { ...stored, ...(result.typed ?? {}) } as WorkFormData["values"],
+			languages: tags.map((tag) => ({ value: tag, label: languageName(tag, "en") })),
 			canChange,
 			unaddressedManager: manager && !manager.email ? nameOf(manager) : null,
 			removeManager: result.typed?.noManager === "on",
