@@ -9,6 +9,7 @@ import Badge from "../../../components/ui/Badge.astro";
 import Button from "../../../components/ui/Button.astro";
 import Card from "../../../components/ui/Card.astro";
 import Checkbox from "../../../components/ui/Checkbox.astro";
+import RadioGroup from "../../../components/ui/RadioGroup.astro";
 import TextLink from "../../../components/ui/TextLink.astro";
 import Admin from "../../../layouts/Admin.astro";
 import { CRM_PATH, crmPage } from "../../../lib/admin/crm";
@@ -22,7 +23,7 @@ const { connection, canChange } = data;
 	<Notice done={data.done} error={data.error} />
 	<PageHeader
 		title="CRM"
-		description="Keep each person's courses and completions on their contact in your HubSpot account, and a summary on their company, so sales and customer success see who has been trained."
+		description="Keep each person's courses and completions on their contact in your HubSpot account or Salesforce org, and a summary on their company, so sales and customer success see who has been trained."
 	/>
 
 	{
@@ -36,23 +37,24 @@ const { connection, canChange } = data;
 	{
 		data.unavailable && (
 			<Alert class="mb-6 max-w-form" data-crm-unavailable>
-				CRM connections are not available yet. Monopane has not finished setting HubSpot up.
+				This CRM is not available yet. Monopane has not finished setting it up.
 			</Alert>
 		)
 	}
 
 	{
 		data.disconnecting && (
-			<Card title="Disconnect HubSpot?" class="mb-8 max-w-form" id="disconnect" data-crm-disconnect>
+			<Card title={`Disconnect ${connection?.name}?`} class="mb-8 max-w-form" id="disconnect" data-crm-disconnect>
 				<p class="text-muted-foreground text-sm">
-					Nothing more is sent to HubSpot. What was sent stays there, as your record: to remove it,
-					delete the properties in the group "Academy" under Settings, Properties in HubSpot.
+					{connection?.provider === "salesforce"
+						? "Nothing more is sent to Salesforce. What was sent stays there, as your record: to remove it, delete the fields named Academy, the object Academy Enrollment and the permission set Academy (Monopane) in Salesforce's Setup."
+						: 'Nothing more is sent to HubSpot. What was sent stays there, as your record: to remove it, delete the properties in the group "Academy" under Settings, Properties in HubSpot.'}
 				</p>
 				<form method="post" slot="footer" class="flex w-full flex-wrap justify-end gap-2">
 					<input type="hidden" name="do" value="disconnect" />
 					<input type="hidden" name="confirm" value="yes" />
 					<Button href={CRM_PATH}>Cancel</Button>
-					<Button variant="destructive" type="submit">Disconnect HubSpot</Button>
+					<Button variant="destructive" type="submit">Disconnect {connection?.name}</Button>
 				</form>
 			</Card>
 		)
@@ -60,25 +62,60 @@ const { connection, canChange } = data;
 
 	{
 		!connection ? (
-			<Card title="HubSpot" class="max-w-form" data-crm-status="none">
-				<Badge slot="actions" variant="neutral" dot data-state="none">
-					Not connected
-				</Badge>
-				<p class="text-muted-foreground text-sm">
-					{canChange
-						? "Connecting takes you to HubSpot to approve. Monopane then matches people to their contacts by email address and keeps their learning there within minutes of each change."
-						: "No CRM is connected. An owner or admin of the academy can connect HubSpot."}
-				</p>
+			<div class="flex flex-col gap-6" data-crm-status="none">
+				<Card title="HubSpot" class="max-w-form">
+					<Badge slot="actions" variant="neutral" dot data-state="none">
+						Not connected
+					</Badge>
+					<p class="text-muted-foreground text-sm">
+						{canChange
+							? "Connecting takes you to HubSpot to approve. Monopane then matches people to their contacts by email address and keeps their learning there within minutes of each change."
+							: "No CRM is connected. An owner or admin of the academy can connect HubSpot or Salesforce."}
+					</p>
+					{canChange && (
+						// The browser sends it, so it can follow on to HubSpot's page.
+						<form method="post" data-astro-reload slot="footer" class="flex w-full justify-end">
+							<input type="hidden" name="do" value="connect" />
+							<input type="hidden" name="provider" value="hubspot" />
+							<Button variant="primary" type="submit">
+								Connect HubSpot
+							</Button>
+						</form>
+					)}
+				</Card>
 				{canChange && (
-					// The browser sends it, so it can follow on to HubSpot's page.
-					<form method="post" data-astro-reload slot="footer" class="flex w-full justify-end">
-						<input type="hidden" name="do" value="connect" />
-						<Button variant="primary" type="submit">
-							Connect HubSpot
-						</Button>
-					</form>
+					<Card title="Salesforce" class="max-w-form" data-crm-salesforce>
+						<Badge slot="actions" variant="neutral" dot data-state="none">
+							Not connected
+						</Badge>
+						<p class="text-muted-foreground text-sm">
+							A Salesforce administrator connects: Monopane adds its fields to Contacts, Leads and
+							Accounts, an object with a record per enrolment and a permission set, which needs
+							Customize Application, and the app is approved for your org there. Monopane then
+							matches people to their Contact, else their Lead, by email address.
+						</p>
+						{/* The browser sends it, so it can follow on to Salesforce's page. */}
+						<form method="post" data-astro-reload slot="footer" class="flex w-full flex-col gap-4">
+							<input type="hidden" name="do" value="connect" />
+							<input type="hidden" name="provider" value="salesforce" />
+							<RadioGroup
+							label="Which Salesforce org"
+							name="environment"
+							value="production"
+							options={[
+								{ value: "production", label: "Production", hint: "login.salesforce.com" },
+								{ value: "sandbox", label: "Sandbox", hint: "test.salesforce.com" },
+							]}
+						/>
+							<div class="flex justify-end">
+								<Button variant="primary" type="submit">
+									Connect Salesforce
+								</Button>
+							</div>
+						</form>
+					</Card>
 				)}
-			</Card>
+			</div>
 		) : (
 			<>
 				{connection.problem && (
@@ -86,7 +123,7 @@ const { connection, canChange } = data;
 						{connection.problem}
 					</Alert>
 				)}
-				<Card title="HubSpot" class="max-w-form" data-crm-status={connection.state}>
+				<Card title={connection.name} class="max-w-form" data-crm-status={connection.state}>
 					<Badge
 						slot="actions"
 						variant={connection.state === "active" ? "success" : "neutral"}
@@ -108,10 +145,22 @@ const { connection, canChange } = data;
 								</Button>
 							)}
 							{connection.state === "needs_reconnect" ? (
-								<form method="post" data-astro-reload>
+								<form method="post" data-astro-reload class="flex flex-col gap-4">
 									<input type="hidden" name="do" value="connect" />
+									<input type="hidden" name="provider" value={connection.provider} />
+									{connection.provider === "salesforce" && (
+										<RadioGroup
+										label="Which Salesforce org"
+										name="environment"
+										value="production"
+										options={[
+											{ value: "production", label: "Production", hint: "login.salesforce.com" },
+											{ value: "sandbox", label: "Sandbox", hint: "test.salesforce.com" },
+										]}
+									/>
+									)}
 									<Button variant="primary" type="submit">
-										Reconnect HubSpot
+										Reconnect {connection.name}
 									</Button>
 								</form>
 							) : (
@@ -134,11 +183,19 @@ const { connection, canChange } = data;
 							</li>
 						))}
 					</ul>
+					{connection.several > 0 && (
+						<p class="mt-3 max-w-prose text-muted-foreground text-sm" data-crm-several>
+							{connection.several} of them have an email address that is on several records in{" "}
+							{connection.name}: Monopane writes on the one it linked first, else the most recently
+							changed.
+						</p>
+					)}
 				</Section>
 
 				<Section title="Settings" id="settings">
 					{canChange ? (
 						<FormCard do="settings" data-crm-settings>
+							<input type="hidden" name="provider" value={connection.provider} />
 							<Checkbox
 								label="Add people who are not in your CRM"
 								name="createContacts"
@@ -146,19 +203,24 @@ const { connection, canChange } = data;
 								checked={connection.createContacts}
 							/>
 							<p class="-mt-2 text-muted-foreground text-sm">
-								Off, someone with no contact is counted and skipped. On, they are added as a contact
-								with their email address and name.
+								{connection.provider === "salesforce"
+									? "Off, someone with no Contact or Lead is counted and skipped. On, they are added as a Lead, never a Contact, with their email address and name, and their client company's name (else their email address's domain) as its Company."
+									: "Off, someone with no contact is counted and skipped. On, they are added as a contact with their email address and name."}
 							</p>
-							<Checkbox
-								label="Link people to a company by their email domain"
-								name="linkCompaniesByDomain"
-								value="yes"
-								checked={connection.linkCompaniesByDomain}
-							/>
-							<p class="-mt-2 text-muted-foreground text-sm">
-								For a contact with no company: the company with their client company's or email
-								address's domain, never a free email service's. Monopane never adds a company.
-							</p>
+							{connection.provider === "hubspot" && (
+								<>
+									<Checkbox
+										label="Link people to a company by their email domain"
+										name="linkCompaniesByDomain"
+										value="yes"
+										checked={connection.linkCompaniesByDomain}
+									/>
+									<p class="-mt-2 text-muted-foreground text-sm">
+										For a contact with no company: the company with their client company's or email
+										address's domain, never a free email service's. Monopane never adds a company.
+									</p>
+								</>
+							)}
 							<Button slot="actions" variant="primary" type="submit">
 								Save
 							</Button>
@@ -171,10 +233,14 @@ const { connection, canChange } = data;
 									name: "People not in your CRM",
 									value: connection.createContacts ? "Added as contacts" : "Skipped",
 								},
-								{
-									name: "Companies by email domain",
-									value: connection.linkCompaniesByDomain ? "Linked" : "Not linked",
-								},
+								...(connection.provider === "hubspot"
+									? [
+											{
+												name: "Companies by email domain",
+												value: connection.linkCompaniesByDomain ? "Linked" : "Not linked",
+											},
+										]
+									: []),
 							]}
 						/>
 					)}
@@ -182,14 +248,21 @@ const { connection, canChange } = data;
 
 				<Section title="What is written" id="properties">
 					<p class="mb-3 max-w-prose text-muted-foreground text-sm">
-						In the group "Academy" in HubSpot. Monopane never changes or deletes anything it did not
-						write, and never a contact or a company.
+						{connection.provider === "salesforce"
+							? "Fields named Academy, and one Academy Enrollment record per enrolment, which Salesforce's reports read. Monopane never changes anything it did not write, and deletes only its own enrolment records: never a Contact, Lead or Account."
+							: 'In the group "Academy" in HubSpot. Monopane never changes or deletes anything it did not write, and never a contact or a company.'}
 					</p>
 					<Facts
 						class="max-w-form"
 						items={[
-							{ name: "On each contact", value: connection.properties.contact.join(", ") },
-							{ name: "On each company", value: connection.properties.company.join(", ") },
+							{
+								name: connection.provider === "salesforce" ? "On each Contact or Lead" : "On each contact",
+								value: connection.properties.contact.join(", "),
+							},
+							{
+								name: connection.provider === "salesforce" ? "On each Account" : "On each company",
+								value: connection.properties.company.join(", "),
+							},
 						]}
 					/>
 				</Section>

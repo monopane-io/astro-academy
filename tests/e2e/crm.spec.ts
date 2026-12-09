@@ -4,12 +4,13 @@ import { type Page, expect, test } from "@playwright/test";
  * The CRM page (Setup, CRM). An admin connects HubSpot through HubSpot's
  * consent page; Monopane's first run fills in the person's contact; the
  * person completes a course; "Send everyone again" sends it, and the
- * contact shows the completion.
+ * contact shows the completion. Then the same with Salesforce, connected as
+ * a sandbox: the person's Contact and their enrolment's record.
  *
- * HubSpot is a stand-in on this machine that Monopane is pointed at
- * (HUBSPOT_URL), whose consent page approves at a click and whose contacts
- * this test reads. Without it and the admin and API settings the test skips
- * itself, unless CRM_TEST=required.
+ * HubSpot and Salesforce are stand-ins on this machine that Monopane is
+ * pointed at (HUBSPOT_URL, SALESFORCE_URL), whose consent pages approve at a
+ * click and whose records these tests read. Without them and the admin and
+ * API settings the tests skip themselves, unless CRM_TEST=required.
  */
 
 const API = process.env.MONOPANE_API_URL ?? "";
@@ -18,6 +19,7 @@ const PROJECT = process.env.MONOPANE_PROJECT_ID ?? "";
 const EMAIL = process.env.MONOPANE_ADMIN_EMAIL ?? "";
 const PASSWORD = process.env.MONOPANE_ADMIN_PASSWORD ?? "";
 const HUBSPOT = process.env.HUBSPOT_URL ?? "";
+const SALESFORCE = process.env.SALESFORCE_URL ?? "";
 
 async function api(method: string, path: string, body?: unknown) {
 	const res = await fetch(`${API}/projects/${PROJECT}${path}`, {
@@ -35,6 +37,45 @@ async function contact(email: string): Promise<Record<string, string> | null> {
 	const res = await fetch(`${HUBSPOT}/__fake/contacts`);
 	const { results } = (await res.json()) as { results: { properties: Record<string, string> }[] };
 	return results.find((row) => row.properties.email === email)?.properties ?? null;
+}
+
+/** The stand-in's records of a type: what Salesforce holds. */
+async function salesforce(type: string): Promise<Record<string, unknown>[]> {
+	const res = await fetch(`${SALESFORCE}/__fake/records?type=${type}`);
+	return ((await res.json()) as { records: Record<string, unknown>[] }).records;
+}
+
+/** A person in a published course, granted. */
+async function enrolledPerson(stamp: string, email: string) {
+	const user = await api("POST", "/users", {
+		externalId: `crm-${stamp}`,
+		email,
+		displayName: "Casey Example",
+	});
+	const courses = await api("GET", "/courses?limit=100");
+	const course = courses.data?.find((c) => c.status === "published");
+	if (!course) throw new Error("No published course: run npm run seed first");
+	// Granted: the selling test may have put a price on it.
+	const enrollment = await api("POST", `/courses/${course.id}/enrollments`, {
+		userId: user.id,
+		grant: true,
+	});
+	return { user, course, enrollment };
+}
+
+/** The CRM page with nothing connected: what an earlier test connected is disconnected. */
+async function crmPageFresh(page: Page) {
+	await page.getByRole("link", { name: "CRM" }).first().click();
+	await expect(page.getByRole("heading", { level: 1 })).toHaveText("CRM");
+	const disconnect = page.locator("[data-crm-disconnect-link]");
+	if (await disconnect.count()) {
+		await disconnect.click();
+		await page
+			.locator("[data-crm-disconnect]")
+			.getByRole("button", { name: /^Disconnect / })
+			.click();
+		await expect(page.locator('[data-crm-status="none"]')).toBeVisible();
+	}
 }
 
 async function signIn(page: Page) {
@@ -60,19 +101,7 @@ test("an admin connects HubSpot, and a person's completion reaches their contact
 	// A person, in a published course, whose contact is in HubSpot already.
 	const stamp = `${Date.now().toString(36)}${process.pid}`;
 	const email = `crm-${stamp}@acme-crm.dev`;
-	const user = await api("POST", "/users", {
-		externalId: `crm-${stamp}`,
-		email,
-		displayName: "Casey Example",
-	});
-	const courses = await api("GET", "/courses?limit=100");
-	const course = courses.data?.find((c) => c.status === "published");
-	if (!course) throw new Error("No published course: run npm run seed first");
-	// Granted: the selling test may have put a price on it.
-	const enrollment = await api("POST", `/courses/${course.id}/enrollments`, {
-		userId: user.id,
-		grant: true,
-	});
+	const { user, course, enrollment } = await enrolledPerson(stamp, email);
 	await fetch(`${HUBSPOT}/__fake/contacts`, {
 		method: "POST",
 		headers: { "Content-Type": "application/json" },
@@ -80,16 +109,12 @@ test("an admin connects HubSpot, and a person's completion reaches their contact
 	});
 
 	await signIn(page);
-	await page.getByRole("link", { name: "CRM" }).first().click();
-	await expect(page.getByRole("heading", { level: 1 })).toHaveText("CRM");
-	const connect = page.getByRole("button", { name: "Connect HubSpot" });
-	if (await connect.count()) {
-		await connect.click();
-		// HubSpot's consent page (the stand-in's), then back.
-		await page.getByRole("link", { name: "Connect app" }).click();
-		await expect(page).toHaveURL(/\/admin\/crm\?crm=connected$/);
-		await expect(page.locator("[data-crm-came-back]")).toContainText("HubSpot is connected");
-	}
+	await crmPageFresh(page);
+	await page.getByRole("button", { name: "Connect HubSpot" }).click();
+	// HubSpot's consent page (the stand-in's), then back.
+	await page.getByRole("link", { name: "Connect app" }).click();
+	await expect(page).toHaveURL(/\/admin\/crm\?crm=connected$/);
+	await expect(page.locator("[data-crm-came-back]")).toContainText("HubSpot is connected");
 	await expect(page.locator("[data-crm-status]")).toHaveAttribute("data-crm-status", "active");
 
 	// The first run starts at once and fills in the contact.
@@ -112,5 +137,59 @@ test("an admin connects HubSpot, and a person's completion reaches their contact
 
 	// Their page in the admin area links to their contact.
 	await page.goto(`/admin/users/${user.id}`);
-	await expect(page.locator("[data-admin-user-crm]")).toContainText("their contact in HubSpot");
+	await expect(page.locator("[data-admin-user-crm]")).toContainText("their record there");
+});
+
+test("an admin connects a Salesforce sandbox, and a person's completion reaches their Contact and its enrolment record", async ({
+	page,
+}) => {
+	const configured = Boolean(API && KEY && PROJECT && EMAIL && PASSWORD && SALESFORCE);
+	test.skip(
+		!configured && process.env.CRM_TEST !== "required",
+		"Needs the API and admin settings and SALESFORCE_URL",
+	);
+	expect(configured, "CRM_TEST=required, but the settings above are missing").toBe(true);
+	test.setTimeout(240_000);
+
+	// A person, in a published course, whose Contact is in Salesforce already.
+	const stamp = `sf${Date.now().toString(36)}${process.pid}`;
+	const email = `crm-${stamp}@acme-crm.dev`;
+	const { user, enrollment } = await enrolledPerson(stamp, email);
+	await fetch(`${SALESFORCE}/__fake/records`, {
+		method: "POST",
+		headers: { "Content-Type": "application/json" },
+		body: JSON.stringify({ type: "Contact", Email: email, LastName: "Example" }),
+	});
+	const theirs = async () =>
+		(await salesforce("Contact")).find((row) => row.Email === email) ?? null;
+	const record = async () =>
+		(await salesforce("Academy_Enrollment__c")).find(
+			(row) => row.Enrollment_Id__c === enrollment.id,
+		) ?? null;
+
+	await signIn(page);
+	await crmPageFresh(page);
+	const card = page.locator("[data-crm-salesforce]");
+	await expect(card).toContainText("A Salesforce administrator connects");
+	await card.getByLabel("Sandbox").check();
+	await card.getByRole("button", { name: "Connect Salesforce" }).click();
+	// Salesforce's consent page (the stand-in's sandbox login), then back.
+	await page.getByRole("link", { name: "Allow" }).click();
+	await expect(page).toHaveURL(/\/admin\/crm\?crm=connected$/);
+	await expect(page.locator("[data-crm-came-back]")).toContainText("Salesforce is connected");
+	await expect(page.locator("[data-crm-account]")).toContainText("sandbox");
+	// The first run makes Monopane's fields in the org; another starts at once to send everyone.
+	await page.getByRole("button", { name: "Send everyone again" }).click();
+	await expect
+		.poll(async () => (await theirs())?.Academy_Courses_Enrolled__c, { timeout: 90_000 })
+		.toBe(1);
+	expect((await record())?.Status__c).toBe("active");
+
+	await api("PATCH", `/enrollments/${enrollment.id}`, { status: "completed" });
+	await page.getByRole("button", { name: "Send everyone again" }).click();
+	await expect.poll(async () => (await record())?.Status__c, { timeout: 90_000 }).toBe("completed");
+	expect((await theirs())?.Academy_Courses_Completed__c).toBe(1);
+
+	await page.goto(`/admin/users/${user.id}`);
+	await expect(page.locator("[data-admin-user-crm]")).toContainText("their record there");
 });

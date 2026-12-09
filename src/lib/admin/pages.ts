@@ -405,7 +405,7 @@ export interface OverviewData {
 		version: string | null;
 		changes: { text: string; when: string; at: string }[];
 	} | null;
-	/** Nothing is sent to HubSpot until someone acts: a line linking to CRM. */
+	/** Nothing is sent to the CRM until someone acts: a line linking to CRM. */
 	crmStopped: boolean;
 	minutesLeft: number;
 }

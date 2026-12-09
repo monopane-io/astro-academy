@@ -22,6 +22,7 @@ export const RELEASE_NOTES: readonly ReleaseNote[] = [
 	{
 		date: "2026-12-09",
 		changes: [
+			"The CRM page connects Salesforce too, a production org or a sandbox, by a Salesforce administrator: learning is kept on each Contact or Lead, with a record per enrolment for reports and a summary on the Account.",
 			"Quizzes have three more kinds of question: matching, putting items in order, and a number, with how far off still counts as right. True or false is a kind in the question editor, and any question can have a picture.",
 			"Setup has a CRM page: connect your HubSpot account, and each person's courses and completions are kept on their contact there, with a summary on their company, within minutes of each change.",
 			"The academy's pages now come in English, French, German, Spanish and Brazilian Portuguese. Choose its language and the ones it offers in Settings, Languages; the admin area stays in English.",

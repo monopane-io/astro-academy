@@ -1,13 +1,15 @@
 /**
  * CRM, for the admin area (Setup): the academy's connection to its own
- * HubSpot account, through which Monopane keeps each person's learning on
- * their HubSpot contact and a summary on the contact's company. Connecting
- * sends the admin to HubSpot to approve; HubSpot sends them back here.
+ * HubSpot account or Salesforce org, through which Monopane keeps each
+ * person's learning on their contact (in Salesforce, their Contact or Lead,
+ * and a record per enrolment) and a summary on the contact's company.
+ * Connecting sends the admin to the CRM to approve; it sends them back here.
+ * In Salesforce an administrator connects, as a production org or a sandbox.
  * Monopane decides who may connect, change or disconnect (an owner or admin
  * with a Monopane account); everyone else sees where it stands.
  *
  * Each environment has its own connection: the live site's sends to the
- * company's real HubSpot account, a preview's to a test account, if any.
+ * company's real CRM, a preview's to a test account or sandbox, if any.
  */
 import type { PageContext, PageResult } from "../pages";
 import { type AdminApi, AdminRequestFailed } from "./api";
@@ -25,11 +27,15 @@ import {
 export const CRM_PATH = "/admin/crm";
 
 type ConnectionState = "active" | "needs_reconnect" | "stopped";
+type Provider = "hubspot" | "salesforce";
+
+/** Each CRM's name, as people know it. */
+export const CRM_NAME: Record<Provider, string> = { hubspot: "HubSpot", salesforce: "Salesforce" };
 type PersonState = "pending" | "sent" | "not_found" | "no_email" | "failed";
 
 /** Monopane's answer about the CRM connection, in the environment this site reads. */
 export interface ApiCrmConnection {
-	provider: "hubspot";
+	provider: Provider;
 	state: ConnectionState;
 	stoppedReason: string | null;
 	account: { id: string; name: string | null };
@@ -37,7 +43,14 @@ export interface ApiCrmConnection {
 	createdAt: string;
 	lastSentAt: string | null;
 	settings: { createContacts: boolean; linkCompaniesByDomain: boolean };
-	counts: { sent: number; pending: number; notFound: number; noEmail: number; failed: number };
+	counts: {
+		sent: number;
+		pending: number;
+		notFound: number;
+		noEmail: number;
+		failed: number;
+		several: number;
+	};
 	properties: { contact: string[]; company: string[] };
 }
 
@@ -54,6 +67,9 @@ interface ApiCrmPerson {
 export interface CrmData extends AdminPage {
 	/** Null when the academy has no CRM connected. */
 	connection: {
+		provider: Provider;
+		/** "HubSpot", "Salesforce". */
+		name: string;
 		state: ConnectionState;
 		/** "Sending", "Needs reconnecting", "Stopped". */
 		stateLabel: string;
@@ -63,6 +79,8 @@ export interface CrmData extends AdminPage {
 		connected: string;
 		lastSent: string;
 		counts: { label: string; value: number; href: string }[];
+		/** People sent whose address is on several records (Salesforce). */
+		several: number;
 		createContacts: boolean;
 		linkCompaniesByDomain: boolean;
 		properties: { contact: string[]; company: string[] };
@@ -72,7 +90,7 @@ export interface CrmData extends AdminPage {
 	unavailable: boolean;
 	/** The disconnect question is open (`?disconnect`). */
 	disconnecting: boolean;
-	/** What coming back from HubSpot means, when the admin just did. */
+	/** What coming back from the CRM means, when the admin just did. */
 	cameBack: { text: string; ok: boolean } | null;
 }
 
@@ -101,25 +119,43 @@ export async function crmConnection(api: AdminApi): Promise<ApiCrmConnection | n
 	}
 }
 
-/** What `crm=` on the address says, after HubSpot sent the admin back. */
-export function cameBackNote(crm: string | null): CrmData["cameBack"] {
+/** Why Monopane could not connect, by the `reason` the CRM's way back gives. */
+const FAILED: Record<string, string> = {
+	not_approved:
+		"Monopane's app is not approved for you in the CRM. In Salesforce, a Salesforce administrator connects it, or installs the app for you first (Setup, Connected Apps OAuth Usage).",
+	api_disabled:
+		"This Salesforce org's edition does not let apps like Monopane connect to it: Enterprise, Unlimited, Developer and Performance editions do, Professional only with an add-on from Salesforce.",
+	permission:
+		"Connecting needs the permission to customize the Salesforce org (Customize Application): Monopane adds its fields there. Ask a Salesforce administrator to connect.",
+};
+
+/** What `crm=` (and `reason=`) on the address say, after the CRM sent the admin back. */
+export function cameBackNote(
+	crm: string | null,
+	reason: string | null,
+	name = "The CRM",
+): CrmData["cameBack"] {
 	if (crm === "connected") {
 		return {
-			text: "HubSpot is connected. Monopane sends everyone's learning in the next few minutes.",
+			text: `${name} is connected. Monopane sends everyone's learning in the next few minutes.`,
 			ok: true,
 		};
 	}
 	if (crm === "refused") {
-		return { text: "HubSpot was not connected: the request was declined in HubSpot.", ok: false };
+		return { text: "The CRM was not connected: the request was declined there.", ok: false };
 	}
 	if (crm === "failed") {
-		return { text: "HubSpot could not be connected. Try again in a moment.", ok: false };
+		return {
+			text: FAILED[reason ?? ""] ?? "The CRM could not be connected. Try again in a moment.",
+			ok: false,
+		};
 	}
 	return null;
 }
 
 /**
- * GET shows the connection. POST connects (`do=connect`: on to HubSpot),
+ * GET shows the connection. POST connects (`do=connect`, with `provider` and,
+ * for Salesforce, `environment`: on to the CRM),
  * saves the settings (`do=settings`), sends everyone again (`do=resync`) or
  * disconnects (`do=disconnect`, `confirm=yes`), and comes back here.
  */
@@ -132,17 +168,24 @@ export function crmPage(context: PageContext): Promise<PageResult<CrmData>> {
 			try {
 				const action = text(form, "do");
 				if (action === "connect") {
+					const provider = text(form, "provider") === "salesforce" ? "salesforce" : "hubspot";
 					const consent = await api.send<{ url: string }>("POST", "/crm-connection/authorize", {
-						provider: "hubspot",
+						provider,
+						...(provider === "salesforce"
+							? { environment: text(form, "environment") === "sandbox" ? "sandbox" : "production" }
+							: {}),
 						returnUrl: `${context.url.origin}${CRM_PATH}`,
 					});
-					// On to HubSpot's page: the form is sent by the browser, so it can follow.
+					// On to the CRM's page: the form is sent by the browser, so it can follow.
 					return context.redirect(consent.url, 303);
 				}
 				if (action === "settings") {
 					await api.send("PATCH", "/crm-connection", {
 						createContacts: form.get("createContacts") === "yes",
-						linkCompaniesByDomain: form.get("linkCompaniesByDomain") === "yes",
+						// Offered for HubSpot only: Salesforce's Accounts keep no domain.
+						...(text(form, "provider") === "hubspot"
+							? { linkCompaniesByDomain: form.get("linkCompaniesByDomain") === "yes" }
+							: {}),
 					});
 					return go(context, CRM_PATH, "Settings saved. They apply from the next send.");
 				}
@@ -152,7 +195,7 @@ export function crmPage(context: PageContext): Promise<PageResult<CrmData>> {
 				}
 				if (action === "disconnect" && text(form, "confirm") === "yes") {
 					await api.send("DELETE", "/crm-connection");
-					return go(context, CRM_PATH, "HubSpot disconnected. Nothing more is sent to it.");
+					return go(context, CRM_PATH, "The CRM is disconnected. Nothing more is sent to it.");
 				}
 			} catch (failure) {
 				if (!(failure instanceof AdminRequestFailed)) throw failure;
@@ -163,15 +206,19 @@ export function crmPage(context: PageContext): Promise<PageResult<CrmData>> {
 
 		const [connection, may] = await Promise.all([crmConnection(api), permissionsOf(api)]);
 		const canChange = may.has("project.crm.manage");
+		const name = connection ? CRM_NAME[connection.provider] : undefined;
 		return {
 			connection: connection && {
+				provider: connection.provider,
+				name: CRM_NAME[connection.provider],
 				state: connection.state,
 				stateLabel: STATE_LABEL[connection.state],
+				// An active connection with a reason waits for the next day (Salesforce's daily allowance).
 				problem:
 					connection.state === "active"
-						? null
-						: (connection.stoppedReason ?? "Monopane stopped sending to HubSpot."),
-				account: connection.account.name ?? `HubSpot account ${connection.account.id}`,
+						? connection.stoppedReason
+						: (connection.stoppedReason ?? `Monopane stopped sending to ${name}.`),
+				account: connection.account.name ?? `${name} account ${connection.account.id}`,
 				connected: `${longDate(connection.createdAt)}${connection.connectedBy?.name ? `, by ${connection.connectedBy.name}` : ""}`,
 				lastSent: connection.lastSentAt ? longDate(connection.lastSentAt) : "Not yet",
 				counts: PEOPLE_STATES.map(({ state, label }) => ({
@@ -185,6 +232,7 @@ export function crmPage(context: PageContext): Promise<PageResult<CrmData>> {
 					}[state],
 					href: `${CRM_PATH}/people?state=${state}`,
 				})),
+				several: connection.counts.several ?? 0,
 				createContacts: connection.settings.createContacts,
 				linkCompaniesByDomain: connection.settings.linkCompaniesByDomain,
 				properties: connection.properties,
@@ -192,7 +240,13 @@ export function crmPage(context: PageContext): Promise<PageResult<CrmData>> {
 			canChange,
 			unavailable,
 			disconnecting: canChange && connection !== null && context.url.searchParams.has("disconnect"),
-			cameBack: error ? null : cameBackNote(context.url.searchParams.get("crm")),
+			cameBack: error
+				? null
+				: cameBackNote(
+						context.url.searchParams.get("crm"),
+						context.url.searchParams.get("reason"),
+						name,
+					),
 			done: error ? undefined : doneMessage(context),
 			error,
 			minutesLeft: minutesLeft(session.expires),
