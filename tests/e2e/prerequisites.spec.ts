@@ -5,6 +5,7 @@ import { expect, test } from "@playwright/test";
  * Courses are made through the API, "Advanced" needing "Basics" first. A
  * user who signs in sees on the advanced course's page what comes first,
  * linked, and no way to enrol, and Monopane's own refusal is said in words.
+ * A visitor sees the same and is asked to sign in, and /catalog.json says it.
  * Once "Basics" is completed, the page offers to enrol, and enrolling works.
  * Then a learning path whose course needs "Advanced" says on its page what
  * that course waits for.
@@ -45,14 +46,18 @@ async function course(title: string, stamp: number) {
 	return { id: made.id, title, slug, readingId: reading.id };
 }
 
-test("a course opens once the courses before it are completed", async ({ browser, baseURL }) => {
+test("a course opens once the courses before it are completed", async ({
+	browser,
+	baseURL,
+	page: visitor,
+}) => {
 	const configured = Boolean(API && KEY && PROJECT);
 	test.skip(
 		!configured && !process.env.CI,
 		"Needs MONOPANE_API_URL, MONOPANE_SETUP_API_KEY and MONOPANE_PROJECT_ID",
 	);
 	expect(configured, "In CI, but the settings above are missing").toBe(true);
-	test.setTimeout(180_000);
+	test.setTimeout(240_000);
 
 	const stamp = Date.now();
 	const basics = await course(`Reporting basics ${stamp}`, stamp);
@@ -92,6 +97,23 @@ test("a course opens once the courses before it are completed", async ({ browser
 	await expect(before.locator("[data-step=to-do]")).toHaveCount(1);
 	await expect(page.locator("[data-course-not-yet]")).toBeVisible();
 	await expect(page.getByRole("button", { name: "Enrol in this course" })).toHaveCount(0);
+
+	// A visitor sees the same, and is asked to sign in. Their page and the
+	// catalogue are kept for everyone a few seconds (src/lib/caching.ts), but the
+	// courses have been waited for above, so this is no second wait of a minute.
+	const theirs = visitor.locator("[data-course-before]");
+	await expect(async () => {
+		await visitor.goto(here);
+		await expect(theirs).toBeVisible({ timeout: 1_000 });
+	}).toPass({ timeout: 60_000, intervals: [3_000] });
+	await expect(theirs.getByRole("link", { name: basics.title })).toBeVisible();
+	await expect(visitor.locator("[data-course-not-yet]")).toContainText("Sign in");
+	// The catalogue says what comes first, by slug.
+	await expect(async () => {
+		const catalog = await (await visitor.request.get("/catalog.json")).json();
+		const entry = catalog.courses.find((c: { slug: string }) => c.slug === advanced.slug);
+		expect(entry?.prerequisites).toEqual([basics.slug]);
+	}).toPass({ timeout: 60_000, intervals: [3_000] });
 
 	// Enrolling anyway (an old tab, a changed course): Monopane refuses, in words.
 	const refused = await page.request.post(`${baseURL}${here}`, {
@@ -133,35 +155,4 @@ test("a course opens once the courses before it are completed", async ({ browser
 	await expect(locked).toContainText(capstone.title);
 	await expect(locked).toContainText(`Opens when you complete ${advanced.title}`);
 	await context.close();
-});
-
-test("a visitor sees what comes first, and is asked to sign in", async ({ page }) => {
-	const configured = Boolean(API && KEY && PROJECT);
-	test.skip(
-		!configured && !process.env.CI,
-		"Needs MONOPANE_API_URL, MONOPANE_SETUP_API_KEY and MONOPANE_PROJECT_ID",
-	);
-	test.setTimeout(240_000);
-	const stamp = Date.now();
-	const basics = await course(`Safety basics ${stamp}`, stamp);
-	const advanced = await course(`Safety in depth ${stamp}`, stamp);
-	await api("PUT", `/courses/${advanced.id}/prerequisites`, { courseIds: [basics.id] });
-
-	// A visitor's page is kept for everyone a few seconds as well as the list
-	// of courses it reads (src/lib/caching.ts), so the course made a moment
-	// ago shows once both have been read again: up to about a minute.
-	const before = page.locator("[data-course-before]");
-	await expect(async () => {
-		await page.goto(`/courses/${advanced.slug}`);
-		await expect(before).toBeVisible({ timeout: 1_000 });
-	}).toPass({ timeout: 120_000, intervals: [3_000] });
-	await expect(before.getByRole("link", { name: basics.title })).toBeVisible();
-	await expect(page.locator("[data-course-not-yet]")).toContainText("Sign in");
-
-	// The catalogue says what comes first, by slug (kept for everyone a few seconds too).
-	await expect(async () => {
-		const catalog = await (await page.request.get("/catalog.json")).json();
-		const entry = catalog.courses.find((c: { slug: string }) => c.slug === advanced.slug);
-		expect(entry?.prerequisites).toEqual([basics.slug]);
-	}).toPass({ timeout: 60_000, intervals: [3_000] });
 });
