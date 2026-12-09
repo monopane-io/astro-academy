@@ -1215,6 +1215,105 @@ test("an admin updates work details from a file, checked first, and a manager se
 	await context.close();
 });
 
+test("an admin reads the trends, and narrows the reports to a department and a team (#602)", async ({
+	page,
+}) => {
+	test.skip(!EMAIL || !PASSWORD, "MONOPANE_ADMIN_EMAIL and MONOPANE_ADMIN_PASSWORD are not set");
+	test.setTimeout(120_000);
+	const stamp = Date.now();
+	const department = `Field sales ${stamp}`;
+	const TOUR = "A tour of this academy";
+	const heading = page.getByRole("heading", { level: 1 });
+
+	// --- A manager and two of their team, who completed the tour a week apart --
+	const manager = await toApi<{ id: string }>(page.request, "/users", {
+		externalId: `trend-boss-${stamp}`,
+		displayName: "Morgan Lead",
+		email: `morgan.${stamp}@example.com`,
+	});
+	const people = [];
+	for (const name of ["Rae", "Sam"]) {
+		people.push(
+			await toApi<{ id: string; email: string }>(page.request, "/users", {
+				externalId: `trend-${name.toLowerCase()}-${stamp}`,
+				displayName: `${name} Field`,
+				email: `${name.toLowerCase()}.${stamp}@example.com`,
+				department,
+				managerId: manager.id,
+			}),
+		);
+	}
+	const courses = await fromApi<{ data: { id: string; slug: string }[] }>(
+		page.request,
+		"/courses?limit=100",
+	);
+	const tour = courses.data.find((course) => course.slug === "academy-tour");
+	const daysAgo = (days: number) =>
+		new Date(Date.now() - days * 86_400_000).toISOString().slice(0, 10);
+	// Seven days apart: two weeks, each with one enrolment and one completion.
+	const csv = [
+		"email,course,completedAt",
+		`${people[0]?.email},${tour?.id},${daysAgo(14)}`,
+		`${people[1]?.email},${tour?.id},${daysAgo(7)}`,
+	].join("\n");
+	const dry = await toApi<{ plan: string }>(page.request, "/imports/completions", {
+		csv,
+		dryRun: true,
+	});
+	await toApi(page.request, "/imports/completions", {
+		csv,
+		dryRun: false,
+		expectedPlan: dry.plan,
+	});
+
+	await signInAsAdmin(page);
+	await page.getByRole("link", { name: "Reports", exact: true }).click();
+
+	// --- Trends: both weeks in the chart's numbers, narrowed to the department --
+	await page.getByRole("link", { name: "Trends", exact: true }).click();
+	await expect(heading).toHaveText("Reports");
+	await page.getByLabel("Department").fill(department);
+	await page.getByRole("button", { name: "Apply" }).click();
+	await expect(page).toHaveURL(/department=/);
+	const completed = page.locator('[data-trend="Completed"]');
+	await expect(completed.getByRole("img")).toHaveAttribute(
+		"aria-label",
+		/^Completions each week: /,
+	);
+	await completed.getByText("Show the numbers").click();
+	const weeks = completed.locator("[data-trend-point] td:last-child");
+	await expect(weeks).toHaveCount(12);
+	expect((await weeks.allTextContents()).filter((cell) => cell === "1")).toHaveLength(2);
+	const enrolled = page.locator('[data-trend="Enrolled"] [data-trend-point] td:last-child');
+	expect((await enrolled.allTextContents()).filter((cell) => cell === "1")).toHaveLength(2);
+	const downloading = page.waitForEvent("download");
+	await page.locator("[data-trends-csv]").click();
+	const trendsFile = await downloading;
+	expect(trendsFile.suggestedFilename()).toMatch(/^trends-\d{4}-\d{2}-\d{2}\.csv$/);
+
+	// --- Completions: the department narrows the counts and the spreadsheet ----
+	await page.goto(`/admin/reports?department=${encodeURIComponent(department)}`);
+	await expect(page.locator(`[data-report-course="${TOUR}"] [data-enrolled]`)).toHaveText("2");
+	await expect(page.locator(`[data-report-course="${TOUR}"] [data-completed]`)).toHaveText("2");
+	const saving = page.waitForEvent("download");
+	await page.locator("[data-completions-csv]").click();
+	const file = await saving;
+	const text = (await (
+		await import("node:fs/promises")
+	).readFile((await file.path()) as string, "utf8")) as string;
+	const lines = text.trim().split("\r\n");
+	expect(lines).toHaveLength(3);
+	for (const line of lines.slice(1)) expect(line).toContain(`,${department},`);
+
+	// --- The manager's page opens the reports narrowed to their team -----------
+	await page.goto(`/admin/users/${manager.id}`);
+	await page.locator("[data-admin-user-team-reports]").click();
+	await expect(heading).toHaveText("Reports");
+	await expect(page).toHaveURL(/manager=/);
+	await expect(page.locator("[data-team-of]")).toContainText("Morgan Lead");
+	await expect(page.locator(`[data-report-course="${TOUR}"] [data-enrolled]`)).toHaveText("2");
+});
+
 test("a viewer sees people and reports, and changes nothing (#463)", async ({ page }) => {
 	test.skip(
 		!VIEWER_EMAIL || !VIEWER_PASSWORD,

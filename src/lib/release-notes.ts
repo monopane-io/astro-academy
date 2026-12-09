@@ -22,6 +22,8 @@ export const RELEASE_NOTES: readonly ReleaseNote[] = [
 	{
 		date: "2026-12-09",
 		changes: [
+			"Reports has a Trends tab: how many people enrolled, completed, did something and earned a certificate each week or month, for a course or path, with the numbers and a spreadsheet. Active learners are counted from today.",
+			"Reports, its spreadsheet and the people list narrow to a client company, a department, a location or a manager's team. A manager's page links to their team's reports, and a client company's page under Single sign-on to its own.",
 			"Live sessions: add a live session to a lesson, then schedule its times under Learners, Live sessions. People register from the lesson or join a waiting list, add it to their calendar and join from the page.",
 			"A session's page lists who registered and who is waiting. Mark who came one by one, everyone at once or from your meeting tool's attendance file, checked first; attending completes the activity. Add the recording once it is over.",
 			"After Import brand, Settings offers Bring your own header: a prompt for your coding agent, which puts your website's own header on the academy and shows it first at a preview address. Promote it in the Monopane console to make it live.",

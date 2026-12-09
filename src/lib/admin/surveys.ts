@@ -29,6 +29,7 @@ export const FEEDBACK_PATH = "/admin/reports/feedback";
 export function reportsTabs(path: string) {
 	return [
 		{ href: "/admin/reports", label: "Completions", current: path === "/admin/reports" },
+		{ href: "/admin/reports/trends", label: "Trends", current: path === "/admin/reports/trends" },
 		{ href: FEEDBACK_PATH, label: "Course feedback", current: path.startsWith(FEEDBACK_PATH) },
 	];
 }

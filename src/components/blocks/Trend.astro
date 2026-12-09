@@ -1,0 +1,102 @@
+---
+import { surface } from "../../lib/ui";
+import Icon from "../ui/Icon.astro";
+import Table from "./Table.astro";
+
+/**
+ * A number over time (Reports, Trends): one bar a period, drawn here as SVG
+ * in the theme's colours, with no script, light and dark alike. Read out as
+ * what it shows and the latest value; the numbers themselves are in a
+ * `Table` under "Show the numbers". A period with no number (not recorded
+ * yet) has a pale bar the whole height, and says so in the table. A phone
+ * shows the first and last periods' names only.
+ */
+interface Props {
+	/** The heading: "Enrolled". */
+	title: string;
+	/** What the chart is, read out with its latest value: "Enrolments each week". */
+	label: string;
+	/** The latest period, as a sentence says it: "the week of 7 Dec 2026". */
+	latest: string;
+	/** The heading of the table's first column: "Week of", "Month". */
+	periodLabel: string;
+	/** Oldest first. */
+	points: { label: string; value: number | null }[];
+	[attribute: string]: unknown;
+}
+
+const { title, label, latest: latestName, periodLabel, points, ...rest } = Astro.props;
+const NOT_RECORDED = "Not recorded yet";
+const most = Math.max(1, ...points.map((point) => point.value ?? 0));
+const latest = points[points.length - 1];
+const said =
+	latest === undefined
+		? `${label}: nothing to show`
+		: `${label}: ${latest.value === null ? NOT_RECORDED.toLowerCase() : latest.value} in ${latestName}`;
+// Each period is 10 wide and the chart 100 high; the bars stretch to the width.
+const width = Math.max(1, points.length) * 10;
+const height = (value: number) => (value <= 0 ? 0 : Math.max(1.5, (value / most) * 96));
+const middle = points.length > 2 ? points[Math.floor(points.length / 2)] : undefined;
+const summary =
+	"flex cursor-pointer list-none items-center gap-2 rounded-md py-2 font-medium text-sm outline-none hover:text-primary focus-visible:ring-[3px] focus-visible:ring-ring/50 [&::-webkit-details-marker]:hidden";
+---
+
+<div class="flex flex-col gap-2" data-trend={title} {...rest}>
+	<div class={`flex flex-col gap-4 px-6 py-6 ${surface}`}>
+		<div class="flex items-baseline justify-between gap-4">
+			<h3 class="text-subheading">{title}</h3>
+			{
+				latest && (
+					<p class="text-muted-foreground text-sm" data-trend-latest>
+						<span class="font-semibold text-foreground tabular-nums">{latest.value ?? "–"}</span> in {latestName}
+					</p>
+				)
+			}
+		</div>
+		<svg
+			class="h-32 w-full"
+			viewBox={`0 0 ${width} 100`}
+			preserveAspectRatio="none"
+			role="img"
+			aria-label={said}
+		>
+			{
+				points.map((point, i) =>
+					point.value === null ? (
+						<rect class="fill-muted" x={i * 10 + 1.5} y="0" width="7" height="100" />
+					) : (
+						<rect
+							class="fill-primary"
+							x={i * 10 + 1.5}
+							y={100 - height(point.value)}
+							width="7"
+							height={height(point.value)}
+						/>
+					),
+				)
+			}
+			<line class="stroke-border" x1="0" y1="100" x2={width} y2="100" vector-effect="non-scaling-stroke" />
+		</svg>
+		<div class="flex justify-between gap-2 text-muted-foreground text-xs" aria-hidden="true">
+			<span>{points[0]?.label}</span>
+			{middle && <span class="hidden sm:inline">{middle.label}</span>}
+			{points.length > 1 && <span>{latest?.label}</span>}
+		</div>
+	</div>
+	<details class="group/disclosure" data-trend-numbers>
+		<summary class={summary}>
+			<Icon name="chevron-right" size="sm" class="transition group-open/disclosure:rotate-90" />
+			Show the numbers
+		</summary>
+		<Table label={label} columns={[{ label: periodLabel }, { label: title, align: "right" }]}>
+			{
+				points.map((point) => (
+					<tr data-trend-point={point.label}>
+						<td>{point.label}</td>
+						<td class="text-right tabular-nums">{point.value ?? NOT_RECORDED}</td>
+					</tr>
+				))
+			}
+		</Table>
+	</details>
+</div>

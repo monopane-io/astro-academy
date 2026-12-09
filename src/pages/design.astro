@@ -35,6 +35,7 @@ import Survey from "../components/blocks/Survey.astro";
 import Table from "../components/blocks/Table.astro";
 import TableFilters from "../components/blocks/TableFilters.astro";
 import TrainingAudienceFields from "../components/blocks/TrainingAudienceFields.astro";
+import Trend from "../components/blocks/Trend.astro";
 import Tutor from "../components/blocks/Tutor.astro";
 import VideoTranscript from "../components/blocks/VideoTranscript.astro";
 import Alert from "../components/ui/Alert.astro";
@@ -480,6 +481,23 @@ const sampleDiscussion = discussionView(
 				{ label: "Enrolments", value: 128, hint: "40 in progress" },
 				{ label: "Completions", value: 88 },
 				{ label: "Completion rate", value: "69%" },
+			]}
+		/>
+	</Section>
+
+	<Section title="Trend" description="Reference: shadcn/ui bar chart, as guidance: drawn on the server as SVG, no script, no tooltip; the numbers in a table.">
+		<Trend
+			title="Active learners"
+			label="People who did something each week"
+			latest="the week of 7 Dec 2026"
+			periodLabel="Week of"
+			points={[
+				{ label: "2 Nov 2026", value: null },
+				{ label: "9 Nov 2026", value: null },
+				{ label: "16 Nov 2026", value: 12 },
+				{ label: "23 Nov 2026", value: 18 },
+				{ label: "30 Nov 2026", value: 0 },
+				{ label: "7 Dec 2026", value: 24 },
 			]}
 		/>
 	</Section>

@@ -81,7 +81,7 @@ Rules that follow from this:
   `border-border`, `bg-brand`, `text-destructive`). Never a fixed colour, and
   never an arbitrary value where a token exists.
 - Icons come from `Icon`. Add a name to its list; never write an `<svg>` in a
-  page or a block.
+  page or a block, but for `Trend`'s chart, which draws a number over time.
 - Add no dependency, font, script or stylesheet from another host for the
   sake of a page.
 - `npm run dev`, then `/design`, shows every component and block. Anything
@@ -111,6 +111,7 @@ Pick from these. Do not invent a new one until none fits.
 | Creating or editing one thing | `FormCard`, fields no wider than `max-w-form` |
 | One thing with facts beside it (a course, a user) | `Split`: content in two thirds, `Facts` in one third |
 | How things stand at a glance | `Stats`, then the tables people open next |
+| How a number moved, week by week or month by month | `Trend`s side by side, with their filters above |
 | Saying one thing (not found, something went wrong, signed out) | `Message` |
 | A course's lessons, for a user | `CourseOutline` on the track |
 | A learning path's courses, for a user | `PathOutline` on the track, under `PathAction` |
@@ -314,7 +315,10 @@ layer and add it here and on `/design`.
 - `Message`: a page that says one thing.
 - `Notice`: the result of the last change, from `done` or `error`.
 - `Facts`: names and values. `Feed`: what happened, newest first.
-- `Split`: two thirds and one third. `Stats`: a row of numbers.
+- `Split`: two thirds and one third. `Stats`: a row of numbers. `Trend`: a
+  number over time, one bar a week or month drawn on the server, read out
+  with its latest value, its numbers in a table under "Show the numbers"; a
+  period not recorded yet is a pale bar the whole height.
 - `Banner`: one line across the top of the site. `DemoNotice` is the one for
   demo sign-in; `PreviewBanner` the one over a preview as a learner in the
   admin area (what it is, that nothing is saved, the way back).

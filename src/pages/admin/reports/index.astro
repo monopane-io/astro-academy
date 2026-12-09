@@ -5,9 +5,11 @@ import PageHeader from "../../../components/blocks/PageHeader.astro";
 import Section from "../../../components/blocks/Section.astro";
 import Stats from "../../../components/blocks/Stats.astro";
 import Table from "../../../components/blocks/Table.astro";
+import TableFilters from "../../../components/blocks/TableFilters.astro";
 import Tabs from "../../../components/blocks/Tabs.astro";
 import Badge from "../../../components/ui/Badge.astro";
 import Button from "../../../components/ui/Button.astro";
+import TextLink from "../../../components/ui/TextLink.astro";
 import Admin from "../../../layouts/Admin.astro";
 import { mayChange } from "../../../lib/admin/pages";
 import { reportsPage } from "../../../lib/admin/reports";
@@ -31,11 +33,19 @@ const columns = (first: string) => [
 	<Notice error={data.error} />
 	<PageHeader
 		title="Reports"
-		description="How many people are enrolled in each course and path, and how many completed it. Completion counts everyone who has not dropped out."
+		description="How many people are enrolled in each course and path, and how many completed it. Completion counts everyone who has not dropped out. Narrow it to a client company, a department, a location or a manager's team."
 	>
 		<Button slot="actions" variant="secondary" href={data.csvHref} data-completions-csv>Download CSV</Button>
 	</PageHeader>
 	<Tabs label="Reports" items={reportsTabs(Astro.url.pathname)} />
+	{
+		data.filters.team && (
+			<p class="mb-4 text-muted-foreground text-sm" data-team-of={data.filters.team.name}>
+				Showing the people who report to {data.filters.team.name}.{" "}
+				<TextLink href={data.filters.team.clearHref}>Show everyone</TextLink>
+			</p>
+		)
+	}
 
 	<Stats items={data.totals} data-report-totals />
 
@@ -51,6 +61,29 @@ const columns = (first: string) => [
 				</Empty>
 			) : (
 				<Table label="Completions by course" columns={columns("Course")}>
+					<TableFilters
+						slot="toolbar"
+						filters={
+							data.filters.companies.length > 0
+								? [
+										{
+											name: "company",
+											label: "Client company",
+											value: data.filters.company,
+											anyLabel: "Every company",
+											options: data.filters.companies,
+										},
+									]
+								: []
+						}
+						inputs={[
+							{ name: "department", label: "Department", value: data.filters.department, type: "text", placeholder: "Department" },
+							{ name: "location", label: "Location", value: data.filters.location, type: "text", placeholder: "Location" },
+						]}
+						keep={data.filters.keep}
+						clearHref={data.filters.clearHref}
+						data-report-filters
+					/>
 					{data.courses.map((course) => (
 						<tr data-report-course={course.title}>
 							<td>

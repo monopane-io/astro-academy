@@ -35,19 +35,22 @@ const here = Astro.url.pathname;
 		<Badge slot="status" variant={connection.stateVariant} data-state={connection.state}>
 			{connection.stateLabel}
 		</Badge>
-		{
-			canManage && (
-				<Fragment slot="actions">
-					<form method="post">
-						<input type="hidden" name="do" value={connection.enabled ? "turn-off" : "turn-on"} />
-						<Button type="submit" variant="secondary" data-admin-sso-toggle>
-							{connection.enabled ? "Turn off" : "Turn on"}
-						</Button>
-					</form>
-					<Button href={data.removeHref} variant="ghost" data-admin-sso-remove-link>Remove</Button>
-				</Fragment>
-			)
-		}
+		<Fragment slot="actions">
+			<Button href={data.reportsHref} variant="secondary" data-admin-sso-reports>Reports for this company</Button>
+			{
+				canManage && (
+					<>
+						<form method="post">
+							<input type="hidden" name="do" value={connection.enabled ? "turn-off" : "turn-on"} />
+							<Button type="submit" variant="secondary" data-admin-sso-toggle>
+								{connection.enabled ? "Turn off" : "Turn on"}
+							</Button>
+						</form>
+						<Button href={data.removeHref} variant="ghost" data-admin-sso-remove-link>Remove</Button>
+					</>
+				)
+			}
+		</Fragment>
 	</PageHeader>
 	{
 		!canManage && (

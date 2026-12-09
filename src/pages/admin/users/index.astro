@@ -9,6 +9,7 @@ import Tabs from "../../../components/blocks/Tabs.astro";
 import Avatar from "../../../components/ui/Avatar.astro";
 import Badge from "../../../components/ui/Badge.astro";
 import Button from "../../../components/ui/Button.astro";
+import TextLink from "../../../components/ui/TextLink.astro";
 import Admin from "../../../layouts/Admin.astro";
 import { mayChange } from "../../../lib/admin/pages";
 import { peopleTabs } from "../../../lib/admin/sso";
@@ -41,7 +42,15 @@ const seesSso = await mayChange(Astro, "project.sso.read");
 		data.team && (
 			<p class="mb-4 text-muted-foreground text-sm" data-team-of={data.team.name}>
 				Showing the people who report to {data.team.name}.{" "}
-				<a class="font-medium text-primary hover:underline" href={data.team.clearHref}>Show everyone</a>
+				<TextLink href={data.team.clearHref}>Show everyone</TextLink>
+			</p>
+		)
+	}
+	{
+		data.company && (
+			<p class="mb-4 text-muted-foreground text-sm" data-company-of={data.company.name}>
+				Showing the people of {data.company.name}.{" "}
+				<TextLink href={data.company.clearHref}>Show everyone</TextLink>
 			</p>
 		)
 	}

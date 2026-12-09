@@ -392,6 +392,9 @@ const STAMP = `${Date.now().toString(36)}-${process.pid}`;
 // A quiz, where the walk starts too: its questions are a kind of page only
 // a quiz links to, and a project with many lessons hides them deep down.
 let quiz = "";
+// The reports narrowed to a client company and to a manager's team (#602):
+// the same kinds of page as the reports, so checked by address after the walks.
+let narrowedReports: string[] = [];
 test.beforeAll(async ({ request }) => {
 	if (!OWNER[0] || !KEY) return;
 	const courses = await api<{ data: { id: string; slug: string; status: string }[] }>(
@@ -450,6 +453,18 @@ test.beforeAll(async ({ request }) => {
 		userIds: [userId],
 		dueDays: 7,
 	});
+	// Someone who reports to that person: a team, for the reports narrowed to it.
+	await api(request, "POST", "/users", {
+		externalId: `wcag-team-${STAMP}`,
+		displayName: "Team member",
+		department: "Sales",
+		managerId: userId,
+	});
+	narrowedReports = [
+		`/admin/reports?company=${connectionId}&department=Sales`,
+		`/admin/reports?manager=${userId}`,
+		`/admin/reports/trends?range=12m&manager=${userId}&company=${connectionId}`,
+	];
 	// A post in the course's discussion, and its author blocked: Learners, Discussions has rows.
 	await api(request, "PATCH", `/courses/${course?.id}`, { discussion: "open" });
 	const enrollment = (
@@ -511,6 +526,7 @@ test.describe("the admin area, to WCAG 2.2 AA and in plain words", () => {
 			...(quiz ? [quiz] : []),
 		]);
 		for (const [kind, path] of seen) ADDRESSES.set(kind, path);
+		for (const path of narrowedReports) findings.push(...(await check(page, path)));
 		if (TEMPLATE_SITE) {
 			// Settings, on the academy run as a template (elsewhere they say it is not one).
 			const template = await signIn(browser, OWNER, TEMPLATE_SITE);
@@ -532,6 +548,7 @@ test.describe("the admin area, to WCAG 2.2 AA and in plain words", () => {
 			"/admin/courses/new",
 			"/admin/courses?q=leaves",
 		]);
+		for (const path of narrowedReports) findings.push(...(await check(page, path)));
 		expect(findings, report(findings)).toEqual([]);
 	});
 });

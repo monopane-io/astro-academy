@@ -297,6 +297,8 @@ export interface ConnectionData extends AdminPage {
 	confirm: "remove" | "directory-off" | null;
 	removeHref: string;
 	directoryOffHref: string;
+	/** The reports narrowed to this company's people. */
+	reportsHref: string;
 	values: Record<string, string>;
 }
 
@@ -511,6 +513,7 @@ export function connectionPage(context: PageContext): Promise<PageResult<Connect
 				canManage && (query === "remove" || query === "directory-off") && !shown ? query : null,
 			removeHref: `${path}?confirm=remove#confirm`,
 			directoryOffHref: `${path}?confirm=directory-off#confirm`,
+			reportsHref: `/admin/reports?company=${encodeURIComponent(connectionId)}`,
 			values: { ...storedValues(connection), ...typed },
 			done: doneMessage(context),
 			error,

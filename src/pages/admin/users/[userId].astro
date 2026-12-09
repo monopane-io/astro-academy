@@ -102,6 +102,13 @@ const facts = [
 					)
 				}
 				{
+					data.work.team && (
+						<Button href={data.work.team.reportsHref} variant="secondary" data-admin-user-team-reports>
+							Their team's reports
+						</Button>
+					)
+				}
+				{
 					data.canChange && (
 						<Button href={data.work.editHref} variant="secondary" data-edit-work>
 							Change work details

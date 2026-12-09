@@ -76,8 +76,8 @@ export interface WorkFacts {
 	facts: { name: string; value: string }[];
 	/** Their manager's page, when they have one. */
 	manager: { name: string; href: string } | null;
-	/** How many report to them ("12", "100 or more"), and the people list narrowed to them. */
-	team: { count: string; href: string } | null;
+	/** How many report to them ("12", "100 or more"), the people list and the reports narrowed to them. */
+	team: { count: string; href: string; reportsHref: string } | null;
 	/** The form that changes these. */
 	editHref: string;
 }
@@ -107,6 +107,7 @@ export async function workFacts(api: AdminApi, user: WorkUser): Promise<WorkFact
 				? {
 						count: reports.hasMore ? `${count} or more` : String(count),
 						href: `/admin/users?manager=${encodeURIComponent(user.id)}`,
+						reportsHref: `/admin/reports?manager=${encodeURIComponent(user.id)}`,
 					}
 				: null,
 		editHref: `/admin/users/${user.id}/work`,

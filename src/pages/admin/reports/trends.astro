@@ -1,0 +1,99 @@
+---
+import Notice from "../../../components/blocks/Notice.astro";
+import PageHeader from "../../../components/blocks/PageHeader.astro";
+import Section from "../../../components/blocks/Section.astro";
+import TableFilters from "../../../components/blocks/TableFilters.astro";
+import Tabs from "../../../components/blocks/Tabs.astro";
+import Trend from "../../../components/blocks/Trend.astro";
+import Button from "../../../components/ui/Button.astro";
+import TextLink from "../../../components/ui/TextLink.astro";
+import Admin from "../../../layouts/Admin.astro";
+import { trendsPage } from "../../../lib/admin/reports";
+import { reportsTabs } from "../../../lib/admin/surveys";
+
+/** Enrolments, completions, active learners and certificates, week by week or month by month. */
+const { response, data } = await trendsPage(Astro);
+if (response) return response;
+const filters = [
+	{
+		name: "range",
+		label: "Range",
+		value: data.range,
+		anyLabel: "Last 12 weeks",
+		options: data.ranges.slice(1),
+	},
+	{
+		name: "of",
+		label: "Course or path",
+		value: data.target,
+		anyLabel: "Every course and path",
+		options: data.targets,
+	},
+	...(data.filters.companies.length > 0
+		? [
+				{
+					name: "company",
+					label: "Client company",
+					value: data.filters.company,
+					anyLabel: "Every company",
+					options: data.filters.companies,
+				},
+			]
+		: []),
+];
+---
+
+<Admin title="Trends" minutesLeft={data.minutesLeft}>
+	<Notice error={data.error} />
+	<PageHeader
+		title="Reports"
+		description="How many people enrolled, completed, did something and earned a certificate, week by week or month by month. Narrow it to a course or path, a client company, a department, a location or a manager's team."
+	>
+		<Button slot="actions" variant="secondary" href={data.csvHref} data-trends-csv>Download CSV</Button>
+	</PageHeader>
+	<Tabs label="Reports" items={reportsTabs(Astro.url.pathname)} />
+	{
+		data.filters.team && (
+			<p class="mb-4 text-muted-foreground text-sm" data-team-of={data.filters.team.name}>
+				Showing the people who report to {data.filters.team.name}.{" "}
+				<TextLink href={data.filters.team.clearHref}>Show everyone</TextLink>
+			</p>
+		)
+	}
+	<div class="mb-6">
+		<TableFilters
+			filters={filters}
+			inputs={[
+				{ name: "department", label: "Department", value: data.filters.department, type: "text", placeholder: "Department" },
+				{ name: "location", label: "Location", value: data.filters.location, type: "text", placeholder: "Location" },
+			]}
+			keep={data.filters.keep}
+			clearHref={data.filters.clearHref}
+			data-trend-filters
+		/>
+	</div>
+	{
+		data.recordedSince !== null && (
+			<p class="mb-6 text-muted-foreground text-sm" data-recorded-since>
+				{data.recordedSince
+					? `Active learners are counted from ${data.recordedSince}: earlier weeks and months say Not recorded yet.`
+					: "Active learners are counted from the first day someone does something in a course: none is recorded yet."}
+			</p>
+		)
+	}
+	<Section title={data.periodLabel === "Month" ? "Month by month" : "Week by week"} id="trends">
+		<div class="grid gap-6 lg:grid-cols-2">
+			{
+				data.charts.map((chart) => (
+					<Trend
+						title={chart.title}
+						label={chart.label}
+						latest={chart.latest}
+						periodLabel={data.periodLabel}
+						points={chart.points}
+					/>
+				))
+			}
+		</div>
+	</Section>
+</Admin>

@@ -105,6 +105,8 @@ export interface UsersData {
 	location: string;
 	/** Narrowed to whoever reports to this person: their name and how to see everyone again. */
 	team: { name: string; clearHref: string } | null;
+	/** Narrowed to a client company's people: its name and how to see everyone again. */
+	company: { name: string; clearHref: string } | null;
 	/** The courses to narrow the list to. */
 	courses: { value: string; label: string }[];
 	/** The order, carried through the filter form. */
@@ -141,6 +143,8 @@ interface Narrowing {
 	department?: string;
 	location?: string;
 	manager?: string;
+	/** A client company: one of the academy's single sign-on connections (Reports, "See who"). */
+	company?: string;
 }
 
 /** The enrolment states a list can be narrowed to, as the API names them. */
@@ -165,6 +169,7 @@ function usersHref(narrowing: Narrowing, sort: Sort, after?: string): string {
 	if (narrowing.department) params.set("department", narrowing.department);
 	if (narrowing.location) params.set("location", narrowing.location);
 	if (narrowing.manager) params.set("manager", narrowing.manager);
+	if (narrowing.company) params.set("company", narrowing.company);
 	if (sort !== "-createdAt") params.set("sort", sort);
 	if (after) params.set("after", after);
 	const query = params.toString();
@@ -187,14 +192,30 @@ export function usersPage(context: PageContext): Promise<PageResult<UsersData>> 
 		const department = (asked.get("department") ?? "").trim().slice(0, 200);
 		const location = (asked.get("location") ?? "").trim().slice(0, 200);
 		const askedManager = (asked.get("manager") ?? "").trim().slice(0, 100);
-		const [may, managerName] = await Promise.all([
+		const askedCompany = (asked.get("company") ?? "").trim().slice(0, 100);
+		const [may, managerName, companyName] = await Promise.all([
 			permissionsOf(api),
 			managerNamed(api, askedManager),
+			askedCompany
+				? api
+						.get<{ name: string }>(`/sso/connections/${encodeURIComponent(askedCompany)}`)
+						.then((connection) => connection.name)
+						// A company that is gone, or one this person may not see, is no filter.
+						.catch((failure) => {
+							if (failure instanceof AdminRequestFailed && [403, 404].includes(failure.status)) {
+								return null;
+							}
+							throw failure;
+						})
+				: Promise.resolve(null),
 		]);
-		// A team whose manager is no longer here is no filter: Monopane refuses it.
+		// A team whose manager, or a company, is no longer here is no filter: Monopane refuses it.
 		const manager = managerName ? askedManager : "";
-		const narrowing = { search, course, status, department, location, manager };
-		const narrowed = Boolean(search || course || status || department || location || manager);
+		const company = companyName ? askedCompany : "";
+		const narrowing = { search, course, status, department, location, manager, company };
+		const narrowed = Boolean(
+			search || course || status || department || location || manager || company,
+		);
 		const page = await api.get<Page<ApiUser>>("/users", {
 			limit: PAGE_SIZE,
 			cursor,
@@ -204,6 +225,7 @@ export function usersPage(context: PageContext): Promise<PageResult<UsersData>> 
 			department: department || undefined,
 			location: location || undefined,
 			managerId: manager || undefined,
+			connectionId: company || undefined,
 			sort: sort === "-createdAt" ? undefined : sort,
 		});
 		const shown = page.data.length;
@@ -230,10 +252,14 @@ export function usersPage(context: PageContext): Promise<PageResult<UsersData>> 
 						clearHref: usersHref({ ...narrowing, manager: "" }, sort),
 					}
 				: null,
+			company: company
+				? { name: companyName ?? "", clearHref: usersHref({ ...narrowing, company: "" }, sort) }
+				: null,
 			courses: courses.map((known) => ({ value: known.id, label: known.title })),
 			keep: {
 				...(sort === "-createdAt" ? {} : { sort }),
 				...(manager ? { manager } : {}),
+				...(company ? { company } : {}),
 			} as Record<string, string>,
 			clearHref: narrowed ? usersHref({ search: "", course: "", status: "" }, sort) : null,
 			narrowed,
