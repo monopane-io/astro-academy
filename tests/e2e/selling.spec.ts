@@ -1,3 +1,4 @@
+import AxeBuilder from "@axe-core/playwright";
 import { type APIRequestContext, type Page, expect, test } from "@playwright/test";
 
 /**
@@ -8,7 +9,8 @@ import { type APIRequestContext, type Page, expect, test } from "@playwright/tes
  * price the user has not bought is shown as one to buy, with its price, and
  * bought from there. A team lead buys seats of the course for others, hands
  * one out, follows the person who used it, and an admin refunds an unused
- * seat.
+ * seat. Someone buys seats of it for their organization's own LMS, makes a
+ * set-up link, and whoever runs that LMS downloads the package from it.
  *
  * It needs a project that can take payments, and a key that can set a price:
  * MONOPANE_SETUP_API_KEY (an unrestricted key) and a Stripe account connected
@@ -50,6 +52,15 @@ async function signIn(page: Page, next: string, person = BUYER) {
 	await page.getByLabel("Email address").fill(person.email);
 	await page.getByRole("button", { name: "Sign in", exact: true }).click();
 	await expect(page).toHaveURL(new RegExp(`${next.replace(/[/]/g, "\\/")}$`));
+}
+
+/** The page as it stands, to WCAG 2.2 AA. */
+async function accessible(page: Page, part = "body") {
+	const result = await new AxeBuilder({ page })
+		.include(part)
+		.withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22a", "wcag22aa"])
+		.analyze();
+	expect(result.violations).toEqual([]);
 }
 
 /** Sign in to the admin area as the person who runs the project, landing on `path`. */
@@ -640,4 +651,75 @@ test("Stripe is not disconnected while a subscription is still being paid throug
 		"data-payments-status",
 		"ready",
 	);
+});
+
+test("seats for an organization's own LMS are bought, set up from a link, and the package downloaded", async ({
+	page,
+	browser,
+	request,
+}) => {
+	test.skip(!canSell, "MONOPANE_SETUP_API_KEY is not set, or the project cannot take payments");
+	test.setTimeout(180_000);
+	const made = await api(request, "POST", "/offers", {
+		courseId,
+		name: "Seats in your LMS",
+		amount: 4900,
+		currency: "usd",
+		maxSeats: 20,
+		delivery: "lms",
+		durationDays: 365,
+	});
+	expect(made.status, JSON.stringify(made.body)).toBe(201);
+
+	// The buyer, in their own browser: "Use it in your own LMS" on the course's page.
+	// The site remembers a course's prices for a while, so the offer may take that long to show.
+	const buyerContext = await browser.newContext({ acceptDownloads: true });
+	const buyer = await buyerContext.newPage();
+	const LMS_BUYER = { name: "Lee Training", email: `lee-${stamp}@example.com` };
+	await signIn(buyer, COURSE, LMS_BUYER);
+	const sale = buyer.locator("[data-lms-sale]");
+	await expect(async () => {
+		await buyer.goto(COURSE);
+		await expect(sale).toBeVisible({ timeout: 1_000 });
+	}).toPass({ timeout: 90_000 });
+	await accessible(buyer, "#lms");
+	await sale.getByLabel("Seats").fill("2");
+	await sale.getByLabel("Your organization").fill("Acme Learning");
+	await sale.getByRole("button", { name: "Buy seats for your LMS" }).click();
+	await expect(buyer.locator("[data-quantity]")).toHaveText("2");
+	await buyer.getByRole("button", { name: "Pay" }).click();
+
+	// Back on their Seats page: the seats, nobody sent yet, and a set-up link made once.
+	await expect(buyer).toHaveURL(/\/my-learning\/seats/);
+	const people = buyer.locator(`[data-lms-people="${TITLE}"]`);
+	await expect(async () => {
+		await buyer.goto("/my-learning/seats");
+		await expect(people).toBeVisible({ timeout: 1_000 });
+	}).toPass({ timeout: 30_000 });
+	await expect(
+		buyer.getByText("For Acme Learning, in your own LMS. 0 of 2 seats used, until"),
+	).toBeVisible();
+	await buyer.getByRole("button", { name: "Make a set-up link" }).click();
+	const link = await buyer.locator("[data-lms-setup]").getByLabel("Set-up link").inputValue();
+	expect(link).toMatch(/\/dispatch\/setup\/mdl_/);
+	await accessible(buyer, "main");
+
+	// Whoever runs the LMS opens it, with no account, and downloads the package.
+	await buyer.goto(link);
+	await expect(buyer.getByRole("heading", { name: `Add ${TITLE} to your LMS` })).toBeVisible();
+	await accessible(buyer);
+	const [download] = await Promise.all([
+		buyer.waitForEvent("download"),
+		buyer.getByRole("link", { name: "Download SCORM 1.2" }).click(),
+	]);
+	expect(download.suggestedFilename()).toMatch(/\.zip$/);
+	await buyerContext.close();
+
+	// The admin area's Dispatches tab shows it, bought by them.
+	if (EMAIL && PASSWORD) {
+		await adminSignIn(page, `/admin/courses/${courseId}/dispatches`);
+		await expect(page.getByText(`bought by ${LMS_BUYER.name}`)).toBeVisible();
+	}
+	// Off sale again, so the course's other tests are not offered it.
+	await api(request, "PATCH", `/offers/${made.body.id}`, { status: "archived" });
 });

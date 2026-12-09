@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 import { formatPrice } from "../../src/lib/format";
 import {
 	type Offer,
+	lmsPeopleViews,
+	lmsSaleOf,
 	priceView,
 	saleFor,
 	seatViews,
@@ -115,6 +117,39 @@ describe("a course's tile in the catalogue", () => {
 		expect(tilePrice([offer({ purchasable: false }), offer({ id: "ofr_2", amount: 2900 })])).toBe(
 			"$29.00",
 		);
+	});
+});
+
+describe("seats for an organization's own LMS", () => {
+	const lms = (fields: Partial<Offer> = {}) =>
+		offer({ id: "ofr_lms", maxSeats: 50, delivery: "lms", ...fields });
+
+	it("are sold at an LMS price on sale, and never as the course here or for a team", () => {
+		expect(lmsSaleOf([offer({ maxSeats: 5 })])).toBeNull();
+		expect(lmsSaleOf([lms({ purchasable: false })])).toBeNull();
+		expect(lmsSaleOf([offer(), lms({ durationDays: 365 })])).toEqual({
+			offerId: "ofr_lms",
+			price: "$49.00 a seat, for 365 days",
+			maxSeats: 50,
+		});
+		expect(lmsSaleOf([lms()])?.price).toBe("$49.00 a seat");
+		expect(teamSaleOf([lms()])).toBeNull();
+		expect(tilePrice([lms()])).toBeNull();
+		expect(saleFor(true, false, [lms()])).toEqual({ prices: [] });
+	});
+
+	it("show each person by the name the LMS gave and how far they are, nothing else", () => {
+		expect(
+			lmsPeopleViews([
+				{ name: "Ada Lovelace", status: "active", progress: { completed: 3, total: 8 } },
+				{ name: null, status: "completed", progress: { completed: 8, total: 8 } },
+				{ name: "Sam", status: "active", progress: { completed: 0, total: 8 } },
+			]),
+		).toEqual([
+			{ about: "Ada Lovelace: 3 of 8 done", progress: { done: 3, total: 8 } },
+			{ about: "Someone: completed", progress: { done: 8, total: 8 } },
+			{ about: "Sam: not started", progress: { done: 0, total: 8 } },
+		]);
 	});
 });
 

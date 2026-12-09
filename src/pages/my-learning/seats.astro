@@ -23,7 +23,8 @@ import { seatsPage } from "../../lib/pages";
  * with where it went, and for a used one how far its user is in the course
  * (nothing else of theirs). From here they copy a seat's link, download them
  * all, email one, replace an unused one's code, use one themselves and buy
- * more.
+ * more. Seats bought for their own LMS show who it sent and how far each is,
+ * a set-up link for whoever runs it (shown once), and buying more.
  */
 const { response, data } = await seatsPage(Astro);
 if (response) return response;
@@ -35,7 +36,7 @@ const tone = { unused: "neutral", sent: "primary", used: "success" } as const;
 	<PageIntro
 		title="Your seats"
 		back={{ href: "/my-learning", label: "My learning" }}
-		text="The seats you bought for others. Send each person a seat's link, or have the academy email it to them; you see how each person who used one is getting on."
+		text="The seats you bought for others, and for your organization's own learning system. You see how each person who used one is getting on."
 	/>
 	<Notice done={data.done ?? undefined} error={data.error ?? undefined} />
 	{
@@ -47,9 +48,9 @@ const tone = { unused: "neutral", sent: "primary", used: "success" } as const;
 		)
 	}
 	{
-		data.purchases.length === 0 && !data.confirming && (
+		data.purchases.length === 0 && data.lms.length === 0 && !data.confirming && (
 			<div class="mt-8">
-				<Empty icon="users" title="No seats yet" description="Seats you buy for a team on a course's page appear here." />
+				<Empty icon="users" title="No seats yet" description="Seats you buy for a team, or for your own LMS, on a course's page appear here." />
 			</div>
 		)
 	}
@@ -120,7 +121,59 @@ const tone = { unused: "neutral", sent: "primary", used: "success" } as const;
 								<input type="hidden" name="accessCode" value={purchase.id} />
 								<input type="hidden" name="do" value="more" />
 								<FieldGroup>
-									<Field label="Seats" name="seats" type="number" min="1" max={purchase.moreUpTo} value="1" required narrow />
+									<Field label="Seats" name="seats" scope={purchase.id} type="number" min="1" max={purchase.moreUpTo} value="1" required narrow />
+									<div>
+										<Button variant="secondary" type="submit">Buy more seats</Button>
+									</div>
+								</FieldGroup>
+							</form>
+						</Card>
+					)}
+				</div>
+			</Section>
+		))
+	}
+	{
+		data.lms.map((purchase) => (
+			<Section title={purchase.title} description={`For ${purchase.for}, in your own LMS. ${purchase.summary}.`} id={purchase.id} class="mt-10">
+				{purchase.people.length === 0 ? (
+					<p class="text-muted-foreground text-sm" data-lms-people={purchase.title}>Nobody has opened the course from your LMS yet.</p>
+				) : (
+					<ItemList data-lms-people={purchase.title}>
+						{purchase.people.map((person) => (
+							<ItemRow title={person.about} data-lms-person>
+								{person.progress && <ProgressRing slot="media" value={person.progress.done} max={person.progress.total} />}
+							</ItemRow>
+						))}
+					</ItemList>
+				)}
+				<div class="mt-6 grid gap-6 md:grid-cols-2">
+					<Card title="Set up in your LMS" description="A link for whoever runs your learning system: they download the course's package or connect it through LTI, with no account. It works for seven days, and a new one ends the one before.">
+						{purchase.setup ? (
+							<div data-lms-setup>
+								<FieldGroup>
+								<Field label="Set-up link" name="setupLink" scope={purchase.id} value={purchase.setup.url} readonly hint={`Copy it now: it is shown once. It works until ${purchase.setup.until}.`} />
+								<div>
+									<Button variant="secondary" type="button" data-copy={purchase.setup.url} data-copy-failed="Copy failed: select the link and copy it">Copy link</Button>
+								</div>
+							</FieldGroup>
+							</div>
+						) : (
+							<form method="post">
+								<input type="hidden" name="dispatch" value={purchase.id} />
+								<input type="hidden" name="do" value="setup" />
+								<Button variant="secondary" type="submit">Make a set-up link</Button>
+							</form>
+						)}
+					</Card>
+					{purchase.moreUpTo && (
+						<Card title="Buy more seats" description="They are added to these, and the end moves on.">
+							{/* A full page load: paying happens on another site. */}
+							<form method="post" data-astro-reload data-lms-more>
+								<input type="hidden" name="dispatch" value={purchase.id} />
+								<input type="hidden" name="do" value="more-lms" />
+								<FieldGroup>
+									<Field label="Seats" name="seats" scope={purchase.id} type="number" min="1" max={purchase.moreUpTo} value="1" required narrow />
 									<div>
 										<Button variant="secondary" type="submit">Buy more seats</Button>
 									</div>
@@ -145,7 +198,7 @@ const tone = { unused: "neutral", sent: "primary", used: "success" } as const;
 		};
 		navigator.clipboard.writeText(button.dataset.copy).then(
 			() => say("Copied"),
-			() => say("Copy failed: the links are in the CSV"),
+			() => say(button.dataset.copyFailed ?? "Copy failed: the links are in the CSV"),
 		);
 	});
 </script>

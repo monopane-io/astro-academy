@@ -1319,8 +1319,11 @@ export async function startCheckout(
 	userId: string,
 	offerId: string,
 	urls: { successUrl: string; cancelUrl: string },
-	/** Seats for a team: delivered as access codes, the user enrolled in nothing. */
-	team?: { seats: number; seatsFor?: string; accessCodeId?: string },
+	/**
+	 * Seats for a team: delivered as access codes, or for an LMS as the
+	 * user's dispatch (`dispatchId` adds to one); the user enrolled in nothing.
+	 */
+	team?: { seats: number; seatsFor?: string; accessCodeId?: string; dispatchId?: string },
 ): Promise<Checkout> {
 	const result = await client.post<{ 201: { url: string } }, unknown, false>({
 		security: bearer,
@@ -1396,6 +1399,76 @@ export interface SeatUser {
 	status: "active" | "completed" | "dropped" | null;
 	progress: { completed: number; total: number } | null;
 	completedAt: string | null;
+}
+
+/** Seats a user bought for their organization's own LMS, as Monopane gives them. */
+export interface BoughtDispatch {
+	id: string;
+	courseId: string;
+	/** Who the seats are for: "Acme Corp". */
+	name: string;
+	state: "active" | "off" | "expired" | "full";
+	maxUsers: number | null;
+	expiresAt: string | null;
+	userCount: number;
+}
+
+/** A person the buyer's LMS sent, by the name it gave, and how far they are. */
+export interface LmsPerson {
+	id: string;
+	name: string | null;
+	status: "active" | "completed" | "dropped" | null;
+	progress: { completed: number; total: number } | null;
+}
+
+/**
+ * The seats a user bought for their own LMS, newest first. Empty when they
+ * bought none, and when the site's key may not read them (dispatches:read).
+ */
+export async function listBoughtDispatches(userId: string): Promise<BoughtDispatch[]> {
+	const result = await client.get<{ 200: Page<BoughtDispatch> }, unknown, false>({
+		security: bearer,
+		url: "/projects/{projectId}/dispatches",
+		path: { projectId: project() },
+		query: { buyerId: userId, limit: 100 },
+	});
+	if (result.data) return result.data.data;
+	if (result.response?.status === 403) return [];
+	throw new Error(`Could not read the seats bought (${result.response?.status}).`);
+}
+
+/** The people the buyer's LMS sent through their seats. */
+export function lmsPeopleOf(dispatchId: string): Promise<LmsPerson[]> {
+	return all(async (cursor) => {
+		const result = await client.get<{ 200: Page<LmsPerson> }, unknown, false>({
+			security: bearer,
+			url: "/projects/{projectId}/dispatches/{dispatchId}/users",
+			path: { projectId: project(), dispatchId },
+			query: { limit: 100, ...(cursor ? { cursor } : {}) },
+		});
+		if (result.data) return result.data;
+		throw new Error(`Could not read who used the seats (${result.response?.status}).`);
+	});
+}
+
+/**
+ * A set-up link for whoever runs the buyer's LMS: shown once. Monopane
+ * checks the user is the buyer; null when it refused.
+ */
+export async function lmsSetupLink(
+	userId: string,
+	dispatchId: string,
+): Promise<{ url: string; expiresAt: string } | null> {
+	const result = await client.post<{ 201: { url: string; expiresAt: string } }, unknown, false>({
+		security: bearer,
+		url: "/projects/{projectId}/dispatches/{dispatchId}/setup-links",
+		path: { projectId: project(), dispatchId },
+		body: { byUserId: userId },
+		headers: { "Content-Type": "application/json" },
+	});
+	if (result.data) return result.data;
+	console.error(`A set-up link could not be made (${result.response?.status}).`);
+	return null;
 }
 
 /**

@@ -32,6 +32,8 @@ const SCOPES = [
 	"offers:read",
 	"orders:read",
 	"assignments:read",
+	// The seats a user bought for their own LMS, and who it sent.
+	"dispatches:read",
 ];
 
 const projectId = process.env.MONOPANE_PROJECT_ID || process.env.MONOPANE_TENANT_ID; // the second is its older name

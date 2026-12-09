@@ -22,7 +22,14 @@ export interface Offer {
 	purchasable: boolean;
 	/** Also sold by the seat, for a team: 1 to this many in one order. Null or absent: not. */
 	maxSeats?: number | null;
+	/** `lms`: seats for an organization's own LMS, never taken here. Absent: `academy`. */
+	delivery?: "academy" | "lms";
+	/** For an LMS: how many days the seats last. Null: no end. */
+	durationDays?: number | null;
 }
+
+/** A price for taking the course here, not seats for another LMS. */
+export const takenHere = (offer: Offer) => (offer.delivery ?? "academy") === "academy";
 
 /** One price a course is on sale at, ready to show. */
 export interface PriceView {
@@ -57,7 +64,7 @@ export function saleFor(
 	offers: Offer[],
 ): { prices: PriceView[] } | null {
 	if (!paidFor || hasCourse) return null;
-	return { prices: offers.filter((offer) => offer.purchasable).map(priceView) };
+	return { prices: offers.filter((offer) => offer.purchasable && takenHere(offer)).map(priceView) };
 }
 
 /** A price a team's seats can be bought at, ready to show. */
@@ -75,7 +82,11 @@ export interface TeamSale {
  */
 export function teamSaleOf(offers: Offer[]): TeamSale | null {
 	const offer = offers.find(
-		(item) => item.purchasable && item.interval === "one_time" && (item.maxSeats ?? 0) > 0,
+		(item) =>
+			item.purchasable &&
+			takenHere(item) &&
+			item.interval === "one_time" &&
+			(item.maxSeats ?? 0) > 0,
 	);
 	return offer
 		? {
@@ -84,6 +95,63 @@ export function teamSaleOf(offers: Offer[]): TeamSale | null {
 				maxSeats: offer.maxSeats as number,
 			}
 		: null;
+}
+
+/** Seats of the course for an organization's own LMS, ready to show. */
+export interface LmsSale {
+	offerId: string;
+	/** "$49.00 a seat, for 365 days" */
+	price: string;
+	maxSeats: number;
+}
+
+/** Whether the course is sold as seats for an organization's own LMS: the first such price on sale. */
+export function lmsSaleOf(offers: Offer[]): LmsSale | null {
+	const offer = offers.find((item) => item.purchasable && item.delivery === "lms" && item.maxSeats);
+	if (!offer) return null;
+	const days = offer.durationDays;
+	return {
+		offerId: offer.id,
+		price: `${formatPrice(offer.amount, offer.currency)} a seat${days ? `, for ${days === 1 ? "a day" : `${days} days`}` : ""}`,
+		maxSeats: offer.maxSeats as number,
+	};
+}
+
+/** One person an organization's LMS sent through its seats, as the buyer sees them. */
+export interface LmsPersonView {
+	/** "Ada Lovelace: 3 of 8 done" */
+	about: string;
+	progress: { done: number; total: number } | null;
+}
+
+/**
+ * The people an LMS sent, for the buyer: the name the LMS gave and how far
+ * each is in the course, nothing else of theirs. Newest first, as Monopane
+ * lists them.
+ */
+export function lmsPeopleViews(
+	people: {
+		name: string | null;
+		status: string | null;
+		progress: { completed: number; total: number } | null;
+	}[],
+): LmsPersonView[] {
+	return people.map((person) => {
+		const done = person.progress?.completed ?? 0;
+		const total = person.progress?.total ?? 0;
+		const where =
+			person.status === "completed"
+				? "completed"
+				: person.status === "dropped"
+					? "no longer enrolled"
+					: done > 0
+						? `${done} of ${total} done`
+						: "not started";
+		return {
+			about: `${person.name ?? "Someone"}: ${where}`,
+			progress: person.progress ? { done, total } : null,
+		};
+	});
 }
 
 /** One seat of a team's purchase, as its buyer sees it. */
@@ -179,7 +247,7 @@ const A = { one_time: "", month: " a month", year: " a year" } as const;
  * one). Null when none can be bought now: the course page then says why.
  */
 export function tilePrice(offers: Offer[]): string | null {
-	const onSale = offers.filter((offer) => offer.purchasable);
+	const onSale = offers.filter((offer) => offer.purchasable && takenHere(offer));
 	if (onSale.length === 0) return null;
 	const once = onSale.filter((offer) => offer.interval === "one_time");
 	const lowest = (once.length > 0 ? once : onSale).reduce((low, offer) =>

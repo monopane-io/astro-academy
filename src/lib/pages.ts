@@ -85,6 +85,7 @@ import {
 	type Activity,
 	type AssessmentResult,
 	type Assignment,
+	type BoughtDispatch,
 	type Course,
 	type CourseRating,
 	type Credential,
@@ -142,6 +143,7 @@ import {
 	listAgentKeys,
 	listAllOffers,
 	listBoughtCodes,
+	listBoughtDispatches,
 	listEnrollments,
 	listLessonActivities,
 	listMyAssignments,
@@ -150,6 +152,8 @@ import {
 	listPathEnrollments,
 	listPublishedCourses,
 	listPublishedPaths,
+	lmsPeopleOf,
+	lmsSetupLink,
 	makeAgentKey,
 	managesSomeone,
 	newReplies,
@@ -192,14 +196,19 @@ import {
 	waitText,
 } from "./quiz";
 import {
+	type LmsPersonView,
+	type LmsSale,
 	type Offer,
 	type PriceView,
 	type SeatView,
 	type TeamSale,
+	lmsPeopleViews,
+	lmsSaleOf,
 	priceView,
 	saleFor,
 	seatViews,
 	seatsCsv,
+	takenHere,
 	teamSaleOf,
 	tilePrice,
 } from "./selling";
@@ -945,7 +954,9 @@ function pathSteps(
 				label: said.join(". "),
 				prices:
 					state === "buy"
-						? (offers.get(course.id) ?? []).filter((offer) => offer.purchasable).map(priceView)
+						? (offers.get(course.id) ?? [])
+								.filter((offer) => offer.purchasable && takenHere(offer))
+								.map(priceView)
 						: null,
 			},
 		];
@@ -1060,7 +1071,7 @@ async function buy<T>(
 	offers: Offer[],
 	form: FormData,
 ): Promise<PageResult<T>> {
-	const buyable = offers.filter((item) => item.purchasable);
+	const buyable = offers.filter((item) => item.purchasable && takenHere(item));
 	const offer = buyable.find((item) => item.id === form.get("offer")) ?? buyable[0];
 	const refused = respond<T>(context.redirect(`${here}?${REFUSED_PARAM}=refused`, 303));
 	if (!offer) return refused;
@@ -1190,6 +1201,10 @@ export interface CoursePage {
 	team: TeamSale | null;
 	/** Buying seats could not be started (the buyer may hold the course: said beside the seats). */
 	teamRefused: boolean;
+	/** Seats for an organization's own LMS, when the course is sold that way. */
+	lms: LmsSale | null;
+	/** Buying seats for an LMS could not be started. */
+	lmsRefused: boolean;
 	/** Back from paying, and the payment has gone through. */
 	paid: boolean;
 	/**
@@ -1237,11 +1252,15 @@ export async function coursePage(context: PageContext): Promise<PageResult<Cours
 	if (!course) return notFound(context);
 	const here = `/courses/${course.slug}`;
 	const paidFor = isPaid(course);
-	// With selling off, a course with a price is not on sale here.
-	const offersRead =
-		paidFor && context.locals.settings.features.selling
-			? listOffers(course.id)
-			: Promise.resolve([]);
+	// With selling off, a course with a price is not on sale here. A free
+	// course may still be sold as seats for an organization's own LMS.
+	// A free course's page does not fail on a price it may sell for an LMS.
+	const offersRead = context.locals.settings.features.selling
+		? listOffers(course.id).catch((error) => {
+				if (paidFor) throw error;
+				return [];
+			})
+		: Promise.resolve([]);
 
 	if (context.request.method === "POST") {
 		const offers = await offersRead;
@@ -1273,6 +1292,32 @@ export async function coursePage(context: PageContext): Promise<PageResult<Cours
 			if ("url" in checkout) return respond(context.redirect(checkout.url, 303));
 			console.error(`Seats of ${course.slug} could not be bought: ${JSON.stringify(checkout)}`);
 			return seatsRefused;
+		}
+		// Seats for the buyer's own LMS: a dispatch, set up from their Seats page.
+		if (form.get("do") === "lms") {
+			const lmsRefused = respond<CoursePage>(
+				context.redirect(`${here}?${REFUSED_PARAM}=lms#lms`, 303),
+			);
+			const lms = lmsSaleOf(offers);
+			const seats = Number(form.get("seats"));
+			if (!lms || !Number.isInteger(seats) || seats < 1 || seats > lms.maxSeats) return lmsRefused;
+			const seatsFor = String(form.get("seatsFor") ?? "")
+				.trim()
+				.slice(0, 120);
+			const checkout = await startCheckout(
+				user.userId,
+				lms.offerId,
+				{
+					successUrl: `${context.url.origin}${SEATS_PAGE}?${ORDER_PARAM}={ORDER_ID}`,
+					cancelUrl: `${context.url.origin}${here}`,
+				},
+				{ seats, ...(seatsFor ? { seatsFor } : {}) },
+			);
+			if ("url" in checkout) return respond(context.redirect(checkout.url, 303));
+			console.error(
+				`Seats of ${course.slug} for an LMS could not be bought: ${JSON.stringify(checkout)}`,
+			);
+			return lmsRefused;
 		}
 		const waiting = respond<CoursePage>(context.redirect(`${here}?${WAITING_PARAM}=waiting`, 303));
 		const enrolled = await findEnrollment(user.userId, course.id);
@@ -1338,6 +1383,8 @@ export async function coursePage(context: PageContext): Promise<PageResult<Cours
 		sale: saleFor(paidFor, enrollment !== null, offers),
 		team: context.locals.settings.features.accessCodes ? teamSaleOf(offers) : null,
 		teamRefused: context.url.searchParams.get(REFUSED_PARAM) === "seats",
+		lms: lmsSaleOf(offers),
+		lmsRefused: context.url.searchParams.get(REFUSED_PARAM) === "lms",
 		paid: Boolean(theirs && order?.status === "paid" && enrollment),
 		confirming:
 			theirs && order?.status === "pending" && !enrollment
@@ -1440,8 +1487,24 @@ export interface SeatsPurchase {
 	canSend: boolean;
 }
 
+/** Seats bought for the buyer's own LMS: who the LMS sent, and the set-up link. */
+export interface LmsPurchase {
+	id: string;
+	title: string;
+	/** Who the seats are for: "Acme Corp". */
+	for: string;
+	/** "1 of 3 seats used, until 9 December 2027" */
+	summary: string;
+	people: LmsPersonView[];
+	/** More can be bought (and the end moved on), up to this many at once; null when not sold now. */
+	moreUpTo: number | null;
+	/** A set-up link just made for it: shown this once. */
+	setup: { url: string; until: string } | null;
+}
+
 export interface SeatsPage {
 	purchases: SeatsPurchase[];
+	lms: LmsPurchase[];
 	/** Back from paying, and the payment is still being confirmed: where to look again. */
 	confirming: string | null;
 	done: string | null;
@@ -1478,6 +1541,8 @@ const SEATS_REFUSALS: Record<string, string> = {
 	TOO_MANY_ATTEMPTS: "Too many tries. Wait a minute, then try again.",
 	PAYMENT_PENDING:
 		"An earlier payment of yours for these seats is still on its way. They are added when it arrives.",
+	SETUP_FAILED: "The set-up link could not be made just now. Try again in a while.",
+	DISPATCH_OFF: "The academy has turned these seats off. Ask the academy about them.",
 };
 
 /** Where a seat is used: this site's redeem page with its code. */
@@ -1520,69 +1585,95 @@ async function purchaseOf(
 }
 
 /**
+ * Seats bought for an LMS, as their buyer sees them.
+ * shortcut: every person the LMS sent is read and drawn on each view; page them if purchases of hundreds of seats become usual.
+ */
+async function lmsPurchaseOf(
+	dispatch: BoughtDispatch,
+	courses: Course[],
+	selling: boolean,
+	setup: { url: string; expiresAt: string } | null,
+): Promise<LmsPurchase> {
+	const [people, offers] = await Promise.all([
+		lmsPeopleOf(dispatch.id),
+		selling ? listOffers(dispatch.courseId) : Promise.resolve([]),
+	]);
+	const seats =
+		dispatch.maxUsers === null ? "" : ` of ${plural(dispatch.maxUsers, "seat", "seats")}`;
+	const when =
+		dispatch.state === "off"
+			? ": turned off by the academy"
+			: dispatch.expiresAt
+				? `, ${dispatch.state === "expired" ? "ended" : "until"} ${longDate(dispatch.expiresAt)}`
+				: "";
+	return {
+		id: dispatch.id,
+		title:
+			courses.find((item) => item.id === dispatch.courseId)?.title ?? "A course no longer offered",
+		for: dispatch.name,
+		summary: `${dispatch.userCount}${seats} used${when}`,
+		people: lmsPeopleViews(people),
+		moreUpTo: dispatch.state === "off" ? null : (lmsSaleOf(offers)?.maxSeats ?? null),
+		setup: setup ? { url: setup.url, until: longDate(setup.expiresAt) } : null,
+	};
+}
+
+/**
  * The Seats page: each purchase of seats the signed-in user made, every seat
  * with where it went, and for a used one how far its user is. POST emails a
  * seat (`do=send`), replaces one's code (`do=replace`), uses one for the
- * buyer (`do=use`) or buys more (`do=more`, while the academy sells).
+ * buyer (`do=use`) or buys more (`do=more`, while the academy sells). Seats
+ * bought for the buyer's own LMS show who it sent; POST makes a set-up link
+ * for whoever runs it (`do=setup`, shown in that answer only) or buys more
+ * (`do=more-lms`).
  */
 export async function seatsPage(context: PageContext): Promise<PageResult<SeatsPage>> {
 	const { features } = context.locals.settings;
-	if (!features.accessCodes) return notFound(context);
 	const { user } = context.locals;
-	if (!user) return respond(context.redirect(signInUrl(SEATS_PAGE)));
-	const codes = await listBoughtCodes(user.userId);
+	if (!user) {
+		if (!features.accessCodes && !features.selling) return notFound(context);
+		return respond(context.redirect(signInUrl(SEATS_PAGE)));
+	}
+	const [codes, dispatches] = await Promise.all([
+		features.accessCodes ? listBoughtCodes(user.userId) : Promise.resolve([]),
+		// A failed read of them does not take the team seats down with it.
+		listBoughtDispatches(user.userId).catch(() => []),
+	]);
+	// Seats bought for an LMS run on, whatever the academy sells now.
+	if (!features.accessCodes && !features.selling && dispatches.length === 0)
+		return notFound(context);
 	const say = (key: string, value: string) =>
 		respond<SeatsPage>(context.redirect(`${SEATS_PAGE}?${key}=${encodeURIComponent(value)}`, 303));
+	/** A set-up link just made: shown in this answer only. */
+	let setup: { dispatchId: string; url: string; expiresAt: string } | null = null;
 
 	if (context.request.method === "POST") {
 		if (context.request.headers.get("Origin") !== context.url.origin) {
 			return respond(new Response("This form was not sent from this site.", { status: 403 }));
 		}
 		const form = await context.request.formData();
-		const code = codes.find((item) => item.id === form.get("accessCode"));
-		if (!code) return say("error", "UNKNOWN");
-		const action = form.get("do");
-		const seat = String(form.get("code") ?? "");
-		if (action === "use") {
-			const used = await redeemAccessCode(user.userId, seat);
-			if ("refused" in used) return say("error", used.refused);
-			forgetContent();
-			const course = (await listPublishedCourses()).find((item) => item.id === used.courseId);
-			return respond(context.redirect(course ? `/courses/${course.slug}` : "/my-learning", 303));
-		}
-		if (action === "replace") {
-			const refused = await handOutSeat(user.userId, code.id, seat, { replace: true });
-			return refused ? say("error", refused) : say("done", "replaced");
-		}
-		if (action === "send") {
-			const email = String(form.get("email") ?? "").trim();
-			if (!email) return say("error", "NO_EMAIL");
-			const { seats } = await seatsOf(code.id);
-			const next = seats.find((item) => !item.used && !item.sentTo);
-			if (!next) return say("error", "NO_SEAT");
-			const link = seatLink(context.url.origin, next.code);
-			const refused = await handOutSeat(user.userId, code.id, next.code, { send: { email, link } });
-			return refused ? say("error", refused) : say("done", "sent");
-		}
-		const inUse = code.state === "active" || code.state === "full";
-		if (action === "more" && features.selling && inUse && code.courseId) {
-			const team = teamSaleOf(await listOffers(code.courseId));
+		const dispatch = dispatches.find((item) => item.id === form.get("dispatch"));
+		if (dispatch && form.get("do") === "setup") {
+			const link = await lmsSetupLink(user.userId, dispatch.id);
+			if (!link) return say("error", "SETUP_FAILED");
+			setup = { dispatchId: dispatch.id, ...link };
+		} else if (dispatch && form.get("do") === "more-lms" && features.selling) {
+			const lms = lmsSaleOf(await listOffers(dispatch.courseId));
 			const seats = Number(form.get("seats"));
-			if (!team || !Number.isInteger(seats) || seats < 1 || seats > team.maxSeats) {
+			if (!lms || !Number.isInteger(seats) || seats < 1 || seats > lms.maxSeats) {
 				return say("error", "UNKNOWN");
 			}
 			const checkout = await startCheckout(
 				user.userId,
-				team.offerId,
+				lms.offerId,
 				{
 					successUrl: `${context.url.origin}${SEATS_PAGE}?${ORDER_PARAM}={ORDER_ID}`,
 					cancelUrl: `${context.url.origin}${SEATS_PAGE}`,
 				},
-				{ seats, accessCodeId: code.id },
+				{ seats, dispatchId: dispatch.id },
 			);
 			if ("url" in checkout) return respond(context.redirect(checkout.url, 303));
-			console.error(`More seats could not be bought: ${JSON.stringify(checkout)}`);
-			// Monopane's reason by its code ("409 TOO_MANY_CODES: ..."), for the page's words.
+			console.error(`More seats for an LMS could not be bought: ${JSON.stringify(checkout)}`);
 			const reason =
 				"pending" in checkout
 					? "PAYMENT_PENDING"
@@ -1591,16 +1682,75 @@ export async function seatsPage(context: PageContext): Promise<PageResult<SeatsP
 						: null;
 			return say("error", reason ?? "UNKNOWN");
 		}
-		return say("error", "UNKNOWN");
+		if (!setup) {
+			const code = codes.find((item) => item.id === form.get("accessCode"));
+			if (!code) return say("error", "UNKNOWN");
+			const action = form.get("do");
+			const seat = String(form.get("code") ?? "");
+			if (action === "use") {
+				const used = await redeemAccessCode(user.userId, seat);
+				if ("refused" in used) return say("error", used.refused);
+				forgetContent();
+				const course = (await listPublishedCourses()).find((item) => item.id === used.courseId);
+				return respond(context.redirect(course ? `/courses/${course.slug}` : "/my-learning", 303));
+			}
+			if (action === "replace") {
+				const refused = await handOutSeat(user.userId, code.id, seat, { replace: true });
+				return refused ? say("error", refused) : say("done", "replaced");
+			}
+			if (action === "send") {
+				const email = String(form.get("email") ?? "").trim();
+				if (!email) return say("error", "NO_EMAIL");
+				const { seats } = await seatsOf(code.id);
+				const next = seats.find((item) => !item.used && !item.sentTo);
+				if (!next) return say("error", "NO_SEAT");
+				const link = seatLink(context.url.origin, next.code);
+				const refused = await handOutSeat(user.userId, code.id, next.code, {
+					send: { email, link },
+				});
+				return refused ? say("error", refused) : say("done", "sent");
+			}
+			const inUse = code.state === "active" || code.state === "full";
+			if (action === "more" && features.selling && inUse && code.courseId) {
+				const team = teamSaleOf(await listOffers(code.courseId));
+				const seats = Number(form.get("seats"));
+				if (!team || !Number.isInteger(seats) || seats < 1 || seats > team.maxSeats) {
+					return say("error", "UNKNOWN");
+				}
+				const checkout = await startCheckout(
+					user.userId,
+					team.offerId,
+					{
+						successUrl: `${context.url.origin}${SEATS_PAGE}?${ORDER_PARAM}={ORDER_ID}`,
+						cancelUrl: `${context.url.origin}${SEATS_PAGE}`,
+					},
+					{ seats, accessCodeId: code.id },
+				);
+				if ("url" in checkout) return respond(context.redirect(checkout.url, 303));
+				console.error(`More seats could not be bought: ${JSON.stringify(checkout)}`);
+				// Monopane's reason by its code ("409 TOO_MANY_CODES: ..."), for the page's words.
+				const reason =
+					"pending" in checkout
+						? "PAYMENT_PENDING"
+						: "refused" in checkout
+							? /^\S+ ([A-Z_]+):/.exec(checkout.refused)?.[1]
+							: null;
+				return say("error", reason ?? "UNKNOWN");
+			}
+			return say("error", "UNKNOWN");
+		}
 	}
 
 	// Back from paying: reading the order is what makes sure of the payment.
 	const orderId = context.url.searchParams.get(ORDER_PARAM);
 	const order = orderId ? await readOrder(orderId) : null;
-	const bought =
-		order && order.userId === user.userId && order.status === "paid"
-			? await listBoughtCodes(user.userId)
-			: codes;
+	const justPaid = order && order.userId === user.userId && order.status === "paid";
+	const [bought, boughtForLms] = justPaid
+		? await Promise.all([
+				features.accessCodes ? listBoughtCodes(user.userId) : Promise.resolve([]),
+				listBoughtDispatches(user.userId),
+			])
+		: [codes, dispatches];
 	const [courses, paths] = await Promise.all([
 		listPublishedCourses(),
 		features.paths ? listPublishedPaths() : Promise.resolve([]),
@@ -1611,14 +1761,26 @@ export async function seatsPage(context: PageContext): Promise<PageResult<SeatsP
 		purchases: await Promise.all(
 			bought.map((code) => purchaseOf(code, context.url.origin, courses, paths, features.selling)),
 		),
+		lms: await Promise.all(
+			boughtForLms.map((dispatch) =>
+				lmsPurchaseOf(
+					dispatch,
+					courses,
+					features.selling,
+					setup?.dispatchId === dispatch.id ? setup : null,
+				),
+			),
+		),
 		confirming:
 			order && order.userId === user.userId && order.status === "pending"
 				? `${SEATS_PAGE}?${ORDER_PARAM}=${order.id}`
 				: null,
 		done: SEATS_DONE[asked.get("done") ?? ""] ?? null,
-		error: errorKey
-			? (SEATS_REFUSALS[errorKey] ?? "That did not work just now. Try again in a while.")
-			: null,
+		// A set-up link made on a page that said a try before failed: the new one stands alone.
+		error:
+			errorKey && !setup
+				? (SEATS_REFUSALS[errorKey] ?? "That did not work just now. Try again in a while.")
+				: null,
 	});
 }
 
@@ -2698,6 +2860,7 @@ export async function myLearningPage(context: PageContext): Promise<PageResult<M
 		manages,
 		points,
 		bought,
+		forLms,
 		sessions,
 	] = await Promise.all([
 		listEnrollments(user.userId),
@@ -2710,6 +2873,7 @@ export async function myLearningPage(context: PageContext): Promise<PageResult<M
 		context.locals.settings.features.accessCodes
 			? listBoughtCodes(user.userId).catch(() => [])
 			: Promise.resolve([]),
+		listBoughtDispatches(user.userId).catch(() => []),
 		userSessions(user.userId).catch(() => []),
 	]);
 	// The completed courses whose survey is still to answer.
@@ -2812,7 +2976,7 @@ export async function myLearningPage(context: PageContext): Promise<PageResult<M
 		),
 		completed: items.filter((item) => item.course.enrolled === "completed"),
 		managesSomeone: manages,
-		boughtSeats: bought.length > 0,
+		boughtSeats: bought.length > 0 || forLms.length > 0,
 		replies: replies.flatMap((reply) => {
 			const course = courseOf.get(reply.courseId);
 			if (!course) return [];

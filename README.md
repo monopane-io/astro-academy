@@ -326,11 +326,12 @@ The site needs a key with these seven scopes, and checks for them when it starts
 
 If the key lacks one, the site names it: "MONOPANE_API_KEY is missing the scope progress:write."
 
-Three more are used only for [selling a course](#selling-a-course) and for required training, and `npm run setup` includes them:
+Four more are used only for [selling a course](#selling-a-course) and for required training, and `npm run setup` includes them:
 
 | Scope | Used for |
 |---|---|
 | `offers:read` | A course's price, and the seats a user bought for a team |
+| `dispatches:read` | The seats a user bought for their own learning system, and who it sent |
 | `orders:read` | Confirming a payment when the buyer comes back from paying |
 | `assignments:read` | The training a user is required to take, first on their "My learning" page |
 
@@ -399,6 +400,7 @@ What to know before you sell:
 - **People already enrolled stay enrolled** when a course gets a price. To let someone in without paying, enrol them through the API with `"grant": true`, or give their company access codes (below).
 - **A company's people, invoiced some other way**: make access codes under Sales, Access codes, one code for a group (with a number of seats) or a code for each person, for a course or a learning path. People redeem one at `/redeem` ("Have an access code?" on a paid course's page and on My learning), or from a link to `/redeem?code=...`, and are enrolled without paying. The code's page shows who used it and how far they are; when the deal ends, "Take back access" ends theirs.
 - **Seats for a team**: give a price (paid once) a number of seats in Monopane (`maxSeats` on the offer, `PATCH /projects/{projectId}/offers/{offerId}`), and a course's page also offers "Buy for a team": how many seats and who they are for, then Stripe's page, which charges the price for each seat. The buyer is enrolled in nothing; their Seats page (under My learning) lists a code for each seat, to copy as a link, download as a CSV file, email (on a site Monopane hosts), replace or use themselves, and shows how each person who used one is getting on. It needs `accessCodes` on, as well as `selling`. Unused seats are refunded in the admin area under Orders, "Refund unused seats".
+- **Seats in a company's own learning system**: a price made with `"delivery": "lms"` (`POST /projects/{projectId}/offers`, with `maxSeats` and, if the seats last a while, `durationDays`) is offered on the course's page as "Use it in your own LMS": how many seats and for which organization, then Stripe's page. Such a price leaves the course free here. Once paid, the buyer's Seats page shows the seats used and until when, the people their learning system sent with how far each is, "Make a set-up link" (a page for whoever runs that system, who downloads the course's package or connects it through LTI, with no account) and "Buy more seats", which also moves the end on. The admin area's Dispatches tab of the course shows it, bought by whom. It needs `selling` on.
 - **Refunds** are made in the admin area under Orders, by an owner or admin of the project, or in Stripe's own dashboard. A full refund ends the buyer's access to the course and the certificate they earned in it; their progress is kept, and they can buy it again.
 - **A subscription that ends**, because it was cancelled or could not be paid, ends access in the same way.
 - **A course with a price inside a learning path** is still bought on its own. Enrolling in the path does not include it, and a path taken in order waits at it until it is bought.

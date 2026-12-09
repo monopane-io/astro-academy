@@ -151,6 +151,8 @@ const forSale = (prices: NonNullable<CoursePage["sale"]>["prices"] | null): Cour
 	sale: prices ? { prices } : null,
 	team: null,
 	teamRefused: false,
+	lms: null,
+	lmsRefused: false,
 	paid: false,
 	confirming: null,
 	refused: false,

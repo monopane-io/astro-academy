@@ -17,7 +17,7 @@
  * else and the page says so.
  */
 import type { PageContext, PageResult } from "../pages";
-import { type AdminApi, AdminRequestFailed } from "./api";
+import { type AdminApi, AdminRequestFailed, usersById } from "./api";
 import { type ApiCourse, type CourseHead, courseHead, optional } from "./content";
 import {
 	type AdminPage,
@@ -60,6 +60,8 @@ interface ApiDispatch {
 	lti: { issuer: string } | null;
 	/** The project's LTI platform that offers it instead, if any. */
 	ltiPlatformId: string | null;
+	/** Who bought its seats at checkout, for their own LMS; null when made here. */
+	buyerId?: string | null;
 }
 
 /** One dispatch, as its row shows it. */
@@ -99,7 +101,11 @@ const FORMATS: { format: Format; label: string }[] = [
 	{ format: "scorm2004", label: "SCORM 2004" },
 ];
 
-function summary(dispatch: ApiDispatch, platforms: Map<string, string>): string {
+function summary(
+	dispatch: ApiDispatch,
+	platforms: Map<string, string>,
+	buyers: Map<string, string>,
+): string {
 	const users =
 		dispatch.maxUsers === null
 			? `${dispatch.userCount} ${dispatch.userCount === 1 ? "user" : "users"}`
@@ -114,7 +120,10 @@ function summary(dispatch: ApiDispatch, platforms: Map<string, string>): string 
 		: dispatch.lti
 			? "LTI 1.3"
 			: null;
-	return [users, opened, ends, lti].filter(Boolean).join(" · ");
+	// Bought at checkout: the buyer's orders are under Sales, Orders.
+	const buyer = dispatch.buyerId ? buyers.get(dispatch.buyerId) : undefined;
+	const bought = dispatch.buyerId ? (buyer ? `bought by ${buyer}` : "bought at checkout") : null;
+	return [bought, users, opened, ends, lti].filter(Boolean).join(" · ");
 }
 
 const dispatchesPath = (courseId: string) => `/admin/courses/${courseId}/dispatches`;
@@ -205,6 +214,20 @@ export function courseDispatchesPage(context: PageContext): Promise<PageResult<D
 			listPlatforms(api),
 		]);
 		const platformNames = new Map(platforms.map((platform) => [platform.id, platform.name]));
+		const buyerIds = [
+			...new Set(dispatches.flatMap((item) => (item.buyerId ? [item.buyerId] : []))),
+		];
+		// A hundred buyers a request; one that cannot be read says "bought at checkout".
+		const read = await usersById<{ id: string; displayName: string | null; email: string | null }>(
+			api,
+			buyerIds,
+		);
+		const buyers = new Map(
+			[...read].flatMap(([id, user]) => {
+				const name = user?.displayName ?? user?.email;
+				return name ? [[id, name] as const] : [];
+			}),
+		);
 		return {
 			course: courseHead(course),
 			dispatches: dispatches.map((dispatch) => ({
@@ -213,7 +236,7 @@ export function courseDispatchesPage(context: PageContext): Promise<PageResult<D
 				enabled: dispatch.enabled,
 				state: dispatch.state,
 				stateLabel: STATE_LABEL[dispatch.state] ?? dispatch.state,
-				summary: summary(dispatch, platformNames),
+				summary: summary(dispatch, platformNames, buyers),
 				packages:
 					dispatch.lti || dispatch.ltiPlatformId
 						? []
