@@ -89,7 +89,7 @@ npm run seed
 
 `npm run setup` creates the academy's own API key, limited to the [ten scopes](#the-academys-api-key) the site uses, and generates the secret that signs the sign-in cookie. It adds both to `.dev.vars` and writes `.prod.vars` for step 5.
 
-`npm run seed` creates the demo courses, "A tour of this academy" and "Taking a path", and a learning path of the two, "Academy basics". Both commands are safe to run again.
+`npm run seed` creates the demo courses, "A tour of this academy" and "Taking a path", and a learning path of the two, "Academy basics", and "A live workshop", whose live session it keeps one time ahead for. Both commands are safe to run again.
 
 ### 4. Run it
 
@@ -365,6 +365,11 @@ Labs are made through the API, an SDK or the connector (`createActivity` with `"
 ### Practice tasks
 
 A `practice` activity is a task the user does on your own site (a page of this academy, or of your product) and that your backend grades, with your own model, a person or fixed rules. Its `url` is where the task is. The lesson shows "Start the task", a link to that address with `monopane_enrollment`, `monopane_activity` and `monopane_return` added, so the task knows where to report and where to send the person back. Your backend checks the enrollment is the signed-in person's, grades the attempt, and reports the result to Monopane with a key that has `assessments:write` (kept on your server, never this site's key). A passed result completes the activity; the lesson then shows the latest attempt: a tick or a cross per answer, what went well, what to consider next time, a level per skill, "Written by AI and can be wrong" when a model wrote it, and "Try again". [`seed/practice-grader.mjs`](seed/practice-grader.mjs) grades a sample task and reports it; https://monopane.io/docs/practice.md describes the result. Practice tasks are made through the API, an SDK or the connector (`"type": "practice"`); the admin area shows them and changes their titles.
+
+### Live sessions
+
+A `live_session` activity is done by attending a session at a set time, held in your own meeting tool. Add one to a lesson in the admin area (its title, what it covers, and whether Monopane emails the people who register), then schedule its times under Learners, Live sessions: date, time and time zone, length, places, the meeting link or a place, and who runs it. The lesson lists the coming times with the places left; a person registers, or joins the waiting list when every place is taken. Their own session then shows first, in the session's own time zone ("15:00 to 16:30, London time"), with Join (the meeting link, prominent from 15 minutes before the start), Add to calendar (the calendar file, read by this site's server at `/courses/<slug>/<lesson>/sessions/<session>.ics`, so your Monopane address is never in the page), Change session and Cancel my place. "My learning" lists what is coming up. The academy marks who came on the session's page, one by one, everyone at once, or from the meeting tool's attendance file (checked first), and attending completes the activity: there is no "Mark as done". Once it is over, the recording's address set there shows in the lesson to everyone enrolled.
+
 ### Embedded pages and templates
 
 An `embed` activity shows a page you host somewhere else (a game, a simulation, an interactive explainer, a notebook) in a frame in the lesson, `height` pixels high (600 unless you set it), with "Open in a new tab" under it for a browser or network that refuses the frame. The user marks it done, as a link. The frame gets the `sandbox` and `allow` of `src/lib/embeds.ts` (scripts, its own storage, forms and new windows; full screen; it cannot move this page elsewhere) and no referrer, and nothing about the user is put in its address. Like an embedded lab, its lesson is always loaded whole, so only that page may frame the address. Give the address the page ends up at: one that redirects to another host is refused by the browser. The framed site sees the visitor's IP address, as any site they open does; say so in your own privacy notice if it is someone else's site.

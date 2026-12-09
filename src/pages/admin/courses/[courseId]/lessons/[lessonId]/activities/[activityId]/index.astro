@@ -27,7 +27,10 @@ const { course, lesson, values, type } = data;
 const making = data.activityId === null;
 const kind = inSentence(data.typeLabel);
 const title = making ? `New ${kind}` : values.title || data.typeLabel;
-const canChange = await mayChange(Astro, "project.content.write");
+const [canChange, canSchedule] = await Promise.all([
+	mayChange(Astro, "project.content.write"),
+	mayChange(Astro, "project.live_sessions.manage"),
+]);
 ---
 
 <Admin title={title} minutesLeft={data.minutesLeft}>
@@ -202,6 +205,27 @@ const canChange = await mayChange(Astro, "project.content.write");
 			)
 		}
 		{
+			type === "live_session" && (
+				<>
+					<Field
+						label="What it covers"
+						name="description"
+						as="textarea"
+						rows={6}
+						rich
+						value={values.description}
+						optional
+						maxlength="20000"
+						hint="What the session covers and how to prepare. Its times are scheduled on the Live sessions page once it is made."
+					/>
+					<Checkbox label="Email the people who register" name="emails" checked={values.emails === "on"} />
+					<p class="-mt-3 text-muted-foreground text-sm">
+						A confirmation with a calendar file, a place freed from the waiting list, a reminder the day before, and any change or cancellation.
+					</p>
+				</>
+			)
+		}
+		{
 			type === "lab" && (
 				<p class="text-muted-foreground text-sm" data-admin-lab>
 					A lab's steps, and the addresses that check them, are set through Monopane's API or its
@@ -269,6 +293,27 @@ const canChange = await mayChange(Astro, "project.content.write");
 					{data.package && <Facts items={data.package.items} data-admin-package />}
 					{canChange && !data.packageProblem && <PackageUpload replace={data.package !== null} />}
 				</div>
+			</Section>
+		)
+	}
+
+	{
+		data.scheduleHref && (
+			<Section title="Times" id="sessions" class="max-w-form">
+				{canSchedule && (
+					<Button slot="actions" href={data.scheduleHref}>
+						Schedule a session
+					</Button>
+				)}
+				{data.sessions.length > 0 ? (
+					<ItemList>
+						{data.sessions.map((session) => (
+							<ItemRow title={session.when} href={session.href} meta={session.places} data-admin-activity-session />
+						))}
+					</ItemList>
+				) : (
+					<p class="text-muted-foreground text-sm">No times are coming up. People register for a time from the lesson.</p>
+				)}
 			</Section>
 		)
 	}

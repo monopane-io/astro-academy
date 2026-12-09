@@ -9,6 +9,7 @@
 import type { MyPoints } from "../monopane";
 import { type PageContext, type PageResult, pointsLine } from "../pages";
 import { AdminRequestFailed, type Page } from "./api";
+import { personSessions } from "./live-sessions";
 import {
 	doneMessage,
 	found,
@@ -350,6 +351,8 @@ export interface UserData {
 	clearHref: string | null;
 	/** The quizzes that limit attempts which the user has taken. */
 	quizzes: QuizAttemptsRow[];
+	/** Their live sessions: registered, waiting, attended or absent. */
+	sessions: Awaited<ReturnType<typeof personSessions>>;
 	done?: string;
 	error?: string;
 	/** What the user has done, newest first. */
@@ -448,21 +451,32 @@ export function userPage(context: PageContext): Promise<PageResult<UserData>> {
 		if (result instanceof Response) return result;
 		// The person's progress and submissions are read for all their
 		// enrolments at once, not enrolment by enrolment.
-		const [enrollments, courses, pathEnrollments, paths, may, work, progress, submissions, points] =
-			await Promise.all([
-				api.all<ApiEnrollment>(`/users/${userId}/enrollments`, { include: "progress" }),
-				api.all<ApiCourse>("/courses"),
-				api.all<ApiPathEnrollment>(`/users/${userId}/path-enrollments`),
-				api.all<ApiCourse>("/paths"),
-				permissionsOf(api),
-				workFacts(api, user),
-				api.all<ApiProgress>("/progress", { userId }),
-				api.all<ApiSubmission>("/submissions", { userId }),
-				// Not found while the academy has points off.
-				api
-					.get<MyPoints>(`/users/${userId}/points`)
-					.catch(() => null),
-			]);
+		const [
+			enrollments,
+			courses,
+			pathEnrollments,
+			paths,
+			may,
+			work,
+			progress,
+			submissions,
+			points,
+			sessions,
+		] = await Promise.all([
+			api.all<ApiEnrollment>(`/users/${userId}/enrollments`, { include: "progress" }),
+			api.all<ApiCourse>("/courses"),
+			api.all<ApiPathEnrollment>(`/users/${userId}/path-enrollments`),
+			api.all<ApiCourse>("/paths"),
+			permissionsOf(api),
+			workFacts(api, user),
+			api.all<ApiProgress>("/progress", { userId }),
+			api.all<ApiSubmission>("/submissions", { userId }),
+			// Not found while the academy has points off.
+			api
+				.get<MyPoints>(`/users/${userId}/points`)
+				.catch(() => null),
+			personSessions(api, userId),
+		]);
 		// The quizzes, only when there is a submission to explain.
 		const quizzes = new Map(
 			(submissions.length > 0
@@ -607,6 +621,7 @@ export function userPage(context: PageContext): Promise<PageResult<UserData>> {
 					(a, b) =>
 						a.courseTitle.localeCompare(b.courseTitle) || a.quizTitle.localeCompare(b.quizTitle),
 				),
+			sessions,
 			done: result.error ? undefined : doneMessage(context),
 			error: result.error,
 			activity: events

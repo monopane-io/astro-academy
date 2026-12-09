@@ -1,0 +1,86 @@
+---
+import Empty from "../../../components/blocks/Empty.astro";
+import Notice from "../../../components/blocks/Notice.astro";
+import PageHeader from "../../../components/blocks/PageHeader.astro";
+import Pager from "../../../components/blocks/Pager.astro";
+import Table from "../../../components/blocks/Table.astro";
+import TableFilters from "../../../components/blocks/TableFilters.astro";
+import Tabs from "../../../components/blocks/Tabs.astro";
+import Alert from "../../../components/ui/Alert.astro";
+import Badge from "../../../components/ui/Badge.astro";
+import Button from "../../../components/ui/Button.astro";
+import Admin from "../../../layouts/Admin.astro";
+import { liveSessionsPage } from "../../../lib/admin/live-sessions";
+import { mayChange } from "../../../lib/admin/pages";
+
+/** Every live session, coming or past, with its places and waiting list, by course. */
+const { response, data } = await liveSessionsPage(Astro);
+if (response) return response;
+const canSchedule = await mayChange(Astro, "project.live_sessions.manage");
+---
+
+<Admin title="Live sessions" minutesLeft={data.minutesLeft}>
+	<Notice done={data.done} />
+	<PageHeader
+		title="Live sessions"
+		description="The times your live sessions run, in your own meeting tool: who registered, who is waiting and who came. What a session teaches is an activity of a lesson, edited under Courses."
+	>
+		{canSchedule && <Button slot="actions" variant="primary" href="/admin/live-sessions/new">Schedule a session</Button>}
+	</PageHeader>
+	<Tabs label="Live sessions" items={data.tabs} />
+	{
+		!canSchedule && (
+			<Alert class="mb-6" data-admin-read-only>
+				Your role in this project lets you see live sessions, not schedule or change them.
+			</Alert>
+		)
+	}
+
+	<Table
+		label="Live sessions"
+		columns={[{ label: "Session" }, { label: "Course", hide: true }, { label: "Places" }]}
+	>
+		<TableFilters
+			slot="toolbar"
+			filters={[{ name: "course", label: "Course", value: data.course, anyLabel: "All courses", options: data.courses }]}
+			keep={data.tab === "past" ? { show: "past" } : {}}
+			clearHref={data.clearHref}
+		/>
+		{
+			data.rows.map((row) => (
+				<tr data-admin-session={row.title}>
+					<td>
+						<a class="font-medium hover:text-primary" href={row.href}>{row.when}</a>
+						<span class="block text-muted-foreground text-sm">{row.title}</span>
+						<span class="block text-muted-foreground text-sm md:hidden">{row.course}</span>
+					</td>
+					<td class="hidden md:table-cell">{row.course}</td>
+					<td>
+						{row.cancelled ? (
+							<Badge variant="destructive">Cancelled</Badge>
+						) : (
+							<>
+								<span class="whitespace-nowrap" data-session-places>{row.places}</span>
+								{row.waiting && <span class="block text-muted-foreground text-sm">{row.waiting}</span>}
+							</>
+						)}
+					</td>
+				</tr>
+			))
+		}
+		{
+			data.rows.length === 0 && (
+				<Empty
+					slot="empty"
+					bare
+					icon="video"
+					title={data.tab === "past" ? "No past sessions" : "No sessions coming up"}
+					description={data.tab === "past"
+						? "Sessions show here from the day after they start."
+						: "Add a live session activity to a lesson, then schedule its times here."}
+				/>
+			)
+		}
+		<Pager slot="footer" summary={`${data.rows.length} shown`} firstHref={data.firstHref} firstLabel="Back to the start" nextHref={data.moreHref} nextLabel="More" />
+	</Table>
+</Admin>

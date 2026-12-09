@@ -8,6 +8,7 @@ import ActivityHeader from "./ActivityHeader.astro";
 import EmbeddedPage from "./EmbeddedPage.astro";
 import Lab from "./Lab.astro";
 import LinkCard from "./LinkCard.astro";
+import LiveSession from "./LiveSession.astro";
 import Practice from "./Practice.astro";
 import Quiz from "./Quiz.astro";
 import ScormPlayer from "./ScormPlayer.astro";
@@ -17,7 +18,8 @@ import VideoTranscript from "./VideoTranscript.astro";
 /**
  * One activity in a lesson, whatever its kind: a reading, a video, a link
  * (bare, or as a card with a button), an embedded page, a quiz, a SCORM
- * package, a lab, a practice task, an acknowledgement or a course the academy
+ * package, a lab, a practice task, an acknowledgement, a live session (done
+ * when the academy marks the person attended) or a course the academy
  * licenses from a content provider (played in the provider's player, in a new
  * window), with the button that
  * marks it done (a quiz, a package, a lab and a practice task say themselves
@@ -155,6 +157,8 @@ const tone = activity.done ? "success" : "neutral";
 	{activity.type === "practice" && <Practice practice={activity} />}
 
 	{activity.type === "acknowledgement" && <Acknowledgement ack={activity} action={action} preview={preview} />}
+
+	{activity.type === "live_session" && <LiveSession session={activity} action={action} preview={preview} />}
 
 	{
 		(activity.type === "reading" ||

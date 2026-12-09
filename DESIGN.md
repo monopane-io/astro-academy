@@ -359,7 +359,10 @@ group and directory group fields that say who a training reaches), `Checklist`,
 admin page: the list, the form that adds one, the question before archiving
 one), `QuestionFields`, `SurveyEditor` (the questions
 of the survey after a course: the overall rating first, which cannot be
-removed, a form for its words, and one to add a question), `PackageUpload` (a SCORM
+removed, a form for its words, and one to add a question), `SessionFields` (a
+live session's date, start time, time zone, length, places, meeting link,
+place and host, inside the FormCard that schedules one and the one that
+changes it), `PackageUpload` (a SCORM
 package's zip, sent from the browser straight to Monopane, then checked
 there), `ImportProgress` (a job's steps on the track and the seconds since it
 started, while it runs: Import brand, a course drafted from a document; once
@@ -376,13 +379,17 @@ quiet `text-label` name in sentence case: Content, Learners, Sales, Setup. A
 new admin page joins the group it belongs to, never the end of the list, and
 no group grows past five. Each part is named as other learning systems and
 the standards name it, so someone who has run one finds it: Learning paths,
-Content library, Required training, LTI platforms (LTI 1.3 calls the other
-LMS the platform), Dispatches. A page's title is its menu name.
+Content library, Required training, Live sessions, LTI platforms (LTI 1.3
+calls the other LMS the platform), Dispatches. A page's title is its menu
+name. Learners is People, Required training, Live sessions, Discussions and
+Reports: live training's day-to-day work is people (who registered, who is
+waiting, who came), while what a session teaches is a lesson's activity,
+edited under Content.
 
 A preview as a learner (`/admin/courses/<id>/preview`) is drawn with the user
 pages' own layouts and blocks, so it looks exactly as a learner's page does;
-`Activity`, `Quiz`, `Lab` and `Acknowledgement` take `preview`, which shows
-the buttons a learner would press, turned off.
+`Activity`, `Quiz`, `Lab`, `Acknowledgement` and `LiveSession` take
+`preview`, which shows the buttons a learner would press, turned off.
 
 ### Blocks for the user pages
 
@@ -440,6 +447,16 @@ is plain text and stays so; `Acknowledgement`: a statement the user
 confirms, set apart in a quiet box under what to read first, with one
 secondary button in the activity's own words ("I confirm"); the statement is
 sent back exactly as shown, and once confirmed the header says when),
+`LiveSession` (a live session in a lesson: what it covers, then the person's
+own session first on a surface, its time in the session's own time zone,
+named ("15:00 to 16:30, London time"), with Join (primary and large from 15
+minutes before the start until the end, opening in a new tab), Add to
+calendar (the calendar file through the site's server), Change session and
+Cancel my place (which asks in DeleteAction's dialog), or its place on the
+waiting list, or "You attended"; then the other times, each a row with the
+places left and one secondary button, Register, Join the waiting list when
+full, or Change to this session; then "Watch the recording" for sessions
+that are over. No "Mark as done": the academy's attendance completes it),
 `Discussion` (a course's discussion under a lesson's activities, and the
 course's Discussion page: its title, "Start a thread", then the threads,
 newest activity first; a refusal stays as an Alert, a change shows as a

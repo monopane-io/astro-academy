@@ -7,8 +7,9 @@
  * answers a form sent to it by drawing itself again, sending nothing.
  */
 import type { Activity, Course, Lesson, Module } from "@monopane/sdk";
+import type { LiveSessionState } from "../live-session";
 import { objectivesOf } from "../metadata";
-import type { OutlineSection } from "../monopane";
+import type { LiveSession, OutlineSection } from "../monopane";
 import {
 	type ActivityView,
 	type CourseCard,
@@ -138,6 +139,21 @@ export function lessonPreviewPage(context: PageContext): Promise<PageResult<Less
 		)
 			.filter(shown)
 			.sort(byPosition);
+		// Each live session's coming times, as a learner sees them, with no place of the admin's.
+		const live = new Map<string, LiveSessionState | null>(
+			await Promise.all(
+				activities
+					.filter((activity) => (activity.type as string) === "live_session")
+					.map(async (activity) => {
+						const read = await api
+							.get<{ data: LiveSession[] }>(
+								`/courses/${course.id}/lessons/${lesson.id}/activities/${activity.id}/live-sessions`,
+							)
+							.catch(() => null);
+						return [activity.id, read && { sessions: read.data, registrations: [] }] as const;
+					}),
+			),
+		);
 		const link = (item: Lesson | undefined) =>
 			item ? { title: item.title, href: `${here}/${item.id}` } : null;
 		const notes = releaseNotes(course, sections);
@@ -173,6 +189,8 @@ export function lessonPreviewPage(context: PageContext): Promise<PageResult<Less
 						new Map(),
 						undefined,
 						true,
+						new Map(),
+						{ states: live, here: "", refused: null },
 					),
 				)
 				.filter((view): view is ActivityView => view !== null),

@@ -1,0 +1,222 @@
+---
+import Empty from "../../../../components/blocks/Empty.astro";
+import Facts from "../../../../components/blocks/Facts.astro";
+import FormCard from "../../../../components/blocks/FormCard.astro";
+import Notice from "../../../../components/blocks/Notice.astro";
+import PageHeader from "../../../../components/blocks/PageHeader.astro";
+import Section from "../../../../components/blocks/Section.astro";
+import SessionFields from "../../../../components/blocks/SessionFields.astro";
+import Table from "../../../../components/blocks/Table.astro";
+import Alert from "../../../../components/ui/Alert.astro";
+import Badge from "../../../../components/ui/Badge.astro";
+import Button from "../../../../components/ui/Button.astro";
+import Field from "../../../../components/ui/Field.astro";
+import Menu from "../../../../components/ui/Menu.astro";
+import MenuItem from "../../../../components/ui/MenuItem.astro";
+import RadioGroup from "../../../../components/ui/RadioGroup.astro";
+import Admin from "../../../../layouts/Admin.astro";
+import { sessionPage } from "../../../../lib/admin/live-sessions";
+import { mayChange } from "../../../../lib/admin/pages";
+
+/**
+ * One live session: its details, with Change and Cancel; the people
+ * registered and waiting, and who came, marked one by one, for everyone, or
+ * from the meeting tool's attendance file; the registrations as a file; and
+ * the recording once it is over.
+ */
+const { response, data } = await sessionPage(Astro);
+if (response) return response;
+const [canManage, canMark] = await Promise.all([
+	mayChange(Astro, "project.live_sessions.manage"),
+	mayChange(Astro, "project.live_session_attendance.manage"),
+]);
+const { session, check, values } = data;
+const open = !data.cancelled;
+const here = Astro.url.pathname;
+const tone = { attended: "success", absent: "destructive" } as const;
+---
+
+<Admin title={data.when} minutesLeft={data.minutesLeft}>
+	<Notice done={data.done} error={data.error} />
+	<PageHeader title={session.title} description={data.when} trail={[{ href: "/admin/live-sessions", label: "Live sessions" }]}>
+		<Fragment slot="status">
+			{data.cancelled && <Badge variant="destructive" data-session-state>Cancelled</Badge>}
+		</Fragment>
+		{canManage && open && !data.editing && <Button slot="actions" href={`${here}?edit=change`}>Change</Button>}
+		{canManage && open && !data.editing && <Button slot="actions" variant="destructive" href={`${here}?edit=cancel`}>Cancel session</Button>}
+	</PageHeader>
+	{
+		!canManage && !canMark && (
+			<Alert class="mb-6" data-admin-read-only>
+				Your role in this project lets you see this session and its people, not change them.
+			</Alert>
+		)
+	}
+
+	{
+		canManage && open && data.editing === "change" && (
+			<FormCard do="change" class="mb-8" data-change-session>
+				<SessionFields values={values} zones={data.zones} />
+				<p class="text-muted-foreground text-sm">People with a place are told of a new time, link or place, with a new calendar file.</p>
+				<Fragment slot="actions">
+					<Button href={here} variant="ghost">Cancel</Button>
+					<Button variant="primary" type="submit">Save session</Button>
+				</Fragment>
+			</FormCard>
+		)
+	}
+	{
+		canManage && open && data.editing === "cancel" && (
+			<FormCard do="cancel" class="mb-8" data-cancel-session>
+				<p class="font-medium">Cancel this session?</p>
+				<p class="text-muted-foreground text-sm">Everyone registered or waiting is told, and loses their place. Their registrations are kept. This cannot be undone.</p>
+				<Field label="Message to them" name="message" as="textarea" rows={3} optional maxlength="2000" hint="Why, or what to do instead." />
+				<Fragment slot="actions">
+					<Button href={here} variant="ghost">Keep the session</Button>
+					<Button variant="destructive" type="submit">Cancel the session</Button>
+				</Fragment>
+			</FormCard>
+		)
+	}
+
+	<Facts items={data.facts} data-session-facts />
+
+	<Section title="People" id="people" description="Everyone with a place, and those whose attendance is marked.">
+		<Fragment slot="actions">
+			<Button href={data.downloadHref} download data-download-registrations>Download</Button>
+		</Fragment>
+		{
+			canMark && open && data.people.length > 0 && (
+				<div class="mb-4 flex flex-wrap gap-2" data-mark-everyone>
+					<form method="post">
+						<input type="hidden" name="do" value="mark-all" />
+						<input type="hidden" name="all" value="attended" />
+						<Button type="submit">Mark everyone attended</Button>
+					</form>
+					<form method="post">
+						<input type="hidden" name="do" value="mark-all" />
+						<input type="hidden" name="all" value="absent" />
+						<Button type="submit" variant="ghost">Mark everyone absent</Button>
+					</form>
+				</div>
+			)
+		}
+		<Table label="People" columns={[{ label: "Person" }, { label: "Registered", hide: true }, { label: "Attendance" }, { label: "" }]}>
+			{data.people.map((person) => (
+				<tr data-session-person={person.name}>
+					<td>
+						<a class="font-medium hover:text-primary" href={`/admin/users/${person.userId}`}>{person.name}</a>
+						{person.email && <span class="block break-all text-muted-foreground text-sm">{person.email}</span>}
+					</td>
+					<td class="hidden whitespace-nowrap text-muted-foreground text-sm md:table-cell">{person.registered}</td>
+					<td>
+						<Badge variant={person.attendance ? tone[person.attendance] : "neutral"} data-attendance={person.attendance ?? "none"}>
+							{person.attendanceLabel}
+						</Badge>
+					</td>
+					<td class="text-right">
+						{canMark && open && (
+							<Menu label={`Attendance of ${person.name}`}>
+								<MenuItem fields={{ do: "mark", user: person.userId, attended: "yes" }}>Mark attended</MenuItem>
+								<MenuItem fields={{ do: "mark", user: person.userId, attended: "no" }}>Mark absent</MenuItem>
+							</Menu>
+						)}
+					</td>
+				</tr>
+			))}
+			{data.people.length === 0 && <Empty slot="empty" icon="users" bare title="Nobody has registered yet" description="People register from the lesson the session is in." />}
+		</Table>
+	</Section>
+
+	{
+		data.waiting.length > 0 && (
+			<Section title="Waiting list" id="waiting" description="In the order they joined it. A place freed goes to the first.">
+				<Table label="Waiting list" columns={[{ label: "Person" }, { label: "Place" }, { label: "Since", align: "right", hide: true }]}>
+					{data.waiting.map((person) => (
+						<tr data-waiting-person={person.name}>
+							<td>
+								<a class="font-medium hover:text-primary" href={`/admin/users/${person.userId}`}>{person.name}</a>
+								{person.email && <span class="block break-all text-muted-foreground text-sm">{person.email}</span>}
+							</td>
+							<td>{person.place}</td>
+							<td class="hidden whitespace-nowrap text-right text-muted-foreground text-sm md:table-cell">{person.registered}</td>
+						</tr>
+					))}
+				</Table>
+			</Section>
+		)
+	}
+
+	{
+		canMark && open && (
+			<Section title="Add a person" id="add-person" description="Someone enrolled in the course: registered for them, or marked as having come without registering.">
+				<FormCard do="add-person" data-add-person>
+					<Field label="Email address" name="email" type="email" value={values.email} required maxlength="320" />
+					<RadioGroup
+						label="What to do"
+						name="what"
+						value={values.what ?? "register"}
+						options={[
+							{ value: "register", label: "Register them", hint: "They get a place, or join the waiting list when it is full." },
+							{ value: "attended", label: "Mark that they came", hint: "Past the number of places, and their activity is done." },
+						]}
+					/>
+					<Button slot="actions" variant="primary" type="submit">Add</Button>
+				</FormCard>
+			</Section>
+		)
+	}
+
+	{
+		canMark && open && (
+			<Section title="Upload attendance" id="attendance" description="The attendance file your meeting tool exports, as CSV with a column of email addresses. It is checked first: nothing is marked until you have seen what will be.">
+				{check ? (
+					<div class="flex flex-col gap-4" data-attendance-check>
+						<Facts
+							items={[
+								{ name: "Attended", value: String(check.attended.length + check.added.length) },
+								{ name: "Came without registering", value: String(check.added.length) },
+								{ name: "Absent", value: String(check.absent.length) },
+								{ name: "Lines that match nobody", value: String(check.unmatched.length) },
+							]}
+						/>
+						{[
+							["Attended", check.attended],
+							["Came without registering, added as attended", check.added],
+							["Marked absent: registered and not in the file", check.absent],
+							["Match nobody enrolled", check.unmatched],
+						].filter(([, names]) => names.length > 0).map(([title, names]) => (
+							<div>
+								<p class="font-medium text-sm">{title}</p>
+								<p class="text-muted-foreground text-sm">{(names as string[]).join(", ")}</p>
+							</div>
+						))}
+						<form method="post" class="flex flex-wrap gap-3" data-apply-attendance>
+							<input type="hidden" name="do" value="apply-attendance" />
+							<input type="hidden" name="plan" value={check.plan} />
+							<input type="hidden" name="csv" value={check.csv} />
+							<Button variant="primary" type="submit">Mark these people attended</Button>
+							<Button href={`${here}#attendance`} variant="ghost">Start again</Button>
+						</form>
+					</div>
+				) : (
+					<FormCard do="check-attendance" upload data-check-attendance>
+						<Field label="Attendance file" name="file" type="file" accept=".csv,text/csv" required hint="A header row with a column named email, e-mail, user email or email address." />
+						<Button slot="actions" variant="primary" type="submit">Check the file</Button>
+					</FormCard>
+				)}
+			</Section>
+		)
+	}
+
+	{
+		canManage && open && data.ended && (
+			<Section title="Recording" id="recording" description="Shown in the lesson to everyone enrolled in the course, those who missed the session most of all.">
+				<FormCard do="recording" data-recording>
+					<Field label="Address of the recording" name="recordingUrl" type="url" value={values.recordingUrl} optional pattern="https://.*" placeholder="https://" maxlength="2000" />
+					<Button slot="actions" variant="primary" type="submit">Save recording</Button>
+				</FormCard>
+			</Section>
+		)
+	}
+</Admin>

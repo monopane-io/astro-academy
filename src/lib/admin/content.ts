@@ -1,4 +1,6 @@
+import { whenText } from "../live-session";
 import { clockTime } from "../metadata";
+import type { LiveSession } from "../monopane";
 /**
  * The course editor: what the pages under /admin/courses do.
  *
@@ -15,6 +17,7 @@ import { clockTime } from "../metadata";
  */
 import type { PageContext, PageResult } from "../pages";
 import { type AdminApi, AdminRequestFailed } from "./api";
+import { placesText, sessionHref } from "./live-sessions";
 import {
 	type AdminPage,
 	doneMessage,
@@ -89,7 +92,8 @@ interface ApiActivity {
 		| "lab"
 		| "practice"
 		| "acknowledgement"
-		| "provider";
+		| "provider"
+		| "live_session";
 	config: Record<string, unknown>;
 	position: number;
 	status: Status;
@@ -815,6 +819,7 @@ export const ACTIVITY_TYPES: { value: ActivityType; label: string }[] = [
 	{ value: "embed", label: "Embedded page" },
 	{ value: "quiz", label: "Quiz" },
 	{ value: "scorm", label: "SCORM package" },
+	{ value: "live_session", label: "Live session" },
 ];
 /** A kind's name inside a sentence: "Add reading", but "Add SCORM package". */
 export function inSentence(label: string): string {
@@ -1079,6 +1084,10 @@ export interface ActivityData extends AdminPage {
 	package: PackageFacts | null;
 	/** Why a SCORM activity's package cannot be shown or uploaded, when it cannot. */
 	packageProblem: string | null;
+	/** A live session's coming times, as text; each is changed on the Live sessions page. */
+	sessions: { when: string; places: string; href: string }[];
+	/** Where a time is scheduled for a live session; null for the other kinds. */
+	scheduleHref: string | null;
 }
 
 /** What Monopane says of a SCORM package (getScormPackage). */
@@ -1258,6 +1267,9 @@ function configFromForm(form: FormData, type: string): Record<string, unknown> {
 		};
 	}
 	if (type === "scorm") return { description: optional(form, "description") };
+	if (type === "live_session") {
+		return { description: optional(form, "description"), emails: form.get("emails") === "on" };
+	}
 	throw new AdminRequestFailed(400, "Choose what kind of activity this is.");
 }
 
@@ -1307,6 +1319,7 @@ function activityValues(activity: ApiActivity): Record<string, string> {
 		captions: captionLines(config.captions),
 		chapters: chapterLines(config.chapters),
 		newTab: config.openInNewTab === false ? "" : "on",
+		emails: config.emails === false ? "" : "on",
 		buttonLabel: stringOf(config.buttonLabel),
 		imageUrl: stringOf(config.imageUrl),
 		height: typeof config.height === "number" ? String(config.height) : "",
@@ -1469,11 +1482,18 @@ export function activityPage(context: PageContext): Promise<PageResult<ActivityD
 				type: asked,
 				typeLabel: TYPE_LABELS[asked],
 				published: false,
-				values: result.typed ?? { newTab: "on", passPercent: "70", kind: "multiple_choice" },
+				values: result.typed ?? {
+					newTab: "on",
+					passPercent: "70",
+					kind: "multiple_choice",
+					emails: "on",
+				},
 				questions: [],
 				addQuestionHref: null,
 				package: null,
 				packageProblem: null,
+				sessions: [],
+				scheduleHref: null,
 			};
 		}
 
@@ -1490,6 +1510,13 @@ export function activityPage(context: PageContext): Promise<PageResult<ActivityD
 				if (failure.status !== 404) packageProblem = failure.message;
 			}
 		}
+		const sessions =
+			activity.type === "live_session"
+				? await api
+						.get<{ data: LiveSession[] }>(`${base}/${activityId}/live-sessions`)
+						.then((read) => read.data)
+						.catch(() => [])
+				: [];
 		return {
 			...shared,
 			activityId: activity.id,
@@ -1509,6 +1536,15 @@ export function activityPage(context: PageContext): Promise<PageResult<ActivityD
 			addQuestionHref: activity.type === "quiz" ? `${here}/questions/new` : null,
 			package: pkg,
 			packageProblem,
+			sessions: sessions.map((item) => ({
+				when: whenText(item),
+				places: item.status === "cancelled" ? "Cancelled" : placesText(item),
+				href: sessionHref(item.id),
+			})),
+			scheduleHref:
+				activity.type === "live_session"
+					? `/admin/live-sessions/new?course=${courseId}&activity=${activity.id}`
+					: null,
 		};
 	});
 }

@@ -13,7 +13,8 @@ import { LEADERBOARD_PAGE, REDEEM_PAGE, myLearningPage, pointsLine } from "../li
 
 /**
  * The user's own page: the training the academy requires of them first, then
- * what they are enrolled in, how far along, and their credentials.
+ * the live sessions they registered for, what they are enrolled in, how far
+ * along, and their credentials.
  */
 const { response, data } = await myLearningPage(Astro);
 if (response) return response;
@@ -67,6 +68,42 @@ const { training, paths, inProgress, completed } = data;
 						<Button slot="action" variant="primary" size="lg" href={item.action.href}>
 							{item.action.label}
 						</Button>
+					</LearningRow>
+				))}
+			</LearningList>
+		)
+	}
+
+	{
+		data.comingUp.length > 0 && (
+			<LearningList title="Coming up" data-coming-up>
+				{data.comingUp.map((item) => (
+					<LearningRow
+						title={item.title}
+						href={item.href}
+						meta={item.meta}
+						state={item.state}
+						tone={item.state === "Cancelled" ? "destructive" : "neutral"}
+						data-coming-session
+					>
+						{item.calendarHref && (
+							<Button slot="action" variant="ghost" size="lg" href={item.calendarHref} download data-add-to-calendar>
+								Add to calendar
+							</Button>
+						)}
+						{item.join && (
+							<Button
+								slot="action"
+								variant={item.join.now ? "primary" : "secondary"}
+								size="lg"
+								href={item.join.href}
+								target="_blank"
+								rel="noopener noreferrer"
+								data-join
+							>
+								Join
+							</Button>
+						)}
 					</LearningRow>
 				))}
 			</LearningList>

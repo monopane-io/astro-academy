@@ -59,6 +59,17 @@ import {
 	stepMessage,
 } from "./labs";
 import {
+	type LiveSessionState,
+	type LiveSessionView,
+	cancelledWithSession,
+	isLiveSessionForm,
+	joinNow,
+	liveSessionAction,
+	liveSessionStates,
+	liveSessionView,
+	whenText,
+} from "./live-session";
+import {
 	type Caption,
 	type Chapter,
 	captionsOf,
@@ -156,12 +167,14 @@ import {
 	runLabCheck,
 	searchCatalog,
 	seatsOf,
+	sessionCalendar,
 	setLeaderboardHidden,
 	startCheckout,
 	startQuizAttempt,
 	startSingleSignOn,
 	submitQuiz,
 	syncProviderProgress,
+	userSessions,
 	verify,
 } from "./monopane";
 import type { BoughtCode } from "./monopane";
@@ -1629,6 +1642,27 @@ export async function seatsCsvFile(context: PageContext): Promise<Response> {
 	});
 }
 
+/**
+ * A live session's calendar file, for the person who holds a place in it,
+ * read from Monopane and handed on: the page never links to Monopane itself.
+ */
+export async function sessionCalendarFile(context: PageContext): Promise<Response> {
+	const { user } = context.locals;
+	const course = await getPublishedCourse(context.params.slug ?? "");
+	const enrollment = user && course ? await findEnrollment(user.userId, course.id) : null;
+	const ics = enrollment
+		? await sessionCalendar(enrollment.id, context.params.sessionId ?? "")
+		: null;
+	if (!ics) return new Response("Not found", { status: 404 });
+	return new Response(ics, {
+		headers: {
+			"Content-Type": "text/calendar; charset=utf-8",
+			"Content-Disposition": 'attachment; filename="session.ics"',
+			"Cache-Control": "no-store",
+		},
+	});
+}
+
 // --- A lesson ---------------------------------------------------------------
 
 interface ActivityBase {
@@ -1800,7 +1834,8 @@ export type ActivityView =
 	| ScormView
 	| LabView
 	| PracticeView
-	| AcknowledgementView;
+	| AcknowledgementView
+	| LiveSessionView;
 
 /** Why a provider's course did not open, as the lesson page says it. */
 interface ProviderProblem {
@@ -1896,6 +1931,12 @@ export function activityView(
 	},
 	preview = false,
 	providerProblems: Map<string, ProviderProblem> = new Map(),
+	/** Each live session activity's sessions and the person's registrations; where the lesson is; a refusal. */
+	live: {
+		states: Map<string, LiveSessionState | null>;
+		here: string;
+		refused: { activityId: string; text: string } | null;
+	} = { states: new Map(), here: "", refused: null },
 ): ActivityView | null {
 	const config = activity.config ?? {};
 	const base = { id: activity.id, title: activity.title, done: isDone(record) };
@@ -2136,6 +2177,16 @@ export function activityView(
 					: null,
 		};
 	}
+	// `live_session` is newer than the SDK's types. Done once the academy marks the person attended.
+	if ((activity.type as string) === "live_session") {
+		return liveSessionView(
+			base,
+			config,
+			live.states.get(activity.id),
+			live.here,
+			live.refused?.activityId === activity.id ? live.refused.text : null,
+		);
+	}
 	// A kind of activity this site does not know yet is left out.
 	return null;
 }
@@ -2211,6 +2262,7 @@ export async function lessonPage(context: PageContext): Promise<PageResult<Lesso
 	const given = new Map<string, string[]>();
 	let discussionProblem: { error: string; typed: DiscussionView["typed"] } | null = null;
 	let tutorProblem: TutorProblem | null = null;
+	let liveRefused: { activityId: string; text: string } | null = null;
 
 	const form = context.request.method === "POST" ? await context.request.formData() : null;
 	if (form && isDiscussionForm(form)) {
@@ -2218,6 +2270,14 @@ export async function lessonPage(context: PageContext): Promise<PageResult<Lesso
 		const done = await discussionAction(enrollment.id, form, context.url, lesson.id);
 		if ("redirect" in done) return respond(context.redirect(done.redirect, 303));
 		discussionProblem = done;
+	} else if (form && isLiveSessionForm(form)) {
+		// Registering, the waiting list, changing session or cancelling a place.
+		const activityId = String(form.get("activityId") ?? "");
+		const activity = activities.find((item) => item.id === activityId);
+		if ((activity?.type as string) !== "live_session") return notFound(context);
+		const refused = await liveSessionAction(enrollment.id, form);
+		if (!refused) return respond(context.redirect(`${here}#${activityId}`, 303));
+		liveRefused = { activityId, text: refused };
 	} else if (form && isTutorForm(form)) {
 		const place = { courseId: course.id, lessonId: lesson.id };
 		const done = await tutorAction(user.userId, form, context.url, place);
@@ -2293,7 +2353,7 @@ export async function lessonPage(context: PageContext): Promise<PageResult<Lesso
 	const enrollmentId = enrollment.id;
 	const ofType = (type: string) =>
 		activities.filter((activity) => (activity.type as string) === type);
-	const [launchList, labList, resultList] = await Promise.all([
+	const [launchList, labList, resultList, , liveStates] = await Promise.all([
 		Promise.all(
 			ofType("scorm").map(
 				async (activity) => [activity.id, await launchActivity(enrollmentId, activity.id)] as const,
@@ -2320,6 +2380,12 @@ export async function lessonPage(context: PageContext): Promise<PageResult<Lesso
 			ofType("provider").map((activity) =>
 				syncProviderProgress(enrollmentId, activity.id).catch(() => undefined),
 			),
+		),
+		liveSessionStates(
+			course.id,
+			lesson.id,
+			ofType("live_session").map((activity) => activity.id),
+			enrollmentId,
 		),
 	]);
 	// The page may frame the address each SCORM player is on, and nothing
@@ -2436,6 +2502,7 @@ export async function lessonPage(context: PageContext): Promise<PageResult<Lesso
 					{ confirmed, changed: changedStatement },
 					false,
 					providerProblems,
+					{ states: liveStates, here, refused: liveRefused },
 				),
 			)
 			.filter((view) => view !== null),
@@ -2564,9 +2631,25 @@ export interface TrainingItem {
 	action: { label: string; href: string };
 }
 
+/** One of the user's coming live sessions, as "My learning" lists it. */
+export interface ComingSession {
+	title: string;
+	/** The lesson it is in. */
+	href: string;
+	/** When, and the course it belongs to. */
+	meta: string;
+	/** "Waiting list: number 2", "Cancelled"; null with a place. */
+	state: string | null;
+	/** The meeting link while they hold a place; `now` from 15 minutes before the start. */
+	join: { href: string; now: boolean } | null;
+	calendarHref: string | null;
+}
+
 export interface MyLearningPage {
 	/** The academy's required training still to do, overdue first, then soonest due. */
 	training: TrainingItem[];
+	/** The live sessions the user registered for, soonest first. */
+	comingUp: ComingSession[];
 	/** The learning paths the user is enrolled in. */
 	paths: LearningPathItem[];
 	inProgress: LearningItem[];
@@ -2606,19 +2689,29 @@ export async function myLearningPage(context: PageContext): Promise<PageResult<M
 
 	const withPaths = context.locals.settings.features.paths;
 	const pointsSettings = context.locals.points;
-	const [enrollments, courses, pathEnrollments, paths, assignments, manages, points, bought] =
-		await Promise.all([
-			listEnrollments(user.userId),
-			listPublishedCourses(),
-			withPaths ? listPathEnrollments(user.userId) : Promise.resolve([]),
-			withPaths ? listPublishedPaths() : Promise.resolve([]),
-			listMyAssignments(user.userId).catch((): Assignment[] => []),
-			managesSomeone(user.userId),
-			pointsSettings?.enabled ? getMyPoints(user.userId).catch(() => null) : null,
-			context.locals.settings.features.accessCodes
-				? listBoughtCodes(user.userId).catch(() => [])
-				: Promise.resolve([]),
-		]);
+	const [
+		enrollments,
+		courses,
+		pathEnrollments,
+		paths,
+		assignments,
+		manages,
+		points,
+		bought,
+		sessions,
+	] = await Promise.all([
+		listEnrollments(user.userId),
+		listPublishedCourses(),
+		withPaths ? listPathEnrollments(user.userId) : Promise.resolve([]),
+		withPaths ? listPublishedPaths() : Promise.resolve([]),
+		listMyAssignments(user.userId).catch((): Assignment[] => []),
+		managesSomeone(user.userId),
+		pointsSettings?.enabled ? getMyPoints(user.userId).catch(() => null) : null,
+		context.locals.settings.features.accessCodes
+			? listBoughtCodes(user.userId).catch(() => [])
+			: Promise.resolve([]),
+		userSessions(user.userId).catch(() => []),
+	]);
 	// The completed courses whose survey is still to answer.
 	// shortcut: one read per completed course; a list of the user's own surveys if people complete dozens.
 	const toRate = new Set(
@@ -2683,8 +2776,36 @@ export async function myLearningPage(context: PageContext): Promise<PageResult<M
 			? await Promise.all([newReplies(user.userId), discussionSettings(user.userId)])
 			: [[], null];
 	const courseOf = new Map(courses.map((course) => [course.id, course]));
+	const comingUp = sessions.flatMap((registration): ComingSession[] => {
+		const session = registration.session;
+		const course = session && courseOf.get(session.courseId);
+		// A place the person gave up themselves is not theirs, even once its session is cancelled.
+		const theirs = registration.status !== "cancelled" || cancelledWithSession(registration);
+		if (!session || !course || !theirs) return [];
+		const lessonHref = `/courses/${course.slug}/${session.lessonId}`;
+		const holds = registration.status === "registered" && session.status === "scheduled";
+		return [
+			{
+				title: session.title,
+				href: `${lessonHref}#${session.activityId}`,
+				meta: `${whenText(session)} · ${course.title}`,
+				state:
+					session.status === "cancelled"
+						? "Cancelled"
+						: registration.status === "waitlisted"
+							? `Waiting list: number ${registration.waitlistPosition ?? 1}`
+							: null,
+				join: holds && session.joinUrl ? { href: session.joinUrl, now: joinNow(session) } : null,
+				calendarHref:
+					holds && Date.parse(session.startsAt) > Date.now()
+						? `${lessonHref}/sessions/${session.id}.ics`
+						: null,
+			},
+		];
+	});
 	return page({
 		training,
+		comingUp,
 		paths: pathItems,
 		inProgress: items.filter(
 			(item) => item.course.enrolled !== "completed" && !required.has(item.course.href),

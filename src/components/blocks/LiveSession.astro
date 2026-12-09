@@ -1,0 +1,158 @@
+---
+import type { LiveSessionView } from "../../lib/live-session";
+import { surface } from "../../lib/ui";
+import Alert from "../ui/Alert.astro";
+import Badge from "../ui/Badge.astro";
+import Button from "../ui/Button.astro";
+import TextLink from "../ui/TextLink.astro";
+import ActivityHeader from "./ActivityHeader.astro";
+import DeleteAction from "./DeleteAction.astro";
+
+/**
+ * A live session: what it covers, then the person's own session first (Join,
+ * Add to calendar, Change session, Cancel my place), or their place on the
+ * waiting list, or whether they attended; then the other times it runs, each
+ * with the places left and one button; then the recordings. It is done once
+ * the academy marks the person attended, so there is no "Mark as done".
+ */
+interface Props {
+	session: LiveSessionView;
+	/** Where registering and cancelling are sent. */
+	action: string;
+	/** A preview in the admin area: the buttons are shown, and none sends anything. */
+	preview?: boolean;
+}
+
+const { session: live, action, preview = false } = Astro.props;
+const mine = live.mine;
+const tone = {
+	registered: "success",
+	waitlisted: "neutral",
+	attended: "success",
+	absent: "destructive",
+	cancelled: "destructive",
+} as const;
+const words = {
+	register: "Register",
+	waitlist: "Join the waiting list",
+	change: "Change to this session",
+} as const;
+const timesId = `${live.id}-times`;
+---
+
+<ActivityHeader
+	title={live.title}
+	state={live.done ? "Attended" : (mine?.label ?? "Not registered")}
+	tone={live.done ? "success" : "neutral"}
+/>
+{live.html && <div class="reading" set:html={live.html} />}
+{live.problem && <Alert variant="error" role="alert" data-live-problem>{live.problem}</Alert>}
+
+{
+	mine && (
+		<div class={`flex flex-col gap-4 p-5 ${surface}`} data-my-session={mine.state}>
+			<div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+				<h3 class="text-subheading">{mine.session.when}</h3>
+				<Badge variant={tone[mine.state]} data-my-session-state>{mine.label}</Badge>
+			</div>
+			<p class="text-muted-foreground text-sm">
+				{[mine.session.place, mine.session.host && `with ${mine.session.host}`].filter(Boolean).join(", ")}
+			</p>
+			{mine.session.cancelled && <Alert variant="info" data-session-cancelled>{mine.session.cancelled}</Alert>}
+			<div class="flex flex-wrap items-center gap-3">
+				{mine.joinUrl && (
+					<Button
+						variant={mine.joinNow ? "primary" : "secondary"}
+						size={mine.joinNow ? "lg" : "md"}
+						href={mine.joinUrl}
+						target="_blank"
+						rel="noopener noreferrer"
+						data-join
+					>
+						Join
+					</Button>
+				)}
+				{mine.calendarHref && (
+					<Button variant="secondary" href={mine.calendarHref} download data-add-to-calendar>
+						Add to calendar
+					</Button>
+				)}
+				{mine.open && mine.state === "registered" && live.times.some((time) => time.action === "change") && (
+					<Button variant="ghost" href={`#${timesId}`} data-change-session>
+						Change session
+					</Button>
+				)}
+				{mine.open && (
+					<Button variant="ghost" type="button" data-dialog-open={`confirm-live-cancel-${live.id}`} disabled={preview} data-cancel-place>
+						{mine.state === "waitlisted" ? "Leave the waiting list" : "Cancel my place"}
+					</Button>
+				)}
+			</div>
+			{mine.open && (
+				<DeleteAction
+					part="dialog"
+					do="live-cancel"
+					of={live.id}
+					action={action}
+					fields={{ activityId: live.id, session: mine.session.id }}
+					question={mine.state === "waitlisted" ? "Leave the waiting list?" : "Cancel your place?"}
+					consequence={mine.state === "waitlisted"
+						? "You lose your place in the line."
+						: "Your place goes to the next person waiting, if anyone is. You can register again while there is room."}
+					confirm={mine.state === "waitlisted" ? "Leave the waiting list" : "Cancel my place"}
+					undoable
+				/>
+			)}
+		</div>
+	)
+}
+
+{
+	live.times.length > 0 && (
+		<div class="flex flex-col gap-3" id={timesId}>
+			<h3 class="text-subheading">{mine?.open ? "Other times" : "Times"}</h3>
+			<ul class="flex flex-col gap-3" data-session-times>
+				{live.times.map((time) => (
+					<li class={`flex flex-wrap items-center gap-4 p-4 ${surface}`} data-session={time.id}>
+						<div class="min-w-48 flex-1">
+							<p class="font-medium">{time.when}</p>
+							<p class="mt-1 text-muted-foreground text-sm">
+								{[time.place, time.host && `with ${time.host}`, time.places].filter(Boolean).join(", ")}
+							</p>
+						</div>
+						{time.action && (
+							<form method="post" action={action} data-stay>
+								<input type="hidden" name="do" value="live-register" />
+								<input type="hidden" name="activityId" value={live.id} />
+								<input type="hidden" name="session" value={time.id} />
+								<Button variant="secondary" type="submit" disabled={preview}>
+									{words[time.action]}
+								</Button>
+							</form>
+						)}
+					</li>
+				))}
+			</ul>
+		</div>
+	)
+}
+{
+	!mine && live.times.length === 0 && !live.problem && (
+		<p class="text-muted-foreground" data-no-sessions>No times are set yet. Come back later to register.</p>
+	)
+}
+
+{
+	live.recordings.length > 0 && (
+		<ul class="flex flex-col gap-2" data-recordings>
+			{live.recordings.map((recording) => (
+				<li>
+					<TextLink href={recording.recordingUrl ?? ""} target="_blank" rel="noopener noreferrer">
+						Watch the recording
+					</TextLink>
+					<span class="text-muted-foreground text-sm"> of {recording.when}</span>
+				</li>
+			))}
+		</ul>
+	)
+}

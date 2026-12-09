@@ -137,9 +137,32 @@ async function seedLessons(courseId, moduleId, lessons, existingLessons, startAt
 				...activityPath,
 				activityId: activity.id,
 			});
+			if (activitySpec.session)
+				await ensureSession({ ...activityPath, activityId: activity.id }, activitySpec.session);
 		}
 	}
 	return position;
+}
+
+/**
+ * A live session activity keeps one time ahead of it: when none is coming,
+ * one is scheduled a month from now, at 15:00 UTC.
+ * Through the SDK's client: the SDK this was written against has no
+ * functions for live sessions yet.
+ */
+async function ensureSession(path, session) {
+	const url =
+		"/projects/{projectId}/courses/{courseId}/lessons/{lessonId}/activities/{activityId}/live-sessions";
+	const request = { security: [{ scheme: "bearer", type: "http" }], throwOnError: true, url, path };
+	const { data } = await client.get({ ...request, query: { status: "scheduled" } });
+	if (data.data.length > 0) return;
+	const day = new Date(Date.now() + 30 * 86_400_000).toISOString().slice(0, 10);
+	await client.post({
+		...request,
+		body: { ...session, startsAt: `${day}T15:00:00Z` },
+		headers: { "Content-Type": "application/json" },
+	});
+	created++;
 }
 
 async function seedCourse(spec) {

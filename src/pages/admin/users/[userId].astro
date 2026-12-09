@@ -252,6 +252,29 @@ const facts = [
 	}
 
 	{
+		data.sessions.length > 0 && (
+			<Section title="Live sessions" id="live-sessions">
+				<Table label="Live sessions" columns={[{ label: "Session" }, { label: "When", hide: true }, { label: "Status" }]}>
+					{data.sessions.map((item) => (
+						<tr data-admin-person-session={item.title}>
+							<td>
+								<a class="font-medium hover:text-primary" href={item.href}>{item.title}</a>
+								<span class="block text-muted-foreground text-sm md:hidden">{item.when}</span>
+							</td>
+							<td class="hidden text-muted-foreground text-sm md:table-cell">{item.when}</td>
+							<td>
+								<Badge variant={item.state === "Attended" ? "success" : item.state === "Absent" || item.state === "Cancelled" ? "destructive" : "neutral"} data-state>
+									{item.state}
+								</Badge>
+							</td>
+						</tr>
+					))}
+				</Table>
+			</Section>
+		)
+	}
+
+	{
 		data.quizzes.length > 0 && (
 			<Section
 				title="Quiz attempts"

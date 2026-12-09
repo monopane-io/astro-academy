@@ -19,6 +19,7 @@ import Feed from "../components/blocks/Feed.astro";
 import LearningRow from "../components/blocks/LearningRow.astro";
 import LessonOutlineList from "../components/blocks/LessonOutlineList.astro";
 import LinkCard from "../components/blocks/LinkCard.astro";
+import LiveSession from "../components/blocks/LiveSession.astro";
 import LtiRegistrationFields from "../components/blocks/LtiRegistrationFields.astro";
 import Message from "../components/blocks/Message.astro";
 import Objectives from "../components/blocks/Objectives.astro";
@@ -28,6 +29,7 @@ import PathAction from "../components/blocks/PathAction.astro";
 import PathOutline from "../components/blocks/PathOutline.astro";
 import PaymentStatus from "../components/blocks/PaymentStatus.astro";
 import Section from "../components/blocks/Section.astro";
+import SessionFields from "../components/blocks/SessionFields.astro";
 import Stats from "../components/blocks/Stats.astro";
 import Survey from "../components/blocks/Survey.astro";
 import Table from "../components/blocks/Table.astro";
@@ -713,6 +715,74 @@ const sampleDiscussion = discussionView(
 				}}
 			/>
 		</div>
+	</Section>
+
+	<Section title="A live session" description="Ours: the person's own session first, Join from 15 minutes before, then the other times with places left, then the recordings.">
+		<div class="flex max-w-prose flex-col gap-4">
+			<LiveSession
+				action="#"
+				session={{
+					id: "act_live",
+					type: "live_session",
+					title: "Onboarding workshop",
+					done: false,
+					html: "<p>An hour with the team. Bring one question.</p>",
+					mine: {
+						session: {
+							id: "lvs_1",
+							when: "Tuesday 9 March, 15:00 to 16:00, London time",
+							host: "Ada",
+							place: "Online",
+							places: "3 places left",
+							full: false,
+							started: false,
+							cancelled: null,
+							recordingUrl: null,
+						},
+						state: "registered",
+						label: "You have a place",
+						joinUrl: "#",
+						joinNow: false,
+						calendarHref: "#",
+						open: true,
+					},
+					times: [
+						{
+							id: "lvs_2",
+							when: "Thursday 11 March, 09:00 to 10:00, London time",
+							host: "Ada",
+							place: "Room 4",
+							places: "Full",
+							full: true,
+							started: false,
+							cancelled: null,
+							recordingUrl: null,
+							action: null,
+						},
+						{
+							id: "lvs_3",
+							when: "Tuesday 16 March, 15:00 to 16:00, London time",
+							host: "Ada",
+							place: "Online",
+							places: "12 places left",
+							full: false,
+							started: false,
+							cancelled: null,
+							recordingUrl: null,
+							action: "change",
+						},
+					],
+					recordings: [],
+					problem: null,
+				}}
+			/>
+		</div>
+	</Section>
+
+	<Section title="A live session's fields" description="Admin: the fields that schedule a session and change one, inside a FormCard.">
+		<FieldGroup class="max-w-form">
+			<SessionFields values={{ timeZone: "Europe/London", durationMinutes: "60" }} zones={["Europe/London", "America/New_York", "UTC"]} />
+		</FieldGroup>
 	</Section>
 
 	<Section

@@ -1791,6 +1791,133 @@ export async function acknowledgedAt(
 	return result.data?.data[0]?.acknowledgedAt ?? null;
 }
 
+// --- Live sessions ---------------------------------------------------------------
+
+/**
+ * A time a live session activity runs, in the academy's own meeting tool.
+ * `joinUrl` comes only with the person's own registration while they hold a
+ * place.
+ */
+export interface LiveSession {
+	id: string;
+	courseId: string;
+	lessonId: string;
+	activityId: string;
+	/** The activity's title: what is taught. */
+	title: string;
+	startsAt: string;
+	endsAt: string;
+	timeZone: string;
+	durationMinutes: number;
+	capacity: number | null;
+	registered: number;
+	waitlisted: number;
+	/** Null: no limit. */
+	placesLeft: number | null;
+	joinUrl?: string | null;
+	location: string | null;
+	host: string | null;
+	recordingUrl: string | null;
+	status: "scheduled" | "cancelled";
+	cancelledAt: string | null;
+	cancelMessage: string | null;
+}
+
+/** A person's place in a session, or on its waiting list, and their attendance. */
+export interface LiveSessionRegistration {
+	id: string;
+	sessionId: string;
+	activityId: string;
+	enrollmentId: string;
+	userId: string;
+	status: "registered" | "waitlisted" | "cancelled";
+	/** On the waiting list: 1 is next. */
+	waitlistPosition: number | null;
+	cancelledBy: "user" | "academy" | null;
+	attendance: "attended" | "absent" | null;
+	registeredAt: string;
+	updatedAt: string;
+	session?: LiveSession;
+}
+
+/** A live session activity's sessions that end from `from` (now) on, soonest first; no join link. */
+export async function activitySessions(
+	ids: { courseId: string; lessonId: string; activityId: string },
+	from?: string,
+): Promise<LiveSession[]> {
+	const result = await client.get<{ 200: { data: LiveSession[] } }, unknown, false>({
+		security: bearer,
+		url: "/projects/{projectId}/courses/{courseId}/lessons/{lessonId}/activities/{activityId}/live-sessions",
+		path: { projectId: project(), ...ids },
+		query: from ? { from } : {},
+	});
+	if (!result.data) throw new Error(`Could not read the sessions (${result.response?.status}).`);
+	return result.data.data;
+}
+
+/** An enrollment's registrations, newest first, each with its session. */
+export async function enrollmentSessions(enrollmentId: string): Promise<LiveSessionRegistration[]> {
+	const result = await client.get<{ 200: { data: LiveSessionRegistration[] } }, unknown, false>({
+		security: bearer,
+		url: "/projects/{projectId}/enrollments/{enrollmentId}/live-sessions",
+		path: { projectId: project(), enrollmentId },
+	});
+	if (!result.data) {
+		throw new Error(`Could not read the registrations (${result.response?.status}).`);
+	}
+	return result.data.data;
+}
+
+/** A user's coming sessions across courses, soonest first: what "My learning" lists. */
+export async function userSessions(userId: string): Promise<LiveSessionRegistration[]> {
+	const result = await client.get<{ 200: { data: LiveSessionRegistration[] } }, unknown, false>({
+		security: bearer,
+		url: "/projects/{projectId}/users/{userId}/live-sessions",
+		path: { projectId: project(), userId },
+	});
+	return result.data?.data ?? [];
+}
+
+/**
+ * Registers the enrollment's user for a session (or puts them on its waiting
+ * list), or cancels their place: null when Monopane did it, else its
+ * refusal's code for the page to put in words.
+ */
+export async function changeSessionPlace(
+	method: "put" | "delete",
+	enrollmentId: string,
+	sessionId: string,
+): Promise<string | null> {
+	const result = await client[method]<
+		Record<number, unknown>,
+		Record<number, { error?: { code?: string } }>,
+		false
+	>({
+		security: bearer,
+		url: "/projects/{projectId}/enrollments/{enrollmentId}/live-sessions/{sessionId}",
+		path: { projectId: project(), enrollmentId, sessionId },
+	});
+	const status = result.response?.status ?? 0;
+	if (status >= 200 && status < 300) return null;
+	if (status >= 500 || status === 0)
+		throw new Error(`Monopane did not take the change (${status}).`);
+	return result.error?.error?.code ?? String(status);
+}
+
+/** The registered person's calendar file; null when they hold no place in the session. */
+export async function sessionCalendar(
+	enrollmentId: string,
+	sessionId: string,
+): Promise<string | null> {
+	const result = await client.get<{ 200: string }, unknown, false>({
+		security: bearer,
+		url: "/projects/{projectId}/enrollments/{enrollmentId}/live-sessions/{sessionId}/calendar.ics",
+		path: { projectId: project(), enrollmentId, sessionId },
+		parseAs: "text",
+	});
+	return result.response?.status === 200 && typeof result.data === "string" ? result.data : null;
+}
+
 // --- A course's discussion -----------------------------------------------------
 
 /** A post of a course's discussion, as the enrollment's user may see it. */

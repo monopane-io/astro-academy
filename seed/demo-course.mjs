@@ -202,6 +202,41 @@ export const courses = [
 		modules: [],
 	},
 	{
+		slug: "live-workshop",
+		title: "A live workshop",
+		description:
+			"A session held at a set time, in the academy's own meeting tool. Register for a time; the course is done once the academy marks you as having attended.",
+		tags: ["Live"],
+		estimatedMinutes: 60,
+		lessons: [
+			{
+				title: "Onboarding workshop",
+				description: "An hour with the team, online.",
+				activities: [
+					{
+						title: "Onboarding workshop",
+						type: "live_session",
+						config: {
+							description:
+								"An hour with the team: a walk through the academy, then your questions. Bring one thing you want to do with it.",
+							emails: true,
+						},
+						// The seed keeps one time ahead of it.
+						session: {
+							timeZone: "Europe/London",
+							durationMinutes: 60,
+							capacity: 20,
+							joinUrl: "https://example.com/onboarding-workshop",
+							location: null,
+							host: "The academy team",
+						},
+					},
+				],
+			},
+		],
+		modules: [],
+	},
+	{
 		slug: "unpublished-course",
 		title: "Unpublished course (you should never see this)",
 		description: "A draft. It is not in the catalogue and its address returns Not found.",

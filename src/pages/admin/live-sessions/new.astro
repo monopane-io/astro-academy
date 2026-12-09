@@ -1,0 +1,66 @@
+---
+import Empty from "../../../components/blocks/Empty.astro";
+import FormCard from "../../../components/blocks/FormCard.astro";
+import Notice from "../../../components/blocks/Notice.astro";
+import PageHeader from "../../../components/blocks/PageHeader.astro";
+import SessionFields from "../../../components/blocks/SessionFields.astro";
+import Button from "../../../components/ui/Button.astro";
+import Card from "../../../components/ui/Card.astro";
+import Field from "../../../components/ui/Field.astro";
+import Admin from "../../../layouts/Admin.astro";
+import { schedulePage } from "../../../lib/admin/live-sessions";
+import { mayChange } from "../../../lib/admin/pages";
+
+/**
+ * Scheduling a session: first the course, then one of its live session
+ * activities, and when, how long, how many places, and where.
+ */
+const { response, data } = await schedulePage(Astro);
+if (response) return response;
+const canSchedule = await mayChange(Astro, "project.live_sessions.manage");
+const { values } = data;
+---
+
+<Admin title="Schedule a session" minutesLeft={data.minutesLeft}>
+	<Notice error={data.error} />
+	<PageHeader title="Schedule a session" trail={[{ href: "/admin/live-sessions", label: "Live sessions" }]} />
+
+	{
+		!canSchedule ? (
+			<Empty icon="video" title="You cannot schedule sessions here" description="Your role in this project lets you see live sessions, not schedule them.">
+				<Button href="/admin/live-sessions">Back to live sessions</Button>
+			</Empty>
+		) : (
+			<>
+				<Card flush class="mb-6 max-w-form">
+					<form method="get" class="flex flex-wrap items-end gap-3 p-6" data-choose-course>
+						<Field label="Course" name="course" as="select" required class="min-w-0 flex-1">
+							<option value="">Choose a course</option>
+							{data.courses.map((course) => (
+								<option value={course.value} selected={course.value === data.course}>{course.label}</option>
+							))}
+						</Field>
+						<Button type="submit">Choose</Button>
+					</form>
+				</Card>
+				{data.course && data.activities.length === 0 && (
+					<Empty icon="video" title="This course has no live session" description="Add a live session activity to one of its lessons first: open the lesson under Courses and add a live session." />
+				)}
+				{data.activities.length > 0 && (
+					<FormCard do="schedule" fields={{ course: data.course }} data-schedule-session>
+						<Field label="Live session" name="activity" as="select" required>
+							{data.activities.map((activity) => (
+								<option value={activity.value} selected={activity.value.endsWith(`:${values.activity}`) || activity.value === values.activity}>{activity.label}</option>
+							))}
+						</Field>
+						<SessionFields values={values} zones={data.zones} />
+						<Fragment slot="actions">
+							<Button href="/admin/live-sessions" variant="ghost">Cancel</Button>
+							<Button variant="primary" type="submit">Schedule</Button>
+						</Fragment>
+					</FormCard>
+				)}
+			</>
+		)
+	}
+</Admin>

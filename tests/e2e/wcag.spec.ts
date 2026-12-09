@@ -463,6 +463,31 @@ test.beforeAll(async ({ request }) => {
 		body: "Where do I find the course's certificate?",
 	});
 	await api(request, "PUT", `/users/${userId}/discussion-block`, {});
+	// A place in the live session `npm run seed` scheduled: Live sessions lists it, and its page has someone in it.
+	const workshop = courses.data.find((c) => c.slug === "live-workshop");
+	if (workshop) {
+		// The training assigned above may be this course, which enrolled them already.
+		const enrolled =
+			(
+				await api<{ data: { id: string; courseId: string }[] }>(
+					request,
+					"GET",
+					`/users/${userId}/enrollments`,
+				)
+			).data.find((e) => e.courseId === workshop.id) ??
+			(await api<{ id: string }>(request, "POST", `/courses/${workshop.id}/enrollments`, {
+				userId,
+			}));
+		const sessions = await api<{ data: { id: string }[] }>(
+			request,
+			"GET",
+			`/live-sessions?courseId=${workshop.id}`,
+		);
+		const session = sessions.data[0];
+		if (session) {
+			await api(request, "PUT", `/enrollments/${enrolled.id}/live-sessions/${session.id}`, {});
+		}
+	}
 });
 // The two groups below may run side by side, given two workers
 // (`--workers=2`): each worker makes its own of the above. Each group's
