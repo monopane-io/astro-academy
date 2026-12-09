@@ -1318,12 +1318,14 @@ export async function startCheckout(
 	userId: string,
 	offerId: string,
 	urls: { successUrl: string; cancelUrl: string },
+	/** Seats for a team: delivered as access codes, the user enrolled in nothing. */
+	team?: { seats: number; seatsFor?: string; accessCodeId?: string },
 ): Promise<Checkout> {
 	const result = await client.post<{ 201: { url: string } }, unknown, false>({
 		security: bearer,
 		url: "/projects/{projectId}/checkout-sessions",
 		path: { projectId: project() },
-		body: { offerId, userId, ...urls },
+		body: { offerId, userId, ...urls, ...team },
 		headers: { "Content-Type": "application/json" },
 	});
 	if (result.data) return { url: result.data.url };
@@ -1363,6 +1365,95 @@ export async function redeemAccessCode(userId: string, code: string): Promise<Re
 	if (result.data) return { courseId: result.data.courseId, pathId: result.data.pathId };
 	const error = (result.error as { error?: { code?: unknown } } | undefined)?.error;
 	return { refused: typeof error?.code === "string" ? error.code : "UNKNOWN" };
+}
+
+// --- Seats bought for a team ---------------------------------------------------
+
+/** Access codes a user bought as seats for others: each a set of one-person codes. */
+export interface BoughtCode {
+	id: string;
+	courseId: string | null;
+	pathId: string | null;
+	/** Who the seats are for: "Acme Corp". */
+	name: string;
+	kind: "shared" | "single_use";
+	/** Whether its codes work: `off` and `expired` ones do not. */
+	state: "active" | "off" | "expired" | "full";
+}
+
+/** One seat: its code, and where it went. */
+export interface Seat {
+	code: string;
+	used: boolean;
+	sentTo: string | null;
+}
+
+/** Someone who used a seat, and how far they are in the course. Nothing else of theirs. */
+export interface SeatUser {
+	userName: string | null;
+	code: string;
+	status: "active" | "completed" | "dropped" | null;
+	progress: { completed: number; total: number } | null;
+	completedAt: string | null;
+}
+
+/**
+ * The seats a user bought, newest first: their single-use codes (a shared
+ * code an admin named them the buyer of has no seats to hand out). Empty
+ * when they bought none, and when the site's key may not read access codes
+ * (it needs offers:read).
+ */
+export async function listBoughtCodes(userId: string): Promise<BoughtCode[]> {
+	const result = await client.get<{ 200: Page<BoughtCode> }, unknown, false>({
+		security: bearer,
+		url: "/projects/{projectId}/access-codes",
+		path: { projectId: project() },
+		query: { buyerId: userId, limit: 100 },
+	});
+	if (result.data) return result.data.data.filter((code) => code.kind === "single_use");
+	if (result.response?.status === 403) return [];
+	throw new Error(`Could not read the seats bought (${result.response?.status}).`);
+}
+
+/** Every seat of a bought code, and who used each. */
+export async function seatsOf(accessCodeId: string): Promise<{ seats: Seat[]; users: SeatUser[] }> {
+	const list = <T>(what: string) =>
+		all(async (cursor) => {
+			const result = await client.get<{ 200: Page<T> }, unknown, false>({
+				security: bearer,
+				url: `/projects/{projectId}/access-codes/{accessCodeId}/${what}`,
+				path: { projectId: project(), accessCodeId },
+				query: { limit: 100, ...(cursor ? { cursor } : {}) },
+			});
+			if (result.data) return result.data;
+			throw new Error(`Could not read the seats (${result.response?.status}).`);
+		});
+	const [seats, users] = await Promise.all([list<Seat>("codes"), list<SeatUser>("redemptions")]);
+	return { seats, users };
+}
+
+/**
+ * Emails one seat for the user who bought it, or replaces its code. Monopane
+ * writes the email itself (the course, the buyer's name and `link`) and
+ * checks the user is the buyer. Null when done; otherwise Monopane's reason,
+ * by its code (`CODE_USED`, `EMAIL_LIMIT`, ...).
+ */
+export async function handOutSeat(
+	userId: string,
+	accessCodeId: string,
+	code: string,
+	what: { send: { email: string; link: string } } | { replace: true },
+): Promise<string | null> {
+	const result = await client.post<{ 200: unknown }, unknown, false>({
+		security: bearer,
+		url: `/projects/{projectId}/access-codes/{accessCodeId}/codes/{code}/${"send" in what ? "send" : "replace"}`,
+		path: { projectId: project(), accessCodeId, code },
+		body: { byUserId: userId, ...("send" in what ? what.send : {}) },
+		headers: { "Content-Type": "application/json" },
+	});
+	if (result.response?.ok) return null;
+	const error = (result.error as { error?: { code?: unknown } } | undefined)?.error;
+	return typeof error?.code === "string" ? error.code : "UNKNOWN";
 }
 
 /**

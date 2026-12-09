@@ -1,0 +1,151 @@
+---
+import DeleteAction from "../../components/blocks/DeleteAction.astro";
+import Empty from "../../components/blocks/Empty.astro";
+import ItemList from "../../components/blocks/ItemList.astro";
+import ItemRow from "../../components/blocks/ItemRow.astro";
+import Notice from "../../components/blocks/Notice.astro";
+import PageIntro from "../../components/blocks/PageIntro.astro";
+import Section from "../../components/blocks/Section.astro";
+import Alert from "../../components/ui/Alert.astro";
+import Badge from "../../components/ui/Badge.astro";
+import Button from "../../components/ui/Button.astro";
+import Card from "../../components/ui/Card.astro";
+import Field from "../../components/ui/Field.astro";
+import FieldGroup from "../../components/ui/FieldGroup.astro";
+import Menu from "../../components/ui/Menu.astro";
+import ProgressRing from "../../components/ui/ProgressRing.astro";
+import TextLink from "../../components/ui/TextLink.astro";
+import Base from "../../layouts/Base.astro";
+import { seatsPage } from "../../lib/pages";
+
+/**
+ * Someone who bought seats of a course for others: each purchase, each seat
+ * with where it went, and for a used one how far its user is in the course
+ * (nothing else of theirs). From here they copy a seat's link, download them
+ * all, email one, replace an unused one's code, use one themselves and buy
+ * more.
+ */
+const { response, data } = await seatsPage(Astro);
+if (response) return response;
+const label = { unused: "Not used", sent: "Sent", used: "Used" } as const;
+const tone = { unused: "neutral", sent: "primary", used: "success" } as const;
+---
+
+<Base title="Your seats">
+	<PageIntro
+		title="Your seats"
+		back={{ href: "/my-learning", label: "My learning" }}
+		text="The seats you bought for others. Send each person a seat's link, or have the academy email it to them; you see how each person who used one is getting on."
+	/>
+	<Notice done={data.done ?? undefined} error={data.error ?? undefined} />
+	{
+		data.confirming && (
+			<Alert class="mt-6" role="status" data-payment="confirming">
+				Your payment is being confirmed, which can take a moment. Your seats appear here once it is.{" "}
+				<TextLink href={data.confirming}>Check again</TextLink>
+			</Alert>
+		)
+	}
+	{
+		data.purchases.length === 0 && !data.confirming && (
+			<div class="mt-8">
+				<Empty icon="users" title="No seats yet" description="Seats you buy for a team on a course's page appear here." />
+			</div>
+		)
+	}
+	{
+		data.purchases.map((purchase) => (
+			<Section title={purchase.title} description={`For ${purchase.for}. ${purchase.summary}.`} id={purchase.id} class="mt-10">
+				<Fragment slot="actions">
+					<Button variant="secondary" size="sm" href={purchase.csvHref} data-astro-reload data-seats-csv>
+						Download as CSV
+					</Button>
+				</Fragment>
+				<ItemList data-seats={purchase.title}>
+					{purchase.seats.map((seat) => (
+						<ItemRow title={seat.code} meta={seat.about} data-seat={seat.state} data-seat-code={seat.code}>
+							{seat.progress && <ProgressRing slot="media" value={seat.progress.done} max={seat.progress.total} />}
+							<Badge slot="status" variant={tone[seat.state]}>{label[seat.state]}</Badge>
+							{seat.state !== "used" && purchase.usable && (
+								<Fragment slot="actions">
+									<Button variant="ghost" size="sm" type="button" data-copy={seat.link} aria-label={`Copy link of seat ${seat.code}`}>
+										Copy link
+									</Button>
+									<Menu label={`More for seat ${seat.code}`}>
+										<DeleteAction part="item" do="replace" of={seat.code} label="Replace code" />
+										<DeleteAction part="item" do="use" of={seat.code} label="Use it myself" />
+									</Menu>
+									<DeleteAction
+										part="dialog"
+										do="replace"
+										of={seat.code}
+										fields={{ accessCode: purchase.id, code: seat.code }}
+										question="Replace this seat's code?"
+										consequence="It gets a new code, and the old one stops working at once, in a link already sent too."
+										confirm="Replace code"
+									/>
+									<DeleteAction
+										part="dialog"
+										do="use"
+										of={seat.code}
+										fields={{ accessCode: purchase.id, code: seat.code }}
+										question="Use this seat yourself?"
+										consequence="You are enrolled in the course with it. A seat someone used stays theirs: it cannot be handed to anyone else or refunded."
+										confirm="Use it myself"
+									/>
+								</Fragment>
+							)}
+						</ItemRow>
+					))}
+				</ItemList>
+				<div class="mt-6 grid gap-6 md:grid-cols-2">
+					{purchase.canSend && (
+						<Card title="Email a seat" description="The academy emails the next unused seat's link, with the course and your name.">
+							<form method="post" data-seat-send>
+								<input type="hidden" name="accessCode" value={purchase.id} />
+								<input type="hidden" name="do" value="send" />
+								<FieldGroup>
+									<Field label="Their email address" name="email" type="email" required autocomplete="off" />
+									<div>
+										<Button variant="secondary" type="submit">Email a seat</Button>
+									</div>
+								</FieldGroup>
+							</form>
+						</Card>
+					)}
+					{purchase.moreUpTo && (
+						<Card title="Buy more seats" description="They are added here, beside these.">
+							{/* A full page load: paying happens on another site. */}
+							<form method="post" data-astro-reload data-seats-more>
+								<input type="hidden" name="accessCode" value={purchase.id} />
+								<input type="hidden" name="do" value="more" />
+								<FieldGroup>
+									<Field label="Seats" name="seats" type="number" min="1" max={purchase.moreUpTo} value="1" required narrow />
+									<div>
+										<Button variant="secondary" type="submit">Buy more seats</Button>
+									</div>
+								</FieldGroup>
+							</form>
+						</Card>
+					)}
+				</div>
+			</Section>
+		))
+	}
+</Base>
+
+<script>
+	// "Copy link": the seat's redeem link, to paste wherever the buyer sends it.
+	document.addEventListener("click", (event) => {
+		const button = (event.target as Element | null)?.closest<HTMLButtonElement>("[data-copy]");
+		if (!button?.dataset.copy) return;
+		const say = (words: string) => {
+			button.textContent = words;
+			button.setAttribute("aria-label", words);
+		};
+		navigator.clipboard.writeText(button.dataset.copy).then(
+			() => say("Copied"),
+			() => say("Copy failed: the links are in the CSV"),
+		);
+	});
+</script>

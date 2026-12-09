@@ -1,6 +1,14 @@
 import { describe, expect, it } from "vitest";
 import { formatPrice } from "../../src/lib/format";
-import { type Offer, priceView, saleFor, tilePrice } from "../../src/lib/selling";
+import {
+	type Offer,
+	priceView,
+	saleFor,
+	seatViews,
+	seatsCsv,
+	teamSaleOf,
+	tilePrice,
+} from "../../src/lib/selling";
 
 const offer = (fields: Partial<Offer> = {}): Offer => ({
 	id: "ofr_1",
@@ -106,6 +114,78 @@ describe("a course's tile in the catalogue", () => {
 		expect(tilePrice([offer({ purchasable: false })])).toBeNull();
 		expect(tilePrice([offer({ purchasable: false }), offer({ id: "ofr_2", amount: 2900 })])).toBe(
 			"$29.00",
+		);
+	});
+});
+
+describe("seats for a team", () => {
+	it("are sold at a one-time price on sale that has seats", () => {
+		expect(teamSaleOf([offer()])).toBeNull();
+		expect(teamSaleOf([offer({ maxSeats: 5, purchasable: false })])).toBeNull();
+		expect(teamSaleOf([offer({ maxSeats: 5, interval: "year" })])).toBeNull();
+		expect(teamSaleOf([offer(), offer({ id: "ofr_2", maxSeats: 20, amount: 2900 })])).toEqual({
+			offerId: "ofr_2",
+			price: "$29.00 a seat",
+			maxSeats: 20,
+		});
+	});
+
+	it("show each seat's state, and only status and progress of who used one, unused first", () => {
+		const views = seatViews(
+			[
+				{ code: "AAAA-1111", used: true, sentTo: null },
+				{ code: "BBBB-2222", used: false, sentTo: "sam@acme.com" },
+				{ code: "CCCC-3333", used: false, sentTo: null },
+				{ code: "DDDD-4444", used: true, sentTo: null },
+			],
+			[
+				{
+					code: "AAAA-1111",
+					userName: "Ada Lovelace",
+					status: "active",
+					progress: { completed: 3, total: 8 },
+					completedAt: null,
+				},
+				{
+					code: "DDDD-4444",
+					userName: null,
+					status: "completed",
+					progress: { completed: 8, total: 8 },
+					completedAt: "2026-12-01T10:00:00.000Z",
+				},
+			],
+			(code) => `https://academy.test/redeem?code=${code}`,
+			() => "1 December 2026",
+		);
+		expect(views.map((view) => [view.code, view.state, view.about])).toEqual([
+			["CCCC-3333", "unused", "Not used yet"],
+			["BBBB-2222", "sent", "Sent to sam@acme.com"],
+			["AAAA-1111", "used", "Ada Lovelace: 3 of 8 done"],
+			["DDDD-4444", "used", "Someone: completed on 1 December 2026"],
+		]);
+		expect(views[2]?.progress).toEqual({ done: 3, total: 8 });
+		expect(views[0]?.link).toBe("https://academy.test/redeem?code=CCCC-3333");
+	});
+
+	it("download as CSV, a cell a spreadsheet would run kept as text", () => {
+		const csv = seatsCsv([
+			{
+				code: "CCCC-3333",
+				link: "https://a.test/redeem?code=CCCC-3333",
+				state: "unused",
+				about: "Not used yet",
+				progress: null,
+			},
+			{
+				code: "AAAA-1111",
+				link: "https://a.test/redeem?code=AAAA-1111",
+				state: "used",
+				about: "=cmd, the boss: not started",
+				progress: null,
+			},
+		]);
+		expect(csv).toBe(
+			'code,link,state,about\r\nCCCC-3333,https://a.test/redeem?code=CCCC-3333,unused,Not used yet\r\nAAAA-1111,https://a.test/redeem?code=AAAA-1111,used,"\'=cmd, the boss: not started"\r\n',
 		);
 	});
 });

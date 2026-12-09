@@ -4,6 +4,12 @@ import CourseAction from "../../../components/blocks/CourseAction.astro";
 import CourseOutline from "../../../components/blocks/CourseOutline.astro";
 import Objectives from "../../../components/blocks/Objectives.astro";
 import PageIntro from "../../../components/blocks/PageIntro.astro";
+import Section from "../../../components/blocks/Section.astro";
+import Alert from "../../../components/ui/Alert.astro";
+import Button from "../../../components/ui/Button.astro";
+import Card from "../../../components/ui/Card.astro";
+import Field from "../../../components/ui/Field.astro";
+import FieldGroup from "../../../components/ui/FieldGroup.astro";
 import Rating from "../../../components/ui/Rating.astro";
 import Tag from "../../../components/ui/Tag.astro";
 import TextLink from "../../../components/ui/TextLink.astro";
@@ -84,6 +90,35 @@ const lowerFirst = (text: string) =>
 		)
 	}
 	<CourseAction page={data} />
+	{
+		data.team && data.hasLessons && (
+			<Section
+				class="mt-8"
+				title="Buy for a team"
+				description={`${data.team.price}, up to ${data.team.maxSeats} ${data.team.maxSeats === 1 ? "seat" : "seats"} at once. You get a link for each seat to hand out, and see how each person gets on. You take no seat yourself unless you use one.`}
+				id="team"
+			>
+			{data.teamRefused && (
+				<Alert variant="error" class="mb-4" role="alert" data-team-refused>
+					The payment could not be started, and nothing was charged. Try again in a while.
+				</Alert>
+			)}
+			<Card data-team-sale>
+				{/* A full page load: paying happens on another site, which the page router cannot follow to. */}
+				<form method="post" data-astro-reload>
+					<input type="hidden" name="do" value="seats" />
+					<FieldGroup>
+						<Field label="Seats" name="seats" type="number" min="1" max={data.team.maxSeats} value={Math.min(5, data.team.maxSeats)} required narrow />
+						<Field label="Who they are for" name="seatsFor" maxlength="120" optional hint="Your company or team, say. It names the seats." />
+						<div>
+							<Button variant="secondary" type="submit">Buy seats</Button>
+						</div>
+					</FieldGroup>
+				</form>
+			</Card>
+			</Section>
+		)
+	}
 	{
 		data.discussionHref && (
 			<p class="mt-4">

@@ -17,6 +17,8 @@ export interface Offer {
 	interval: "one_time" | "month" | "year";
 	/** Whether it can be bought now: the academy's Stripe account takes payments. */
 	purchasable: boolean;
+	/** Also sold by the seat, for a team: 1 to this many in one order. Null or absent: not. */
+	maxSeats?: number | null;
 }
 
 /** One price a course is on sale at, ready to show. */
@@ -53,6 +55,116 @@ export function saleFor(
 ): { prices: PriceView[] } | null {
 	if (!paidFor || hasCourse) return null;
 	return { prices: offers.filter((offer) => offer.purchasable).map(priceView) };
+}
+
+/** A price a team's seats can be bought at, ready to show. */
+export interface TeamSale {
+	offerId: string;
+	/** "$49.00 a seat" */
+	price: string;
+	maxSeats: number;
+}
+
+/**
+ * Whether a course can be bought for a team: the first price on sale now
+ * that is also sold by the seat. Buying seats is open to anyone, whether or
+ * not they have the course themselves.
+ */
+export function teamSaleOf(offers: Offer[]): TeamSale | null {
+	const offer = offers.find(
+		(item) => item.purchasable && item.interval === "one_time" && (item.maxSeats ?? 0) > 0,
+	);
+	return offer
+		? {
+				offerId: offer.id,
+				price: `${formatPrice(offer.amount, offer.currency)} a seat`,
+				maxSeats: offer.maxSeats as number,
+			}
+		: null;
+}
+
+/** One seat of a team's purchase, as its buyer sees it. */
+export interface SeatView {
+	code: string;
+	/** Where it is redeemed: the academy's own redeem page with the code in it. */
+	link: string;
+	state: "unused" | "sent" | "used";
+	/** "Not used yet", "Sent to sam@acme.com", "Ada Lovelace: 3 of 8 done". */
+	about: string;
+	/** For a seat someone used: how far they are. */
+	progress: { done: number; total: number } | null;
+}
+
+/**
+ * A team's seats for their buyer: each code with where it went, and for a
+ * used one, who used it and how far they are in the course (their status,
+ * progress and when they completed it: nothing else of theirs). Unused
+ * first, then sent, then used.
+ */
+export function seatViews(
+	seats: { code: string; used: boolean; sentTo: string | null }[],
+	users: {
+		code: string;
+		userName: string | null;
+		status: string | null;
+		progress: { completed: number; total: number } | null;
+		completedAt: string | null;
+	}[],
+	redeemUrl: (code: string) => string,
+	longDate: (iso: string) => string,
+): SeatView[] {
+	const order = { unused: 0, sent: 1, used: 2 };
+	return seats
+		.map((seat): SeatView => {
+			const link = redeemUrl(seat.code);
+			if (!seat.used) {
+				return seat.sentTo
+					? {
+							code: seat.code,
+							link,
+							state: "sent",
+							about: `Sent to ${seat.sentTo}`,
+							progress: null,
+						}
+					: { code: seat.code, link, state: "unused", about: "Not used yet", progress: null };
+			}
+			const user = users.find((item) => item.code === seat.code);
+			// Their name only, never their address: the buyer sees nothing else of theirs.
+			const who = user ? (user.userName ?? "Someone") : "Someone no longer here";
+			const done = user?.progress?.completed ?? 0;
+			const total = user?.progress?.total ?? 0;
+			const where =
+				user?.status === "completed"
+					? `completed${user.completedAt ? ` on ${longDate(user.completedAt)}` : ""}`
+					: user?.status === "dropped"
+						? "no longer enrolled"
+						: done > 0
+							? `${done} of ${total} done`
+							: "not started";
+			return {
+				code: seat.code,
+				link,
+				state: "used",
+				about: `${who}: ${where}`,
+				progress: user?.progress ? { done, total } : null,
+			};
+		})
+		.sort((a, b) => order[a.state] - order[b.state]);
+}
+
+/** The seats as a CSV file for their buyer: code, link, where it went. */
+export function seatsCsv(views: SeatView[]): string {
+	// A cell a spreadsheet would run as a formula starts with ', as Monopane's own files do.
+	const cell = (value: string) => {
+		const safe = /^[=+\-@\t\r]/.test(value) ? `'${value}` : value;
+		return /[",\n\r]/.test(safe) ? `"${safe.replaceAll('"', '""')}"` : safe;
+	};
+	return [
+		"code,link,state,about",
+		...views.map((v) => [v.code, v.link, v.state, v.about].map(cell).join(",")),
+	]
+		.map((line) => `${line}\r\n`)
+		.join("");
 }
 
 const A = { one_time: "", month: " a month", year: " a year" } as const;

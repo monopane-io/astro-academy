@@ -118,6 +118,7 @@ import {
 	getOutline,
 	getPublishedCourse,
 	getPublishedPath,
+	handOutSeat,
 	isPaid,
 	isSequential,
 	issueCredential,
@@ -129,6 +130,7 @@ import {
 	lessonOpenings,
 	listAgentKeys,
 	listAllOffers,
+	listBoughtCodes,
 	listEnrollments,
 	listLessonActivities,
 	listMyAssignments,
@@ -153,6 +155,7 @@ import {
 	revokeAgentKey,
 	runLabCheck,
 	searchCatalog,
+	seatsOf,
 	setLeaderboardHidden,
 	startCheckout,
 	startQuizAttempt,
@@ -161,6 +164,7 @@ import {
 	syncProviderProgress,
 	verify,
 } from "./monopane";
+import type { BoughtCode } from "./monopane";
 import { type ResultView, practiceStartHref, resultView } from "./practice";
 import { type LessonState, isDone, lessonStates, totals } from "./progress";
 import {
@@ -174,7 +178,18 @@ import {
 	readQuestions,
 	waitText,
 } from "./quiz";
-import { type Offer, type PriceView, priceView, saleFor, tilePrice } from "./selling";
+import {
+	type Offer,
+	type PriceView,
+	type SeatView,
+	type TeamSale,
+	priceView,
+	saleFor,
+	seatViews,
+	seatsCsv,
+	teamSaleOf,
+	tilePrice,
+} from "./selling";
 import { openValue, safeNext, safeReturn, sealValue } from "./session";
 import {
 	AccessEnded,
@@ -1069,6 +1084,10 @@ export interface CoursePage {
 	 * academy has not finished setting up payments).
 	 */
 	sale: { prices: PriceView[] } | null;
+	/** Seats for a team, when a price on sale is also sold by the seat (and access codes are on). */
+	team: TeamSale | null;
+	/** Buying seats could not be started (the buyer may hold the course: said beside the seats). */
+	teamRefused: boolean;
 	/** Back from paying, and the payment has gone through. */
 	paid: boolean;
 	/**
@@ -1125,6 +1144,35 @@ export async function coursePage(context: PageContext): Promise<PageResult<Cours
 	if (context.request.method === "POST") {
 		const offers = await offersRead;
 		if (!user) return respond(context.redirect(signInUrl(here)));
+		const form = await context.request.formData();
+		const refused = respond<CoursePage>(context.redirect(`${here}?${REFUSED_PARAM}=refused`, 303));
+		// Seats for a team: the buyer is enrolled in nothing, so neither the
+		// courses before this one nor having it themselves matter.
+		if (form.get("do") === "seats") {
+			const seatsRefused = respond<CoursePage>(
+				context.redirect(`${here}?${REFUSED_PARAM}=seats#team`, 303),
+			);
+			const team = context.locals.settings.features.accessCodes ? teamSaleOf(offers) : null;
+			const seats = Number(form.get("seats"));
+			if (!team || !Number.isInteger(seats) || seats < 1 || seats > team.maxSeats) {
+				return seatsRefused;
+			}
+			const seatsFor = String(form.get("seatsFor") ?? "")
+				.trim()
+				.slice(0, 120);
+			const checkout = await startCheckout(
+				user.userId,
+				team.offerId,
+				{
+					successUrl: `${context.url.origin}${SEATS_PAGE}?${ORDER_PARAM}={ORDER_ID}`,
+					cancelUrl: `${context.url.origin}${here}`,
+				},
+				{ seats, ...(seatsFor ? { seatsFor } : {}) },
+			);
+			if ("url" in checkout) return respond(context.redirect(checkout.url, 303));
+			console.error(`Seats of ${course.slug} could not be bought: ${JSON.stringify(checkout)}`);
+			return seatsRefused;
+		}
 		const waiting = respond<CoursePage>(context.redirect(`${here}?${WAITING_PARAM}=waiting`, 303));
 		const enrolled = await findEnrollment(user.userId, course.id);
 		// Asked here first, so nobody is sent to pay for a course they cannot take yet.
@@ -1132,12 +1180,8 @@ export async function coursePage(context: PageContext): Promise<PageResult<Cours
 			return waiting;
 		}
 		if (paidFor && !enrolled) {
-			const form = await context.request.formData();
 			const buyable = offers.filter((item) => item.purchasable);
 			const offer = buyable.find((item) => item.id === form.get("offer")) ?? buyable[0];
-			const refused = respond<CoursePage>(
-				context.redirect(`${here}?${REFUSED_PARAM}=refused`, 303),
-			);
 			if (!offer) return refused;
 			const checkout = await startCheckout(user.userId, offer.id, {
 				successUrl: `${context.url.origin}${here}?${ORDER_PARAM}={ORDER_ID}`,
@@ -1208,6 +1252,8 @@ export async function coursePage(context: PageContext): Promise<PageResult<Cours
 		certificateHref: `${here}/complete`,
 		discussionHref: enrollment && discussionOn(course) ? `${here}/discussion` : null,
 		sale: saleFor(paidFor, enrollment !== null, offers),
+		team: context.locals.settings.features.accessCodes ? teamSaleOf(offers) : null,
+		teamRefused: context.url.searchParams.get(REFUSED_PARAM) === "seats",
 		paid: Boolean(theirs && order?.status === "paid" && enrollment),
 		confirming:
 			theirs && order?.status === "pending" && !enrollment
@@ -1285,6 +1331,231 @@ export async function redeemPage(context: PageContext): Promise<PageResult<Redee
 		if (path) return respond(context.redirect(`/paths/${path.slug}`, 303));
 	}
 	return respond(context.redirect("/my-learning", 303));
+}
+
+// --- Seats bought for a team ---------------------------------------------------
+
+/** Where someone who bought seats for others hands them out. */
+export const SEATS_PAGE = "/my-learning/seats";
+
+/** One purchase of seats: a course, who they are for, and each seat. */
+export interface SeatsPurchase {
+	id: string;
+	title: string;
+	/** Who the seats are for: "Acme Corp". */
+	for: string;
+	/** "3 seats: 1 used, 1 sent, 1 not used yet" */
+	summary: string;
+	seats: SeatView[];
+	csvHref: string;
+	/** More can be bought, up to this many at once; null when the course is not sold by the seat now. */
+	moreUpTo: number | null;
+	/** The codes work (not turned off or past their end): seats can be emailed, replaced and used. */
+	usable: boolean;
+	/** Some seat is neither used nor sent: one can be emailed. */
+	canSend: boolean;
+}
+
+export interface SeatsPage {
+	purchases: SeatsPurchase[];
+	/** Back from paying, and the payment is still being confirmed: where to look again. */
+	confirming: string | null;
+	done: string | null;
+	error: string | null;
+}
+
+/** What the page says after a change, by its `done` key. */
+const SEATS_DONE: Record<string, string> = {
+	sent: "Seat emailed. It shows here as sent until it is used.",
+	replaced: "Code replaced. The old one no longer works.",
+};
+
+/** Monopane's refusals, and the page's own, as the buyer reads them. */
+const SEATS_REFUSALS: Record<string, string> = {
+	CODE_USED: "Someone has used that seat already: it stays theirs.",
+	CODE_NOT_FOUND: "That code is no longer one of your seats.",
+	CODE_OFF: "The academy has turned these seats off. Ask the academy about them.",
+	CODE_EXPIRED: "These seats can no longer be used: their end date has passed. Ask the academy.",
+	CODE_FULL: "Every seat has been used.",
+	NOT_THE_BUYER: "Only the person who bought these seats hands them out.",
+	TOO_MANY_CODES: "No more seats can be added to these. Buy them on the course's page instead.",
+	EMAIL_LIMIT:
+		"Too many emails have been sent for now. Copy the seat's link and send it yourself, or try later.",
+	// A site not hosted by Monopane hands out the link itself.
+	LINK_NOT_HOSTED:
+		"This academy cannot email seats from this address. Copy the seat's link and send it yourself.",
+	EMAIL_NOT_CONFIGURED:
+		"Emails cannot be sent from this academy right now. Copy the seat's link instead.",
+	EMAIL_UNAVAILABLE: "The email could not be sent just now. Try again in a while.",
+	NO_SEAT: "Every seat has been sent or used. Replace a sent one to send it again.",
+	NO_EMAIL: "Give the email address to send the seat to.",
+	VALIDATION_ERROR: "Check what you typed: the email address, or the number of seats.",
+	CODE_NOT_FOR_YOU: "These seats are for people with an email address at another organization.",
+	TOO_MANY_ATTEMPTS: "Too many tries. Wait a minute, then try again.",
+	PAYMENT_PENDING:
+		"An earlier payment of yours for these seats is still on its way. They are added when it arrives.",
+};
+
+/** Where a seat is used: this site's redeem page with its code. */
+const seatLink = (origin: string, code: string) =>
+	`${origin}${REDEEM_PAGE}?code=${encodeURIComponent(code)}`;
+
+const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+
+/**
+ * A bought code's seats, as its buyer sees them.
+ * shortcut: every seat and its user are read and drawn on each view; page them if purchases of hundreds of seats become usual.
+ */
+async function purchaseOf(
+	code: BoughtCode,
+	origin: string,
+	courses: Course[],
+	paths: Path[],
+	selling: boolean,
+): Promise<SeatsPurchase> {
+	const [{ seats, users }, offers] = await Promise.all([
+		seatsOf(code.id),
+		selling && code.courseId ? listOffers(code.courseId) : Promise.resolve([]),
+	]);
+	const views = seatViews(seats, users, (text) => seatLink(origin, text), longDate);
+	const count = (state: SeatView["state"]) => views.filter((view) => view.state === state).length;
+	const course = courses.find((item) => item.id === code.courseId);
+	const path = paths.find((item) => item.id === code.pathId);
+	const usable = code.state === "active" || code.state === "full";
+	return {
+		id: code.id,
+		title: course?.title ?? path?.title ?? "A course no longer offered",
+		for: code.name,
+		summary: `${plural(views.length, "seat", "seats")}: ${count("used")} used, ${count("sent")} sent, ${count("unused")} not used yet`,
+		seats: views,
+		csvHref: `${SEATS_PAGE}.csv?code=${encodeURIComponent(code.id)}`,
+		moreUpTo: usable ? (teamSaleOf(offers)?.maxSeats ?? null) : null,
+		usable,
+		canSend: usable && count("unused") > 0,
+	};
+}
+
+/**
+ * The Seats page: each purchase of seats the signed-in user made, every seat
+ * with where it went, and for a used one how far its user is. POST emails a
+ * seat (`do=send`), replaces one's code (`do=replace`), uses one for the
+ * buyer (`do=use`) or buys more (`do=more`, while the academy sells).
+ */
+export async function seatsPage(context: PageContext): Promise<PageResult<SeatsPage>> {
+	const { features } = context.locals.settings;
+	if (!features.accessCodes) return notFound(context);
+	const { user } = context.locals;
+	if (!user) return respond(context.redirect(signInUrl(SEATS_PAGE)));
+	const codes = await listBoughtCodes(user.userId);
+	const say = (key: string, value: string) =>
+		respond<SeatsPage>(context.redirect(`${SEATS_PAGE}?${key}=${encodeURIComponent(value)}`, 303));
+
+	if (context.request.method === "POST") {
+		if (context.request.headers.get("Origin") !== context.url.origin) {
+			return respond(new Response("This form was not sent from this site.", { status: 403 }));
+		}
+		const form = await context.request.formData();
+		const code = codes.find((item) => item.id === form.get("accessCode"));
+		if (!code) return say("error", "UNKNOWN");
+		const action = form.get("do");
+		const seat = String(form.get("code") ?? "");
+		if (action === "use") {
+			const used = await redeemAccessCode(user.userId, seat);
+			if ("refused" in used) return say("error", used.refused);
+			forgetContent();
+			const course = (await listPublishedCourses()).find((item) => item.id === used.courseId);
+			return respond(context.redirect(course ? `/courses/${course.slug}` : "/my-learning", 303));
+		}
+		if (action === "replace") {
+			const refused = await handOutSeat(user.userId, code.id, seat, { replace: true });
+			return refused ? say("error", refused) : say("done", "replaced");
+		}
+		if (action === "send") {
+			const email = String(form.get("email") ?? "").trim();
+			if (!email) return say("error", "NO_EMAIL");
+			const { seats } = await seatsOf(code.id);
+			const next = seats.find((item) => !item.used && !item.sentTo);
+			if (!next) return say("error", "NO_SEAT");
+			const link = seatLink(context.url.origin, next.code);
+			const refused = await handOutSeat(user.userId, code.id, next.code, { send: { email, link } });
+			return refused ? say("error", refused) : say("done", "sent");
+		}
+		const inUse = code.state === "active" || code.state === "full";
+		if (action === "more" && features.selling && inUse && code.courseId) {
+			const team = teamSaleOf(await listOffers(code.courseId));
+			const seats = Number(form.get("seats"));
+			if (!team || !Number.isInteger(seats) || seats < 1 || seats > team.maxSeats) {
+				return say("error", "UNKNOWN");
+			}
+			const checkout = await startCheckout(
+				user.userId,
+				team.offerId,
+				{
+					successUrl: `${context.url.origin}${SEATS_PAGE}?${ORDER_PARAM}={ORDER_ID}`,
+					cancelUrl: `${context.url.origin}${SEATS_PAGE}`,
+				},
+				{ seats, accessCodeId: code.id },
+			);
+			if ("url" in checkout) return respond(context.redirect(checkout.url, 303));
+			console.error(`More seats could not be bought: ${JSON.stringify(checkout)}`);
+			// Monopane's reason by its code ("409 TOO_MANY_CODES: ..."), for the page's words.
+			const reason =
+				"pending" in checkout
+					? "PAYMENT_PENDING"
+					: "refused" in checkout
+						? /^\S+ ([A-Z_]+):/.exec(checkout.refused)?.[1]
+						: null;
+			return say("error", reason ?? "UNKNOWN");
+		}
+		return say("error", "UNKNOWN");
+	}
+
+	// Back from paying: reading the order is what makes sure of the payment.
+	const orderId = context.url.searchParams.get(ORDER_PARAM);
+	const order = orderId ? await readOrder(orderId) : null;
+	const bought =
+		order && order.userId === user.userId && order.status === "paid"
+			? await listBoughtCodes(user.userId)
+			: codes;
+	const [courses, paths] = await Promise.all([
+		listPublishedCourses(),
+		features.paths ? listPublishedPaths() : Promise.resolve([]),
+	]);
+	const asked = context.url.searchParams;
+	const errorKey = asked.get("error");
+	return page({
+		purchases: await Promise.all(
+			bought.map((code) => purchaseOf(code, context.url.origin, courses, paths, features.selling)),
+		),
+		confirming:
+			order && order.userId === user.userId && order.status === "pending"
+				? `${SEATS_PAGE}?${ORDER_PARAM}=${order.id}`
+				: null,
+		done: SEATS_DONE[asked.get("done") ?? ""] ?? null,
+		error: errorKey
+			? (SEATS_REFUSALS[errorKey] ?? "That did not work just now. Try again in a while.")
+			: null,
+	});
+}
+
+/** A purchase's seats as a CSV file, for its buyer only. */
+export async function seatsCsvFile(context: PageContext): Promise<Response> {
+	const { user } = context.locals;
+	if (!context.locals.settings.features.accessCodes || !user) {
+		return new Response("Not found", { status: 404 });
+	}
+	const id = context.url.searchParams.get("code");
+	const code = (await listBoughtCodes(user.userId)).find((item) => item.id === id);
+	if (!code) return new Response("Not found", { status: 404 });
+	const { seats, users } = await seatsOf(code.id);
+	const views = seatViews(seats, users, (text) => seatLink(context.url.origin, text), longDate);
+	return new Response(seatsCsv(views), {
+		headers: {
+			"Content-Type": "text/csv; charset=utf-8",
+			"Content-Disposition": 'attachment; filename="seats.csv"',
+			"Cache-Control": "no-store",
+		},
+	});
 }
 
 // --- A lesson ---------------------------------------------------------------
@@ -2231,6 +2502,8 @@ export interface MyLearningPage {
 	completed: LearningItem[];
 	/** Someone reports to the user: their team's page is linked. */
 	managesSomeone: boolean;
+	/** They bought seats for others: the Seats page is theirs. */
+	boughtSeats: boolean;
 	/** Their points and streak, while the academy has points on; else null. */
 	points: MyPoints | null;
 	/** The academy shows a leaderboard: the switch to leave it is offered. */
@@ -2262,7 +2535,7 @@ export async function myLearningPage(context: PageContext): Promise<PageResult<M
 
 	const withPaths = context.locals.settings.features.paths;
 	const pointsSettings = context.locals.points;
-	const [enrollments, courses, pathEnrollments, paths, assignments, manages, points] =
+	const [enrollments, courses, pathEnrollments, paths, assignments, manages, points, bought] =
 		await Promise.all([
 			listEnrollments(user.userId),
 			listPublishedCourses(),
@@ -2271,6 +2544,9 @@ export async function myLearningPage(context: PageContext): Promise<PageResult<M
 			listMyAssignments(user.userId).catch((): Assignment[] => []),
 			managesSomeone(user.userId),
 			pointsSettings?.enabled ? getMyPoints(user.userId).catch(() => null) : null,
+			context.locals.settings.features.accessCodes
+				? listBoughtCodes(user.userId).catch(() => [])
+				: Promise.resolve([]),
 		]);
 	// The completed courses whose survey is still to answer.
 	// shortcut: one read per completed course; a list of the user's own surveys if people complete dozens.
@@ -2344,6 +2620,7 @@ export async function myLearningPage(context: PageContext): Promise<PageResult<M
 		),
 		completed: items.filter((item) => item.course.enrolled === "completed"),
 		managesSomeone: manages,
+		boughtSeats: bought.length > 0,
 		replies: replies.flatMap((reply) => {
 			const course = courseOf.get(reply.courseId);
 			if (!course) return [];

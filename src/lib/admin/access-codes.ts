@@ -9,10 +9,12 @@
  * end date ends redeeming, not the access of those who redeemed; Take back
  * access ends that, when a contract ends. Making and changing codes are for
  * the project's owners and admins; Monopane refuses anyone else and the
- * page says so.
+ * page says so. Seats bought for a team at checkout arrive as a code with
+ * a buyer, who hands them out from the academy's Seats page; an owner or
+ * admin may name the buyer of any code (an invoiced deal) the same way.
  */
 import type { PageContext, PageResult } from "../pages";
-import { type AdminApi, AdminRequestFailed, type Page } from "./api";
+import { type AdminApi, AdminRequestFailed, type Page, usersById } from "./api";
 import {
 	type AdminPage,
 	doneMessage,
@@ -45,7 +47,22 @@ interface ApiAccessCode {
 	expiresAt: string | null;
 	emailDomains: string[];
 	userCount: number;
+	buyerId: string | null;
+	orderIds: string[];
 	createdAt: string;
+}
+
+interface ApiOrder {
+	seats: number | null;
+	seatsRefunded: number;
+	paidAt: string | null;
+	createdAt: string;
+}
+
+interface ApiUser {
+	id: string;
+	displayName: string | null;
+	email: string | null;
 }
 
 interface ApiCodeValue {
@@ -321,16 +338,34 @@ async function act(
 		await api.send("POST", `/access-codes/${id}/codes`, { count: n });
 		return go(context, path, `${n} ${n === 1 ? "code" : "codes"} added`, "codes");
 	}
-	// Change: its name, seats, end date, email domains and note.
+	// Change: its name, seats, end date, email domains, note and buyer.
 	const seatsField = form.has("seats") ? { maxUsers: count(form, "seats", "seats") } : {};
 	await api.send("PATCH", `/access-codes/${id}`, {
 		name: text(form, "name"),
 		note: text(form, "note") || null,
 		...seatsField,
+		// Only a buyer changed here is sent: one shown with no address (none known) stays.
+		...(form.has("buyer") && text(form, "buyer") !== text(form, "buyerShown")
+			? { buyerId: await buyerOf(api, text(form, "buyer")) }
+			: {}),
 		expiresAt: endOfDay(text(form, "endsOn")),
 		emailDomains: domains(form),
 	});
 	return go(context, path, "Changes saved");
+}
+
+/** The person a buyer's email address names, or null for none (an empty field). */
+async function buyerOf(api: AdminApi, email: string): Promise<string | null> {
+	if (!email) return null;
+	const page = await api.get<Page<ApiUser>>("/users", { emails: email, limit: 1 });
+	const user = page.data[0];
+	if (!user) {
+		throw new AdminRequestFailed(
+			400,
+			"Nobody in the academy has that email address. The buyer signs in to the academy once first.",
+		);
+	}
+	return user.id;
 }
 
 export function accessCodePage(context: PageContext): Promise<PageResult<AccessCodeData>> {
@@ -342,11 +377,19 @@ export function accessCodePage(context: PageContext): Promise<PageResult<AccessC
 		const code = await found(context, api.get<ApiAccessCode>(`/access-codes/${id}`));
 		if (code instanceof Response) return code;
 		const after = context.url.searchParams.get("after") ?? undefined;
-		const [named, values, redemptions] = await Promise.all([
+		const [named, values, redemptions, buyers, orders] = await Promise.all([
 			titles(api),
 			api.get<Page<ApiCodeValue>>(`/access-codes/${id}/codes`, { limit: 100 }),
 			api.get<Page<ApiRedemption>>(`/access-codes/${id}/redemptions`, { limit: 50, cursor: after }),
+			usersById<ApiUser>(api, code.buyerId ? [code.buyerId] : []),
+			Promise.all(code.orderIds.map((orderId) => api.get<ApiOrder>(`/orders/${orderId}`))),
 		]);
+		const buyer = code.buyerId ? buyers.get(code.buyerId) : null;
+		// "3 seats on 30 November 2026, 1 refunded"
+		const bought = orders.map(
+			(order) =>
+				`${order.seats} ${order.seats === 1 ? "seat" : "seats"} on ${longDate(order.paidAt ?? order.createdAt)}${order.seatsRefunded > 0 ? `, ${order.seatsRefunded} refunded` : ""}`,
+		);
 		const person = (row: {
 			userName: string | null;
 			userEmail: string | null;
@@ -382,6 +425,10 @@ export function accessCodePage(context: PageContext): Promise<PageResult<AccessC
 					value: code.emailDomains.length > 0 ? code.emailDomains.join(", ") : "Any",
 				},
 				...(code.note ? [{ name: "Note", value: code.note }] : []),
+				...(buyer
+					? [{ name: "Bought by", value: buyer.displayName ?? buyer.email ?? "A person" }]
+					: []),
+				...(bought.length > 0 ? [{ name: "Bought", value: bought.join("; ") }] : []),
 				{ name: "Made on", value: longDate(code.createdAt) },
 			],
 			codes: shared
@@ -417,6 +464,7 @@ export function accessCodePage(context: PageContext): Promise<PageResult<AccessC
 				seats: code.maxUsers === null ? "" : String(code.maxUsers),
 				endsOn: code.expiresAt ? code.expiresAt.slice(0, 10) : "",
 				emailDomains: code.emailDomains.join(", "),
+				buyer: buyer?.email ?? "",
 			},
 			done: doneMessage(context),
 			error: result.error ?? errorMessage(context),

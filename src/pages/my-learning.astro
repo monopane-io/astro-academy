@@ -187,6 +187,20 @@ const { training, paths, inProgress, completed } = data;
 		)
 	}
 
+	{
+		data.boughtSeats && (
+			<Section
+				title="Seats you bought"
+				description="Hand out the seats you bought for others, and see how each person is getting on."
+				id="seats"
+			>
+				<Button variant="secondary" href="/my-learning/seats" data-seats-link>
+					See your seats
+				</Button>
+			</Section>
+		)
+	}
+
 	{Astro.locals.settings.features.accessCodes && (
 		<Section
 			title="Have an access code?"

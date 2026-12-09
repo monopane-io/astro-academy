@@ -4,11 +4,16 @@ import Empty from "../../../components/blocks/Empty.astro";
 import Notice from "../../../components/blocks/Notice.astro";
 import PageHeader from "../../../components/blocks/PageHeader.astro";
 import Pager from "../../../components/blocks/Pager.astro";
+import Section from "../../../components/blocks/Section.astro";
 import Table from "../../../components/blocks/Table.astro";
 import TableFilters from "../../../components/blocks/TableFilters.astro";
 import Alert from "../../../components/ui/Alert.astro";
 import Badge from "../../../components/ui/Badge.astro";
+import Button from "../../../components/ui/Button.astro";
+import Card from "../../../components/ui/Card.astro";
+import Field from "../../../components/ui/Field.astro";
 import Menu from "../../../components/ui/Menu.astro";
+import MenuItem from "../../../components/ui/MenuItem.astro";
 import Admin from "../../../layouts/Admin.astro";
 import { ORDER_STATES, ordersPage } from "../../../lib/admin/orders";
 import { mayChange } from "../../../lib/admin/pages";
@@ -23,8 +28,27 @@ const tone = { paid: "success", refunded: "destructive" } as const;
 	<Notice done={data.done} error={data.error} />
 	<PageHeader
 		title="Orders"
-		description="What has been bought, newest first. A refund pays the buyer back in full and ends their access to the course."
+		description="What has been bought, newest first. A refund pays the buyer back in full and ends their access to the course. Seats bought for a team are refunded only while unused."
 	/>
+	{
+		mayRefund && data.askingSeats?.seats && (
+			<Section title={`Refund unused seats of ${data.askingSeats.buyer}'s order?`} id="refund-seats" class="mb-8">
+				<Card class="max-w-form" data-admin-refund-seats>
+					<p class="text-muted-foreground text-sm">
+						{`Each seat refunded pays back its share of what was paid, through Stripe, and its code stops working. ${data.askingSeats.seats.unused} of ${data.askingSeats.seats.bought} ${data.askingSeats.seats.unused === 1 ? "is" : "are"} unused; a seat someone used is not refunded.`}
+					</p>
+					<form method="post" slot="footer" class="flex w-full flex-wrap items-end justify-end gap-2">
+						<input type="hidden" name="do" value="refund-seats" />
+						<input type="hidden" name="confirm" value="yes" />
+						<input type="hidden" name="order" value={data.askingSeats.id} />
+						<Field label="Seats to refund" name="seats" type="number" min="1" max={data.askingSeats.seats.unused} value={data.askingSeats.seats.unused} required narrow />
+						<Button href={data.cancelHref}>Cancel</Button>
+						<Button variant="destructive" type="submit">Refund seats</Button>
+					</form>
+				</Card>
+			</Section>
+		)
+	}
 	{
 		!mayRefund && (
 			<Alert class="mb-6" data-admin-read-only>
@@ -63,7 +87,14 @@ const tone = { paid: "success", refunded: "destructive" } as const;
 							order.buyer
 						)}
 					</td>
-					<td class="hidden md:table-cell">{order.course}</td>
+					<td class="hidden md:table-cell">
+						{order.course}
+						{order.seats && (
+							<span class="block text-muted-foreground text-sm" data-order-seats>
+								{`${order.seats.bought} ${order.seats.bought === 1 ? "seat" : "seats"}: ${order.seats.used} used, ${order.seats.refunded} refunded`}
+							</span>
+						)}
+					</td>
 					<td class="whitespace-nowrap text-right">
 						{order.price}
 						{order.every && <span class="block text-muted-foreground text-sm">{order.every}</span>}
@@ -80,6 +111,11 @@ const tone = { paid: "success", refunded: "destructive" } as const;
 						{mayRefund && order.canRefund && (
 							<Menu label={`Actions for ${order.buyer}'s order`}>
 								<DeleteAction part="item" do="refund" of={order.id} label="Refund" />
+							</Menu>
+						)}
+						{mayRefund && order.seats && order.seats.unused > 0 && (
+							<Menu label={`Actions for ${order.buyer}'s order`}>
+								<MenuItem href={order.refundSeatsHref}>Refund unused seats</MenuItem>
 							</Menu>
 						)}
 					</td>

@@ -144,6 +144,8 @@ const forSale = (prices: NonNullable<CoursePage["sale"]>["prices"] | null): Cour
 	certificateHref: "#",
 	discussionHref: null,
 	sale: prices ? { prices } : null,
+	team: null,
+	teamRefused: false,
 	paid: false,
 	confirming: null,
 	refused: false,

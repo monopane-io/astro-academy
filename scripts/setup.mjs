@@ -28,7 +28,7 @@ const SCOPES = [
 	"enrollments:write",
 	"progress:write",
 	"analytics:read",
-	// For selling a course: its price, and the order a buyer comes back from paying.
+	// For selling a course: its price, the order a buyer comes back from paying, and the seats a user bought for a team.
 	"offers:read",
 	"orders:read",
 	"assignments:read",

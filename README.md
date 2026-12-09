@@ -302,7 +302,7 @@ is on and the words are empty, so the name and the home page's text are
 | `words` | `name` (wins over `SITE_NAME`), `heading` (the home page's heading; null: "Welcome to" and the name), `text` (the home page's text; null: `SITE_TAGLINE`, `""`: none), `termsUrl` and `privacyUrl` (links in every page's footer; null: none). |
 | `header` | `style`: `"bar"` (the default), a bar the full width of the page, or `"floating"`, inset from the page's edges with its corners rounded as the look's, over a see-through ground. |
 | `navigation` | Links to your company's own website in the header, after the academy's own (on a phone, in its menu): `links`, up to six `{ "label", "url" }` with `https://` addresses, and `action`, one more shown as a button ("Get a demo"), or null. Empty: none. |
-| `features` | `catalog`, `paths`, `selling`, `certificates`, `userConnector` (users may give their own agent a key) `dispatches` (the admin area's tab for sending a course to another learning platform) and `accessCodes` (the `/redeem` page where people use an access code, and its links): `true` or `false`. Left out: on. |
+| `features` | `catalog`, `paths`, `selling`, `certificates`, `userConnector` (users may give their own agent a key) `dispatches` (the admin area's tab for sending a course to another learning platform) and `accessCodes` (the `/redeem` page where people use an access code, and its links, and seats bought for a team): `true` or `false`. Left out: on. |
 | `signIn` | `emailLink` and `singleSignOn`: `true` or `false`; at least one stays on. |
 
 The project's branding in Monopane's console still wins over the look and
@@ -330,7 +330,7 @@ Three more are used only for [selling a course](#selling-a-course) and for requi
 
 | Scope | Used for |
 |---|---|
-| `offers:read` | A course's price |
+| `offers:read` | A course's price, and the seats a user bought for a team |
 | `orders:read` | Confirming a payment when the buyer comes back from paying |
 | `assignments:read` | The training a user is required to take, first on their "My learning" page |
 
@@ -393,6 +393,7 @@ What to know before you sell:
 - **Until Stripe has approved your account**, a course with a price says "This course is not on sale yet".
 - **People already enrolled stay enrolled** when a course gets a price. To let someone in without paying, enrol them through the API with `"grant": true`, or give their company access codes (below).
 - **A company's people, invoiced some other way**: make access codes under Sales, Access codes, one code for a group (with a number of seats) or a code for each person, for a course or a learning path. People redeem one at `/redeem` ("Have an access code?" on a paid course's page and on My learning), or from a link to `/redeem?code=...`, and are enrolled without paying. The code's page shows who used it and how far they are; when the deal ends, "Take back access" ends theirs.
+- **Seats for a team**: give a price (paid once) a number of seats in Monopane (`maxSeats` on the offer, `PATCH /projects/{projectId}/offers/{offerId}`), and a course's page also offers "Buy for a team": how many seats and who they are for, then Stripe's page, which charges the price for each seat. The buyer is enrolled in nothing; their Seats page (under My learning) lists a code for each seat, to copy as a link, download as a CSV file, email (on a site Monopane hosts), replace or use themselves, and shows how each person who used one is getting on. It needs `accessCodes` on, as well as `selling`. Unused seats are refunded in the admin area under Orders, "Refund unused seats".
 - **Refunds** are made in the admin area under Orders, by an owner or admin of the project, or in Stripe's own dashboard. A full refund ends the buyer's access to the course and the certificate they earned in it; their progress is kept, and they can buy it again.
 - **A subscription that ends**, because it was cancelled or could not be paid, ends access in the same way.
 - **A course with a price inside a learning path** is still bought on its own. Enrolling in the path does not include it, and a path taken in order waits at it until it is bought.

@@ -192,6 +192,19 @@ const tone = {
 					hint="Their company's domains, separated by commas. Left empty, anyone with the code."
 				/>
 				<Field label="Note" name="note" as="textarea" rows={2} value={values.note} optional />
+				{!code.shared && (
+					<>
+						<input type="hidden" name="buyerShown" value={values.buyerShown ?? values.buyer} />
+						<Field
+							label="Buyer's email address"
+							name="buyer"
+							type="email"
+							value={values.buyer}
+							optional
+							hint="Someone who signed in to the academy: they see these seats on their Seats page, hand them out and follow how each person gets on. Left empty, nobody."
+						/>
+					</>
+				)}
 				<Button slot="actions" variant="secondary" type="submit">Save changes</Button>
 			</FormCard>
 		</Section>

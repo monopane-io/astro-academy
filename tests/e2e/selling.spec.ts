@@ -6,7 +6,9 @@ import { type APIRequestContext, type Page, expect, test } from "@playwright/tes
  * enrolled, and sees it as purchased; an admin then refunds the order, and
  * the buyer no longer has the course. In a learning path, a course with a
  * price the user has not bought is shown as one to buy, with its price, and
- * bought from there.
+ * bought from there. A team lead buys seats of the course for others, hands
+ * one out, follows the person who used it, and an admin refunds an unused
+ * seat.
  *
  * It needs a project that can take payments, and a key that can set a price:
  * MONOPANE_SETUP_API_KEY (an unrestricted key) and a Stripe account connected
@@ -372,6 +374,100 @@ test("an admin sees the order and refunds it; the buyer no longer has the course
 	await expect(buyer.getByRole("button", { name: "Buy this course" })).toBeVisible();
 	await expect(buyer.getByRole("link", { name: /Start the course|Continue/ })).toHaveCount(0);
 	await theirs.close();
+});
+
+test("a team lead buys seats, hands one out and follows its user; an admin refunds an unused one", async ({
+	page,
+	browser,
+	request,
+}) => {
+	test.skip(!canSell, "MONOPANE_SETUP_API_KEY is not set, or the project cannot take payments");
+	test.skip(!EMAIL || !PASSWORD, "MONOPANE_ADMIN_EMAIL and MONOPANE_ADMIN_PASSWORD are not set");
+	test.setTimeout(180_000);
+	// The course's price is also sold by the seat, up to ten at once.
+	const offers = await api(request, "GET", `/offers?courseId=${courseId}&status=active`);
+	const offer = offers.body.data.find((item: { interval: string }) => item.interval === "one_time");
+	const seated = await api(request, "PATCH", `/offers/${offer.id}`, { maxSeats: 10 });
+	expect(seated.status, JSON.stringify(seated.body)).toBe(200);
+
+	// The lead, in their own browser: "Buy for a team" on the course's page.
+	// The site remembers a course's prices for a while, so the offer may take that long to show.
+	const leadContext = await browser.newContext();
+	const lead = await leadContext.newPage();
+	const LEAD = { name: "Lin Lead", email: `lin-${stamp}@example.com` };
+	await signIn(lead, COURSE, LEAD);
+	const team = lead.locator("[data-team-sale]");
+	await expect(async () => {
+		await lead.goto(COURSE);
+		await expect(team).toBeVisible({ timeout: 1_000 });
+	}).toPass({ timeout: 90_000 });
+	await team.getByLabel("Seats").fill("3");
+	await team.getByLabel("Who they are for").fill("Acme Corp");
+	await team.getByRole("button", { name: "Buy seats" }).click();
+	// Stripe's page charges the price three times.
+	await expect(lead.locator("[data-quantity]")).toHaveText("3");
+	const each = new Intl.NumberFormat("en-US", { style: "currency", currency: offer.currency });
+	await expect(lead.locator("[data-amount]")).toHaveText(each.format((3 * offer.amount) / 100));
+	await lead.getByRole("button", { name: "Pay" }).click();
+
+	// Back on their Seats page, with three seats and nobody enrolled.
+	await expect(lead).toHaveURL(/\/my-learning\/seats/);
+	const seats = lead.locator(`[data-seats="${TITLE}"] [data-seat]`);
+	await expect(async () => {
+		await lead.goto("/my-learning/seats");
+		await expect(seats).toHaveCount(3, { timeout: 1_000 });
+	}).toPass({ timeout: 30_000 });
+	await expect(lead.getByText("For Acme Corp.")).toBeVisible();
+
+	// Emailing one: sent, or, where this API has no email set up, said so plainly.
+	await lead
+		.locator("[data-seat-send]")
+		.getByLabel("Their email address")
+		.fill(`sam-${stamp}@example.dev`);
+	await lead.locator("[data-seat-send]").getByRole("button", { name: "Email a seat" }).click();
+	const outcome = lead.locator("[data-admin-done], [data-admin-error]");
+	await expect(outcome).toHaveText(
+		/Seat emailed\.|This academy cannot email seats from this address\.|Emails cannot be sent from this academy right now\./,
+	);
+	if ((await outcome.getAttribute("data-admin-done")) !== null) {
+		await expect(lead.locator('[data-seat="sent"]')).toHaveCount(1);
+	}
+
+	// Another person uses a seat from its link, told first that the lead will see how they get on.
+	const code = (await seats.first().getAttribute("data-seat-code")) as string;
+	const theirContext = await browser.newContext();
+	const colleague = await theirContext.newPage();
+	const SAM = { name: "Sam Colleague", email: `sam-${stamp}@example.com` };
+	await signIn(colleague, "/my-learning", SAM);
+	await colleague.goto(`/redeem?code=${encodeURIComponent(code)}`);
+	await expect(colleague.locator("[data-redeem-buyer-notice]")).toContainText(
+		"they will see your name, whether you have started and finished the course",
+	);
+	await colleague.getByRole("button", { name: "Redeem" }).click();
+	await expect(colleague).toHaveURL(new RegExp(`${COURSE}$`));
+	await expect(colleague.getByRole("link", { name: "Start the course" })).toBeVisible();
+	await theirContext.close();
+
+	// The lead sees who used it and how far they are, and nothing else of theirs.
+	await lead.goto("/my-learning/seats");
+	const used = lead.locator('[data-seat="used"]');
+	await expect(used).toHaveCount(1);
+	await expect(used).toContainText(`${SAM.name}: not started`);
+	await leadContext.close();
+
+	// An admin refunds one unused seat from Orders, asked how many first.
+	await adminSignIn(page, "/admin/orders");
+	const order = page.locator(`tr[data-order-course="${TITLE}"]`).filter({ hasText: LEAD.name });
+	await expect(order.locator("[data-order-seats]")).toHaveText("3 seats: 1 used, 0 refunded");
+	await order.locator("summary").click();
+	await order.getByRole("link", { name: "Refund unused seats" }).click();
+	const asking = page.locator("[data-admin-refund-seats]");
+	await expect(asking).toContainText("2 of 3 are unused");
+	await asking.getByLabel("Seats to refund").fill("1");
+	await asking.getByRole("button", { name: "Refund seats" }).click();
+	await expect(page.locator("[data-admin-done]")).toContainText("1 unused seat refunded");
+	await expect(order.locator("[data-order-seats]")).toHaveText("3 seats: 1 used, 1 refunded");
+	await expect(order.locator("[data-state]")).toHaveText("Paid");
 });
 
 test("a course with a price in a learning path is shown as to buy, and bought from the path", async ({

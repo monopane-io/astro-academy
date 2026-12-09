@@ -2,11 +2,12 @@
  * What has been bought, for the admin area: every order, newest first, and
  * refunding one. A refund is made by Monopane through the academy's own
  * Stripe account, with the signed-in admin's token; Monopane decides whether
- * that person may (an owner or admin of the project).
+ * that person may (an owner or admin of the project). Seats bought for a
+ * team are refunded only while unused, a number of them at a time.
  */
 import { formatPrice } from "../format";
 import type { PageContext, PageResult } from "../pages";
-import { AdminRequestFailed, type Page, usersById } from "./api";
+import { type AdminApi, AdminRequestFailed, type Page, usersById } from "./api";
 import { doneMessage, longDate, minutesLeft, signedIn } from "./pages";
 import { plainReference } from "./plain-words";
 
@@ -20,6 +21,19 @@ interface ApiOrder {
 	interval: "one_time" | "month" | "year";
 	paidAt: string | null;
 	createdAt: string;
+	/** Seats bought for others, delivered as access codes; null for one person's order. */
+	seats: number | null;
+	seatsRefunded: number;
+	accessCodeId: string | null;
+}
+interface ApiCode {
+	userCount: number;
+	maxUsers: number | null;
+	orderIds: string[];
+}
+interface ApiCodeValue {
+	used: boolean;
+	orderId: string | null;
 }
 interface ApiCourse {
 	id: string;
@@ -61,8 +75,12 @@ export interface OrderRow {
 	stateLabel: string;
 	/** "30 November 2026": when it was paid, or else when it was started. */
 	date: string;
-	/** Only a paid order can be refunded. */
+	/** Only a paid order of one person's can be refunded in full. */
 	canRefund: boolean;
+	/** For seats bought for a team: how many, used and refunded, and how many can still be refunded. */
+	seats: { bought: number; used: number; refunded: number; unused: number } | null;
+	/** Where "Refund unused seats" asks how many, on this same page of the list. */
+	refundSeatsHref: string;
 }
 
 export interface OrdersData {
@@ -74,9 +92,44 @@ export interface OrdersData {
 	firstHref: string | null;
 	/** A line under the table: "The newest 50", "12 in all". */
 	summary: string;
+	/** "Refund unused seats" was asked for (`?refund-seats=<order>`): the page asks how many first. */
+	askingSeats: OrderRow | null;
+	/** Back to the list as it was, without the question. */
+	cancelHref: string;
 	done?: string;
 	error?: string;
 	minutesLeft: number;
+}
+
+/**
+ * How many of each seat order's seats were used, from its access code: the
+ * code's own count when all its codes are that order's, else its codes read
+ * one by one. A code deleted once every seat was refunded counts none used.
+ */
+async function seatsUsed(api: AdminApi, orders: ApiOrder[]): Promise<Map<string, number>> {
+	const used = new Map<string, number>();
+	const count = async (order: ApiOrder & { accessCodeId: string; seats: number }) => {
+		try {
+			const code = await api.get<ApiCode>(`/access-codes/${order.accessCodeId}`);
+			const only = code.orderIds.length === 1 && code.orderIds[0] === order.id;
+			if (only && code.maxUsers === order.seats - order.seatsRefunded) {
+				used.set(order.id, code.userCount);
+				return;
+			}
+			const values = await api.all<ApiCodeValue>(`/access-codes/${order.accessCodeId}/codes`);
+			used.set(order.id, values.filter((value) => value.used && value.orderId === order.id).length);
+		} catch (failure) {
+			if (!(failure instanceof AdminRequestFailed)) throw failure;
+		}
+	};
+	await Promise.all(
+		orders.flatMap((order) =>
+			order.seats && order.accessCodeId
+				? [count({ ...order, accessCodeId: order.accessCodeId, seats: order.seats })]
+				: [],
+		),
+	);
+	return used;
 }
 
 function ordersHref(status: string, after?: string, done?: string): string {
@@ -100,10 +153,23 @@ export function ordersPage(context: PageContext): Promise<PageResult<OrdersData>
 		if (context.request.method === "POST") {
 			const form = await context.request.formData();
 			const orderId = String(form.get("order") ?? "");
-			if (form.get("do") === "refund" && form.get("confirm") === "yes" && orderId) {
+			const seats = Number(form.get("seats"));
+			const refundSeats = form.get("do") === "refund-seats" && Number.isInteger(seats) && seats > 0;
+			if (
+				(form.get("do") === "refund" || refundSeats) &&
+				form.get("confirm") === "yes" &&
+				orderId
+			) {
 				try {
-					await api.send("POST", `/orders/${encodeURIComponent(orderId)}/refund`, {});
-					return context.redirect(ordersHref(status, undefined, "Order refunded"), 303);
+					await api.send(
+						"POST",
+						`/orders/${encodeURIComponent(orderId)}/refund`,
+						refundSeats ? { seats } : {},
+					);
+					const done = refundSeats
+						? `${seats} unused ${seats === 1 ? "seat" : "seats"} refunded`
+						: "Order refunded";
+					return context.redirect(ordersHref(status, undefined, done), 303);
 				} catch (failure) {
 					if (!(failure instanceof AdminRequestFailed)) throw failure;
 					// Not allowed, already refunded, or Stripe could not do it: say which.
@@ -121,31 +187,61 @@ export function ordersPage(context: PageContext): Promise<PageResult<OrdersData>
 			api.all<ApiCourse>("/courses"),
 		]);
 		const titles = new Map(courses.map((course) => [course.id, course.title]));
-		// The page's buyers in one request, each once however many orders they have.
-		const buyers = await usersById<ApiUser>(
-			api,
-			page.data.map((order) => order.userId),
-		);
+		// "Refund unused seats" asks about one order, wherever in the list it is.
+		const asking = asked.get("refund-seats");
+		const askedOrder =
+			asking && !page.data.some((order) => order.id === asking)
+				? await api.get<ApiOrder>(`/orders/${encodeURIComponent(asking)}`).catch((failure) => {
+						if (failure instanceof AdminRequestFailed) return null;
+						throw failure;
+					})
+				: null;
+		const orders = askedOrder ? [...page.data, askedOrder] : page.data;
+		// The buyers in one request, each once however many orders they have.
+		const [buyers, used] = await Promise.all([
+			usersById<ApiUser>(
+				api,
+				orders.map((order) => order.userId),
+			),
+			seatsUsed(api, orders),
+		]);
+		const here = ordersHref(status, cursor);
 
 		const shown = page.data.length;
+		const rows = orders.map((order): OrderRow => {
+			const buyer = buyers.get(order.userId) ?? null;
+			const usedSeats = used.get(order.id) ?? 0;
+			return {
+				id: order.id,
+				buyer: buyer
+					? (buyer.displayName ?? buyer.email ?? plainReference(buyer.externalId))
+					: "Someone no longer a user",
+				buyerHref: buyer ? `/admin/users/${buyer.id}` : null,
+				course: titles.get(order.courseId) ?? "A course that was deleted",
+				price: formatPrice(order.amount, order.currency),
+				every: EVERY[order.interval] ?? "",
+				state: order.status,
+				stateLabel: STATE_LABEL[order.status] ?? order.status,
+				date: longDate(order.paidAt ?? order.createdAt),
+				canRefund: order.status === "paid" && !order.seats,
+				seats: order.seats
+					? {
+							bought: order.seats,
+							used: usedSeats,
+							refunded: order.seatsRefunded,
+							unused:
+								order.status === "paid"
+									? Math.max(0, order.seats - order.seatsRefunded - usedSeats)
+									: 0,
+						}
+					: null,
+				refundSeatsHref: `${here}${here.includes("?") ? "&" : "?"}refund-seats=${order.id}#refund-seats`,
+			};
+		});
 		return {
-			orders: page.data.map((order) => {
-				const buyer = buyers.get(order.userId) ?? null;
-				return {
-					id: order.id,
-					buyer: buyer
-						? (buyer.displayName ?? buyer.email ?? plainReference(buyer.externalId))
-						: "Someone no longer a user",
-					buyerHref: buyer ? `/admin/users/${buyer.id}` : null,
-					course: titles.get(order.courseId) ?? "A course that was deleted",
-					price: formatPrice(order.amount, order.currency),
-					every: EVERY[order.interval] ?? "",
-					state: order.status,
-					stateLabel: STATE_LABEL[order.status] ?? order.status,
-					date: longDate(order.paidAt ?? order.createdAt),
-					canRefund: order.status === "paid",
-				};
-			}),
+			orders: rows.slice(0, shown),
+			askingSeats: rows.find((row) => row.id === asking && (row.seats?.unused ?? 0) > 0) ?? null,
+			cancelHref: here,
 			status,
 			clearHref: status ? ordersHref("") : null,
 			moreHref: page.hasMore && page.nextCursor ? ordersHref(status, page.nextCursor) : null,
