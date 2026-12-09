@@ -2014,3 +2014,59 @@ export async function setLeaderboardHidden(userId: string, hidden: boolean): Pro
 		throw new Error(`Could not save the choice (${result.response?.status ?? "no answer"}).`);
 	}
 }
+
+// --- The AI tutor ------------------------------------------------------------
+
+/** A lesson an answer of the tutor came from, as it was titled then. */
+export interface TutorSource {
+	courseSlug: string;
+	courseTitle: string;
+	lessonId: string;
+	lessonTitle: string;
+}
+
+/** A question to the tutor and its answer, which cites `sources` as [1], [2]. */
+export interface TutorExchange {
+	id: string;
+	message: string;
+	answer: string;
+	sources: TutorSource[];
+}
+
+export interface TutorConversation {
+	id: string;
+	messages: TutorExchange[];
+}
+
+/**
+ * The user's conversations with the tutor of the last 30 days, the latest
+ * first; null while the academy has the tutor off (or Monopane cannot say).
+ */
+export async function tutorConversations(userId: string): Promise<TutorConversation[] | null> {
+	const result = await client.get<{ 200: { data: TutorConversation[] } }, unknown, false>({
+		security: bearer,
+		url: "/projects/{projectId}/users/{userId}/tutor/conversations",
+		path: { projectId: project(), userId },
+	});
+	return result.data?.data ?? null;
+}
+
+/** Asks the tutor as the user: null once answered, else the refusal's code. */
+export async function askTutor(
+	userId: string,
+	question: { message: string; conversationId?: string; courseId?: string; lessonId?: string },
+): Promise<string | null> {
+	const result = await client.post<
+		{ 200: unknown },
+		Record<number, { error?: { code?: string } }>,
+		false
+	>({
+		security: bearer,
+		url: "/projects/{projectId}/users/{userId}/tutor/messages",
+		path: { projectId: project(), userId },
+		body: question,
+		headers: { "Content-Type": "application/json" },
+	});
+	if (result.response?.ok) return null;
+	return result.error?.error?.code ?? String(result.response?.status ?? 0);
+}

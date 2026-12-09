@@ -30,6 +30,7 @@ import Stats from "../components/blocks/Stats.astro";
 import Survey from "../components/blocks/Survey.astro";
 import Table from "../components/blocks/Table.astro";
 import TableFilters from "../components/blocks/TableFilters.astro";
+import Tutor from "../components/blocks/Tutor.astro";
 import VideoTranscript from "../components/blocks/VideoTranscript.astro";
 import Alert from "../components/ui/Alert.astro";
 import Avatar from "../components/ui/Avatar.astro";
@@ -675,6 +676,35 @@ const sampleDiscussion = discussionView(
 	>
 		<div class="max-w-prose">
 			<Discussion discussion={sampleDiscussion} title="Discussion of this lesson" about="this lesson" class="" />
+		</div>
+	</Section>
+
+	<Section
+		title="The AI tutor"
+		description="Ours, after the answer-with-sources pattern of docs assistants: the latest conversation on surfaces, each answer's lessons as numbered links, then the box to ask in."
+	>
+		<div class="max-w-prose">
+			<Tutor
+				about="this lesson"
+				class=""
+				tutor={{
+					conversationId: "tuc_sample",
+					exchanges: [
+						{
+							question: "Can you explain joins more simply?",
+							answer: "A join puts rows of two tables side by side where a column matches [1]. An inner join keeps only the rows that match on both sides [2].",
+							sources: [
+								{ title: "Joining tables, in SQL basics", href: "#" },
+								{ title: "Inner and outer joins, in SQL basics", href: "#" },
+							],
+						},
+						{ question: "What is our travel policy?", answer: "I found nothing about that in this academy's courses, so I can't answer it here.", sources: [] },
+					],
+					newHref: "#",
+					error: null,
+					typed: "",
+				}}
+			/>
 		</div>
 	</Section>
 

@@ -1,0 +1,53 @@
+---
+import Facts from "../../../components/blocks/Facts.astro";
+import FormCard from "../../../components/blocks/FormCard.astro";
+import Notice from "../../../components/blocks/Notice.astro";
+import PageHeader from "../../../components/blocks/PageHeader.astro";
+import Tabs from "../../../components/blocks/Tabs.astro";
+import Alert from "../../../components/ui/Alert.astro";
+import Button from "../../../components/ui/Button.astro";
+import Checkbox from "../../../components/ui/Checkbox.astro";
+import Admin from "../../../layouts/Admin.astro";
+import { settingsTabs } from "../../../lib/admin/settings";
+import { tutorPage } from "../../../lib/admin/tutor";
+
+const { response, data } = await tutorPage(Astro);
+if (response) return response;
+---
+
+<Admin title="AI tutor" minutesLeft={data.minutesLeft}>
+	<Notice done={data.done} error={data.error} />
+	<PageHeader
+		title="Settings"
+		description="An AI tutor on the catalogue and on each lesson that answers people's questions from the academy's own courses, and names the lessons it used."
+	/>
+	<Tabs label="Settings" items={settingsTabs(Astro.url.pathname)} />
+
+	{
+		data.canChange ? (
+			<FormCard do="tutor" data-tutor-form>
+				<Checkbox label="Let signed-in people ask the tutor" name="enabled" checked={data.enabled} />
+				<p class="text-muted-foreground text-sm">
+					It answers only while the academy also has a monthly AI budget, which an owner or admin
+					sets in Monopane's console. It never answers a question of a quiz someone has open. Each
+					conversation is kept 30 days, for the person only; the questions asked are in Monopane,
+					without names.
+				</p>
+				<Button slot="actions" variant="primary" type="submit">
+					Save
+				</Button>
+			</FormCard>
+		) : (
+			<>
+				<Facts
+					class="max-w-form"
+					items={[{ name: "AI tutor", value: data.enabled ? "On" : "Off" }]}
+					data-tutor-settings
+				/>
+				<Alert class="mt-10" data-settings-read-only>
+					Only the academy's owners and admins can change the AI tutor.
+				</Alert>
+			</>
+		)
+	}
+</Admin>

@@ -8,6 +8,7 @@ import FeaturedCourse from "../components/blocks/FeaturedCourse.astro";
 import Hero from "../components/blocks/Hero.astro";
 import LearningList from "../components/blocks/LearningList.astro";
 import LearningRow from "../components/blocks/LearningRow.astro";
+import Tutor from "../components/blocks/Tutor.astro";
 import Alert from "../components/ui/Alert.astro";
 import Button from "../components/ui/Button.astro";
 import Input from "../components/ui/Input.astro";
@@ -112,4 +113,6 @@ const heading = searched
 			</LearningList>
 		)
 	}
+
+	{data.tutor && <Tutor tutor={data.tutor} about="the courses" />}
 </Base>

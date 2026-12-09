@@ -1,0 +1,97 @@
+import { askTutor, tutorConversations } from "./monopane";
+
+/**
+ * The AI tutor on the catalogue and on a lesson: the signed-in user's latest
+ * conversation and a box to ask in. Monopane answers from the academy's own
+ * lessons, names the ones it used, refuses a question of a quiz the person
+ * has open, and keeps a conversation 30 days for the person only. It is shown
+ * only while the academy has the tutor on: Monopane says so when asked for
+ * the conversations.
+ */
+
+export interface TutorView {
+	/** The conversation shown, which a question goes on with; null for a new one. */
+	conversationId: string | null;
+	exchanges: {
+		question: string;
+		answer: string;
+		/** The lessons the answer came from, in the order it numbers them. */
+		sources: { title: string; href: string }[];
+	}[];
+	/** "Start a new conversation", while one is shown. */
+	newHref: string | null;
+	/** Why the last question was not answered, in plain words. */
+	error: string | null;
+	/** What the person typed, kept when it was not answered. */
+	typed: string;
+}
+
+export type TutorProblem = { error: string; typed: string };
+
+export const isTutorForm = (form: FormData) => form.get("do") === "tutor-ask";
+
+const REFUSALS: Record<string, string> = {
+	AI_BUDGET_REACHED:
+		"The tutor has used this month's allowance. Ask again next month, or ask the academy's team.",
+	VALIDATION_ERROR: "Ask in 2,000 characters or fewer.",
+};
+const NOT_NOW = "The tutor could not answer just now. Try again in a moment.";
+
+/**
+ * Asks the tutor the question in the form, as the user, from where they are
+ * (`courseId` and `lessonId` on a lesson). Returns where to go once it is
+ * answered, or why it was not, with what they typed.
+ */
+export async function tutorAction(
+	userId: string,
+	form: FormData,
+	here: URL,
+	place: { courseId?: string; lessonId?: string } = {},
+): Promise<{ redirect: string } | TutorProblem> {
+	const message = String(form.get("body") ?? "").trim();
+	const conversationId = String(form.get("conversationId") ?? "") || undefined;
+	if (!message) return { error: "Write a question first.", typed: "" };
+	const code = await askTutor(userId, { message, conversationId, ...place });
+	if (code === null) return { redirect: tutorHref(here) };
+	return { error: REFUSALS[code] ?? NOT_NOW, typed: message };
+}
+
+/**
+ * This page at the tutor, keeping only the catalogue's search and topic
+ * (`q`, `tag`): never a notice or an open form of another part of the page.
+ */
+function tutorHref(here: URL, fresh = false): string {
+	const kept = new URLSearchParams();
+	for (const name of ["q", "tag"]) {
+		const value = here.searchParams.get(name);
+		if (value) kept.set(name, value);
+	}
+	if (fresh) kept.set("tutor", "new");
+	const query = kept.toString();
+	return `${here.pathname}${query ? `?${query}` : ""}#tutor`;
+}
+
+/** The tutor for this page, or null while the academy has it off. `?tutor=new` starts over. */
+export async function tutorView(
+	userId: string,
+	here: URL,
+	problem: TutorProblem | null,
+): Promise<TutorView | null> {
+	const conversations = await tutorConversations(userId);
+	if (!conversations) return null;
+	const latest = here.searchParams.get("tutor") === "new" ? undefined : conversations[0];
+	return {
+		conversationId: latest?.id ?? null,
+		exchanges: (latest?.messages ?? []).map((exchange) => ({
+			question: exchange.message,
+			answer: exchange.answer,
+			sources: exchange.sources.map((source) => ({
+				title: `${source.lessonTitle}, in ${source.courseTitle}`,
+				href: `/courses/${source.courseSlug}/${source.lessonId}`,
+			})),
+		})),
+		newHref: latest ? tutorHref(here, true) : null,
+		error: problem?.error ?? null,
+		typed: problem?.typed ?? "",
+	};
+}

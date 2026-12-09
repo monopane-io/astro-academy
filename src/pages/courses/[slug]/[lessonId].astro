@@ -5,6 +5,7 @@ import LessonNav from "../../../components/blocks/LessonNav.astro";
 import LessonOutline from "../../../components/blocks/LessonOutline.astro";
 import Objectives from "../../../components/blocks/Objectives.astro";
 import PageIntro from "../../../components/blocks/PageIntro.astro";
+import Tutor from "../../../components/blocks/Tutor.astro";
 import Alert from "../../../components/ui/Alert.astro";
 import Button from "../../../components/ui/Button.astro";
 import TextLink from "../../../components/ui/TextLink.astro";
@@ -64,6 +65,8 @@ const { course, lesson } = data;
 					</Alert>
 				)
 			}
+
+			{data.tutor && <Tutor tutor={data.tutor} about="this lesson" />}
 
 			{
 				data.discussion && (

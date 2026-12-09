@@ -443,6 +443,13 @@ no search engine follows, "Hidden by the academy" or "This post was
 deleted" in its place; Edit, Delete and Report in its menu, Report opening
 the reasons under it), `PostForm` (one box of plain text and the button that
 sends it, with Cancel when it was opened from a post),
+`Tutor` (the AI tutor at the foot of the catalogue and under a lesson's
+activities, while the academy has it on: "Ask the tutor", a line saying the
+answers are written by AI from the academy's courses, the latest
+conversation, each question and its answer as plain text on a surface with
+the lessons it came from as a numbered list of links, then a `PostForm`; a
+refusal stays as an Alert with the words kept; "Start a new conversation"
+beside the heading),
 `Survey` (the short survey under the certificate once a course is completed:
 the Quiz's layout, a row of five choices for a rating, a line saying whether
 the answers keep the person's name, then a thank-you; "Change your answers"

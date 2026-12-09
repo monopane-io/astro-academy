@@ -145,6 +145,9 @@ async function keyboard(page: Page, path: string, look: string): Promise<Finding
 		const start = document.createElement("div");
 		start.tabIndex = -1;
 		start.id = "keyboard-start";
+		// Out of the flow: in the admin area's grid a div here would take the
+		// first cell and push the page's own column under the menu.
+		start.style.position = "absolute";
 		document.body.prepend(start);
 		window.scrollTo(0, 0);
 		start.focus();
@@ -204,21 +207,32 @@ async function keyboard(page: Page, path: string, look: string): Promise<Finding
 				[box.left + 2, box.top + 2],
 				[box.right - 2, box.bottom - 2],
 			] as const;
-			const covered = points.every(([x, y]) => {
-				const hit = document.elementFromPoint(x, y);
-				return !hit || !(shown.contains(hit) || hit.contains(shown) || el.contains(hit));
-			});
+			const hits = points.map(([x, y]) => document.elementFromPoint(x, y));
+			const covered = hits.every(
+				(hit) => !hit || !(shown.contains(hit) || hit.contains(shown) || el.contains(hit)),
+			);
+			// What is drawn there instead, for the finding: nothing is off the screen.
+			const over = hits[0]
+				? `${hits[0].tagName.toLowerCase()}${[...hits[0].classList]
+						.slice(0, 4)
+						.map((name) => `.${name}`)
+						.join("")}`
+				: "nothing";
+			const where = `${Math.round(points[0][0])},${Math.round(points[0][1])} of ${innerWidth}x${innerHeight}`;
 			const name = `${el.tagName.toLowerCase()} "${(el.getAttribute("aria-label") ?? el.textContent ?? el.getAttribute("name") ?? "").trim().replace(/\s+/g, " ").slice(0, 40)}"`;
 			return {
 				key: `${el.tagName}#${[...document.querySelectorAll("*")].indexOf(el)}`,
 				name,
 				covered,
+				under: `${over} at ${where}`,
 				unmarked: looks.has(el) && looks.get(el) === around(el),
 			};
 		});
 		if (!at || visited.has(at.key)) break;
 		visited.add(at.key);
-		if (at.covered) findings.push({ page: path, look, problem: `focus hidden: ${at.name}` });
+		if (at.covered) {
+			findings.push({ page: path, look, problem: `focus hidden: ${at.name} (under ${at.under})` });
+		}
 		if (at.unmarked) findings.push({ page: path, look, problem: `focus not shown: ${at.name}` });
 	}
 	await page.evaluate(() => document.getElementById("keyboard-start")?.remove());

@@ -1,0 +1,66 @@
+---
+import type { TutorView } from "../../lib/tutor";
+import { surface } from "../../lib/ui";
+import Alert from "../ui/Alert.astro";
+import TextLink from "../ui/TextLink.astro";
+import PostForm from "./PostForm.astro";
+
+/**
+ * The AI tutor: the person's latest conversation, each question with its
+ * answer as plain text and the lessons it came from, numbered as the answer
+ * cites them, then a box to ask in. A refusal stays as an alert above the
+ * box, with the words that were not answered kept in it.
+ */
+interface Props {
+	tutor: TutorView;
+	/** What the box asks about: "this lesson", "the courses". */
+	about: string;
+	/** In place of the space above it (`mt-12`). */
+	class?: string;
+}
+
+const { tutor, about, class: extra } = Astro.props;
+---
+
+<section class:list={["grid gap-6", extra ?? "mt-12"]} id="tutor" aria-labelledby="tutor-title" data-tutor>
+	<div class="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-2">
+		<h2 class="text-heading" id="tutor-title">Ask the tutor</h2>
+		{tutor.newHref && <TextLink href={tutor.newHref} data-tutor-new>Start a new conversation</TextLink>}
+	</div>
+	<p class="text-muted-foreground">
+		Answers come from this academy's courses, with the lessons they come from. Written by AI and
+		can be wrong: the lessons are what count.
+	</p>
+	{
+		tutor.exchanges.length > 0 && (
+			<ol class="grid gap-4" aria-label="This conversation">
+				{tutor.exchanges.map((exchange) => (
+					<li class={`${surface} grid gap-3 px-6 py-5`} data-tutor-exchange>
+						<p class="font-medium whitespace-pre-line wrap-anywhere">{exchange.question}</p>
+						<p class="whitespace-pre-line wrap-anywhere" data-tutor-answer>{exchange.answer}</p>
+						{exchange.sources.length > 0 && (
+							<ol class="text-muted-foreground list-decimal ps-5 text-sm" aria-label="Lessons this answer comes from" data-tutor-sources>
+								{exchange.sources.map((source) => (
+									<li>
+										<TextLink href={source.href}>{source.title}</TextLink>
+									</li>
+								))}
+							</ol>
+						)}
+					</li>
+				))}
+			</ol>
+		)
+	}
+	{tutor.error && <Alert variant="error" role="alert" data-tutor-error>{tutor.error}</Alert>}
+	<PostForm
+		do="tutor-ask"
+		scope="tutor"
+		fields={tutor.conversationId ? { conversationId: tutor.conversationId } : {}}
+		label={`Ask about ${about}`}
+		submit="Ask"
+		value={tutor.typed}
+		maxlength={2000}
+		data-tutor-form
+	/>
+</section>

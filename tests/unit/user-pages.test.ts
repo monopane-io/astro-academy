@@ -39,7 +39,9 @@ const list = (data: unknown[]) => ({ data, nextCursor: null, hasMore: false });
 
 let calls: URL[] = [];
 
-function monopane(answers: Record<string, unknown | ((url: URL) => unknown)>): void {
+function monopane(
+	answers: Record<string, unknown | ((url: URL, request: Request) => unknown)>,
+): void {
 	client.setConfig({
 		fetch: async (input: RequestInfo | URL, init?: RequestInit) => {
 			const request = new Request(input, init);
@@ -48,7 +50,7 @@ function monopane(answers: Record<string, unknown | ((url: URL) => unknown)>): v
 			const key = `${request.method} ${url.pathname.replace("/projects/prj_pages", "")}`;
 			if (!(key in answers)) return new Response('{"error":{}}', { status: 404 });
 			const answer = answers[key];
-			const body = typeof answer === "function" ? answer(url) : answer;
+			const body = typeof answer === "function" ? await answer(url, request) : answer;
 			if (body instanceof Response) return body;
 			return new Response(JSON.stringify(body), {
 				status: 200,
@@ -217,5 +219,139 @@ describe("a lesson", () => {
 		const result = await lessonPage(context);
 		warn.mockRestore();
 		expect(location(result)).toBe("/courses/sql/lsn_1?problem=refused&activity=act_1#act_1");
+	});
+});
+
+describe("the tutor", () => {
+	const LESSON = {
+		"GET /courses": list([COURSE]),
+		"GET /courses/crs_1/modules": list([]),
+		"GET /courses/crs_1/lessons": list([
+			{ id: "lsn_1", title: "One", moduleId: null, position: 0, status: "published" },
+		]),
+		"GET /users/usr_1/enrollments": list([
+			{ id: "enr_1", courseId: "crs_1", userId: "usr_1", status: "active" },
+		]),
+		"GET /courses/crs_1/lessons/lsn_1/activities": list([]),
+		"GET /enrollments/enr_1/progress": list([]),
+		"GET /activities": list([]),
+	};
+	/** What the home page reads for a signed-in user. */
+	const HOME = {
+		"GET /courses": list([COURSE]),
+		"GET /users/usr_1/enrollments": list([]),
+		"GET /paths": list([]),
+		"GET /users/usr_1/path-enrollments": list([]),
+		"GET /search": list([]),
+	};
+	const CONVERSATION = {
+		id: "tuc_1",
+		messages: [
+			{
+				id: "tum_1",
+				message: "What is a join?",
+				answer: "It combines two tables [1].",
+				sources: [{ courseSlug: "sql", courseTitle: "SQL", lessonId: "lsn_1", lessonTitle: "One" }],
+			},
+		],
+	};
+
+	it("is not shown while the academy has it off", async () => {
+		monopane(HOME);
+		const result = await homePage(userPage("/").context);
+		expect(result.data?.tutor).toBeNull();
+		expect(calls.some((url) => url.pathname.endsWith("/users/usr_1/tutor/conversations"))).toBe(
+			true,
+		);
+	});
+
+	it("is not offered on the home page while the catalogue is off", async () => {
+		monopane(HOME);
+		const result = await homePage(userPage("/", { features: { catalog: false } }).context);
+		expect(result.data?.tutor).toBeNull();
+		expect(calls.some((url) => url.pathname.includes("/tutor/"))).toBe(false);
+	});
+
+	it("goes back to the catalogue as it was, its search kept", async () => {
+		monopane({ ...HOME, "POST /users/usr_1/tutor/messages": {} });
+		const result = await homePage(
+			userPage("/?q=sql&tutor=new&done=posted", {
+				form: { do: "tutor-ask", body: "What is a join?" },
+			}).context,
+		);
+		expect(location(result)).toBe("/?q=sql#tutor");
+	});
+
+	it("is never asked about for someone not signed in", async () => {
+		monopane(HOME);
+		const result = await homePage(userPage("/", { user: null }).context);
+		expect(result.data?.tutor).toBeNull();
+		expect(calls.some((url) => url.pathname.includes("/tutor/"))).toBe(false);
+	});
+
+	it("shows the latest conversation, with links to the lessons an answer came from", async () => {
+		monopane({ ...HOME, "GET /users/usr_1/tutor/conversations": { data: [CONVERSATION] } });
+		const result = await homePage(userPage("/").context);
+		expect(result.data?.tutor).toEqual({
+			conversationId: "tuc_1",
+			exchanges: [
+				{
+					question: "What is a join?",
+					answer: "It combines two tables [1].",
+					sources: [{ title: "One, in SQL", href: "/courses/sql/lsn_1" }],
+				},
+			],
+			newHref: "/?tutor=new#tutor",
+			error: null,
+			typed: "",
+		});
+		const fresh = await homePage(userPage("/?tutor=new").context);
+		expect(fresh.data?.tutor).toMatchObject({ conversationId: null, exchanges: [], newHref: null });
+		const searched = await homePage(userPage("/?q=sql").context);
+		expect(searched.data?.tutor?.newHref).toBe("/?q=sql&tutor=new#tutor");
+	});
+
+	it("asks from a lesson, and goes back to the answer", async () => {
+		let sent: unknown = null;
+		monopane({
+			...LESSON,
+			"POST /users/usr_1/tutor/messages": async (_url: URL, request: Request) => {
+				sent = await request.json();
+				return {};
+			},
+		});
+		const { context } = userPage("/courses/sql/lsn_1", {
+			form: { do: "tutor-ask", body: "Explain it more simply", conversationId: "tuc_1" },
+			params: { slug: "sql", lessonId: "lsn_1" },
+		});
+		const result = await lessonPage(context);
+		expect(sent).toEqual({
+			message: "Explain it more simply",
+			conversationId: "tuc_1",
+			courseId: "crs_1",
+			lessonId: "lsn_1",
+		});
+		expect(location(result)).toBe("/courses/sql/lsn_1#tutor");
+	});
+
+	it("says in plain words why a question was not answered, and keeps it", async () => {
+		monopane({
+			...LESSON,
+			"GET /users/usr_1/tutor/conversations": { data: [] },
+			"POST /users/usr_1/tutor/messages": new Response(
+				JSON.stringify({ error: { code: "AI_BUDGET_REACHED", message: "spent" } }),
+				{ status: 409, headers: { "Content-Type": "application/json" } },
+			),
+		});
+		const { context } = userPage("/courses/sql/lsn_1", {
+			form: { do: "tutor-ask", body: "What is a join?" },
+			params: { slug: "sql", lessonId: "lsn_1" },
+		});
+		const result = await lessonPage(context);
+		expect(result.data?.tutor).toMatchObject({
+			error:
+				"The tutor has used this month's allowance. Ask again next month, or ask the academy's team.",
+			typed: "What is a join?",
+		});
 	});
 });

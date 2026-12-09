@@ -189,6 +189,7 @@ import {
 	takeState,
 } from "./sign-in";
 import { renderText } from "./text";
+import { type TutorProblem, type TutorView, isTutorForm, tutorAction, tutorView } from "./tutor";
 import { type VideoPlayer, videoPlayer } from "./video";
 
 /** The parts of Astro a page hands over. `Astro` itself satisfies this. */
@@ -594,6 +595,8 @@ export interface HomePage {
 		/** The catalogue as it was before the search, the topic kept. */
 		clearHref: string;
 	} | null;
+	/** The AI tutor, for a signed-in user while the academy has it on. */
+	tutor: TutorView | null;
 }
 
 /** "2 courses and 1 path found", "Nothing found". */
@@ -618,6 +621,18 @@ const FEATURED_TOPIC = "featured";
 export async function homePage(context: PageContext): Promise<PageResult<HomePage>> {
 	const { user } = context.locals;
 	const { features } = context.locals.settings;
+	// A question to the tutor, from a signed-in user, where the catalogue is on:
+	// the tutor answers from every published course, which an academy with its
+	// catalogue off does not show.
+	const tutorHere = user !== null && features.catalog;
+	const form =
+		tutorHere && context.request.method === "POST" ? await context.request.formData() : null;
+	let tutorProblem: TutorProblem | null = null;
+	if (user && form && isTutorForm(form)) {
+		const done = await tutorAction(user.userId, form, context.url);
+		if ("redirect" in done) return respond(context.redirect(done.redirect, 303));
+		tutorProblem = done;
+	}
 	const wanted = context.url.searchParams.get("tag") || null;
 	// A search of the catalogue (with the topic, when one is chosen).
 	const query = features.catalog
@@ -642,14 +657,18 @@ export async function homePage(context: PageContext): Promise<PageResult<HomePag
 			on ? listPublishedPaths() : Promise.resolve([]),
 			user && on ? listPathEnrollments(user.userId) : Promise.resolve([]),
 		]);
-	const [tags, published, enrollments, pathsIfNoTopic, hitsWanted, ratings] = await Promise.all([
-		features.catalog ? publishedTags() : Promise.resolve([]),
-		listPublishedCourses(),
-		user ? listEnrollments(user.userId) : Promise.resolve([]),
-		pathsFor(wanted === null && features.paths),
-		searchFor(wanted),
-		courseRatings(),
-	]);
+	const [tags, published, enrollments, pathsIfNoTopic, hitsWanted, ratings, tutor] =
+		await Promise.all([
+			features.catalog ? publishedTags() : Promise.resolve([]),
+			listPublishedCourses(),
+			user ? listEnrollments(user.userId) : Promise.resolve([]),
+			pathsFor(wanted === null && features.paths),
+			searchFor(wanted),
+			courseRatings(),
+			user && tutorHere
+				? tutorView(user.userId, context.url, tutorProblem).catch(() => null)
+				: null,
+		]);
 	const tag = wanted && tags.includes(wanted) ? wanted : null;
 	const courses = tag ? published.filter((course) => course.tags.includes(tag)) : published;
 	const hits = wanted && !tag ? await searchFor(null) : hitsWanted;
@@ -749,6 +768,7 @@ export async function homePage(context: PageContext): Promise<PageResult<HomePag
 				meta: enrollment ? pathProgressLine(enrollment) : coursesCount(path, courses),
 			};
 		}),
+		tutor,
 	});
 }
 
@@ -1507,6 +1527,8 @@ export interface LessonPage {
 	discussion: DiscussionView | null;
 	/** The course's Discussion page, every lesson's threads. */
 	discussionHref: string | null;
+	/** The AI tutor, knowing this lesson; null while the academy has it off. */
+	tutor: TutorView | null;
 }
 
 /**
@@ -1831,6 +1853,7 @@ export async function lessonPage(context: PageContext): Promise<PageResult<Lesso
 			// Its thread shows beside it once it opens; the course's Discussion page has them all.
 			discussion: null,
 			discussionHref: null,
+			tutor: null,
 			courseCompleted: enrollment.status === "completed",
 			certificateHref: `${coursePath}/complete`,
 			previous: link(lessons[index - 1]),
@@ -1845,6 +1868,7 @@ export async function lessonPage(context: PageContext): Promise<PageResult<Lesso
 	let changedStatement: string | null = null;
 	const given = new Map<string, string[]>();
 	let discussionProblem: { error: string; typed: DiscussionView["typed"] } | null = null;
+	let tutorProblem: TutorProblem | null = null;
 
 	const form = context.request.method === "POST" ? await context.request.formData() : null;
 	if (form && isDiscussionForm(form)) {
@@ -1852,6 +1876,11 @@ export async function lessonPage(context: PageContext): Promise<PageResult<Lesso
 		const done = await discussionAction(enrollment.id, form, context.url, lesson.id);
 		if ("redirect" in done) return respond(context.redirect(done.redirect, 303));
 		discussionProblem = done;
+	} else if (form && isTutorForm(form)) {
+		const place = { courseId: course.id, lessonId: lesson.id };
+		const done = await tutorAction(user.userId, form, context.url, place);
+		if ("redirect" in done) return respond(context.redirect(done.redirect, 303));
+		tutorProblem = done;
 	} else if (form) {
 		const activity = activities.find((item) => item.id === form.get("activityId"));
 		if (!activity) return notFound(context);
@@ -1996,9 +2025,9 @@ export async function lessonPage(context: PageContext): Promise<PageResult<Lesso
 	const progress = await progressByActivity(enrollment.id);
 	// Then, at once: how far the user is through each lesson; an attempt at
 	// each quiz not passed yet (its questions, or why it cannot be taken now;
-	// asking again hands back the open attempt); and when each
-	// acknowledgement confirmed already was confirmed.
-	const [states, quizList, confirmedList, openingsNow] = await Promise.all([
+	// asking again hands back the open attempt); when each acknowledgement
+	// confirmed already was confirmed; and the tutor, while the academy has it on.
+	const [states, quizList, confirmedList, openingsNow, tutor] = await Promise.all([
 		lessonStates(course.id, sections, progress),
 		Promise.all(
 			activities
@@ -2026,6 +2055,7 @@ export async function lessonPage(context: PageContext): Promise<PageResult<Lesso
 		),
 		// A quiz graded here may have opened the next lesson of a course taken in order.
 		form ? lessonOpenings(course, sections, enrollmentId) : openings,
+		tutorView(user.userId, context.url, tutorProblem).catch(() => null),
 	]);
 	const quizzes = new Map(quizList);
 	const confirmed = new Map(confirmedList);
@@ -2071,6 +2101,7 @@ export async function lessonPage(context: PageContext): Promise<PageResult<Lesso
 		certificateHref: `${coursePath}/complete`,
 		discussion: read ? discussionView(read, context.url, discussionProblem ?? {}) : null,
 		discussionHref: read ? `${coursePath}/discussion` : null,
+		tutor,
 		previous: link(lessons[index - 1]),
 		following: link(lessons[index + 1]),
 	});

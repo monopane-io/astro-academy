@@ -1,0 +1,182 @@
+import AxeBuilder from "@axe-core/playwright";
+import { type Page, expect, test } from "@playwright/test";
+
+/**
+ * The AI tutor, against a real Monopane API that has no AI model to ask.
+ * While it is off, neither the catalogue nor a lesson shows it. An admin
+ * turns it on in Settings, AI tutor, and gives the academy an AI budget
+ * (through Monopane, as the console would); a signed-in person then finds it
+ * on both pages. A question no lesson covers is answered so, and a question
+ * of the quiz they have open is refused, neither of which needs a model. The
+ * pages pass axe-core's WCAG 2.2 AA rules. The tutor and the budget are
+ * turned off again at the end, so the tests after this one see the academy
+ * as before.
+ *
+ * Needs MONOPANE_API_URL, MONOPANE_SETUP_API_KEY, MONOPANE_PROJECT_ID,
+ * MONOPANE_ADMIN_EMAIL and MONOPANE_ADMIN_PASSWORD; without them the test
+ * skips itself, unless TUTOR_TEST=required (the CI's starter job).
+ */
+
+const API = process.env.MONOPANE_API_URL ?? "";
+const KEY = process.env.MONOPANE_SETUP_API_KEY ?? "";
+const PROJECT = process.env.MONOPANE_PROJECT_ID ?? "";
+const EMAIL = process.env.MONOPANE_ADMIN_EMAIL ?? "";
+const PASSWORD = process.env.MONOPANE_ADMIN_PASSWORD ?? "";
+const WCAG_22_AA = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22a", "wcag22aa"];
+const QUESTION = "Which colour is the sky on a clear day in this course?";
+
+async function api(method: string, path: string, body?: unknown, token = KEY) {
+	const res = await fetch(
+		`${API}${path.startsWith("/auth") ? "" : `/projects/${PROJECT}`}${path}`,
+		{
+			method,
+			headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+			body: body === undefined ? undefined : JSON.stringify(body),
+		},
+	);
+	const json = res.status === 204 ? null : await res.json();
+	if (!res.ok) throw new Error(`${method} ${path}: ${res.status} ${JSON.stringify(json)}`);
+	return json as Record<string, unknown> & { id: string };
+}
+
+/** The academy's monthly AI budget, which only an owner or admin sets, as themselves. */
+async function setBudget(monthlyLimit: number) {
+	const { token } = await api("POST", "/auth/login", { email: EMAIL, password: PASSWORD });
+	await api("PUT", "/ai/budget", { monthlyLimit }, token as string);
+}
+
+async function signInAsAdmin(page: Page) {
+	await page.goto("/admin");
+	await page.getByLabel("Email").fill(EMAIL);
+	await page.getByLabel("Password").fill(PASSWORD);
+	await page.getByRole("button", { name: "Sign in", exact: true }).click();
+	await page.getByRole("button", { name: "Allow" }).click();
+	await expect(page).toHaveURL(/\/admin$/);
+}
+
+/** Settings, AI tutor, as an admin would. */
+async function setTutor(admin: Page, on: boolean) {
+	await admin.goto("/admin/settings/tutor");
+	const form = admin.locator("[data-tutor-form]");
+	await form.getByLabel("Let signed-in people ask the tutor").setChecked(on);
+	await form.getByRole("button", { name: "Save" }).click();
+	await expect(
+		admin.getByText(on ? "Saved: the tutor is on" : "Saved: the tutor is off"),
+	).toBeVisible();
+}
+
+async function passesAxe(page: Page) {
+	// The page's own content: the header's account button has an issue of its own (#683).
+	const { violations } = await new AxeBuilder({ page })
+		.include("main")
+		.withTags(WCAG_22_AA)
+		.analyze();
+	expect(
+		violations.map(
+			(violation) => `${violation.id}: ${violation.nodes.map((node) => node.html).join(" | ")}`,
+		),
+	).toEqual([]);
+}
+
+test("the tutor shows only while on, says what the courses do not cover, and leaves an open quiz alone", async ({
+	browser,
+}) => {
+	const configured = Boolean(API && KEY && PROJECT && EMAIL && PASSWORD);
+	test.skip(
+		!configured && process.env.TUTOR_TEST !== "required",
+		"Needs MONOPANE_API_URL, MONOPANE_SETUP_API_KEY, MONOPANE_PROJECT_ID and the admin's sign-in",
+	);
+	expect(configured, "TUTOR_TEST=required, but the settings above are missing").toBe(true);
+	test.setTimeout(240_000);
+
+	// A course with a reading and a quiz, and a person enrolled in it.
+	const stamp = Date.now();
+	const slug = `tutor-${stamp}`;
+	const course = await api("POST", "/courses", { title: `Tutor ${stamp}`, slug });
+	const lessons = `/courses/${course.id}/lessons`;
+	const lesson = await api("POST", lessons, { title: "The sky", position: 0, moduleId: null });
+	const activities = `${lessons}/${lesson.id}/activities`;
+	const reading = await api("POST", activities, {
+		title: "Read",
+		type: "reading",
+		position: 0,
+		config: { content: "On a clear day the sky is blue." },
+	});
+	const quiz = await api("POST", activities, {
+		title: "Check",
+		type: "quiz",
+		position: 1,
+		config: {
+			questions: [
+				{
+					id: "q1",
+					type: "multiple_choice",
+					text: QUESTION,
+					options: ["Blue", "Green"],
+					correctAnswer: "Blue",
+				},
+			],
+		},
+	});
+	for (const activity of [reading, quiz]) {
+		await api("PATCH", `${activities}/${activity.id}`, { status: "published" });
+	}
+	await api("PATCH", `${lessons}/${lesson.id}`, { status: "published" });
+	await api("PATCH", `/courses/${course.id}`, { status: "published" });
+
+	const context = await browser.newContext();
+	const page = await context.newPage();
+	const email = `tutor-${stamp}@example.com`;
+	await page.goto("/sign-in?next=%2Fmy-learning");
+	await page.getByLabel("Your name").fill(`Ada ${stamp}`);
+	await page.getByLabel("Email address").fill(email);
+	await page.getByRole("button", { name: "Sign in", exact: true }).click();
+	await expect(page).toHaveURL(/\/my-learning$/);
+	const found = (await api("GET", `/users?q=${encodeURIComponent(email)}`)) as unknown as {
+		data: { id: string }[];
+	};
+	await api("POST", `/courses/${course.id}/enrollments`, { userId: found.data[0]?.id });
+
+	// Off: neither page shows it. The site keeps the list of published courses
+	// a while, and this one was just made.
+	const lessonHref = `/courses/${slug}/${lesson.id}`;
+	await page.goto("/");
+	await expect(page.locator("main")).toBeVisible();
+	await expect(page.locator("[data-tutor]")).toHaveCount(0);
+	await expect(async () => {
+		await page.goto(lessonHref);
+		await expect(page.getByRole("heading", { name: "The sky" })).toBeVisible({ timeout: 1_000 });
+	}).toPass({ timeout: 90_000, intervals: [3_000] });
+	await expect(page.locator("[data-tutor]")).toHaveCount(0);
+
+	const adminContext = await browser.newContext();
+	const admin = await adminContext.newPage();
+	await signInAsAdmin(admin);
+	await setTutor(admin, true);
+	await setBudget(1);
+	try {
+		// The catalogue: a question no lesson covers is answered so.
+		await page.goto("/");
+		const tutor = page.locator("[data-tutor]");
+		await tutor.getByLabel("Ask about the courses").fill("zebra quokka");
+		await tutor.getByRole("button", { name: "Ask", exact: true }).click();
+		await expect(tutor.locator("[data-tutor-answer]").last()).toHaveText(
+			"I found nothing about that in this academy's courses, so I can't answer it here.",
+		);
+		await expect(tutor.locator("[data-tutor-new]")).toBeVisible();
+		await passesAxe(page);
+
+		// The lesson, whose quiz is open: its question is not answered.
+		await page.goto(lessonHref);
+		const onLesson = page.locator("[data-tutor]");
+		await onLesson.getByLabel("Ask about this lesson").fill(QUESTION);
+		await onLesson.getByRole("button", { name: "Ask", exact: true }).click();
+		await expect(onLesson.locator("[data-tutor-answer]").last()).toContainText(
+			"That is a question of a quiz you have open",
+		);
+		await passesAxe(page);
+	} finally {
+		await setTutor(admin, false);
+		await setBudget(0);
+	}
+});
