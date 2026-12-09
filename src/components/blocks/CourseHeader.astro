@@ -11,11 +11,11 @@ import Tabs from "./Tabs.astro";
 
 /**
  * The top of the pages about a course: its lessons, its details, its survey,
- * and where it is sent. Without `canChange` (a viewer), it offers no change and says so.
+ * its translations, and where it is sent. Without `canChange` (a viewer), it offers no change and says so.
  */
 interface Props {
 	course: CourseHead;
-	tab: "lessons" | "details" | "survey" | "dispatches";
+	tab: "lessons" | "details" | "survey" | "translations" | "dispatches";
 	canChange?: boolean;
 }
 
@@ -73,6 +73,7 @@ const { course, tab, canChange = true } = Astro.props;
 		{ href: course.href, label: "Lessons", current: tab === "lessons" },
 		{ href: course.detailsHref, label: "Details", current: tab === "details" },
 		{ href: course.surveyHref, label: "Survey", current: tab === "survey" },
+		{ href: course.translationsHref, label: "Translations", current: tab === "translations" },
 		...(Astro.locals.settings.features.dispatches
 			? [{ href: course.dispatchesHref, label: "Dispatches", current: tab === "dispatches" }]
 			: []),

@@ -1,0 +1,66 @@
+---
+import ItemList from "../../../../../../components/blocks/ItemList.astro";
+import ItemRow from "../../../../../../components/blocks/ItemRow.astro";
+import Notice from "../../../../../../components/blocks/Notice.astro";
+import PageHeader from "../../../../../../components/blocks/PageHeader.astro";
+import Section from "../../../../../../components/blocks/Section.astro";
+import Alert from "../../../../../../components/ui/Alert.astro";
+import Badge from "../../../../../../components/ui/Badge.astro";
+import Button from "../../../../../../components/ui/Button.astro";
+import Admin from "../../../../../../layouts/Admin.astro";
+import { mayChange } from "../../../../../../lib/admin/pages";
+import { languagePage } from "../../../../../../lib/admin/translations";
+
+const { response, data } = await languagePage(Astro);
+if (response) return response;
+const canChange = await mayChange(Astro, "project.content.write");
+const { course } = data;
+const variants = { translated: "success", changed: "primary", untranslated: "neutral" } as const;
+---
+
+<Admin title={`${course.title} in ${data.name}`} minutesLeft={data.minutesLeft}>
+	<Notice done={data.done} />
+	<PageHeader
+		title={`${course.title} in ${data.name}`}
+		trail={[
+			{ href: "/admin/courses", label: "Courses" },
+			{ href: course.href, label: course.title },
+			{ href: data.tabHref, label: "Translations" },
+		]}
+	>
+		<Fragment slot="status">
+			<Badge variant={data.published ? "success" : "neutral"} data-language-state>
+				{data.published ? "Published" : "Draft"}
+			</Badge>
+		</Fragment>
+		<Fragment slot="actions">
+			<Button href={data.previewHref} variant="ghost" data-preview-language>
+				Preview in {data.name}
+			</Button>
+		</Fragment>
+	</PageHeader>
+	{
+		!canChange && (
+			<Alert class="mb-6" data-admin-read-only>
+				Your role in this project lets you see this course's translations, not change them.
+			</Alert>
+		)
+	}
+	<Section
+		title="Parts of the course"
+		id="parts"
+		description={`In the course's order. A part not translated, or a field left empty, is shown in ${data.ownLanguage}. A part changed since it was translated may need its translation brought up to date.`}
+	>
+		<ItemList>
+			{
+				data.parts.map((part) => (
+					<ItemRow title={part.title} href={part.href} meta={part.kindLabel} data-translation-part={part.title}>
+						<Badge slot="status" variant={variants[part.state]} data-state={part.state}>
+							{part.stateLabel}
+						</Badge>
+					</ItemRow>
+				))
+			}
+		</ItemList>
+	</Section>
+</Admin>

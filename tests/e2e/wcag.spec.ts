@@ -456,6 +456,12 @@ test.beforeAll(async ({ request }) => {
 			}
 		}
 	}
+	// A course in French (#611): a course's Translations tab links to a
+	// language's page, and it to each part's, only once it has one.
+	if (course) {
+		await api(request, "PATCH", `/courses/${course.id}`, { language: "en" });
+		await api(request, "PUT", `/courses/${course.id}/translations/fr`, { title: "Cours" });
+	}
 	await api(request, "POST", "/lti/platforms", { name: "Head office LMS" });
 	await api(request, "POST", "/dispatches", {
 		courseId: course?.id,

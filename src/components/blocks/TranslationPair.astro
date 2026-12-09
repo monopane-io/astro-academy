@@ -1,0 +1,65 @@
+---
+import type { PairField } from "../../lib/admin/translations";
+import Field from "../ui/Field.astro";
+
+/**
+ * One field of a translation: the original's words, read-only, beside the
+ * field for the same words in the other language (side by side on a wide
+ * screen, the original above on a phone). Without `canChange` (a viewer),
+ * the translation is shown as words too. An empty translation is read in
+ * the original's words, which the hint says.
+ */
+interface Props {
+	field: PairField;
+	/** The course's own language and the translation's, by name: "English", "French". */
+	ownLanguage: string;
+	language: string;
+	/** The translation's tag, so the field is read and spelt in its language. */
+	lang: string;
+	canChange?: boolean;
+	error?: string | null;
+}
+
+const { field, ownLanguage, language, lang, canChange = true, error } = Astro.props;
+const box =
+	"min-h-10 whitespace-pre-wrap break-words rounded-md border border-border bg-muted px-3 py-2 text-sm";
+const empty = "Empty";
+---
+
+<div class="grid gap-3 md:grid-cols-2 md:gap-6" data-translation-pair={field.name}>
+	<div class="flex min-w-0 flex-col gap-3">
+		<p class="font-medium text-sm leading-snug">{field.label} in {ownLanguage}</p>
+		<div class={box} data-original>
+			{field.original || <span class="text-muted-foreground">{empty}</span>}
+		</div>
+	</div>
+	{
+		canChange ? (
+			<Field
+				class="min-w-0"
+				label={`${field.label} in ${language}`}
+				name={field.name}
+				as={field.as === "input" || field.as === "url" ? "input" : "textarea"}
+				type={field.as === "url" ? "url" : "text"}
+				rich={field.as === "rich"}
+				rows={field.as === "rich" ? 8 : 3}
+				value={field.value}
+				lang={lang}
+				error={error ?? undefined}
+				hint={[
+					field.as === "lines" && "One per line.",
+					field.original && "Left empty, the original is shown.",
+				]
+					.filter(Boolean)
+					.join(" ") || undefined}
+			/>
+		) : (
+			<div class="flex min-w-0 flex-col gap-3">
+				<p class="font-medium text-sm leading-snug">{field.label} in {language}</p>
+				<div class={box} lang={field.value ? lang : undefined} data-translation>
+					{field.value || <span class="text-muted-foreground">Not translated: the original is shown</span>}
+				</div>
+			</div>
+		)
+	}
+</div>

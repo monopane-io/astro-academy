@@ -5,6 +5,8 @@
  * enrolment, progress, quiz attempt or anything else is made or recorded.
  * The buttons a learner would press are shown, turned off, and the page
  * answers a form sent to it by drawing itself again, sending nothing.
+ * With `?language=fr` it shows the course in that language, its draft
+ * translation included (the Translations tab's "Preview in French").
  */
 import type { Activity, Course, Lesson, Module } from "@monopane/sdk";
 import type { LiveSessionState } from "../live-session";
@@ -31,14 +33,31 @@ const shown = (item: { status?: string }) => item.status !== "archived";
 /** Where each part of a course's preview is. */
 const previewPath = (courseId: string) => `/admin/courses/${courseId}/preview`;
 
+/** The language asked for (`?language=fr`): Monopane's reads in it, drafts included, and the link that keeps it. */
+function inLanguage(url: URL) {
+	let language: string | null = null;
+	try {
+		// A tag that is not a language shows the course in its own.
+		language = Intl.getCanonicalLocales(url.searchParams.get("language") ?? [])[0] ?? null;
+	} catch {}
+	return {
+		query: (language ? { language, drafts: "true" } : {}) as Record<string, string>,
+		keep: (href: string) => (language ? `${href}?language=${encodeURIComponent(language)}` : href),
+	};
+}
+
 /**
  * A course's lessons in order, as a learner's outline has them, drafts
  * included: lessons outside a module first, then each module with its own.
  */
-async function previewOutline(api: AdminApi, courseId: string): Promise<OutlineSection[]> {
+async function previewOutline(
+	api: AdminApi,
+	courseId: string,
+	query: Record<string, string>,
+): Promise<OutlineSection[]> {
 	const [modules, lessons] = await Promise.all([
-		api.all<Module>(`/courses/${courseId}/modules`),
-		api.all<Lesson>(`/courses/${courseId}/lessons`),
+		api.all<Module>(`/courses/${courseId}/modules`, query),
+		api.all<Lesson>(`/courses/${courseId}/lessons`, query),
 	]);
 	const liveModules = modules.filter(shown).sort(byPosition);
 	const liveLessons = lessons.filter(shown).sort(byPosition);
@@ -71,22 +90,23 @@ export interface CoursePreview extends PreviewFrame {
 export function coursePreviewPage(context: PageContext): Promise<PageResult<CoursePreview>> {
 	return signedIn(context, async (api) => {
 		const courseId = context.params.courseId ?? "";
+		const { query, keep } = inLanguage(context.url);
 		const course = await found(
 			context,
-			api.get<Course>(`/courses/${encodeURIComponent(courseId)}`),
+			api.get<Course>(`/courses/${encodeURIComponent(courseId)}`, query),
 		);
 		if (course instanceof Response) return course;
-		const sections = await previewOutline(api, course.id);
+		const sections = await previewOutline(api, course.id, query);
 		const lessons = sections.flatMap((section) => section.lessons);
 		const here = previewPath(course.id);
 		return {
 			course: courseCard(course, context.locals),
 			// Every lesson is shown; one that opens later for a learner says when.
 			outline: outline(course, sections, new Map(), context.locals, undefined, {
-				hrefOf: (lessonId) => `${here}/${lessonId}`,
+				hrefOf: (lessonId) => keep(`${here}/${lessonId}`),
 				notes: releaseNotes(course, sections, context.locals),
 			}),
-			startHref: lessons[0] ? `${here}/${lessons[0].id}` : null,
+			startHref: lessons[0] ? keep(`${here}/${lessons[0].id}`) : null,
 			editHref: `/admin/courses/${course.id}`,
 			hasDrafts:
 				course.status !== "published" ||
@@ -120,12 +140,13 @@ export interface LessonPreview extends PreviewFrame {
 export function lessonPreviewPage(context: PageContext): Promise<PageResult<LessonPreview>> {
 	return signedIn(context, async (api) => {
 		const courseId = context.params.courseId ?? "";
+		const { query, keep } = inLanguage(context.url);
 		const course = await found(
 			context,
-			api.get<Course>(`/courses/${encodeURIComponent(courseId)}`),
+			api.get<Course>(`/courses/${encodeURIComponent(courseId)}`, query),
 		);
 		if (course instanceof Response) return course;
-		const sections = await previewOutline(api, course.id);
+		const sections = await previewOutline(api, course.id, query);
 		const lessons = sections.flatMap((section) => section.lessons);
 		const index = lessons.findIndex((item) => item.id === context.params.lessonId);
 		const lesson = lessons[index];
@@ -134,6 +155,7 @@ export function lessonPreviewPage(context: PageContext): Promise<PageResult<Less
 		// As a learner's page asks for them: without quiz answer keys.
 		const activities = (
 			await api.all<Activity>(`/courses/${course.id}/lessons/${lesson.id}/activities`, {
+				...query,
 				answers: "omit",
 			})
 		)
@@ -155,10 +177,10 @@ export function lessonPreviewPage(context: PageContext): Promise<PageResult<Less
 			),
 		);
 		const link = (item: Lesson | undefined) =>
-			item ? { title: item.title, href: `${here}/${item.id}` } : null;
+			item ? { title: item.title, href: keep(`${here}/${item.id}`) } : null;
 		const notes = releaseNotes(course, sections, context.locals);
 		return {
-			course: { title: course.title, href: here },
+			course: { title: course.title, href: keep(here) },
 			lesson: {
 				title: lesson.title,
 				description: lesson.description ?? null,
@@ -169,9 +191,9 @@ export function lessonPreviewPage(context: PageContext): Promise<PageResult<Less
 			},
 			// A form sent here (a button can be enabled in the browser's tools)
 			// draws the page again and sends nothing.
-			action: `${here}/${lesson.id}`,
+			action: keep(`${here}/${lesson.id}`),
 			outline: outline(course, sections, new Map(), context.locals, lesson.id, {
-				hrefOf: (lessonId) => `${here}/${lessonId}`,
+				hrefOf: (lessonId) => keep(`${here}/${lessonId}`),
 				notes,
 			}),
 			activities: activities

@@ -321,6 +321,8 @@ export interface CourseHead {
 	dispatchesHref: string;
 	/** What a person is asked once they complete it. */
 	surveyHref: string;
+	/** Its languages besides its own (translations.ts). */
+	translationsHref: string;
 	/** The course as users see it; null while it is a draft. */
 	viewHref: string | null;
 	/** The course as a learner would see it, drafts included, with nothing recorded. */
@@ -342,6 +344,7 @@ export function courseHead(course: ApiCourse): CourseHead {
 		detailsHref: `${coursePath(course.id)}/details`,
 		dispatchesHref: `${coursePath(course.id)}/dispatches`,
 		surveyHref: `${coursePath(course.id)}/survey`,
+		translationsHref: `${coursePath(course.id)}/translations`,
 		viewHref: course.status === "published" ? `/courses/${course.slug}` : null,
 		previewHref: `${coursePath(course.id)}/preview`,
 	};
@@ -848,7 +851,7 @@ export function inSentence(label: string): string {
  * a content provider, added from the Content library): it keeps the course it
  * plays.
  */
-const TYPE_LABELS = {
+export const TYPE_LABELS = {
 	...Object.fromEntries(ACTIVITY_TYPES.map((type) => [type.value, type.label])),
 	lab: "Lab",
 	practice: "Practice task",

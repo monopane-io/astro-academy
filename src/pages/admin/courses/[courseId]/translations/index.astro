@@ -1,0 +1,145 @@
+---
+import CourseHeader from "../../../../../components/blocks/CourseHeader.astro";
+import DeleteAction from "../../../../../components/blocks/DeleteAction.astro";
+import Empty from "../../../../../components/blocks/Empty.astro";
+import FormCard from "../../../../../components/blocks/FormCard.astro";
+import ItemList from "../../../../../components/blocks/ItemList.astro";
+import ItemRow from "../../../../../components/blocks/ItemRow.astro";
+import Notice from "../../../../../components/blocks/Notice.astro";
+import Section from "../../../../../components/blocks/Section.astro";
+import Badge from "../../../../../components/ui/Badge.astro";
+import Button from "../../../../../components/ui/Button.astro";
+import Field from "../../../../../components/ui/Field.astro";
+import Menu from "../../../../../components/ui/Menu.astro";
+import MenuItem from "../../../../../components/ui/MenuItem.astro";
+import Admin from "../../../../../layouts/Admin.astro";
+import { mayChange } from "../../../../../lib/admin/pages";
+import { translationsPage } from "../../../../../lib/admin/translations";
+
+const { response, data } = await translationsPage(Astro);
+if (response) return response;
+const canChange = await mayChange(Astro, "project.content.write");
+const { course, languages, choices } = data;
+---
+
+<Admin title={course.title} minutesLeft={data.minutesLeft}>
+	<Notice done={data.done} error={data.error} />
+	<CourseHeader course={course} tab="translations" canChange={canChange} />
+
+	{
+		data.ownLanguage === null ? (
+			<Section
+				title="The course's own language"
+				id="own-language"
+				description="Before it is translated, say which language the course is written in."
+			>
+				{canChange ? (
+					<FormCard do="set-language" data-own-language-form>
+						<Field label="Written in" name="language" as="select" required>
+							<option value="">Choose a language</option>
+							{choices.academy.length > 0 && (
+								<optgroup label="This academy's languages">
+									{choices.academy.map((choice) => <option value={choice.value}>{choice.label}</option>)}
+								</optgroup>
+							)}
+							<optgroup label="Other languages">
+								{choices.others.map((choice) => <option value={choice.value}>{choice.label}</option>)}
+							</optgroup>
+						</Field>
+						<Fragment slot="actions">
+							<Button variant="primary" type="submit">Save</Button>
+						</Fragment>
+					</FormCard>
+				) : (
+					<p class="text-muted-foreground text-sm">This course does not say which language it is written in yet.</p>
+				)}
+			</Section>
+		) : (
+			<Section
+				title="Languages"
+				id="languages"
+				description={`Written in ${data.ownLanguage}. Each language below has the course's words translated part by part; a part not translated yet is shown in ${data.ownLanguage}. Learners see a language once it is published.`}
+			>
+				{languages.length === 0 ? (
+					<Empty
+						icon="book"
+						title="Not translated yet"
+						description={canChange ? "Add a language below, then translate the course part by part." : undefined}
+					/>
+				) : (
+					<ItemList>
+						{languages.map((row) => (
+							<ItemRow title={row.name} href={row.href} meta={row.progress} data-course-language={row.language}>
+								<Badge slot="status" variant={row.published ? "success" : "neutral"} data-state>
+									{row.published ? "Published" : "Draft"}
+								</Badge>
+								<Menu slot="actions" label={`Actions for ${row.name}`}>
+									<MenuItem href={row.href}>{canChange ? "Translate" : "See its parts"}</MenuItem>
+									<MenuItem href={row.previewHref}>Preview in {row.name}</MenuItem>
+									{canChange && !row.published && (
+										<MenuItem fields={{ do: "publish-language", language: row.language }}>Publish</MenuItem>
+									)}
+									{canChange && row.published && (
+										<DeleteAction
+											part="item"
+											do="unpublish-language"
+											of={row.language}
+											label="Unpublish"
+										/>
+									)}
+									{canChange && <DeleteAction part="item" do="delete-language" of={row.language} label="Delete" />}
+								</Menu>
+							</ItemRow>
+						))}
+					</ItemList>
+				)}
+				{canChange && languages.map((row) => (
+					<Fragment>
+						{row.published && (
+							<DeleteAction
+								part="dialog"
+								do="unpublish-language"
+								of={row.language}
+								fields={{ language: row.language }}
+								question={`Unpublish ${row.name}?`}
+								consequence={`Learners reading the course in ${row.name} go back to ${data.ownLanguage}. Its translations are kept, to publish again.`}
+								confirm="Unpublish"
+								undoable
+							/>
+						)}
+						<DeleteAction
+							part="dialog"
+							do="delete-language"
+							of={row.language}
+							fields={{ language: row.language }}
+							name={row.name}
+							consequence={`Every part's translation into ${row.name} is deleted, and learners reading it go back to ${data.ownLanguage}.`}
+						/>
+					</Fragment>
+				))}
+			</Section>
+		)
+	}
+
+	{
+		canChange && data.ownLanguage !== null && (
+			<Section title="Add a language" id="add-language">
+				<form class="flex max-w-form flex-wrap items-end gap-2" method="post" data-add-language>
+					<input type="hidden" name="do" value="add-language" />
+					<Field class="min-w-0 flex-1" label="Language" name="language" as="select" required>
+						<option value="">Choose a language</option>
+						{choices.academy.length > 0 && (
+							<optgroup label="This academy's languages">
+								{choices.academy.map((choice) => <option value={choice.value}>{choice.label}</option>)}
+							</optgroup>
+						)}
+						<optgroup label="Other languages">
+							{choices.others.map((choice) => <option value={choice.value}>{choice.label}</option>)}
+						</optgroup>
+					</Field>
+					<Button type="submit">Add language</Button>
+				</form>
+			</Section>
+		)
+	}
+</Admin>

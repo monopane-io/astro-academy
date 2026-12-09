@@ -37,6 +37,7 @@ import Survey from "../components/blocks/Survey.astro";
 import Table from "../components/blocks/Table.astro";
 import TableFilters from "../components/blocks/TableFilters.astro";
 import TrainingAudienceFields from "../components/blocks/TrainingAudienceFields.astro";
+import TranslationPair from "../components/blocks/TranslationPair.astro";
 import Trend from "../components/blocks/Trend.astro";
 import Tutor from "../components/blocks/Tutor.astro";
 import VideoTranscript from "../components/blocks/VideoTranscript.astro";
@@ -818,6 +819,26 @@ const sampleDiscussion = discussionView(
 				</FieldGroup>
 			</Card>
 		</div>
+	</Section>
+
+	<Section title="A field of a translation" description="Admin: TranslationPair, on a course's Translations tab. The original's words, read-only, beside the field for the same words in another language; a viewer sees both as words.">
+		<Card>
+			<FieldGroup>
+				<TranslationPair
+					field={{ name: "title", label: "Title", as: "input", original: "Working safely", value: "Travailler en sécurité" }}
+					ownLanguage="English"
+					language="French"
+					lang="fr"
+				/>
+				<TranslationPair
+					field={{ name: "description", label: "Description", as: "textarea", original: "What to do before you start.", value: "" }}
+					ownLanguage="English"
+					language="French"
+					lang="fr"
+					canChange={false}
+				/>
+			</FieldGroup>
+		</Card>
 	</Section>
 
 	<Section title="A live session" description="Ours: the person's own session first, Join from 15 minutes before, then the other times with places left, then the recordings.">

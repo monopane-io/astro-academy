@@ -22,6 +22,7 @@ export const RELEASE_NOTES: readonly ReleaseNote[] = [
 	{
 		date: "2026-12-09",
 		changes: [
+			"A course's Translations tab: add a language, translate the course part by part beside the original, see what changed since, preview it and publish it. A part not translated is shown in the course's own words.",
 			"Sign-in links, invitations and training reminders are emailed in each person's language: the one they choose on the academy, else the academy's. A person's work details show it, and you can change it there.",
 			"The CRM page connects Salesforce too, a production org or a sandbox, by a Salesforce administrator: learning is kept on each Contact or Lead, with a record per enrolment for reports and a summary on the Account.",
 			"Quizzes have three more kinds of question: matching, putting items in order, and a number, with how far off still counts as right. True or false is a kind in the question editor, and any question can have a picture.",

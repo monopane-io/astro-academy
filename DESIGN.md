@@ -375,6 +375,10 @@ choices and the right ones, a matching question's pairs one per line as the
 item, then = and what it matches, with extra matches, an ordering's items in
 the right order, a number with how far off still counts and its unit; and for
 every kind a picture, what it shows, and Remove the picture once it has one),
+`TranslationPair` (one field of a translation on a course's Translations tab:
+the original's words, read-only, beside the field for the same words in the
+other language, side by side on a wide screen and the original above on a
+phone; without `canChange` the translation is shown as words too),
 `SurveyEditor` (the questions
 of the survey after a course: the overall rating first, which cannot be
 removed, a form for its words, and one to add a question), `SessionFields` (a
