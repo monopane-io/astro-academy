@@ -77,6 +77,7 @@ export interface SettingsDocument {
 		termsUrl: string | null;
 		privacyUrl: string | null;
 	};
+	header: { style: string };
 	navigation: { links: NavigationLink[]; action: NavigationLink | null };
 	features: Record<FeatureName, boolean>;
 	signIn: Record<SignInName, boolean>;
@@ -199,6 +200,12 @@ export const CORNERS: { value: string; label: string }[] = [
 	{ value: "1.5", label: "Round" },
 ];
 
+/** How the header is drawn (#640). */
+export const HEADER_STYLES: { value: string; label: string }[] = [
+	{ value: "bar", label: "A bar across the page" },
+	{ value: "floating", label: "Floating, with rounded corners" },
+];
+
 /** How much of the main colour the greys carry, by how it looks. */
 export const TINTS: { value: string; label: string }[] = [
 	{ value: "0", label: "Neutral grey" },
@@ -246,6 +253,7 @@ export function documentFrom(form: FormData): SettingsDocument {
 			termsUrl: blank(text(form, "words.termsUrl")),
 			privacyUrl: blank(text(form, "words.privacyUrl")),
 		},
+		header: { style: text(form, "header.style") || "bar" },
 		navigation: navigationFrom(form),
 		features: Object.fromEntries(
 			FEATURES.map((feature) => [feature.name, on(`features.${feature.name}`)]),
@@ -278,13 +286,14 @@ function navigationFrom(form: FormData): SettingsDocument["navigation"] {
 /** A document as the form's values, by field name: what the form shows. */
 export function valuesOf(document: SettingsDocument): Record<string, string> {
 	const values: Record<string, string> = {};
-	for (const section of ["look", "words", "features", "signIn"] as const) {
+	for (const section of ["look", "words", "header", "features", "signIn"] as const) {
 		for (const [name, value] of Object.entries(document[section] ?? {})) {
 			values[`${section}.${name}`] =
 				typeof value === "boolean" ? (value ? "on" : "") : value === null ? "" : String(value);
 		}
 	}
 	values["look.colorScheme"] ||= "auto";
+	values["header.style"] ||= "bar";
 	const links = document.navigation?.links ?? [];
 	for (let i = 0; i < NAVIGATION_ROWS; i++) {
 		values[`navigation.links.${i}.label`] = links[i]?.label ?? "";
@@ -347,6 +356,7 @@ export const FIELD_NAMES = Object.keys(
 			iconUrl: null,
 		},
 		words: { name: null, heading: null, text: null, termsUrl: null, privacyUrl: null },
+		header: { style: "bar" },
 		navigation: { links: [], action: null },
 		features: Object.fromEntries(FEATURES.map((f) => [f.name, false])) as Record<
 			FeatureName,
@@ -433,8 +443,12 @@ export function summaryOf(
 			],
 		},
 		{
-			title: "Header links",
+			title: "Header",
 			items: [
+				{
+					name: "Style",
+					value: label(HEADER_STYLES, values["header.style"] ?? "", "A bar across the page"),
+				},
 				...Array.from({ length: NAVIGATION_ROWS }, (_, i) => ({
 					name: values[`navigation.links.${i}.label`] ?? "",
 					value: values[`navigation.links.${i}.url`] ?? "",
@@ -556,6 +570,8 @@ interface ApiImport {
 	};
 	typeface: { heading: string | null; body: string | null };
 	navigation: { links: NavigationLink[]; action: NavigationLink | null };
+	/** How the website's header is drawn (#640). */
+	header?: { style: string };
 	/** What the website is built with (`nuxt`, `next`, `astro`, ..., `other`). */
 	site?: { framework: string };
 	checked: boolean;
@@ -824,6 +840,7 @@ export function importView(found: ApiImport): ImportView {
 		valuesOf({
 			look: {} as SettingsDocument["look"],
 			words: {} as SettingsDocument["words"],
+			header: {} as SettingsDocument["header"],
 			navigation: { links: links.slice(0, NAVIGATION_ROWS), action },
 			features: {} as Record<FeatureName, boolean>,
 			signIn: {} as Record<SignInName, boolean>,
@@ -839,6 +856,7 @@ export function importView(found: ApiImport): ImportView {
 		"look.tint": tint === null ? "" : String(tint),
 		"look.logoUrl": logoUrl ?? "",
 		"words.name": name ?? "",
+		"header.style": found.header?.style === "floating" ? "floating" : "bar",
 		...Object.fromEntries(navigation),
 	};
 
@@ -948,7 +966,8 @@ export function settingsPage(context: PageContext): Promise<PageResult<SettingsD
 						Object.entries(valuesOf(found)).filter(([name]) =>
 							name.startsWith("look.") && name !== "look.iconUrl"
 								? true
-								: name === "words.name" || (template && name.startsWith("navigation.")),
+								: name === "words.name" ||
+									(template && (name === "header.style" || name.startsWith("navigation."))),
 						),
 					);
 					done =
@@ -966,6 +985,7 @@ export function settingsPage(context: PageContext): Promise<PageResult<SettingsD
 						const document: SettingsDocument = {
 							look: { ...merged.look, iconUrl: now.look.iconUrl },
 							words: { ...now.words, name: merged.name },
+							header: found.header,
 							navigation: links ? found.navigation : now.navigation,
 							features: now.features,
 							signIn: now.signIn,

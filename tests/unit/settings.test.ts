@@ -27,6 +27,7 @@ describe("the academy's settings", () => {
 			iconUrl: null,
 			termsUrl: null,
 			privacyUrl: null,
+			header: { style: "bar" },
 			navigation: { links: [], action: null },
 			features: ALL_ON,
 			signIn: { emailLink: true, singleSignOn: true },
@@ -43,6 +44,7 @@ describe("the academy's settings", () => {
 				termsUrl: "https://acme.test/terms",
 				privacyUrl: "https://acme.test/privacy",
 			},
+			header: { style: "floating" },
 			navigation: {
 				links: [
 					{ label: "Pricing", url: "https://acme.test/pricing" },
@@ -69,6 +71,7 @@ describe("the academy's settings", () => {
 			iconUrl: "https://acme.test/icon.png",
 			termsUrl: "https://acme.test/terms",
 			privacyUrl: "https://acme.test/privacy",
+			header: { style: "floating" },
 			// Only links with words and an https address.
 			navigation: {
 				links: [
@@ -98,10 +101,12 @@ describe("the academy's settings", () => {
 				termsUrl: "http://acme.test/terms",
 				privacyUrl: "https://user:pw@acme.test/privacy",
 			},
+			header: { style: "<script>" },
 			features: { catalog: "yes" },
 			signIn: { emailLink: false, singleSignOn: false },
 		});
 		expect(settings.iconUrl).toBeNull();
+		expect(settings.header).toEqual({ style: "bar" });
 		expect(settings.heading).toBe("Hi there");
 		expect(settings.termsUrl).toBeNull();
 		expect(settings.privacyUrl).toBeNull();
@@ -129,6 +134,7 @@ describe("the academy's settings", () => {
 			{
 				look: { color: "#2f4bdb", iconUrl: "https://acme.test/icon.png" },
 				words: { name: "Acme Academy", heading: "Learn Acme", text: "", termsUrl: null },
+				header: { style: "floating" },
 				features: { paths: false, userConnector: false, dispatches: false },
 				signIn: { emailLink: false, singleSignOn: false },
 			},
@@ -142,6 +148,8 @@ describe("the academy's settings", () => {
 			iconUrl: "https://acme.test/icon.png",
 			termsUrl: null,
 			privacyUrl: null,
+			// The header the template wore, as Monopane writes it into the file (#640).
+			header: { style: "floating" },
 			navigation: { links: [], action: null },
 			features: { ...ALL_ON, paths: false, userConnector: false, dispatches: false },
 			signIn: { emailLink: true, singleSignOn: false },
@@ -151,6 +159,7 @@ describe("the academy's settings", () => {
 			...templateSettings("academy", {
 				look: { color: "#2f4bdb", iconUrl: "https://acme.test/icon.png" },
 				words: { name: "Acme Academy", heading: "Learn Acme", text: "", termsUrl: null },
+				header: { style: "floating" },
 				features: { paths: false, userConnector: false, dispatches: false },
 				signIn: { emailLink: false, singleSignOn: false },
 			}),

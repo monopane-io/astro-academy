@@ -22,6 +22,7 @@ export const RELEASE_NOTES: readonly ReleaseNote[] = [
 	{
 		date: "2026-12-08",
 		changes: [
+			"Settings, Header, has a Style: a bar across the page, or a header that floats over it with rounded corners, as some websites' headers do. Import brand chooses it from your website's header, and an academy turned into your own code keeps it.",
 			"Settings has a Points tab: points for finishing activities, courses and paths, a streak on My learning, and a leaderboard for signed-in people that anyone can leave. Off until turned on; it then counts what people finished before.",
 			"Discussions: turn one on for a course on its Details page, and the people taking it ask and answer beside each lesson and on the course's Discussion page.",
 			"Learners, Discussions shows reported posts first: reply as the team, hide or delete posts, and block someone from posting. People get one email a day at most of new replies, and can turn it off.",

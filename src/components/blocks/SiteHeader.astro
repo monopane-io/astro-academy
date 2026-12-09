@@ -24,12 +24,19 @@ import MenuItem from "../ui/MenuItem.astro";
  * bar, its menu and the drawer are filled with it, everything in them in
  * white or black, whichever reads on it (global.css, data-header-fill).
  *
+ * Two styles, from the settings' `header.style`: `bar`, across the full width
+ * under a hairline, or `floating`, the same bar inset from the page's edges
+ * with rounded corners, floating over the page as a menu does. Only the bar
+ * itself takes clicks; the page shows, and can be clicked, around it.
+ *
  * The one place the site's header is chosen (Base.astro renders it on every
  * user page): what it shows comes from academyNav, so a company's own header
  * can take its place and show the same (DESIGN.md, "Bring your own header").
  */
-const { brand, admin } = Astro.locals;
+const { brand, admin, settings } = Astro.locals;
 const filled = Boolean(brand?.headerColor);
+const floating = settings?.header.style === "floating";
+const ground = filled ? "bg-background" : "bg-background/85 backdrop-blur";
 const { name, pages, user, signIn, signOut, company } = academyNav(Astro);
 const { links: companyLinks, action } = company;
 const navLink =
@@ -40,13 +47,20 @@ const drawerLink =
 
 <header
 	class:list={[
-		"sticky top-0 z-40 border-border border-b",
-		filled ? "bg-background" : "bg-background/85 backdrop-blur",
+		"sticky top-0 z-40",
+		floating ? "pointer-events-none px-3 pt-3 sm:px-6" : ["border-border border-b", ground],
 	]}
-	data-header-fill={filled ? "" : undefined}
+	data-header-fill={filled && !floating ? "" : undefined}
+	data-header-style={floating ? "floating" : "bar"}
 	transition:name="site-header"
 >
-	<div class="mx-auto flex h-14 max-w-page items-center justify-between p-3 pl-4 sm:px-6 lg:h-16">
+	<div
+		class:list={[
+			"mx-auto flex h-14 max-w-page items-center justify-between p-3 pl-4 sm:px-6 lg:h-16",
+			floating && ["pointer-events-auto rounded-xl border border-border shadow-md", ground],
+		]}
+		data-header-fill={filled && floating ? "" : undefined}
+	>
 		<a class="mr-4 flex min-w-0 items-center gap-2.5 rounded-xs font-bold text-lg tracking-tight" href="/">
 			<Logo />
 			<span class="truncate">{name}</span>

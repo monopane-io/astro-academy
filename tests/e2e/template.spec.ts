@@ -47,6 +47,7 @@ function document(answer: Settings): Settings {
 	return {
 		look: answer.look,
 		words: answer.words,
+		header: answer.header,
 		navigation: answer.navigation,
 		features: answer.features,
 		signIn: answer.signIn,
@@ -243,6 +244,105 @@ test.describe("an academy run from a template", () => {
 			await expect(desktop.locator("[data-company-links]")).toHaveCount(0);
 		}).toPass({ timeout: 30_000 });
 		await expect(desktop.locator("[data-company-action]")).toHaveCount(0);
+	});
+
+	test("floats its header over the page, on a wide window and a phone, light and dark (#640)", async ({
+		browser,
+	}) => {
+		const saved = await settings("PUT", {
+			...original,
+			header: { style: "floating" },
+			navigation: {
+				links: [{ label: "Pricing", url: "https://example.com/pricing/" }],
+				action: { label: "Get a demo", url: "https://example.com/demo" },
+			},
+		});
+		expect(saved.status, await saved.clone().text()).toBe(200);
+		expect(((await saved.json()) as Settings).header).toEqual({ style: "floating" });
+
+		for (const colorScheme of ["light", "dark"] as const) {
+			const desktop = await (
+				await browser.newContext({
+					baseURL: SITE,
+					colorScheme,
+					viewport: { width: 1280, height: 800 },
+				})
+			).newPage();
+			const header = desktop.getByRole("banner");
+			await expect(async () => {
+				await desktop.goto("/");
+				await expect(header).toHaveAttribute("data-header-style", "floating", { timeout: 1000 });
+			}).toPass({ timeout: 30_000 });
+			// The bar is inset from the page's edges, rounded, and drawn on the
+			// page's own ground, see-through: light on light, dark on dark.
+			const bar = header.locator(":scope > div");
+			const box = await bar.boundingBox();
+			expect(box?.x ?? 0).toBeGreaterThan(0);
+			const look = await bar.evaluate((el) => {
+				const style = getComputedStyle(el);
+				const canvas = window.document.createElement("canvas");
+				canvas.width = canvas.height = 1;
+				const c = canvas.getContext("2d", { willReadFrequently: true }) as CanvasRenderingContext2D;
+				c.fillStyle = style.backgroundColor;
+				c.fillRect(0, 0, 1, 1);
+				const [r = 0, g = 0, b = 0, a = 0] = c.getImageData(0, 0, 1, 1).data;
+				return {
+					radius: Number.parseFloat(style.borderTopLeftRadius),
+					light: (r + g + b) / 3 > 128,
+					seeThrough: a < 255,
+				};
+			});
+			expect(look).toEqual({
+				radius: expect.any(Number),
+				light: colorScheme === "light",
+				seeThrough: true,
+			});
+			expect(look.radius).toBeGreaterThan(0);
+			await expect(header.getByRole("link", { name: "Courses" })).toBeVisible();
+			await expect(
+				header.getByRole("navigation", { name: "Company" }).getByRole("link", { name: "Pricing" }),
+			).toBeVisible();
+			await expect(header.locator("[data-company-action]").first()).toBeVisible();
+
+			// On a phone, the menu button is reached and opened with the keyboard.
+			const phone = await (
+				await browser.newContext({
+					baseURL: SITE,
+					colorScheme,
+					viewport: { width: 390, height: 844 },
+				})
+			).newPage();
+			await phone.goto("/");
+			await expect(phone.getByRole("banner")).toHaveAttribute("data-header-style", "floating");
+			const menuButton = phone.getByRole("button", { name: "Menu", exact: true });
+			for (let i = 0; i < 20; i++) {
+				if (await menuButton.evaluate((el) => el === window.document.activeElement)) break;
+				await phone.keyboard.press("Tab");
+			}
+			await expect(menuButton).toBeFocused();
+			await phone.keyboard.press("Enter");
+			const menu = phone.locator("[data-drawer]:popover-open");
+			await expect(menu.getByRole("link", { name: "Pricing" })).toBeVisible();
+			await expect(menu.getByRole("link", { name: "Get a demo" })).toBeVisible();
+			await phone.keyboard.press("Tab");
+			expect(await menu.evaluate((el) => el.contains(window.document.activeElement))).toBe(true);
+			await desktop.context().close();
+			await phone.context().close();
+		}
+
+		// Back to the bar: the full width of the page.
+		const bar = await settings("PUT", { ...original, header: { style: "bar" } });
+		expect(bar.status).toBe(200);
+		const page = await (
+			await browser.newContext({ baseURL: SITE, viewport: { width: 1280, height: 800 } })
+		).newPage();
+		await expect(async () => {
+			await page.goto("/");
+			await expect(page.getByRole("banner")).toHaveAttribute("data-header-style", "bar", {
+				timeout: 1000,
+			});
+		}).toPass({ timeout: 30_000 });
+		expect((await page.getByRole("banner").boundingBox())?.x).toBe(0);
 	});
 
 	test("refuses a bad setting, naming the field", async () => {

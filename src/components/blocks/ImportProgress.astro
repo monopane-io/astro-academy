@@ -1,30 +1,53 @@
 ---
 /**
- * Import brand while it runs, under its address. Monopane runs it as a job
- * that carries on when the person leaves the page, and takes 15 to 40
- * seconds with no way to report its progress: so its steps fill in on the
- * track at the times they usually start, counted from when it started, the
- * current one ringed, with the seconds so far. Every few seconds it reads
- * the page again, and once the import has ended it puts the page's
- * [data-import-area] (what was found, or why not) in place of its own, and
- * says so in the page's [data-import-said].
+ * A job Monopane runs while the person waits (Import brand under its
+ * address, a course drafted from a document). It carries on when the person
+ * leaves the page, with no way to report its progress: so its steps fill in
+ * on the track at the times they usually start, counted from when it
+ * started, the current one ringed, with the seconds so far. Every few
+ * seconds it reads the page again: once the job has ended, a page that
+ * sends the person on (to what the job made) is followed, and otherwise
+ * its [data-import-area] (what was found, or why not) is put in place of
+ * the one here, and said in the page's [data-import-said].
  */
 interface Props {
-	/** How long ago the import started. */
+	/** How long ago the job started. */
 	seconds: number;
+	/** What the job does, for a screen reader. */
+	label?: string;
+	steps?: string[];
+	/** When each step usually starts, in seconds from the start. */
+	starts?: number[];
+	/** How long it usually takes, as the end of a sentence. */
+	usually?: string;
+	/** What the page says once the job has ended and the area is in place. */
+	ended?: string;
 }
 
-const { seconds } = Astro.props;
-const steps = [
-	"Opening your website in a browser",
-	"Reading its colours, typeface and logo",
-	"Finding the links in its header",
-	"Checking what was found against a picture of it",
-];
+const {
+	seconds,
+	label = "What Import brand does",
+	steps = [
+		"Opening your website in a browser",
+		"Reading its colours, typeface and logo",
+		"Finding the links in its header",
+		"Checking what was found against a picture of it",
+	],
+	starts = [0, 6, 11, 16],
+	usually = "15 to 40 seconds",
+	ended = "Import brand has finished: what it found is under the address.",
+} = Astro.props;
 ---
 
-<div class="flex flex-col gap-1" data-import-progress data-seconds={seconds}>
-	<ol class="track" aria-label="What Import brand does">
+<div
+	class="flex flex-col gap-1"
+	data-import-progress
+	data-seconds={seconds}
+	data-starts={starts.join(",")}
+	data-usually={usually}
+	data-ended={ended}
+>
+	<ol class="track" aria-label={label}>
 		{
 			steps.map((step) => (
 				<li data-track="todo" data-import-step>
@@ -38,8 +61,6 @@ const steps = [
 </div>
 
 <script>
-	/** When each step usually starts, in seconds from the start of the import. */
-	const STARTS = [0, 6, 11, 16];
 	/** How often the page is read again to see whether the import has ended. */
 	const ASK_EVERY = 3;
 
@@ -53,11 +74,12 @@ const steps = [
 		const time = progress.querySelector("[data-import-time]");
 		const status = progress.querySelector("[data-import-status]");
 		const started = Date.now() - Number(progress.dataset.seconds) * 1000;
+		const starts = (progress.dataset.starts ?? "0").split(",").map(Number);
 		let current = -1;
 		let asking = false;
 		const tick = () => {
 			const seconds = Math.floor((Date.now() - started) / 1000);
-			const now = STARTS.filter((at) => seconds >= at).length - 1;
+			const now = starts.filter((at) => seconds >= at).length - 1;
 			if (now !== current) {
 				current = now;
 				steps.forEach((step, i) => {
@@ -66,7 +88,7 @@ const steps = [
 				if (status) status.textContent = steps[now]?.textContent?.trim() ?? "";
 			}
 			if (time) {
-				time.textContent = `${seconds} ${seconds === 1 ? "second" : "seconds"} so far. It usually takes 15 to 40 seconds, and carries on if you leave this page.`;
+				time.textContent = `${seconds} ${seconds === 1 ? "second" : "seconds"} so far. It usually takes ${progress.dataset.usually}, and carries on if you leave this page.`;
 			}
 			if (seconds % ASK_EVERY === 0 && !asking) {
 				asking = true;
@@ -79,22 +101,26 @@ const steps = [
 		timer = setInterval(tick, 1000);
 	}
 
-	/** The page read again: once the import has ended, its outcome in place of the progress. */
+	/** The page read again: once the job has ended, the page it sends on to, or its outcome in place of the progress. */
 	async function ended() {
-		const page = await fetch(location.pathname).catch(() => null);
+		const page = await fetch(location.pathname + location.search).catch(() => null);
 		if (!page?.ok) return;
+		if (page.redirected) {
+			clearInterval(timer);
+			location.assign(page.url);
+			return;
+		}
 		const next = new DOMParser()
 			.parseFromString(await page.text(), "text/html")
 			.querySelector("[data-import-area]");
 		const area = document.querySelector("[data-import-area]");
 		if (!next || !area || next.querySelector("[data-import-progress]")) return;
 		clearInterval(timer);
+		const done = area.querySelector<HTMLElement>("[data-import-progress]")?.dataset.ended ?? "";
 		area.replaceWith(next);
 		const said = document.querySelector("[data-import-said]");
 		if (said) {
-			said.textContent =
-				next.querySelector("[data-import-failed]")?.textContent?.trim() ??
-				"Import brand has finished: what it found is under the address.";
+			said.textContent = next.querySelector("[data-import-failed]")?.textContent?.trim() ?? done;
 		}
 	}
 

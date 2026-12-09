@@ -35,6 +35,8 @@ interface Saved {
 		text: string | null;
 		termsUrl: string | null;
 	};
+	header: { style: string };
+	navigation: { links: { label: string; url: string }[] };
 	features: Record<string, boolean>;
 }
 
@@ -53,6 +55,8 @@ test.describe("an academy turned from a template into its own code", () => {
 		expect(saved.words.heading).toBeTruthy();
 		expect(saved.features.paths).toBe(false);
 		expect(saved.features.userConnector).toBe(false);
+		expect(saved.header.style).toBe("floating");
+		expect(saved.navigation.links.length).toBeGreaterThan(0);
 
 		const page = await (await browser.newContext({ baseURL: SITE })).newPage();
 		await page.goto("/");
@@ -61,6 +65,13 @@ test.describe("an academy turned from a template into its own code", () => {
 			await expect(page.getByRole("banner").getByText(saved.words.name).first()).toBeVisible();
 		}
 		if (saved.words.text) await expect(page.getByText(saved.words.text).first()).toBeVisible();
+		// The same header (#640): floating, with the company's links.
+		await expect(page.getByRole("banner")).toHaveAttribute("data-header-style", "floating");
+		for (const link of saved.navigation.links) {
+			await expect(
+				page.getByRole("navigation", { name: "Company" }).getByRole("link", { name: link.label }),
+			).toHaveAttribute("href", link.url);
+		}
 		if (saved.words.termsUrl) {
 			await expect(page.getByRole("contentinfo").locator("[data-terms-link]")).toHaveAttribute(
 				"href",

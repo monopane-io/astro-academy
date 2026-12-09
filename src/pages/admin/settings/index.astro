@@ -20,6 +20,7 @@ import {
 	CORNERS,
 	FEATURES,
 	FONTS,
+	HEADER_STYLES,
 	NAVIGATION_ROWS,
 	SIGN_IN_METHODS,
 	TINTS,
@@ -178,6 +179,15 @@ const description = template
 													{row.source && <dd class="text-muted-foreground text-xs">{row.source}</dd>}
 												</div>
 											))}
+											{template && (
+												<div class="flex flex-col gap-1 py-3" data-import-row="Header style">
+													<dt class="font-semibold text-sm">Header style</dt>
+													<dd class="text-sm">
+														{HEADER_STYLES.find((style) => style.value === data.imported?.fields["header.style"])?.label}
+													</dd>
+													<dd class="text-muted-foreground text-sm">As your website's header is drawn.</dd>
+												</div>
+											)}
 											<div class="flex flex-col gap-1 py-3 last:pb-0" data-import-row="Header links">
 												<dt class="font-semibold text-sm">Header links</dt>
 												<dd class="text-sm">
@@ -421,12 +431,23 @@ const description = template
 
 					{template && (
 						<Section
-							title="Header links"
+							title="Header"
 							id="navigation"
-							description="Links to your company's website, in the academy's header after its own (on a phone, in its menu). Import brand copies them from your website's header. Empty: none."
+							description="How the academy's header looks, and links to your company's website in it, after the academy's own (on a phone, in its menu). Import brand copies both from your website's header. No links: none."
 						>
 							<Card class="max-w-form">
 								<FieldGroup>
+									<Field
+										label="Style"
+										name="header.style"
+										as="select"
+										error={errors["header.style"]}
+										hint="A bar the full width of the page, or one that floats over it, inset from its edges with rounded corners, as some websites' headers do."
+									>
+										{HEADER_STYLES.map((style) => (
+											<option value={style.value} selected={(v("header.style") || "bar") === style.value}>{style.label}</option>
+										))}
+									</Field>
 									{Array.from({ length: NAVIGATION_ROWS }, (_, i) => (
 										<fieldset class="grid gap-3 sm:grid-cols-[1fr_2fr]" data-navigation-row={i}>
 											<legend class="sr-only">Link {i + 1}</legend>

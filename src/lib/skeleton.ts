@@ -26,7 +26,7 @@ export const WIDE_SKELETONS: ReadonlySet<SkeletonKind> = new Set(["catalogue", "
 
 /** Admin pages that are one form. */
 const ADMIN_FORM =
-	/\/(new|details|work|import|assign|reminders|domain|settings|payments|lti)$|\/questions\/[^/]+$/;
+	/\/(new|draft|details|work|import|assign|reminders|domain|settings|payments|lti)$|\/questions\/[^/]+$/;
 
 /** Admin pages that are a list: a section of the sidebar, or a list under a thing. */
 const ADMIN_LIST =

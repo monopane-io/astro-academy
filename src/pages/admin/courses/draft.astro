@@ -1,0 +1,112 @@
+---
+import Empty from "../../../components/blocks/Empty.astro";
+import FormCard from "../../../components/blocks/FormCard.astro";
+import ImportProgress from "../../../components/blocks/ImportProgress.astro";
+import Notice from "../../../components/blocks/Notice.astro";
+import PageHeader from "../../../components/blocks/PageHeader.astro";
+import Section from "../../../components/blocks/Section.astro";
+import Alert from "../../../components/ui/Alert.astro";
+import Button from "../../../components/ui/Button.astro";
+import Field from "../../../components/ui/Field.astro";
+import Admin from "../../../layouts/Admin.astro";
+import { DOCUMENT_ACCEPT, draftCoursePage } from "../../../lib/admin/course-draft";
+import { mayChange } from "../../../lib/admin/pages";
+
+const { response, data } = await draftCoursePage(Astro);
+if (response) return response;
+const canChange = await mayChange(Astro, "project.content.write");
+const { values, drafting } = data;
+---
+
+<Admin title="Draft a course" minutesLeft={data.minutesLeft}>
+	<Notice done={data.done} />
+	<PageHeader
+		title="Draft a course"
+		trail={[{ href: "/admin/courses", label: "Courses" }]}
+		description="From a document you already have. AI writes modules and lessons from it, each lesson with a reading and a quiz, as a new draft course: users do not see it until you have read it through and published it."
+	/>
+	{
+		canChange ? (
+			<>
+				{/* ImportProgress swaps this for the page's own once the draft is written or has failed. */}
+				<div data-import-area>
+					{data.error && (
+						<Alert variant="error" class="mb-6" data-import-failed>
+							{data.error}
+						</Alert>
+					)}
+					{drafting ? (
+						<Section title={`Writing a course from ${drafting.from}`}>
+							<ImportProgress
+								seconds={drafting.seconds}
+								label="What drafting a course does"
+								steps={[
+									"Reading the document",
+									"Planning the modules and lessons",
+									"Writing the readings and quizzes",
+									"Making the draft course",
+								]}
+								starts={[0, 4, 15, 75]}
+								usually="one to three minutes"
+								ended="The draft could not be made."
+							/>
+						</Section>
+					) : (
+						<FormCard do="draft-course" upload data-draft-course>
+							<Field
+								label="Document"
+								name="file"
+								type="file"
+								accept={DOCUMENT_ACCEPT}
+								optional
+								hint="A PDF, PowerPoint or Word file, up to 10 MB and 100 pages or slides. A scanned document has no text to read."
+							/>
+							<Field
+								label="Or paste its text"
+								name="text"
+								as="textarea"
+								value={values.text}
+								optional
+								maxlength="300000"
+							/>
+							<Field
+								label="Who it is for"
+								name="audience"
+								value={values.audience}
+								required
+								maxlength="200"
+								hint="Such as: new warehouse staff, or managers in their first year."
+							/>
+							<Field
+								label="Language"
+								name="language"
+								value={values.language}
+								optional
+								maxlength="35"
+								narrow
+								hint="A language code such as en, fr or pt-BR. Left empty, the course is written in the document's language."
+							/>
+							<p class="text-muted-foreground text-sm">
+								The document's text is sent to Anthropic's Claude, which writes the draft. Neither this site nor
+								Monopane keeps the document. Each draft counts towards the project's monthly AI budget.
+							</p>
+							<Fragment slot="actions">
+								<Button href="/admin/courses" variant="ghost">Cancel</Button>
+								<Button variant="primary" type="submit">Write the draft</Button>
+							</Fragment>
+						</FormCard>
+					)}
+				</div>
+				<p class="sr-only" role="status" data-import-said></p>
+			</>
+		) : (
+			<Empty
+				icon="book"
+				title="You cannot create courses here"
+				description="Your role in this project lets you see courses, not create or change them."
+			>
+				<Button href="/admin/courses">Back to courses</Button>
+			</Empty>
+		)
+	}
+</Admin>

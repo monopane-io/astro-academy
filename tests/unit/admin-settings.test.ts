@@ -41,6 +41,7 @@ describe("the settings form", () => {
 				"words.text": "",
 				"words.termsUrl": "https://acme.test/terms",
 				"words.privacyUrl": "",
+				"header.style": "floating",
 				"features.catalog": "on",
 				"features.selling": "on",
 				"signIn.emailLink": "on",
@@ -65,6 +66,7 @@ describe("the settings form", () => {
 				termsUrl: "https://acme.test/terms",
 				privacyUrl: null,
 			},
+			header: { style: "floating" },
 			navigation: { links: [], action: null },
 			features: {
 				catalog: true,
@@ -133,8 +135,11 @@ describe("the settings as text", () => {
 		const values = valuesOf(
 			documentFrom(form({ "look.font": "lora", "features.paths": "on", "signIn.emailLink": "on" })),
 		);
-		const [look, words, links, features, signIn] = summaryOf(values, true);
-		expect(links?.items).toEqual([{ name: "Links", value: "None" }]);
+		const [look, words, header, features, signIn] = summaryOf(values, true);
+		expect(header?.items).toEqual([
+			{ name: "Style", value: "A bar across the page" },
+			{ name: "Links", value: "None" },
+		]);
 		expect(look?.items).toContainEqual({
 			name: "Light or dark",
 			value: "Each reader's own setting",

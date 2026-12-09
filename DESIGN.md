@@ -353,9 +353,10 @@ next one is on its way.
 of the survey after a course: the overall rating first, which cannot be
 removed, a form for its words, and one to add a question), `PackageUpload` (a SCORM
 package's zip, sent from the browser straight to Monopane, then checked
-there), `ImportProgress` (Import brand's steps on the track and the seconds
-since it started, while it runs as a job, and the page's import area in its
-place once it has ended), `BrandPreview` (the look in light and dark
+there), `ImportProgress` (a job's steps on the track and the seconds since it
+started, while it runs: Import brand, a course drafted from a document; once
+it has ended, the page it sends on to, or the page's import area in its
+place), `BrandPreview` (the look in light and dark
 side by side, drawn by the tokens from the values given, under the filled
 header when the brand has a header colour),
 `PreviewBanner`. A course's cover and a reading's picture or PDF
@@ -377,7 +378,10 @@ the buttons a learner would press, turned off.
 
 ### Blocks for the user pages
 
-`SiteHeader`, `SiteFooter`, `Hero` (the name and line; its `aside` slot
+`SiteHeader` (in the settings' `header.style`: `bar`, across the page
+under a hairline, or `floating`, the same bar inset from the page's edges,
+`rounded-xl` and `shadow-md` as what floats over the page is, its ground
+see-through and blurred, or the header colour), `SiteFooter`, `Hero` (the name and line; its `aside` slot
 holds `CurrentCourse` for a signed-in user, the course they worked on last
 with its progress and Continue, the home page's one primary action, which
 stacks under the name on a phone; once everything open in it is done, a

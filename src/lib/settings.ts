@@ -1,6 +1,6 @@
 /**
- * The academy's settings: its words, its header's links to the company's
- * site, what is on, and how people sign in.
+ * The academy's settings: its words, its header and its links to the
+ * company's site, what is on, and how people sign in.
  *
  * Two ways to run the same academy. Run as your own code (the usual way),
  * they are the academy's own file, `academy.json` at the root of the
@@ -63,6 +63,13 @@ export interface Navigation {
 	action: NavigationLink | null;
 }
 
+/**
+ * How the header is drawn: `bar`, the full width of the page, or
+ * `floating`, inset from its edges with rounded corners over a see-through
+ * ground (SiteHeader).
+ */
+export type HeaderStyle = "bar" | "floating";
+
 /** The most links the header carries, its call to action aside. */
 export const MAX_NAVIGATION_LINKS = 6;
 
@@ -77,6 +84,8 @@ export interface Settings {
 	iconUrl: string | null;
 	termsUrl: string | null;
 	privacyUrl: string | null;
+	/** How the header is drawn. */
+	header: { style: HeaderStyle };
 	/** Links to the company's own website in the header. */
 	navigation: Navigation;
 	features: Features;
@@ -102,6 +111,7 @@ export function codeSettings(tagline: string): Settings {
 		iconUrl: null,
 		termsUrl: null,
 		privacyUrl: null,
+		header: { style: "bar" },
 		navigation: { links: [], action: null },
 		features: { ...ALL_ON },
 		signIn: { emailLink: true, singleSignOn: true },
@@ -183,6 +193,7 @@ function readSettings(
 		iconUrl: httpsUrl(look.iconUrl),
 		termsUrl: httpsUrl(words.termsUrl),
 		privacyUrl: httpsUrl(words.privacyUrl),
+		header: { style: section(raw, "header").style === "floating" ? "floating" : "bar" },
 		navigation: readNavigation(raw),
 		features: {
 			catalog: flag(features.catalog, defaults.catalog),
