@@ -94,6 +94,7 @@ describe("connecting a user's agent", () => {
 		expect(catalog.connector).toEqual({
 			url: "https://api.example/projects/p/learn/mcp",
 			auth: "bearer",
+			authMethods: ["bearer"],
 			keys: "https://learn.example.com/my-learning/agent",
 		});
 		expect(catalogText(catalog)).toContain(

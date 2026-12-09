@@ -9,7 +9,7 @@ import { expect, test } from "@playwright/test";
  * connect page, which signs them in and asks; allowed, the client's code
  * gives a token that acts as the person at the connector, until they
  * disconnect the agent on Connect your agent. The client's return address is
- * answered by the browser's route.
+ * served by this test's own node:http server, not the browser's route.
  *
  * Needs the API given this site's address as its connect page
  * (CONNECT_LOCAL_ADDRESS), which the starter job does: elsewhere the test

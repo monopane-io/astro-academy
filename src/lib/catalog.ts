@@ -80,6 +80,12 @@ export interface CatalogConnector {
 	url: string;
 	/** Sent as `Authorization: Bearer <key>`. */
 	auth: "bearer";
+	/**
+	 * What the connector accepts: `bearer`, and `oauth` when Monopane serves
+	 * this site (the connector is at `/mcp` here): an agent that takes the
+	 * address signs in on this academy at `/connect`, no key.
+	 */
+	authMethods: ("oauth" | "bearer")[];
 	/** The page where a signed-in person makes the key for it. */
 	keys: string;
 }
@@ -95,6 +101,9 @@ function optionalText(course: Course, field: string): string | undefined {
 	const value = (course as unknown as Record<string, unknown>)[field];
 	return typeof value === "string" && value.trim() ? value : undefined;
 }
+
+/** Whether Monopane serves this site, so its connector's address signs people in here. */
+const signsIn = (origin: string, connectorUrl: string) => connectorUrl === `${origin}/mcp`;
 
 export function buildCatalog(input: {
 	name: string;
@@ -159,6 +168,9 @@ export function buildCatalog(input: {
 					connector: {
 						url: input.connector.url,
 						auth: "bearer" as const,
+						authMethods: signsIn(origin, input.connector.url)
+							? (["oauth", "bearer"] as const)
+							: (["bearer"] as const),
 						keys: input.connector.keys,
 					},
 				}
@@ -267,7 +279,7 @@ export function catalogText(catalog: Catalog): string {
 			"",
 			"## Learn with your agent",
 			"",
-			`- [MCP connector](${catalog.connector.url}): an MCP server (streamable HTTP) that finds the courses here, teaches them lesson by lesson, takes the quizzes and records progress. It takes the person's own key, sent as \`Authorization: Bearer <key>\`, which they make once signed in at ${catalog.connector.keys}`,
+			`- [MCP connector](${catalog.connector.url}): an MCP server (streamable HTTP) that finds the courses here, teaches them lesson by lesson, takes the quizzes and records progress. ${catalog.connector.authMethods.includes("oauth") ? "An agent that takes a connector's address signs the person in on this academy (`/connect`) and needs no key; for an agent that takes a header, it takes" : "It takes"} the person's own key, sent as \`Authorization: Bearer <key>\`, which they make once signed in at ${catalog.connector.keys}`,
 		);
 	}
 	return `${lines.join("\n")}\n`;
