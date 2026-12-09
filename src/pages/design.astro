@@ -26,6 +26,7 @@ import PageSkeleton from "../components/blocks/PageSkeleton.astro";
 import Pager from "../components/blocks/Pager.astro";
 import PathAction from "../components/blocks/PathAction.astro";
 import PathOutline from "../components/blocks/PathOutline.astro";
+import PaymentStatus from "../components/blocks/PaymentStatus.astro";
 import Section from "../components/blocks/Section.astro";
 import Stats from "../components/blocks/Stats.astro";
 import Survey from "../components/blocks/Survey.astro";
@@ -181,6 +182,12 @@ const designPath: PathPage = {
 	progress: { done: 1, total: 3 },
 	next: { href: "#", started: false, buy: true },
 	certificateHref: "#",
+	courseCount: "5 courses",
+	sale: null,
+	paid: false,
+	confirming: null,
+	refused: false,
+	redeemHref: null,
 	steps: [
 		{
 			title: "Foundations",
@@ -587,6 +594,20 @@ const sampleDiscussion = discussionView(
 	<Section title="A learning path" description="PathAction (Reference: shadcn/ui card, as CourseAction) and PathOutline (ours: the courses of a path on the track; a locked course is an empty step with a line saying when it opens; a course to buy shows its price and a Buy button that posts to the course page).">
 		<PathAction page={designPath} />
 		<PathOutline steps={designPath.steps} />
+	</Section>
+
+	<Section title="A path sold as one" description="PathAction for a path with a price of its own (PriceList: each price on a line with the button that buys it, the courses it includes beside the price), before the visitor has it; PaymentStatus above it on the way back from paying.">
+		<PaymentStatus what="path" paid={false} confirming={{ href: "#" }} refused={false} />
+		<PathAction
+			page={{
+				...designPath,
+				enrolled: false,
+				progress: null,
+				next: null,
+				sale: { prices: [{ offerId: "#", name: "The whole path", price: "$149.00", every: "" }] },
+				redeemHref: "#",
+			}}
+		/>
 	</Section>
 
 	<Section title="What a lesson teaches, and a video's text" description="Objectives (ours: a quiet heading and a plain list) and VideoTranscript (reference: the WAI-ARIA disclosure pattern; chapters and a transcript, each opened from its line).">

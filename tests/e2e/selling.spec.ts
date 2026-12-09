@@ -517,6 +517,110 @@ test("a course with a price in a learning path is shown as to buy, and bought fr
 	await theirs.close();
 });
 
+test("a learning path sold as one is bought on its page, and opens each of its paid courses", async ({
+	browser,
+	request,
+}) => {
+	test.skip(!canSell, "MONOPANE_SETUP_API_KEY is not set, or the project cannot take payments");
+	test.setTimeout(180_000);
+	// Two published courses, each with a price of its own.
+	const courses: { id: string; slug: string; title: string; lessonId: string }[] = [];
+	for (const n of [1, 2]) {
+		const slug = `bundle-${n}-${stamp}`;
+		const title = `Bundle course ${n} ${stamp}`;
+		const course = await api(request, "POST", "/courses", { title, slug });
+		expect(course.status, JSON.stringify(course.body)).toBe(201);
+		const lesson = await api(request, "POST", `/courses/${course.body.id}/lessons`, {
+			title: `Lesson ${n}`,
+		});
+		const lessonPath = `/courses/${course.body.id}/lessons/${lesson.body.id}`;
+		const activity = await api(request, "POST", `${lessonPath}/activities`, {
+			type: "reading",
+			title: "Read this",
+			config: { content: "Part of the bundle." },
+		});
+		const published = { status: "published" };
+		await api(request, "PATCH", `${lessonPath}/activities/${activity.body.id}`, published);
+		await api(request, "PATCH", lessonPath, published);
+		expect((await api(request, "PATCH", `/courses/${course.body.id}`, published)).status).toBe(200);
+		const offer = await api(request, "POST", "/offers", {
+			courseId: course.body.id,
+			name: "Lifetime access",
+			amount: 4900,
+			currency: "usd",
+		});
+		expect(offer.status, JSON.stringify(offer.body)).toBe(201);
+		courses.push({ id: course.body.id, slug, title, lessonId: lesson.body.id });
+	}
+	// A path of the two, with a price of its own.
+	const slug = `bundle-${stamp}`;
+	const title = `Bundle ${stamp}`;
+	const made = await api(request, "POST", "/paths", { title, slug });
+	expect(made.status, JSON.stringify(made.body)).toBe(201);
+	await api(request, "PUT", `/paths/${made.body.id}/courses`, {
+		courses: courses.map((course) => ({ courseId: course.id, required: true })),
+	});
+	expect(
+		(await api(request, "PATCH", `/paths/${made.body.id}`, { status: "published" })).status,
+	).toBe(200);
+	const offer = await api(request, "POST", "/offers", {
+		pathId: made.body.id,
+		name: "The whole path",
+		amount: 7900,
+		currency: "usd",
+	});
+	expect(offer.status, JSON.stringify(offer.body)).toBe(201);
+
+	const theirs = await browser.newContext();
+	const page = await theirs.newPage();
+	const learner = { name: "Mary Jackson", email: `mary-${stamp}@example.com` };
+	const PATH = `/paths/${slug}`;
+
+	// Its page: the price, and the button that buys it, not one that enrols.
+	// (The site remembers its list of courses for a minute: the two new ones
+	// show in the path once it has looked again.)
+	await signIn(page, PATH, learner);
+	const sale = page.locator("[data-path-sale]");
+	await expect(async () => {
+		await page.goto(PATH);
+		await expect(sale.locator("[data-price-amount]")).toHaveText("$79.00", { timeout: 1_000 });
+	}).toPass({ timeout: 90_000 });
+	await expect(sale).toContainText("for 2 courses");
+	await expect(page.getByRole("button", { name: "Enrol in this path" })).toHaveCount(0);
+
+	await page.getByRole("button", { name: "Buy this path" }).click();
+	await expect(page.locator("[data-amount]")).toHaveText("$79.00");
+	await expect(page.getByRole("heading", { level: 1 })).toHaveText(title);
+	await page.getByRole("button", { name: "Pay" }).click();
+
+	// Back on the path, enrolled in it and in both courses, nothing more to buy.
+	await expect(page).toHaveURL(new RegExp(`${PATH}\\?order=ord_`));
+	await expect(page.locator("[data-payment=paid]")).toContainText("Payment received");
+	await expect(page.locator("[data-path-sale]")).toHaveCount(0);
+	await expect(page.locator("[data-path-progress]")).toContainText("0 of 2 courses completed");
+	for (const course of courses) {
+		const step = page.locator("[data-path-outline] > li").filter({ hasText: course.title });
+		await expect(step).not.toHaveAttribute("data-path-step", "buy");
+	}
+	// Each course opens, though each has a price of its own.
+	for (const course of courses) {
+		await page.goto(`/courses/${course.slug}/${course.lessonId}`);
+		await expect(page.getByRole("heading", { level: 1 })).toHaveText(
+			`Lesson ${courses.indexOf(course) + 1}`,
+		);
+	}
+	await theirs.close();
+
+	// To anyone else, its tile in the catalogue says what it costs and what it
+	// includes (the payment cleared what the site remembered, new courses too).
+	const visitor = await browser.newPage();
+	await visitor.goto("/");
+	await expect(visitor.locator("[data-paths-list] li").filter({ hasText: title })).toContainText(
+		"$79.00 for 2 courses",
+	);
+	await visitor.close();
+});
+
 test("Stripe is not disconnected while a subscription is still being paid through it", async ({
 	page,
 }) => {

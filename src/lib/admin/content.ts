@@ -26,7 +26,7 @@ import {
 	signedIn,
 	text,
 } from "./pages";
-import { type CoursePrices, coursePrices, priceAction } from "./prices";
+import { type ItemPrices, itemPrices, priceAction } from "./prices";
 import { chosenFile, uploadFile, withFile } from "./upload";
 
 export type Status = "draft" | "published" | "archived";
@@ -427,7 +427,7 @@ export interface CourseOutlineData extends AdminPage {
 	/** True when something in the course is still a draft. */
 	hasDrafts: boolean;
 	/** Its prices, while the academy has Stripe connected (prices.ts). */
-	prices: CoursePrices;
+	prices: ItemPrices;
 	/** What was typed in a price that was refused, to show it again. */
 	typedPrice?: Record<string, string>;
 }
@@ -441,7 +441,7 @@ async function outlineAction(
 	const base = `/courses/${courseId}`;
 	const here = coursePath(courseId);
 	const id = text(form, "id");
-	const priced = await priceAction(api, courseId, form);
+	const priced = await priceAction(api, { courseId }, form);
 	if (priced) return go(context, here, priced, "prices");
 	switch (text(form, "do")) {
 		case "toggle-course": {
@@ -529,7 +529,7 @@ export function courseOutlinePage(context: PageContext): Promise<PageResult<Cour
 		const [{ modules, lessons }, stats, prices, drafts] = await Promise.all([
 			readOutline(api, courseId),
 			api.get<ApiStats>(`/courses/${courseId}/stats`),
-			coursePrices(api, courseId, course.status === "published", context.url),
+			itemPrices(api, { courseId }, course.status === "published", context.url),
 			// What is still a draft, activities included, in one request, for
 			// whoever is offered "Publish everything": someone who may not
 			// publish is offered neither button.

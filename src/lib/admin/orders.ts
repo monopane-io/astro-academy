@@ -13,7 +13,9 @@ import { plainReference } from "./plain-words";
 
 interface ApiOrder {
 	id: string;
-	courseId: string;
+	courseId: string | null;
+	/** Set for an order of a learning path, which includes its courses. */
+	pathId?: string | null;
 	userId: string;
 	status: "pending" | "paid" | "refunded" | "cancelled" | "expired";
 	amount: number;
@@ -178,15 +180,16 @@ export function ordersPage(context: PageContext): Promise<PageResult<OrdersData>
 			}
 		}
 
-		const [page, courses] = await Promise.all([
+		const [page, courses, paths] = await Promise.all([
 			api.get<Page<ApiOrder>>("/orders", {
 				limit: PAGE_SIZE,
 				cursor,
 				status: status || undefined,
 			}),
 			api.all<ApiCourse>("/courses"),
+			api.all<ApiCourse>("/paths"),
 		]);
-		const titles = new Map(courses.map((course) => [course.id, course.title]));
+		const titles = new Map([...courses, ...paths].map((item) => [item.id, item.title]));
 		// "Refund unused seats" asks about one order, wherever in the list it is.
 		const asking = asked.get("refund-seats");
 		const askedOrder =
@@ -217,7 +220,9 @@ export function ordersPage(context: PageContext): Promise<PageResult<OrdersData>
 					? (buyer.displayName ?? buyer.email ?? plainReference(buyer.externalId))
 					: "Someone no longer a user",
 				buyerHref: buyer ? `/admin/users/${buyer.id}` : null,
-				course: titles.get(order.courseId) ?? "A course that was deleted",
+				course: order.pathId
+					? (titles.get(order.pathId) ?? "A learning path that was deleted")
+					: (titles.get(order.courseId ?? "") ?? "A course that was deleted"),
 				price: formatPrice(order.amount, order.currency),
 				every: EVERY[order.interval] ?? "",
 				state: order.status,

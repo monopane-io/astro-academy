@@ -45,6 +45,8 @@ export interface CatalogPath {
 	url: string;
 	/** The path's published courses, in order, by slug. */
 	courses: string[];
+	/** `open`, or `paid`: bought on the path's page, its courses with it. */
+	access: "open" | "paid";
 }
 
 export interface Catalog {
@@ -97,8 +99,8 @@ export function buildCatalog(input: {
 	origin: string;
 	courses: Course[];
 	paths: Path[];
-	/** Whether a course has a price (lib/monopane.ts, isPaid). */
-	isPaid: (course: Course) => boolean;
+	/** Whether a course or path has a price (lib/monopane.ts, isPaid). */
+	isPaid: (item: Course | Path) => boolean;
 	/** The connector for users, and the page that gives out its keys. */
 	connector?: { url: string; keys: string };
 }): Catalog {
@@ -146,6 +148,7 @@ export function buildCatalog(input: {
 					.sort((a, b) => a.position - b.position)
 					.map((entry) => slugs.get(entry.courseId))
 					.filter((slug): slug is string => slug !== undefined),
+				access: input.isPaid(path) ? "paid" : "open",
 			})),
 		...(input.connector
 			? {
@@ -248,6 +251,7 @@ export function catalogText(catalog: Catalog): string {
 			const about = [
 				path.description ? oneLine(path.description) : null,
 				path.courses.length > 0 ? `Courses, in order: ${path.courses.join(", ")}.` : null,
+				path.access === "paid" ? "Paid: its courses come with it." : null,
 			]
 				.filter(Boolean)
 				.join(" ");

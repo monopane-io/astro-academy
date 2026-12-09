@@ -34,6 +34,7 @@ import {
 	signedIn,
 	text,
 } from "./pages";
+import { type ItemPrices, itemPrices, priceAction } from "./prices";
 
 interface ApiPath {
 	id: string;
@@ -165,6 +166,10 @@ export interface PathCoursesData extends AdminPage {
 	courses: EditorPathCourse[];
 	/** Courses that can be added: the project's courses not in the path yet. */
 	addable: { id: string; title: string }[];
+	/** Its prices, while the academy has Stripe connected (prices.ts): a path sold as one. */
+	prices: ItemPrices;
+	/** What was typed in a price that was refused, to show it again. */
+	typedPrice?: Record<string, string>;
 }
 
 type Entry = { courseId: string; required: boolean };
@@ -176,6 +181,8 @@ export function pathCoursesPage(context: PageContext): Promise<PageResult<PathCo
 		const here = pathPath(pathId);
 
 		const result = await handle(context, async (form) => {
+			const priced = await priceAction(api, { pathId }, form);
+			if (priced) return go(context, here, priced, "prices");
 			const action = text(form, "do");
 			if (action === "toggle-path") {
 				const publish = text(form, "status") !== "published";
@@ -220,10 +227,15 @@ export function pathCoursesPage(context: PageContext): Promise<PageResult<PathCo
 
 		const path = await found(context, api.get<ApiPath>(base));
 		if (path instanceof Response) return path;
-		const all = await api.all<ApiCourse>("/courses");
+		const [all, prices] = await Promise.all([
+			api.all<ApiCourse>("/courses"),
+			itemPrices(api, { pathId }, path.status === "published", context.url),
+		]);
 		const byId = new Map(all.map((course) => [course.id, course]));
 		const ordered = [...path.courses].sort(byPosition);
 		return {
+			prices,
+			typedPrice: result.typed?.do === "add-price" ? result.typed : undefined,
 			path: pathHead(path),
 			sequential: path.sequential,
 			courses: ordered.map((entry, i) => {

@@ -1,7 +1,8 @@
 /**
- * A course's prices, on its page in the admin area. A price is set once and
- * never changes: to change one, an owner or admin archives it and adds
- * another. Archiving takes it off sale; whoever bought it keeps the course.
+ * A course's or a learning path's prices, on its page in the admin area. A
+ * price is set once and never changes: to change one, an owner or admin
+ * archives it and adds another. Archiving takes it off sale; whoever bought
+ * it keeps what they bought. A path's price sells its courses with it.
  * The prices show only while the academy has a Stripe account connected
  * (Payments); otherwise one line points there.
  */
@@ -59,11 +60,14 @@ export interface PriceRow {
 	archiveHref: string;
 }
 
-export interface CoursePrices {
+/** What a price is on: a course, or a learning path. */
+export type Priced = { courseId: string } | { pathId: string };
+
+export interface ItemPrices {
 	/** A Stripe account is connected in this site's environment: prices are shown. */
 	connected: boolean;
 	paymentsHref: string;
-	/** A price goes only on a published course. */
+	/** A price goes only on a published course or path. */
 	published: boolean;
 	prices: PriceRow[];
 	/** The price whose archiving is being asked about (`?archive=`), if any. */
@@ -101,7 +105,7 @@ export const priceRow = (offer: Offer, here: string): PriceRow => ({
  */
 export async function priceAction(
 	api: AdminApi,
-	courseId: string,
+	on: Priced,
 	form: FormData,
 ): Promise<string | null> {
 	const action = text(form, "do");
@@ -122,7 +126,7 @@ export async function priceAction(
 		const interval = text(form, "interval");
 		try {
 			await api.send("POST", "/offers", {
-				courseId,
+				...on,
 				name: text(form, "name"),
 				amount,
 				currency,
@@ -142,18 +146,18 @@ export async function priceAction(
 		await api.send("PATCH", `/offers/${encodeURIComponent(text(form, "id"))}`, {
 			status: "archived",
 		});
-		return "Price archived. Whoever bought it keeps the course.";
+		return `Price archived. Whoever bought it keeps the ${"pathId" in on ? "path" : "course"}.`;
 	}
 	return null;
 }
 
-/** The course's prices, as its admin page shows them. */
-export async function coursePrices(
+/** The prices of a course or path, as its admin page shows them. */
+export async function itemPrices(
 	api: AdminApi,
-	courseId: string,
+	on: Priced,
 	published: boolean,
 	url: URL,
-): Promise<CoursePrices> {
+): Promise<ItemPrices> {
 	const here = url.pathname;
 	const none = {
 		connected: false,
@@ -166,9 +170,9 @@ export async function coursePrices(
 	try {
 		const payments = await api.get<{ connected: boolean }>("/payments");
 		if (!payments.connected) return none;
-		offers = await api.all<Offer>("/offers", { courseId, status: "active" });
+		offers = await api.all<Offer>("/offers", { ...on, status: "active" });
 	} catch (failure) {
-		// Payments not set up on Monopane's side, or not readable: the course page still opens.
+		// Payments not set up on Monopane's side, or not readable: the page still opens.
 		if (failure instanceof AdminRequestFailed) return none;
 		throw failure;
 	}

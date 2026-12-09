@@ -141,9 +141,12 @@ Where things go, every time:
   `CourseHeader`, `LessonHeader` and `PathHeader` carry it when given
   `canChange={false}`, and a page that only makes something shows an
   `Empty` with that line instead of its form.
-- A course's price sits in `CourseAction`, beside the button that buys it.
-  A price is never a badge. With more than one price, the first has the
-  page's one primary button.
+- A course's price sits in `CourseAction`, beside the button that buys it,
+  and a path sold as one has its price in `PathAction`, with what it
+  includes ("for 3 courses"); both draw the lines with `PriceList`, and
+  `PaymentStatus` above them says how a payment stands on the way back. A
+  price is never a badge. With more than one price, the first has the page's
+  one primary button.
 - A change that worked is a `Toast`. A change that was refused is an `Alert`
   that stays until the person has dealt with it. `Notice` does both.
 - Status is a `Badge`. Progress through steps is the track.
@@ -352,7 +355,9 @@ next one is on its way.
 registration, inside a `FormCard`), `TrainingAudienceFields` (the work detail,
 group and directory group fields that say who a training reaches), `Checklist`,
 `CourseHeader` (with "Preview as a learner"),
-`LessonHeader`, `PathHeader`, `QuestionFields`, `SurveyEditor` (the questions
+`LessonHeader`, `PathHeader`, `Prices` (a course's or path's prices on its
+admin page: the list, the form that adds one, the question before archiving
+one), `QuestionFields`, `SurveyEditor` (the questions
 of the survey after a course: the overall rating first, which cannot be
 removed, a form for its words, and one to add a question), `PackageUpload` (a SCORM
 package's zip, sent from the browser straight to Monopane, then checked

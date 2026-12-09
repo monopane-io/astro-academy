@@ -97,6 +97,20 @@ describe("the catalogue for agents", () => {
 		expect(catalog.paths).toHaveLength(1);
 		// In order, and without a course that is not published.
 		expect(catalog.paths[0]?.courses).toEqual(["intro", "advanced"]);
+		expect(catalog.paths[0]?.access).toBe("open");
+	});
+
+	it("says a path sold as one is paid, its courses with it", () => {
+		const sold = buildCatalog({
+			name: "Acme Academy",
+			description: "Learn Acme.",
+			origin: "https://learn.example.com/",
+			courses,
+			paths: [{ ...paths[0], access: "paid" } as Path],
+			isPaid: (c) => (c as { access?: string }).access === "paid",
+		});
+		expect(sold.paths[0]?.access).toBe("paid");
+		expect(catalogText(sold)).toContain("Paid: its courses come with it.");
 	});
 
 	it("is an llms.txt file: a title, a summary and a list of links", () => {

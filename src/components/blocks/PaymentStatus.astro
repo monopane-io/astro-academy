@@ -1,0 +1,36 @@
+---
+import Alert from "../ui/Alert.astro";
+import TextLink from "../ui/TextLink.astro";
+import Toast from "../ui/Toast.astro";
+
+/**
+ * Where a payment stands, above the card of a course or path someone has
+ * just paid for: received (a toast), still being confirmed (with a link to
+ * look again), or not started at all.
+ */
+interface Props {
+	what: "course" | "path";
+	paid: boolean;
+	confirming: { href: string } | null;
+	refused: boolean;
+}
+
+const { what, paid, confirming, refused } = Astro.props;
+---
+
+{paid && <Toast data-payment="paid">Payment received. You are enrolled.</Toast>}
+{
+	confirming && (
+		<Alert class="mt-8" role="status" data-payment="confirming">
+			Your payment is being confirmed, which can take a moment. The {what} opens here once it is.{" "}
+			<TextLink href={confirming.href}>Check again</TextLink>
+		</Alert>
+	)
+}
+{
+	refused && (
+		<Alert variant="error" class="mt-8" role="alert" data-payment="refused">
+			The payment could not be started, and nothing was charged. Try again in a while.
+		</Alert>
+	)
+}

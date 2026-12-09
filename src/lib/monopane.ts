@@ -1246,22 +1246,23 @@ export interface Order {
 }
 
 /** Whether enrolling in the course takes a payment. An API too old to say leaves it open. */
-export function isPaid(course: Course): boolean {
-	return (course as { access?: string }).access === "paid";
+export function isPaid(item: Course | Path): boolean {
+	return (item as { access?: string }).access === "paid";
 }
 
 /**
- * The prices a course is on sale at. Empty when it has none, and also when
- * the site's API key may not read them (it needs the scope offers:read): the
- * course page then says the course is not on sale, rather than failing.
+ * The prices a course (or, with `on` "path", a learning path) is on sale at.
+ * Empty when it has none, and also when the site's API key may not read them
+ * (it needs the scope offers:read): the page then says it is not on sale,
+ * rather than failing.
  */
-export function listOffers(courseId: string): Promise<Offer[]> {
-	return cached(`offers:${courseId}`, async () => {
+export function listOffers(id: string, on: "course" | "path" = "course"): Promise<Offer[]> {
+	return cached(`offers:${id}`, async () => {
 		const result = await client.get<{ 200: Page<Offer> }, unknown, false>({
 			security: bearer,
 			url: "/projects/{projectId}/offers",
 			path: { projectId: project() },
-			query: { courseId, status: "active", limit: 100 },
+			query: { [on === "path" ? "pathId" : "courseId"]: id, status: "active", limit: 100 },
 		});
 		if (result.data) return result.data.data;
 		if (result.response?.status === 403) return [];

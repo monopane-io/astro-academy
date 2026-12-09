@@ -727,6 +727,8 @@ export async function homePage(context: PageContext): Promise<PageResult<HomePag
 		wanted === null ? pathsIfNoTopic : pathsFor(withPaths),
 		inProgress && currentCourse ? standing(currentCourse, inProgress.id) : null,
 	]);
+	// A path sold as one shows its price, as a course's tile does (read once, kept).
+	const pathOffers = features.selling && paths.some(isPaid) ? await listAllOffers() : [];
 	const current =
 		currentCourse && currentStanding
 			? {
@@ -777,10 +779,14 @@ export async function homePage(context: PageContext): Promise<PageResult<HomePag
 			: null,
 		learningPaths: foundPaths(paths).map((path) => {
 			const enrollment = pathEnrollments.find((e) => e.pathId === path.id);
+			const count = coursesCount(path, courses);
+			const price = isPaid(path)
+				? tilePrice(pathOffers.filter((offer) => offer.pathId === path.id))
+				: null;
 			return {
 				title: path.title,
 				href: pathHref(path),
-				meta: enrollment ? pathProgressLine(enrollment) : coursesCount(path, courses),
+				meta: enrollment ? pathProgressLine(enrollment) : price ? `${price} for ${count}` : count,
 			};
 		}),
 		tutor,
@@ -854,6 +860,22 @@ export interface PathPage {
 	/** The course to go on with, for an enrolled user; `buy` when it is to be bought first. */
 	next: { href: string; started: boolean; buy: boolean } | null;
 	certificateHref: string;
+	/** "3 courses": what buying the path gives. */
+	courseCount: string;
+	/**
+	 * Set for a path sold as one, when the visitor does not have it: the
+	 * prices it can be bought at, its courses with it. With none, it is not on
+	 * sale yet.
+	 */
+	sale: { prices: PriceView[] } | null;
+	/** Back from paying, and the payment has gone through. */
+	paid: boolean;
+	/** Back from paying and the payment is still being confirmed. */
+	confirming: { href: string } | null;
+	/** A payment could not be started. */
+	refused: boolean;
+	/** Where someone with an access code for it goes: a paid path they do not hold, with access codes on. */
+	redeemHref: string | null;
 }
 
 const STEP_STATE: Record<string, PathStepState> = {
@@ -921,23 +943,45 @@ async function findPathEnrollment(userId: string, pathId: string): Promise<PathE
 	return (await listPathEnrollments(userId)).find((e) => e.pathId === pathId) ?? null;
 }
 
-/** GET shows the path. POST enrols the user (after sign-in) in it and its courses. */
+/**
+ * GET shows the path. POST enrols the user (after sign-in) in it and its
+ * courses; for a path sold as one, it sends them to pay instead, and they
+ * come back here enrolled in it and its courses.
+ */
 export async function pathPage(context: PageContext): Promise<PageResult<PathPage>> {
 	const { user } = context.locals;
-	if (!context.locals.settings.features.paths) return notFound(context);
+	const { features } = context.locals.settings;
+	if (!features.paths) return notFound(context);
 	const path = await getPublishedPath(context.params.slug ?? "");
 	if (!path) return notFound(context);
 	const here = pathHref(path);
+	const paidFor = isPaid(path);
+	// A path enrollment a refund or a subscription's end dropped is not theirs any more.
+	const holding = (enrollment: PathEnrollment | null) =>
+		enrollment && enrollment.status !== "dropped" ? enrollment : null;
+	const offersRead =
+		paidFor && features.selling ? listOffers(path.id, "path") : Promise.resolve([]);
 
 	if (context.request.method === "POST") {
+		const offers = await offersRead;
 		if (!user) return respond(context.redirect(signInUrl(here)));
+		if (paidFor && !holding(await findPathEnrollment(user.userId, path.id))) {
+			return buy(context, user.userId, here, offers, await context.request.formData());
+		}
 		await enrolInPath(user.userId, path.id);
 		return respond(context.redirect(here, 303));
 	}
 
-	const [published, enrollment] = await Promise.all([
+	// Back from paying: reading the order makes sure of the payment first.
+	const orderId = context.url.searchParams.get(ORDER_PARAM);
+	const order = user && orderId ? await readOrder(orderId) : null;
+	const theirs =
+		order && user && order.userId === user.userId && (order as Paying).pathId === path.id;
+	if (theirs && order.status === "paid") forgetContent();
+	const [published, enrollment, pathOffers] = await Promise.all([
 		listPublishedCourses(),
 		user ? findPathEnrollment(user.userId, path.id) : Promise.resolve(null),
+		offersRead,
 	]);
 	// The prices of the courses the user has still to buy.
 	const toBuy = context.locals.settings.features.selling
@@ -974,7 +1018,52 @@ export async function pathPage(context: PageContext): Promise<PageResult<PathPag
 				? { href: next.href, started: next.state === "started", buy: next.state === "buy" }
 				: null,
 		certificateHref: `${here}/complete`,
+		courseCount: coursesCount(path, published),
+		sale: saleFor(paidFor, holding(enrollment) !== null, pathOffers),
+		paid: Boolean(theirs && order?.status === "paid" && holding(enrollment)),
+		confirming:
+			theirs && order?.status === "pending" && !holding(enrollment)
+				? { href: `${here}?${ORDER_PARAM}=${order.id}` }
+				: context.url.searchParams.get(REFUSED_PARAM) === "pending" && !holding(enrollment)
+					? { href: here }
+					: null,
+		refused: context.url.searchParams.get(REFUSED_PARAM) === "refused" && !holding(enrollment),
+		redeemHref: paidFor && !holding(enrollment) && features.accessCodes ? REDEEM_PAGE : null,
 	});
+}
+
+/** An order as the API gives it, with the path it is for (newer than some versions of the SDK's types). */
+type Paying = { pathId?: string | null };
+
+/**
+ * Sends a signed-in user to pay for a course or path at the offer the form
+ * names (or its first price), and back to `here` afterwards: there, the
+ * order is read and the page shows them enrolled.
+ */
+async function buy<T>(
+	context: PageContext,
+	userId: string,
+	here: string,
+	offers: Offer[],
+	form: FormData,
+): Promise<PageResult<T>> {
+	const buyable = offers.filter((item) => item.purchasable);
+	const offer = buyable.find((item) => item.id === form.get("offer")) ?? buyable[0];
+	const refused = respond<T>(context.redirect(`${here}?${REFUSED_PARAM}=refused`, 303));
+	if (!offer) return refused;
+	const checkout = await startCheckout(userId, offer.id, {
+		successUrl: `${context.url.origin}${here}?${ORDER_PARAM}={ORDER_ID}`,
+		cancelUrl: `${context.url.origin}${here}`,
+	});
+	if ("url" in checkout) return respond(context.redirect(checkout.url, 303));
+	if ("already" in checkout) return respond(context.redirect(here, 303));
+	if ("pending" in checkout)
+		return respond(context.redirect(`${here}?${REFUSED_PARAM}=pending`, 303));
+	if ("waiting" in checkout)
+		return respond(context.redirect(`${here}?${WAITING_PARAM}=waiting`, 303));
+	// For whoever runs the site: the user is only told it did not work.
+	console.error(`A payment for ${here} could not be started: ${checkout.refused}`);
+	return refused;
 }
 
 export interface PathCompletePage {
@@ -1145,7 +1234,6 @@ export async function coursePage(context: PageContext): Promise<PageResult<Cours
 		const offers = await offersRead;
 		if (!user) return respond(context.redirect(signInUrl(here)));
 		const form = await context.request.formData();
-		const refused = respond<CoursePage>(context.redirect(`${here}?${REFUSED_PARAM}=refused`, 303));
 		// Seats for a team: the buyer is enrolled in nothing, so neither the
 		// courses before this one nor having it themselves matter.
 		if (form.get("do") === "seats") {
@@ -1179,24 +1267,7 @@ export async function coursePage(context: PageContext): Promise<PageResult<Cours
 		if (!enrolled && (await coursesBefore(course, user.userId)).some((item) => !item.done)) {
 			return waiting;
 		}
-		if (paidFor && !enrolled) {
-			const buyable = offers.filter((item) => item.purchasable);
-			const offer = buyable.find((item) => item.id === form.get("offer")) ?? buyable[0];
-			if (!offer) return refused;
-			const checkout = await startCheckout(user.userId, offer.id, {
-				successUrl: `${context.url.origin}${here}?${ORDER_PARAM}={ORDER_ID}`,
-				cancelUrl: `${context.url.origin}${here}`,
-			});
-			if ("url" in checkout) return respond(context.redirect(checkout.url, 303));
-			if ("already" in checkout) return respond(context.redirect(here, 303));
-			if ("pending" in checkout) {
-				return respond(context.redirect(`${here}?${REFUSED_PARAM}=pending`, 303));
-			}
-			if ("waiting" in checkout) return waiting;
-			// For whoever runs the site: the user is only told it did not work.
-			console.error(`A payment for ${course.slug} could not be started: ${checkout.refused}`);
-			return refused;
-		}
+		if (paidFor && !enrolled) return buy(context, user.userId, here, offers, form);
 		try {
 			await enrol(user.userId, course.id);
 		} catch (error) {

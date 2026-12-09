@@ -4,6 +4,7 @@ import ItemList from "../../../../components/blocks/ItemList.astro";
 import ItemRow from "../../../../components/blocks/ItemRow.astro";
 import Notice from "../../../../components/blocks/Notice.astro";
 import PathHeader from "../../../../components/blocks/PathHeader.astro";
+import Prices from "../../../../components/blocks/Prices.astro";
 import Section from "../../../../components/blocks/Section.astro";
 import Badge from "../../../../components/ui/Badge.astro";
 import Button from "../../../../components/ui/Button.astro";
@@ -17,6 +18,7 @@ import { pathCoursesPage } from "../../../../lib/admin/paths";
 const { response, data } = await pathCoursesPage(Astro);
 if (response) return response;
 const canChange = await mayChange(Astro, "project.content.write");
+const canPrice = await mayChange(Astro, "project.offers.manage");
 const { path } = data;
 ---
 
@@ -88,4 +90,6 @@ const { path } = data;
 			</li>}
 	</ItemList>}
 	</Section>
+
+	<Prices prices={data.prices} what="path" href={path.href} canPrice={canPrice} typed={data.typedPrice} />
 </Admin>

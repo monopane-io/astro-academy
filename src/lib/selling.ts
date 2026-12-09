@@ -4,10 +4,13 @@
  */
 import { formatPrice } from "./format";
 
-/** A price on a course, as Monopane gives it. */
+/** A price on a course or a learning path, as Monopane gives it. */
 export interface Offer {
 	id: string;
-	courseId: string;
+	/** The course it sells, or null for a price on a path. */
+	courseId: string | null;
+	/** The learning path it sells, with its courses (null, or absent from older APIs, for a course's). */
+	pathId?: string | null;
 	/** What the price is for: "Lifetime access". */
 	name: string;
 	/** In the currency's smallest unit: 4900 is $49.00. */
@@ -42,8 +45,8 @@ export const priceView = (offer: Offer): PriceView => ({
 });
 
 /**
- * What a visitor is offered. Null when there is nothing to buy: the course is
- * free to enrol in, or they have it already. Otherwise the prices it can be
+ * What a visitor is offered. Null when there is nothing to buy: the course
+ * or path is free to enrol in, or they have it already. Otherwise the prices it can be
  * bought at now; with none, the course is paid for but not on sale yet (the
  * academy has not finished setting up payments, or its key may not read
  * prices), and the page says so instead of offering to enrol.

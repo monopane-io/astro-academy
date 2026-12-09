@@ -3,20 +3,26 @@ import type { PathPage } from "../../lib/pages";
 import Button from "../ui/Button.astro";
 import Card from "../ui/Card.astro";
 import ProgressRing from "../ui/ProgressRing.astro";
+import TextLink from "../ui/TextLink.astro";
+import PaymentStatus from "./PaymentStatus.astro";
+import PriceList from "./PriceList.astro";
 
 /**
- * What a visitor does next with a learning path: enrol, go on with its next
- * course (or buy it, when it has a price), or see the certificate, with how
- * many courses are completed.
+ * What a visitor does next with a learning path: enrol, buy it when it has
+ * a price of its own (its courses come with it), go on with its next course
+ * (or buy that course, when only the course has a price), or see the
+ * certificate, with how many courses are completed.
  */
 interface Props {
 	page: PathPage;
 }
 
 const { page } = Astro.props;
-const { progress } = page;
+const { progress, sale } = page;
+const forSale = sale !== null && sale.prices.length > 0 && page.steps.length > 0;
 ---
 
+<PaymentStatus what="path" paid={page.paid} confirming={page.confirming} refused={page.refused} />
 <Card class="mt-8">
 	<div class="flex flex-wrap items-center justify-between gap-x-6 gap-y-4">
 	{
@@ -36,6 +42,25 @@ const { progress } = page;
 			<Button variant="primary" size="lg" href={page.certificateHref}>
 				See your certificate
 			</Button>
+		) : forSale && sale ? (
+			<PriceList
+				prices={sale.prices}
+				what="path"
+				signedIn={page.signedIn}
+				redeemHref={page.redeemHref}
+				includes={`for ${page.courseCount}`}
+				data-path-sale
+			/>
+		) : sale && page.steps.length > 0 ? (
+			<p class="text-muted-foreground" data-path-not-on-sale>
+				This path is not on sale yet.
+				{page.redeemHref && (
+					<>
+						{" "}
+						<TextLink href={page.redeemHref} data-redeem-link>Have an access code?</TextLink>
+					</>
+				)}
+			</p>
 		) : page.enrolled && page.next ? (
 			<Button variant="primary" size="lg" href={page.next.href}>
 				{page.next.buy ? "Buy the next course" : page.next.started ? "Continue" : "Start the next course"}

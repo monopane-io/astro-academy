@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { AdminApi } from "../../src/lib/admin/api";
 import { AdminRequestFailed } from "../../src/lib/admin/api";
 import { unplainWords } from "../../src/lib/admin/plain-words";
-import { amountFrom, coursePrices, priceAction, priceRow } from "../../src/lib/admin/prices";
+import { amountFrom, itemPrices, priceAction, priceRow } from "../../src/lib/admin/prices";
 import type { Offer } from "../../src/lib/selling";
 
 /**
@@ -69,7 +69,7 @@ describe("a course's prices in the admin area", () => {
 		const { api, sent } = fakeApi();
 		const added = await priceAction(
 			api,
-			"crs_1",
+			{ courseId: "crs_1" },
 			form({
 				do: "add-price",
 				name: "Monthly",
@@ -85,10 +85,12 @@ describe("a course's prices in the admin area", () => {
 			body: { courseId: "crs_1", name: "Monthly", amount: 950, currency: "eur", interval: "month" },
 		});
 
-		expect(await priceAction(api, "crs_1", form({ do: "archive-price", id: "ofr_1" }))).toBeNull();
+		expect(
+			await priceAction(api, { courseId: "crs_1" }, form({ do: "archive-price", id: "ofr_1" })),
+		).toBeNull();
 		const archived = await priceAction(
 			api,
-			"crs_1",
+			{ courseId: "crs_1" },
 			form({ do: "archive-price", id: "ofr_1", confirm: "yes" }),
 		);
 		expect(archived).toContain("Price archived");
@@ -97,7 +99,24 @@ describe("a course's prices in the admin area", () => {
 			path: "/offers/ofr_1",
 			body: { status: "archived" },
 		});
-		expect(await priceAction(api, "crs_1", form({ do: "add-lesson" }))).toBeNull();
+		expect(await priceAction(api, { courseId: "crs_1" }, form({ do: "add-lesson" }))).toBeNull();
+	});
+
+	it("adds a price on a learning path, sold with its courses", async () => {
+		const { api, sent } = fakeApi();
+		await priceAction(
+			api,
+			{ pathId: "pth_1" },
+			form({ do: "add-price", name: "The whole path", amount: "99", currency: "usd" }),
+		);
+		expect(sent[0]?.body).toMatchObject({ pathId: "pth_1", amount: 9900 });
+		expect(sent[0]?.body).not.toHaveProperty("courseId");
+		const archived = await priceAction(
+			api,
+			{ pathId: "pth_1" },
+			form({ do: "archive-price", id: "ofr_1", confirm: "yes" }),
+		);
+		expect(archived).toBe("Price archived. Whoever bought it keeps the path.");
 	});
 
 	it("refuses an amount or currency it cannot read, in plain words", async () => {
@@ -105,12 +124,16 @@ describe("a course's prices in the admin area", () => {
 		await expect(
 			priceAction(
 				api,
-				"crs_1",
+				{ courseId: "crs_1" },
 				form({ do: "add-price", name: "A", amount: "lots", currency: "usd" }),
 			),
 		).rejects.toThrow("Type the amount as a number");
 		await expect(
-			priceAction(api, "crs_1", form({ do: "add-price", name: "A", amount: "5", currency: "xyz" })),
+			priceAction(
+				api,
+				{ courseId: "crs_1" },
+				form({ do: "add-price", name: "A", amount: "5", currency: "xyz" }),
+			),
 		).rejects.toThrow("Choose a currency");
 		expect(sent).toEqual([]);
 	});
@@ -124,7 +147,7 @@ describe("a course's prices in the admin area", () => {
 		await expect(
 			priceAction(
 				api,
-				"crs_1",
+				{ courseId: "crs_1" },
 				form({ do: "add-price", name: "A", amount: "0.10", currency: "usd" }),
 			),
 		).rejects.toThrow(message);
@@ -133,19 +156,29 @@ describe("a course's prices in the admin area", () => {
 
 	it("shows the prices only while Stripe is connected, and opens without them otherwise", async () => {
 		const here = new URL("https://academy.test/admin/courses/crs_1?archive=ofr_abc123def456");
-		const shown = await coursePrices(fakeApi({ offers: [offer] }).api, "crs_1", true, here);
+		const shown = await itemPrices(
+			fakeApi({ offers: [offer] }).api,
+			{ courseId: "crs_1" },
+			true,
+			here,
+		);
 		expect(shown.connected).toBe(true);
 		expect(shown.prices).toHaveLength(1);
 		expect(shown.archiving?.name).toBe("Lifetime access");
 
-		const off = await coursePrices(
+		const off = await itemPrices(
 			fakeApi({ payments: { connected: false } }).api,
-			"crs_1",
+			{ courseId: "crs_1" },
 			true,
 			here,
 		);
 		expect(off).toMatchObject({ connected: false, prices: [], paymentsHref: "/admin/payments" });
-		const failing = await coursePrices(fakeApi({ fail: true }).api, "crs_1", true, here);
+		const failing = await itemPrices(
+			fakeApi({ fail: true }).api,
+			{ courseId: "crs_1" },
+			true,
+			here,
+		);
 		expect(failing.connected).toBe(false);
 	});
 });

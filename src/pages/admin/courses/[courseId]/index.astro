@@ -2,31 +2,26 @@
 import CourseHeader from "../../../../components/blocks/CourseHeader.astro";
 import DeleteAction from "../../../../components/blocks/DeleteAction.astro";
 import Facts from "../../../../components/blocks/Facts.astro";
-import FormCard from "../../../../components/blocks/FormCard.astro";
 import ItemList from "../../../../components/blocks/ItemList.astro";
 import ItemRow from "../../../../components/blocks/ItemRow.astro";
 import Notice from "../../../../components/blocks/Notice.astro";
+import Prices from "../../../../components/blocks/Prices.astro";
 import Section from "../../../../components/blocks/Section.astro";
 import Split from "../../../../components/blocks/Split.astro";
 import Badge from "../../../../components/ui/Badge.astro";
 import Button from "../../../../components/ui/Button.astro";
-import Card from "../../../../components/ui/Card.astro";
-import Field from "../../../../components/ui/Field.astro";
 import Input from "../../../../components/ui/Input.astro";
 import Menu from "../../../../components/ui/Menu.astro";
 import MenuItem from "../../../../components/ui/MenuItem.astro";
-import TextLink from "../../../../components/ui/TextLink.astro";
 import Admin from "../../../../layouts/Admin.astro";
 import { courseOutlinePage } from "../../../../lib/admin/content";
 import { mayChange } from "../../../../lib/admin/pages";
-import { CURRENCIES, HOW_OFTEN } from "../../../../lib/admin/prices";
 
 const { response, data } = await courseOutlinePage(Astro);
 if (response) return response;
 const canChange = await mayChange(Astro, "project.content.write");
 const canPrice = await mayChange(Astro, "project.offers.manage");
 const { course, prices } = data;
-const typed = (name: string, fallback = "") => data.typedPrice?.[name] ?? fallback;
 const status = (published: boolean) => (published ? "published" : "draft");
 ---
 
@@ -192,92 +187,6 @@ const status = (published: boolean) => (published ? "published" : "draft");
 		</form>
 	</Section>}
 
-	<Section
-		title="Prices"
-		description="People buy the course at one of its prices on its page. A price never changes: to change one, archive it and add another."
-		id="prices"
-	>
-		{!prices.connected ? (
-			<p class="max-w-prose text-muted-foreground text-sm" data-prices-not-connected>
-				Connect a Stripe account under <TextLink href={prices.paymentsHref}>Payments</TextLink> to put a price on this course.
-			</p>
-		) : (
-			<div class="flex flex-col gap-6" data-course-prices-admin>
-				{prices.archiving && canPrice && (
-					<Card title={`Archive ${prices.archiving.name}?`} class="max-w-form" data-price-archive>
-						<p class="text-muted-foreground text-sm">
-							The course can no longer be bought at this price. Whoever bought it keeps the course,
-							and a subscription at this price carries on until it ends. The price itself never
-							changes: to sell at another, add a new price.
-						</p>
-						<form method="post" slot="footer" class="flex w-full flex-wrap justify-end gap-2">
-							<input type="hidden" name="do" value="archive-price" />
-							<input type="hidden" name="id" value={prices.archiving.id} />
-							<input type="hidden" name="confirm" value="yes" />
-							<Button href={`${course.href}#prices`}>Cancel</Button>
-							<Button variant="destructive" type="submit">Archive price</Button>
-						</form>
-					</Card>
-				)}
-				{prices.prices.length > 0 ? (
-					<div class="max-w-form">
-						<ItemList>
-							{prices.prices.map((price) => (
-								<ItemRow
-									title={price.name}
-									meta={`${price.price}, ${price.often.toLowerCase()}`}
-									data-admin-price={price.name}
-								>
-									<Badge slot="status" variant={price.onSale ? "success" : "neutral"} data-state>
-										{price.onSale ? "On sale" : "Not on sale yet"}
-									</Badge>
-									{canPrice && (
-										<Button slot="actions" size="sm" href={price.archiveHref}>
-											Archive
-										</Button>
-									)}
-								</ItemRow>
-							))}
-						</ItemList>
-					</div>
-				) : (
-					<p class="text-muted-foreground text-sm" data-prices-none>
-						No price: anyone can enrol in this course for free.
-					</p>
-				)}
-				{canPrice && !prices.published && (
-					<p class="max-w-prose text-muted-foreground text-sm">
-						Publish the course to put a price on it.
-					</p>
-				)}
-				{canPrice && prices.published && (
-					<FormCard do="add-price" data-price-add>
-						<Field label="Name" name="name" required maxlength="120" value={typed("name")} hint="What it is for, shown beside the price: Lifetime access, Monthly." />
-						<div class="grid gap-4 sm:grid-cols-2">
-							<Field label="Amount" name="amount" required inputmode="decimal" value={typed("amount")} hint="49 or 49.00" />
-							<Field label="Currency" name="currency" as="select">
-								{CURRENCIES.map((currency) => (
-									<option value={currency.code} selected={typed("currency", "usd") === currency.code}>
-										{currency.code.toUpperCase()}, {currency.label}
-									</option>
-								))}
-							</Field>
-						</div>
-						<Field label="How often" name="interval" as="select" hint="Every month or year is a subscription: the course is theirs while they pay.">
-							{HOW_OFTEN.map((often) => (
-								<option value={often.value} selected={typed("interval", "one_time") === often.value}>{often.label}</option>
-							))}
-						</Field>
-						<Button slot="actions" variant="primary" type="submit">Add price</Button>
-					</FormCard>
-				)}
-				{!canPrice && (
-					<p class="max-w-prose text-muted-foreground text-sm" data-prices-read-only>
-						Only the academy's owners and admins can add or archive prices.
-					</p>
-				)}
-			</div>
-		)}
-	</Section>
+	<Prices prices={prices} what="course" href={course.href} canPrice={canPrice} typed={data.typedPrice} />
 	</Split>
 </Admin>

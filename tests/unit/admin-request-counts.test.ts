@@ -126,6 +126,7 @@ describe("a page of many rows", () => {
 				})),
 			),
 			"GET /courses": list([{ id: "crs_1", title: "Safety" }]),
+			"GET /paths": list([]),
 			"GET /users": userList(buyers),
 		});
 		const result = await ordersPage(adminPage("/admin/orders"));
