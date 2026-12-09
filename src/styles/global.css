@@ -10,6 +10,8 @@
  * The same values can be set without touching this file: by the site's
  * BRAND_* settings, or by the project's branding in Monopane, read on each
  * request (src/lib/brand.ts). Either is set as a style on <html>, over these.
+ * Buttons carry data-button="primary" (or secondary, ghost, destructive), so
+ * a rule here can shape every button of a kind: its corners, weight, height.
  */
 @import "tailwindcss";
 /* The typefaces a brand may name (FONTS in src/lib/brand.ts). A browser

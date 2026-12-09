@@ -50,6 +50,12 @@ export interface Config {
 	/** A preview deployment (MONOPANE_DEPLOYMENT_TARGET=preview) shows the settings' draft. */
 	preview: boolean;
 	/**
+	 * Built by Monopane from the academy's own source, whose stylesheet holds
+	 * its look (MONOPANE_OWN_LOOK=1, Import brand's): the colours, typeface
+	 * and corners are the stylesheet's, never the settings'.
+	 */
+	ownLook: boolean;
+	/**
 	 * Where this academy's preview runs (PREVIEW_URL), when Monopane does not
 	 * say: for running both copies on one machine. Null: Monopane's preview
 	 * address, once it has one.
@@ -178,6 +184,7 @@ export function readConfig(env: RawEnv): Config {
 		template: text(env, "MONOPANE_TEMPLATE") || null,
 		templateVersion: text(env, "MONOPANE_TEMPLATE_VERSION") || null,
 		preview: text(env, "MONOPANE_DEPLOYMENT_TARGET") === "preview",
+		ownLook: text(env, "MONOPANE_OWN_LOOK") === "1",
 		previewUrl: webAddress(text(env, "PREVIEW_URL"))
 			? text(env, "PREVIEW_URL").replace(/\/+$/, "")
 			: null,

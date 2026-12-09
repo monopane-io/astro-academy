@@ -165,6 +165,23 @@ export function mergeBrand(under: Brand, over: Brand): Brand {
 }
 
 /**
+ * A brand with only light or dark, the logo and the name: for an academy
+ * whose own stylesheet holds its colours, typeface and corners (Import
+ * brand writes them there), so values set before it had one do not cover it.
+ */
+export function withoutLook(brand: Brand): Brand {
+	return {
+		...brand,
+		color: null,
+		darkColor: null,
+		headerColor: null,
+		font: null,
+		radius: null,
+		tint: null,
+	};
+}
+
+/**
  * The brand as a `style` for <html>: the values it sets, as the custom
  * properties global.css reads. Empty when it sets none. Built only from
  * checked values, never from text as given.

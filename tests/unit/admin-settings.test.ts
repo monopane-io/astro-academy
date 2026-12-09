@@ -144,8 +144,12 @@ describe("the settings as text", () => {
 			name: "Light or dark",
 			value: "Each reader's own setting",
 		});
-		expect(look?.items).toContainEqual({ name: "Typeface", value: "Lora (serif)" });
-		expect(look?.items).toContainEqual({ name: "Main colour", value: "The academy's own" });
+		// Run by Monopane, the colours, typeface and corners are the stylesheet's (#698).
+		expect(look?.items.map((item) => item.name)).toEqual(["Light or dark", "Logo", "Icon"]);
+		expect(summaryOf(values, false)[0]?.items).toContainEqual({
+			name: "Typeface",
+			value: "Lora (serif)",
+		});
 		expect(words?.items).toContainEqual({ name: "Name", value: "The project's name" });
 		expect(features?.items).toContainEqual({ name: "Learning paths", value: "On" });
 		expect(features?.items).toContainEqual({ name: "Catalogue", value: "Off" });

@@ -46,6 +46,7 @@ describe("readConfig", () => {
 			template: null,
 			templateVersion: null,
 			preview: false,
+			ownLook: false,
 			previewUrl: null,
 		});
 	});
@@ -53,7 +54,8 @@ describe("readConfig", () => {
 	it("knows when Monopane runs it from a template, and when it is a preview", () => {
 		expect(
 			readConfig({ ...base, MONOPANE_TEMPLATE: "academy", MONOPANE_DEPLOYMENT_TARGET: "preview" }),
-		).toMatchObject({ template: "academy", preview: true });
+		).toMatchObject({ template: "academy", preview: true, ownLook: false });
+		expect(readConfig({ ...base, MONOPANE_OWN_LOOK: "1" }).ownLook).toBe(true);
 		expect(readConfig({ ...base, MONOPANE_DEPLOYMENT_TARGET: "production" })).toMatchObject({
 			template: null,
 			templateVersion: null,

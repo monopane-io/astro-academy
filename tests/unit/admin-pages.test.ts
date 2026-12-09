@@ -7,7 +7,7 @@ import { importPage, newPersonPage } from "../../src/lib/admin/people";
 import { platformPage } from "../../src/lib/admin/platforms";
 import { coursePreviewPage, lessonPreviewPage } from "../../src/lib/admin/preview";
 import { completionsCsv } from "../../src/lib/admin/reports";
-import { settingsPage } from "../../src/lib/admin/settings";
+import { importView, settingsPage } from "../../src/lib/admin/settings";
 import { findPerson, reportCsv, rulesPage } from "../../src/lib/admin/training";
 import { quizAttempts } from "../../src/lib/admin/users";
 import { linesIn, workPage } from "../../src/lib/admin/work";
@@ -203,6 +203,26 @@ describe("Import brand on the Settings page", () => {
 		});
 	});
 
+	it("shows a template academy the preview of its stylesheet, and only the simple values (#698)", () => {
+		const source = {
+			previewUrl: "https://acme-dpl12345.monopane.dev",
+			diff: "+\t--brand: #3a1fd1;",
+		};
+		const imported = importView({ ...FOUND, source } as never, true);
+		expect(imported.source).toEqual(source);
+		expect(imported.rows.map((r) => r.name)).toEqual(["Light or dark", "Logo", "Name"]);
+		expect(Object.keys(imported.fields).filter((name) => name.startsWith("look."))).toEqual([
+			"look.colorScheme",
+			"look.logoUrl",
+		]);
+		// Not an https address: no link to it.
+		expect(
+			importView({ ...FOUND, source: { ...source, previewUrl: "javascript:x" } } as never, true)
+				.source,
+		).toBe(null);
+		expect(importView({ ...FOUND, source } as never).source).toBe(null);
+	});
+
 	it("shows a dark site's colour as dark mode's, and its header in it (#636)", async () => {
 		const found = {
 			...FOUND,
@@ -306,10 +326,13 @@ describe("Import brand on the Settings page", () => {
 		const put = calls.find((c) => c.method === "PUT");
 		expect(put?.query.get("preview")).toBe("true");
 		expect(put?.body).toMatchObject({
+			// The colours, typeface and corners are the academy's stylesheet's (#698).
 			look: {
-				color: "#abd000",
+				color: null,
+				font: null,
 				colorScheme: "dark",
-				radius: 0.5,
+				radius: null,
+				logoUrl: "https://knak.com/images/logo.svg",
 				iconUrl: "https://acme.com/icon.png",
 			},
 			words: { name: "Knak", heading: "Hello" },

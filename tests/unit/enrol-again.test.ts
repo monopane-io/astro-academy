@@ -31,6 +31,7 @@ const config: Config = {
 	template: null,
 	templateVersion: null,
 	preview: false,
+	ownLook: false,
 	previewUrl: null,
 };
 

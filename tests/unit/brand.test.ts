@@ -6,9 +6,27 @@ import {
 	mergeBrand,
 	themeColors,
 	toBrand,
+	withoutLook,
 } from "../../src/lib/brand";
 
 describe("the brand", () => {
+	it("keeps only light or dark, the logo and the name for an academy with its own look (#698)", () => {
+		const set = toBrand({
+			color: "#058df5",
+			font: "inter",
+			radius: 1,
+			colorScheme: "dark",
+			logoUrl: "https://acme.com/logo.svg",
+			name: "Acme",
+		});
+		expect(brandStyle(withoutLook(set))).toBe("");
+		expect(withoutLook(set)).toMatchObject({
+			colorScheme: "dark",
+			logoUrl: "https://acme.com/logo.svg",
+			name: "Acme",
+		});
+	});
+
 	it("sets nothing when nothing is set, so the stylesheet's own look stays", () => {
 		expect(brandStyle(NO_BRAND)).toBe("");
 		expect(brandStyle(toBrand({}))).toBe("");

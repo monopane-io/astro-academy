@@ -89,7 +89,11 @@ const description = template
 					<Section
 						title="Import brand"
 						id="import"
-						description="Give your company's website and the academy takes its look: light or dark, its main colour, corners, typeface, logo and name, and the links in its header. You see what was found first; nothing is live until you use it."
+						description={
+							template
+								? "Give your company's website: Monopane writes its look (colours, typeface, buttons, header) into the academy's own stylesheet and builds it as a preview, and finds its logo, name and header links. Nothing is live until you promote the preview and apply the rest."
+								: "Give your company's website and the academy takes its look: light or dark, its main colour, corners, typeface, logo and name, and the links in its header. You see what was found first; nothing is live until you use it."
+						}
 					>
 						<FormCard do="import">
 							<Field
@@ -120,12 +124,34 @@ const description = template
 								id="imported"
 								description={
 									template
-										? "Apply puts all of it in a draft, which the preview address shows before it is live. Edit first puts it in the form below to change."
+										? "Apply puts the logo, name, light or dark and header links in a draft, which the preview address shows before it is live. Edit first puts them in the form below to change."
 										: "Apply makes it the academy's look at once. Edit first puts it in the form below to change."
 								}
 							>
 								<div class="flex max-w-form flex-col gap-4" data-imported>
-									<div
+									{template && (
+										<Card data-import-source>
+											{data.imported.source ? (
+												<div class="flex flex-col gap-3">
+													<p class="text-sm">
+														The academy with {data.imported.domain}'s look is being built as a preview. It takes a few minutes; then promote it in the Monopane console's Deployments to make it live.
+													</p>
+													<Button href={data.imported.source.previewUrl} target="_blank" rel="noopener" class="self-start">
+														Open the preview
+													</Button>
+													<details>
+														<summary class="cursor-pointer text-sm font-semibold">What changed in the stylesheet</summary>
+														<pre class="mt-2 max-h-96 overflow-auto rounded-md bg-muted p-3 text-xs" data-import-diff>{data.imported.source.diff}</pre>
+													</details>
+												</div>
+											) : (
+												<p class="text-sm text-muted-foreground">
+													The look could not be written into the academy's stylesheet here. The logo, name and header links below can still be applied.
+												</p>
+											)}
+										</Card>
+									)}
+									{!template && <div
 										class="overflow-hidden rounded-lg ring-1 ring-border"
 										style={`background: ${data.imported.preview.header ?? (data.imported.preview.dark ? "#1b1b1d" : "#fbfbfb")}; color: ${data.imported.preview.onHeader ?? (data.imported.preview.dark ? "#f2f2f2" : "#1b1b1d")}; font-family: ${data.imported.preview.fontFamily}, ui-sans-serif, system-ui, sans-serif;`}
 										aria-label="How the academy's header would look"
@@ -153,7 +179,7 @@ const description = template
 												{data.imported.action?.label ?? "Sign in"}
 											</span>
 										</div>
-									</div>
+									</div>}
 
 									<Card>
 										<dl class="flex flex-col divide-y divide-border">
@@ -248,10 +274,18 @@ const description = template
 				<p class="sr-only" role="status" data-import-said></p>
 				{/* data-astro-reload: the browser sends it, so Preview opens in a tab of its own. */}
 				<form method="post" class="mt-10" data-settings-form data-astro-reload novalidate>
-					<Section title="Look" id="look" description="Every colour, light and dark, is worked out from the main colour, or in dark mode from its own colour if you give one.">
+					<Section
+						title="Look"
+						id="look"
+						description={
+							template
+								? "The colours, typeface, corners and buttons are in the academy's own stylesheet: Import brand writes them there, as a preview."
+								: "Every colour, light and dark, is worked out from the main colour, or in dark mode from its own colour if you give one."
+						}
+					>
 						<Card class="max-w-form">
 							<FieldGroup>
-								<Field
+								{!template && <Field
 									label="Main colour"
 									name="look.color"
 									value={v("look.color")}
@@ -262,8 +296,8 @@ const description = template
 									hint="Buttons, links and progress, as # and six letters or digits. Empty: the academy's own."
 									autocomplete="off"
 									spellcheck="false"
-								/>
-								<Field
+								/>}
+								{!template && <Field
 									label="Dark mode colour"
 									name="look.darkColor"
 									value={v("look.darkColor")}
@@ -274,8 +308,8 @@ const description = template
 									hint="The main colour in dark mode, when your brand's dark look has its own, as # and six letters or digits. Empty: the main colour."
 									autocomplete="off"
 									spellcheck="false"
-								/>
-								<Field
+								/>}
+								{!template && <Field
 									label="Header colour"
 									name="look.headerColor"
 									value={v("look.headerColor")}
@@ -286,8 +320,8 @@ const description = template
 									hint="A colour to fill the header with, in light and dark, for a logo made for a coloured bar. Its words are white or black, whichever reads. Empty: the page's own colour."
 									autocomplete="off"
 									spellcheck="false"
-								/>
-								<BrandPreview
+								/>}
+								{!template && <BrandPreview
 									brand={toBrand({
 										color: v("look.color"),
 										darkColor: v("look.darkColor"),
@@ -297,7 +331,7 @@ const description = template
 										radius: v("look.radius"),
 										tint: v("look.tint"),
 									})}
-								/>
+								/>}
 								<Field
 									label="Light or dark"
 									name="look.colorScheme"
@@ -309,6 +343,7 @@ const description = template
 										<option value={scheme.value} selected={(v("look.colorScheme") || "auto") === scheme.value}>{scheme.label}</option>
 									))}
 								</Field>
+								{!template && <>
 								<Field
 									label="Typeface"
 									name="look.font"
@@ -338,6 +373,7 @@ const description = template
 										<option value={tint.value} selected={v("look.tint") === tint.value}>{tint.label}</option>
 									))}
 								</Field>
+								</>}
 								<Field
 									label="Logo"
 									name="look.logoUrl"

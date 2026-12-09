@@ -22,6 +22,8 @@ export const RELEASE_NOTES: readonly ReleaseNote[] = [
 	{
 		date: "2026-12-08",
 		changes: [
+			"Import brand now writes your website's look into the academy itself: colours, typeface, buttons and header, shown first at a preview address with what changed. Promote it in the Monopane console to make it live.",
+			"Settings keeps the name, logo, icon, light or dark, the header's links and style, what is on and sign-in. Its colour, typeface, corner and grey fields are gone: Import brand puts those in the academy's own look.",
 			"Settings, Header, has a Style: a bar across the page, or a header that floats over it with rounded corners, as some websites' headers do. Import brand chooses it from your website's header, and an academy turned into your own code keeps it.",
 			"Settings has a Points tab: points for finishing activities, courses and paths, a streak on My learning, and a leaderboard for signed-in people that anyone can leave. Off until turned on; it then counts what people finished before.",
 			"Discussions: turn one on for a course on its Details page, and the people taking it ask and answer beside each lesson and on the course's Discussion page.",

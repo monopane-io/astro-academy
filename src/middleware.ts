@@ -3,7 +3,7 @@ import { env, waitUntil } from "cloudflare:workers";
 import { fromThisSite, isAdminPath, protectAdminReply } from "./lib/admin/pages";
 import { adminCookieNames, openAdminSession } from "./lib/admin/session";
 import { carryBookmark } from "./lib/bookmark";
-import { brandFromSettings, mergeBrand, toBrand } from "./lib/brand";
+import { brandFromSettings, mergeBrand, toBrand, withoutLook } from "./lib/brand";
 import { withPageCaching } from "./lib/caching";
 import { type Config, SetupError, readConfig } from "./lib/config";
 import { contentOrigin, frameSourcePolicy } from "./lib/frames";
@@ -76,7 +76,11 @@ export const onRequest = defineMiddleware(async (context, next) => {
 	let brand = fromSettings;
 	if (config.template) {
 		const raw = await look;
-		brand = mergeBrand(fromSettings, toBrand(brandOf(raw)));
+		const set = toBrand(brandOf(raw));
+		// Its own stylesheet's look wins over values set before it had one.
+		brand = config.ownLook
+			? withoutLook(mergeBrand(fromSettings, set))
+			: mergeBrand(fromSettings, set);
 		context.locals.settings = templateSettings(config.template, raw);
 	} else {
 		const fromFile = mergeBrand(toBrand(brandOf(OWN_SETTINGS)), fromSettings);

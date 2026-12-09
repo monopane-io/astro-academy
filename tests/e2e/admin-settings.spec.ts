@@ -137,17 +137,19 @@ test.describe("the admin area's settings", () => {
 		await headingOn(preview, PREVIEW, "Before");
 
 		// A bad value is refused next to its field, and nothing is saved.
-		await form.getByLabel("Main colour").fill("blue");
+		// The colours are the academy's stylesheet's (#698): no field for them here.
+		await expect(form.getByLabel("Main colour")).toHaveCount(0);
+		await form.getByLabel("Logo").fill("http://acme.test/logo.svg");
 		await form.getByLabel("Home page heading").fill("Not saved");
 		await form.getByRole("button", { name: "Save" }).click();
-		const colour = page.locator("[data-invalid]", { has: page.getByLabel("Main colour") });
-		await expect(colour.getByRole("alert")).toHaveText("Give a colour as #rrggbb");
-		await expect(form.getByLabel("Main colour")).toHaveAttribute("aria-invalid", "true");
+		const logo = page.locator("[data-invalid]", { has: page.getByLabel("Logo") });
+		await expect(logo.getByRole("alert")).toHaveText("The logo's address must be an https:// URL");
+		await expect(form.getByLabel("Logo")).toHaveAttribute("aria-invalid", "true");
 		await expect(form.getByLabel("Home page heading")).toHaveValue("Not saved");
 		expect(((await settings()).words as { heading: string }).heading).toBe("Before");
 
 		// Saved: live at once on the academy's own address.
-		await form.getByLabel("Main colour").fill("#2f4bdb");
+		await form.getByLabel("Logo").fill("https://acme.test/logo.svg");
 		await form.getByLabel("Home page heading").fill("Saved from the admin area");
 		// The switch's box is hidden behind its drawing: its label is what is pressed.
 		await form.getByText("Learning paths", { exact: true }).click();
@@ -155,7 +157,8 @@ test.describe("the admin area's settings", () => {
 		await form.getByRole("button", { name: "Save" }).click();
 		await expect(page.locator("[data-admin-done]")).toContainText("Saved");
 		const saved = await settings();
-		expect(saved.look?.color).toBe("#2f4bdb");
+		expect(saved.look?.logoUrl).toBe("https://acme.test/logo.svg");
+		expect(saved.look?.color).toBe(null);
 		expect(saved.features?.paths).toBe(false);
 		await headingOn(page, `${SITE}/`, "Saved from the admin area");
 		await expect(page.locator("[data-paths-list]")).toHaveCount(0);
@@ -260,16 +263,15 @@ test.describe("the admin area's settings", () => {
 			});
 		}).toPass({ timeout: 70_000 });
 		const found = page.locator("[data-imported]");
-		await expect(found).toContainText("Header colour");
-		await expect(found).toContainText("#4d148c");
-		await expect(page.locator("[data-import-preview]")).toHaveCSS(
-			"background-color",
-			"rgb(77, 20, 140)",
-		);
+		// The header's colour is the stylesheet's (#698), which this API has no
+		// model to write: the logo is shown on that colour all the same.
+		await expect(found.locator("[data-import-source]")).toContainText("could not be written");
+		await expect(found).not.toContainText("Header colour");
+		const logos = found.locator("img");
+		await expect(logos).toHaveCount(1);
+		await expect(logos.first()).toHaveCSS("background-color", "rgb(77, 20, 140)");
 		// Shown as the site's own header shows it: a website may refuse an image
 		// asked for with another site's address as the referrer.
-		const logos = found.locator("img");
-		await expect(logos).toHaveCount(2);
 		for (const logo of await logos.all()) {
 			await expect(logo).toHaveAttribute("referrerpolicy", "no-referrer");
 		}

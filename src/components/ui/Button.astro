@@ -9,6 +9,9 @@ import { focusRing, variants } from "../../lib/ui";
  * the others; `ghost` for actions in a row or a menu; `destructive` for
  * deleting. size: `md` in forms and page headers, `sm` in rows, `lg` for the one
  * thing a user page asks for.
+ *
+ * `data-button` names its variant, so the stylesheet can shape every button
+ * of a kind at once (an academy styled from a company's website, #698).
  */
 type Props = {
 	variant?: "primary" | "secondary" | "ghost" | "destructive";
@@ -51,11 +54,11 @@ const classes = button({ variant, size }, [icon && square, extra].filter(Boolean
 
 {
 	href ? (
-		<a class={classes} href={href} {...(rest as HTMLAttributes<"a">)}>
+		<a class={classes} href={href} data-button={variant ?? "secondary"} {...(rest as HTMLAttributes<"a">)}>
 			<slot />
 		</a>
 	) : (
-		<button class={classes} type={type} {...rest}>
+		<button class={classes} type={type} data-button={variant ?? "secondary"} {...rest}>
 			<slot />
 		</button>
 	)

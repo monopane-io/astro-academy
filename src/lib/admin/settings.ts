@@ -4,11 +4,13 @@ import type { PageContext, PageResult } from "../pages";
  * (/admin/settings, and /admin/settings/domain for its domain).
  *
  * Run by Monopane from a template, the academy is set up here instead of in
- * code: its look, its words, what is on and how people sign in, kept by
- * Monopane as one document (src/lib/settings.ts reads it). Import brand
- * copies the look, the name and the header's links from the company's
- * website: what it found is shown first, then applied to the draft (or, run
- * as your own code, to the branding) or put in the form to edit. "Preview" keeps
+ * code: light or dark, its logo and icon, its words, what is on and how
+ * people sign in, kept by Monopane as one document (src/lib/settings.ts reads
+ * it); its colours, typeface and corners are its own stylesheet's, which
+ * Import brand writes from the company's website as a preview to promote.
+ * Import brand also finds the logo, the name and the header's links: what it
+ * found is shown first, then applied to the draft (or, run as your own code,
+ * the whole look to the branding) or put in the form to edit. "Preview" keeps
  * the form as a draft, which only the preview address shows; "Save" makes it
  * live at once; "Discard draft" drops the draft. Run as your own code, only
  * the look applies here (the project's branding in Monopane, which the site
@@ -394,6 +396,28 @@ function shown(value: string, otherwise: string): string {
 	return value === "" ? otherwise : value;
 }
 
+/**
+ * The look's values an academy run by Monopane takes from its own stylesheet
+ * instead: Import brand writes them there, as a preview to promote. Its
+ * Settings keep the simple values (light or dark, logo, icon).
+ */
+const THEME_FIELDS = [
+	"look.color",
+	"look.darkColor",
+	"look.headerColor",
+	"look.font",
+	"look.radius",
+	"look.tint",
+];
+const THEME_ROWS = new Set([
+	"Main colour",
+	"Dark mode colour",
+	"Header colour",
+	"Typeface",
+	"Corners",
+	"Greys",
+]);
+
 /** The settings as text, by section: what someone who may not change them sees. */
 export function summaryOf(
 	values: Record<string, string>,
@@ -431,7 +455,7 @@ export function summaryOf(
 	const name = { name: "Name", value: shown(values["words.name"] ?? "", "The project's name") };
 	if (!template) return [{ ...look, items: [name, ...look.items] }];
 	return [
-		look,
+		{ ...look, items: look.items.filter((item) => !THEME_ROWS.has(item.name)) },
 		{
 			title: "Words",
 			items: [
@@ -575,6 +599,8 @@ interface ApiImport {
 	/** What the website is built with (`nuxt`, `next`, `astro`, ..., `other`). */
 	site?: { framework: string };
 	checked: boolean;
+	/** Run by Monopane: the look written into the academy's own stylesheet, built as a preview. */
+	source?: { previewUrl: string; diff: string } | null;
 }
 
 /** An import Monopane runs as a job (`background: true`), which carries on when the person leaves. */
@@ -597,7 +623,7 @@ const IMPORT_SHOWN_FOR_MS = 24 * 60 * 60 * 1000;
  * it found nothing. One that ended over a day ago, or before the settings
  * last changed (it was applied, or something else was saved), is not shown.
  */
-async function newestImport(api: AdminApi, changedAt: string | null) {
+async function newestImport(api: AdminApi, changedAt: string | null, template: boolean) {
 	const shown = {
 		domain: null as string | null,
 		importing: null as SettingsData["importing"],
@@ -625,7 +651,7 @@ async function newestImport(api: AdminApi, changedAt: string | null) {
 		return shown;
 	}
 	if (job.status === "completed" && job.result) {
-		shown.imported = importView(job.result);
+		shown.imported = importView(job.result, template);
 	} else if (running) {
 		shown.importFailed = `The import of ${domain} stopped before it finished. Try again.`;
 	} else {
@@ -674,6 +700,11 @@ export interface ImportView {
 	};
 	/** The values to use, as the settings form's fields: sent back with Apply or Edit first. */
 	fields: Record<string, string>;
+	/**
+	 * Run by Monopane: the preview of the academy with the website's look in
+	 * its own stylesheet, and what changed in it; null when none was made.
+	 */
+	source: { previewUrl: string; diff: string } | null;
 	/** "Bring your own header": a prompt for the person's coding agent, for an academy run as its own code. */
 	ownHeader: string;
 }
@@ -795,7 +826,7 @@ function nearest(list: { value: string; label: string }[], value: number): strin
 }
 
 /** An import's answer as the page shows it, every value checked again before it reaches the page. */
-export function importView(found: ApiImport): ImportView {
+export function importView(found: ApiImport, template = false): ImportView {
 	const p = found.proposal;
 	const color = typeof p.color === "string" && HEX.test(p.color) ? p.color : null;
 	const darkColor = typeof p.darkColor === "string" && HEX.test(p.darkColor) ? p.darkColor : null;
@@ -860,6 +891,15 @@ export function importView(found: ApiImport): ImportView {
 		...Object.fromEntries(navigation),
 	};
 
+	// Run by Monopane, the colours, typeface and corners are the stylesheet's.
+	if (template) for (const name of THEME_FIELDS) delete fields[name];
+	const source =
+		template &&
+		typeof found.source?.previewUrl === "string" &&
+		found.source.previewUrl.startsWith("https://") &&
+		typeof found.source.diff === "string"
+			? { previewUrl: found.source.previewUrl, diff: found.source.diff }
+			: null;
 	const ownHeader = ownHeaderPrompt(found.url, found.site?.framework, links, action, logoUrl);
 
 	// The header as the site shows it: a dark site in its dark mode's colour.
@@ -890,7 +930,7 @@ export function importView(found: ApiImport): ImportView {
 			row("tint", "Greys", tint === null ? null : nearest(TINTS, tint)),
 			row("logoUrl", "Logo", logoUrl, { image: logoUrl }),
 			row("name", "Name", name),
-		],
+		].filter((r) => !template || !THEME_ROWS.has(r.name)),
 		links,
 		action,
 		preview: {
@@ -907,6 +947,7 @@ export function importView(found: ApiImport): ImportView {
 			name: name ?? found.domain,
 		},
 		fields,
+		source,
 		ownHeader,
 	};
 }
@@ -983,7 +1024,17 @@ export function settingsPage(context: PageContext): Promise<PageResult<SettingsD
 						const merged = overOwn(found, { look: now.look, name: now.words.name });
 						const links = found.navigation.links.length > 0 || found.navigation.action;
 						const document: SettingsDocument = {
-							look: { ...merged.look, iconUrl: now.look.iconUrl },
+							// The colours, typeface and corners are the academy's stylesheet's.
+							look: {
+								...merged.look,
+								color: null,
+								darkColor: null,
+								headerColor: null,
+								font: null,
+								radius: null,
+								tint: null,
+								iconUrl: now.look.iconUrl,
+							},
 							words: { ...now.words, name: merged.name },
 							header: found.header,
 							navigation: links ? found.navigation : now.navigation,
@@ -1064,7 +1115,7 @@ export function settingsPage(context: PageContext): Promise<PageResult<SettingsD
 
 		const now = await current(api, template);
 		const found = now.canChange
-			? await newestImport(api, now.updatedAt)
+			? await newestImport(api, now.updatedAt, template)
 			: { domain: null, importing: null, imported: null, importFailed: null };
 		const values = typed ?? (edited ? { ...now.values, ...edited } : now.values);
 		return {
