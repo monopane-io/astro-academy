@@ -26,6 +26,7 @@ api.LMSSetValue("cmi.core.lesson_status", "incomplete");
 api.LMSCommit("");
 document.getElementById("finish").addEventListener("click", function () {
 	api.LMSSetValue("cmi.core.score.raw", "90");
+	api.LMSSetValue("cmi.core.session_time", "00:01:30");
 	api.LMSSetValue("cmi.core.lesson_status", "passed");
 	api.LMSFinish("");
 	document.getElementById("state").textContent = "Finished: passed with 90.";

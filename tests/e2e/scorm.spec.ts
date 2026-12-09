@@ -58,6 +58,7 @@ test("an admin uploads a SCORM package, and a user plays it in the lesson", asyn
 	await page.getByRole("button", { name: "Add SCORM package" }).click();
 	await expect(done).toHaveText("SCORM package added as a draft. Upload its zip below.");
 	await expect(heading).toHaveText("Hello package");
+	const activityId = page.url().split("?")[0]?.split("/").pop() ?? "";
 
 	const unavailable = page.locator("#package [data-admin-error], #package [role=alert]");
 	if (await unavailable.count()) {
@@ -115,6 +116,17 @@ test("an admin uploads a SCORM package, and a user plays it in the lesson", asyn
 	}).toPass({ timeout: 15_000 });
 	await expect(user.locator("[data-activity=scorm]")).not.toContainText("Not done");
 	await userContext.close();
+
+	// Its results: the 90 seconds the package recorded, the only time shown.
+	await page.goto(`/admin/reports/activities/${activityId}`);
+	await expect(heading).toHaveText("Hello package");
+	const grace = page.locator('[data-results-person="Grace Hopper"]');
+	// This package says "incomplete" each time it opens, and the lesson was
+	// opened again above: she has completed it all the same.
+	await expect(grace).toContainText(/Passed|Completed/);
+	await expect(grace).toContainText("90%");
+	await expect(grace.locator("[data-results-time]")).toHaveText("2 min");
+	await expect(page.locator('[data-stat="Time the package recorded"]')).toContainText("2 min");
 });
 
 test("an admin imports several packages at once, each a draft course or a reason", async ({

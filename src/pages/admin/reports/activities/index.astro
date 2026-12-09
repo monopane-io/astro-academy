@@ -1,0 +1,84 @@
+---
+import Empty from "../../../../components/blocks/Empty.astro";
+import Notice from "../../../../components/blocks/Notice.astro";
+import PageHeader from "../../../../components/blocks/PageHeader.astro";
+import Section from "../../../../components/blocks/Section.astro";
+import Table from "../../../../components/blocks/Table.astro";
+import Tabs from "../../../../components/blocks/Tabs.astro";
+import Admin from "../../../../layouts/Admin.astro";
+import { resultsListPage } from "../../../../lib/admin/results";
+import { reportsTabs } from "../../../../lib/admin/surveys";
+
+/** How each quiz and SCORM package went, by course. */
+const { response, data } = await resultsListPage(Astro);
+if (response) return response;
+---
+
+<Admin title="Quizzes and packages" minutesLeft={data.minutesLeft}>
+	<Notice error={data.error} />
+	<PageHeader
+		title="Reports"
+		description="How each quiz and SCORM package went, by course. Open one to see each question, or the time a package recorded."
+	/>
+	<Tabs label="Reports" items={reportsTabs(Astro.url.pathname)} />
+
+	<Section title="Quizzes" id="quizzes">
+		{
+			data.quizzes.length === 0 ? (
+				<Empty icon="chart" title="No quizzes yet" description="Add a quiz to a lesson: how people answer each question shows here." />
+			) : (
+				<Table
+					label="Quizzes"
+					columns={[
+						{ label: "Quiz" },
+						{ label: "People", align: "right" },
+						{ label: "Average first score", align: "right" },
+						{ label: "Passed", align: "right" },
+					]}
+				>
+					{data.quizzes.map((row) => (
+						<tr data-results-quiz={row.title}>
+							<td>
+								<a class="inline-flex min-h-6 items-center font-medium hover:text-primary" href={row.href}>{row.title}</a>
+								<span class="block text-muted-foreground text-xs">{row.where}</span>
+							</td>
+							<td class="text-right tabular-nums">{row.people}</td>
+							<td class="whitespace-nowrap text-right tabular-nums">{row.first}</td>
+							<td class="whitespace-nowrap text-right tabular-nums">{row.second}</td>
+						</tr>
+					))}
+				</Table>
+			)
+		}
+	</Section>
+
+	<Section title="SCORM packages" id="packages">
+		{
+			data.packages.length === 0 ? (
+				<Empty icon="chart" title="No packages yet" description="Add a SCORM package to a lesson: who completed it, and the time it recorded, show here." />
+			) : (
+				<Table
+					label="SCORM packages"
+					columns={[
+						{ label: "Package" },
+						{ label: "People", align: "right" },
+						{ label: "Completed", align: "right" },
+						{ label: "Time recorded, middle", align: "right" },
+					]}
+				>
+					{data.packages.map((row) => (
+						<tr data-results-package={row.title}>
+							<td>
+								<a class="inline-flex min-h-6 items-center font-medium hover:text-primary" href={row.href}>{row.title}</a>
+								<span class="block text-muted-foreground text-xs">{row.where}</span>
+							</td>
+							<td class="text-right tabular-nums">{row.people}</td>
+							<td class="text-right tabular-nums">{row.first}</td>
+							<td class="whitespace-nowrap text-right tabular-nums">{row.second}</td>
+						</tr>
+					))}
+				</Table>
+			)
+		}
+	</Section>
+</Admin>

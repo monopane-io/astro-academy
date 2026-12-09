@@ -22,6 +22,8 @@ export const RELEASE_NOTES: readonly ReleaseNote[] = [
 	{
 		date: "2026-12-09",
 		changes: [
+			"Reports has a Quizzes and packages tab: each quiz's results by question, with the options people pick, the wrong answers given most and a note on a question most people get wrong.",
+			"A SCORM package's results show who completed it and the time the package itself recorded, the only time the academy shows. A lesson's quizzes and packages have a Results button.",
 			"Reports has a Trends tab: how many people enrolled, completed, did something and earned a certificate each week or month, for a course or path, with the numbers and a spreadsheet. Active learners are counted from today.",
 			"Reports, its spreadsheet and the people list narrow to a client company, a department, a location or a manager's team. A manager's page links to their team's reports, and a client company's page under Single sign-on to its own.",
 			"Live sessions: add a live session to a lesson, then schedule its times under Learners, Live sessions. People register from the lesson or join a waiting list, add it to their calendar and join from the page.",

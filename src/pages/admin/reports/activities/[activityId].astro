@@ -1,0 +1,113 @@
+---
+import Empty from "../../../../components/blocks/Empty.astro";
+import ItemList from "../../../../components/blocks/ItemList.astro";
+import ItemRow from "../../../../components/blocks/ItemRow.astro";
+import Notice from "../../../../components/blocks/Notice.astro";
+import PageHeader from "../../../../components/blocks/PageHeader.astro";
+import Pager from "../../../../components/blocks/Pager.astro";
+import Section from "../../../../components/blocks/Section.astro";
+import Stats from "../../../../components/blocks/Stats.astro";
+import Table from "../../../../components/blocks/Table.astro";
+import Tabs from "../../../../components/blocks/Tabs.astro";
+import Alert from "../../../../components/ui/Alert.astro";
+import Badge from "../../../../components/ui/Badge.astro";
+import Button from "../../../../components/ui/Button.astro";
+import Progress from "../../../../components/ui/Progress.astro";
+import Admin from "../../../../layouts/Admin.astro";
+import { resultsPage } from "../../../../lib/admin/results";
+import { reportsTabs } from "../../../../lib/admin/surveys";
+
+/** One quiz's results by question, or a SCORM package's people and the time it recorded. */
+const { response, data } = await resultsPage(Astro);
+if (response) return response;
+---
+
+<Admin title={`${data.title}: results`} minutesLeft={data.minutesLeft}>
+	<Notice error={data.error} />
+	<PageHeader title={data.title} description={data.description}>
+		<Button slot="actions" variant="secondary" href={data.csvHref} data-results-csv>Download CSV</Button>
+		<Button slot="actions" href={data.backHref}>Every quiz and package</Button>
+	</PageHeader>
+	<Tabs label="Reports" items={reportsTabs(Astro.url.pathname)} />
+
+	{data.sampled && <Alert class="mb-6" data-results-sampled>{data.sampled}</Alert>}
+	<Stats items={data.totals} data-results-totals />
+
+	{
+		data.noAnswers && (
+			<Section>
+				<Empty icon="chart" title="No answers yet" description="Once people submit this quiz, each question's results show here." />
+			</Section>
+		)
+	}
+
+	{
+		data.questions.map((question, index) => (
+			<Section title={question.title} description={question.kind || undefined} id={`question-${index + 1}`}>
+				<div class="flex flex-col gap-4" data-results-question>
+					<div class="flex flex-col gap-2">
+						<p class="text-sm" data-results-first>{question.firstRight.label}</p>
+						<Progress value={question.firstRight.value} max={question.firstRight.max} aria-label={question.firstRight.label} />
+						<p class="text-muted-foreground text-sm">{question.allRight}</p>
+					</div>
+					{question.notes.map((note) => <Alert data-results-note>{note}</Alert>)}
+					{question.options.length > 0 && (
+						<ItemList data-results-options>
+							{question.options.map((option) => (
+								<ItemRow title={option.text} wrap meta={option.label} data-results-option={option.text}>
+									<Fragment slot="status">
+										{option.right && <Badge variant="success" data-results-right>Right answer</Badge>}
+									</Fragment>
+									<Progress slot="actions" class="w-24 sm:w-40" value={option.chosen} max={option.max} aria-label={`${option.text}: ${option.label}`} />
+								</ItemRow>
+							))}
+						</ItemList>
+					)}
+					{question.other && <p class="text-muted-foreground text-sm">{question.other}</p>}
+					{question.wrongAnswers.length > 0 && (
+						<div class="flex flex-col gap-2">
+							<p class="font-medium text-sm">Wrong answers given most the first time</p>
+							<ItemList data-results-wrong>
+								{question.wrongAnswers.map((wrong) => <ItemRow title={wrong.answer} wrap meta={wrong.times} />)}
+							</ItemList>
+						</div>
+					)}
+				</div>
+			</Section>
+		))
+	}
+
+	{
+		data.isPackage && (
+			<Section title="People" description="The time is what the package itself recorded. Nothing else in the academy measures time spent.">
+				{data.people.length === 0 ? (
+					<Empty icon="chart" title="Nobody has opened it yet" description="Once people open this package, what it recorded for each shows here." />
+				) : (
+					<Table
+						label="People who opened the package"
+						columns={[
+							{ label: "Person" },
+							{ label: "Where they stand" },
+							{ label: "Score", align: "right", hide: true },
+							{ label: "Time recorded", align: "right" },
+							{ label: "Sessions", align: "right", hide: true },
+							{ label: "Last saved", hide: true },
+						]}
+					>
+						{data.people.map((person) => (
+							<tr data-results-person={person.name}>
+								<td class="font-medium">{person.name}</td>
+								<td>{person.status}</td>
+								<td class="hidden text-right tabular-nums md:table-cell">{person.score}</td>
+								<td class="whitespace-nowrap text-right tabular-nums" data-results-time>{person.time}</td>
+								<td class="hidden text-right tabular-nums md:table-cell">{person.sessions}</td>
+								<td class="hidden whitespace-nowrap md:table-cell">{person.saved}</td>
+							</tr>
+						))}
+						{data.pager && <Pager slot="footer" {...data.pager} />}
+					</Table>
+				)}
+			</Section>
+		)
+	}
+</Admin>

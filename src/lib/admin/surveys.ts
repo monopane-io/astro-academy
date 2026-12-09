@@ -31,6 +31,11 @@ export function reportsTabs(path: string) {
 		{ href: "/admin/reports", label: "Completions", current: path === "/admin/reports" },
 		{ href: "/admin/reports/trends", label: "Trends", current: path === "/admin/reports/trends" },
 		{ href: FEEDBACK_PATH, label: "Course feedback", current: path.startsWith(FEEDBACK_PATH) },
+		{
+			href: "/admin/reports/activities",
+			label: "Quizzes and packages",
+			current: path.startsWith("/admin/reports/activities"),
+		},
 	];
 }
 

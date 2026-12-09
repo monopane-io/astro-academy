@@ -30,6 +30,7 @@ import {
 	text,
 } from "./pages";
 import { type ItemPrices, itemPrices, priceAction } from "./prices";
+import { activityResultsHref } from "./results";
 import { chosenFile, uploadFile, withFile } from "./upload";
 
 export type Status = "draft" | "published" | "archived";
@@ -864,6 +865,8 @@ export interface EditorActivity {
 	first: boolean;
 	last: boolean;
 	href: string;
+	/** A quiz's or package's results under Reports; null for any other kind. */
+	resultsHref: string | null;
 }
 
 export interface LessonData extends AdminPage {
@@ -984,6 +987,7 @@ export function lessonPage(context: PageContext): Promise<PageResult<LessonData>
 				first: index === 0,
 				last: index === activities.length - 1,
 				href: activityPath(courseId, lessonId, activity.id),
+				resultsHref: activityResultsHref(activity.type, activity.id),
 			})),
 			add: ACTIVITY_TYPES.map((type) => ({
 				label: type.label,

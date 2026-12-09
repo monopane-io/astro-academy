@@ -392,6 +392,10 @@ const STAMP = `${Date.now().toString(36)}-${process.pid}`;
 // A quiz, where the walk starts too: its questions are a kind of page only
 // a quiz links to, and a project with many lessons hides them deep down.
 let quiz = "";
+// A quiz's results and a SCORM package's, checked by address as well: the
+// walk checks one page of a kind, and the two show different things.
+const RESULTS: string[] = [];
+let tourQuiz: { courseId: string; path: string; id: string } | null = null;
 // The reports narrowed to a client company and to a manager's team (#602):
 // the same kinds of page as the reports, so checked by address after the walks.
 let narrowedReports: string[] = [];
@@ -414,8 +418,25 @@ test.beforeAll(async ({ request }) => {
 				`${base}/lessons/${lesson.id}/activities`,
 			);
 			const found = activities.data.find((a) => a.type === "quiz");
-			if (found) quiz = `/admin${base}/lessons/${lesson.id}/activities/${found.id}`;
-			if (quiz) break;
+			if (found) {
+				quiz = `/admin${base}/lessons/${lesson.id}/activities/${found.id}`;
+				const pkg = await api<{ id: string }>(
+					request,
+					"POST",
+					`${base}/lessons/${lesson.id}/activities`,
+					{ title: "Package results", type: "scorm", config: {} },
+				);
+				tourQuiz = {
+					courseId: tour.id,
+					path: `${base}/lessons/${lesson.id}/activities/${found.id}`,
+					id: found.id,
+				};
+				RESULTS.push(
+					`/admin/reports/activities/${found.id}`,
+					`/admin/reports/activities/${pkg.id}`,
+				);
+				break;
+			}
 		}
 	}
 	await api(request, "POST", "/lti/platforms", { name: "Head office LMS" });
@@ -478,6 +499,38 @@ test.beforeAll(async ({ request }) => {
 		body: "Where do I find the course's certificate?",
 	});
 	await api(request, "PUT", `/users/${userId}/discussion-block`, {});
+	// The same person answers the tour's quiz, each question with its first
+	// option or a word: its results then show each question.
+	if (tourQuiz) {
+		const { config } = await api<{
+			config: {
+				drawCount?: number;
+				questions: { id: string; type: string; options?: string[] }[];
+			};
+		}>(request, "GET", tourQuiz.path);
+		if (!config.drawCount) {
+			// The training assigned above may be this course, which enrolled them already.
+			const tourEnrollment =
+				(
+					await api<{ data: { id: string; courseId: string }[] }>(
+						request,
+						"GET",
+						`/users/${userId}/enrollments`,
+					)
+				).data.find((e) => e.courseId === tourQuiz?.courseId) ??
+				(await api<{ id: string }>(request, "POST", `/courses/${tourQuiz.courseId}/enrollments`, {
+					userId,
+				}));
+			await api(request, "POST", `/enrollments/${tourEnrollment.id}/submissions`, {
+				activityId: tourQuiz.id,
+				answers: config.questions.map((q) =>
+					q.type === "multi_select"
+						? { questionId: q.id, type: q.type, answers: [q.options?.[0] ?? "a"] }
+						: { questionId: q.id, type: q.type, answer: q.options?.[0] ?? "leaves" },
+				),
+			});
+		}
+	}
 	// A place in the live session `npm run seed` scheduled: Live sessions lists it, and its page has someone in it.
 	const workshop = courses.data.find((c) => c.slug === "live-workshop");
 	if (workshop) {
@@ -526,6 +579,7 @@ test.describe("the admin area, to WCAG 2.2 AA and in plain words", () => {
 			...(quiz ? [quiz] : []),
 		]);
 		for (const [kind, path] of seen) ADDRESSES.set(kind, path);
+		for (const path of RESULTS) findings.push(...(await check(page, path)));
 		for (const path of narrowedReports) findings.push(...(await check(page, path)));
 		if (TEMPLATE_SITE) {
 			// Settings, on the academy run as a template (elsewhere they say it is not one).
@@ -548,6 +602,7 @@ test.describe("the admin area, to WCAG 2.2 AA and in plain words", () => {
 			"/admin/courses/new",
 			"/admin/courses?q=leaves",
 		]);
+		for (const path of RESULTS) findings.push(...(await check(page, path, LOOKS, false)));
 		for (const path of narrowedReports) findings.push(...(await check(page, path)));
 		expect(findings, report(findings)).toEqual([]);
 	});

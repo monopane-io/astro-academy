@@ -71,6 +71,11 @@ const { course, lesson } = data;
 							<Badge slot="status" variant={activity.published ? "success" : "neutral"} data-state>
 								{activity.published ? "Published" : "Draft"}
 							</Badge>
+							{activity.resultsHref && (
+								<Button slot="actions" size="sm" href={activity.resultsHref} aria-label={`Results of ${activity.title}`} data-results-link>
+									Results
+								</Button>
+							)}
 							{canChange && <Menu slot="actions" label={`Actions for ${activity.title}`}>
 								<MenuItem href={activity.href}>Edit</MenuItem>
 								<MenuItem
