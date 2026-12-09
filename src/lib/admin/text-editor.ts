@@ -650,6 +650,10 @@ function setUp(root: HTMLElement): void {
 	area.addEventListener("keydown", (event) => {
 		if (event.altKey && event.key === "F10") {
 			event.preventDefault();
+			// selectionchange arrives after the keys already sent: take the caret now.
+			const selection = getSelection();
+			if (selection && selection.rangeCount > 0 && area.contains(selection.anchorNode))
+				last = selection.getRangeAt(0).cloneRange();
 			focusButton(visible().find((button) => button.tabIndex === 0) ?? visible()[0]);
 			return;
 		}
