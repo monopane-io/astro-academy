@@ -32,13 +32,15 @@ export const NOT_A_NUMBER = /\bNaN\b/;
  * the names LTI 1.3 gives the values another LMS asks for, which the person
  * copying them reads in that LMS under the same name, and the names SAML,
  * OpenID Connect and SCIM give the values a company's identity provider and
- * directory ask for (single sign-on), read there the same way.
+ * directory ask for (single sign-on), read there the same way, and the names
+ * Sanity gives the values its header links are read with (Settings, Sanity).
  */
 export const ALLOWED = [
 	/\b(?:https?|mailto):\S+/g,
 	/\bacademy\.json\b/g,
 	/\b(?:Access token URL|Client ID|Deployment IDs?|Platform ID|Issuer|Public keyset URL)\b/g,
 	/\b(?:Entity ID|ACS URL|Metadata URL|Redirect URI|SCIM base URL|Secret Token)\b/g,
+	/\b(?:Project ID|API version|[Rr]ead token)\b/g,
 ];
 
 /** Each line of a page's text that shows an ID or a word of the API, and which. */

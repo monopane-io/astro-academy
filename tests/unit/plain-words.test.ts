@@ -54,6 +54,10 @@ describe("unplainWords (the admin area's plain words, #467)", () => {
 					"Redirect URI",
 					"SCIM base URL",
 					"Secret Token",
+					// What Sanity calls the values its header links are read with.
+					"Project ID",
+					"API version",
+					"Sanity refused the read token: it must be able to read the dataset.",
 					"Tokyo office, Scoped training, Identify the risks, Nancy's team",
 					"Due 12 March at 10:30",
 					"Reference: demo:ada-1796484085541@example.com",

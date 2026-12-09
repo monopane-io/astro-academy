@@ -180,6 +180,31 @@ describe("the academy's settings", () => {
 		expect(settings.features.userConnector).toBe(false);
 	});
 
+	it("take the header's links and logo from the company's Sanity when Monopane answers them", () => {
+		const raw = {
+			look: { logoUrl: "https://acme.com/old.svg" },
+			navigation: { links: [{ label: "Copied", url: "https://acme.com" }], action: null },
+			navigationSource: {
+				navigation: {
+					links: [
+						{ label: "Pricing", url: "https://acme.com/pricing" },
+						{ label: "Bad", url: "http://acme.com" },
+					],
+					action: { label: "Get a demo", url: "https://acme.com/demo" },
+				},
+				logoUrl: "https://cdn.sanity.io/logo.svg",
+			},
+		};
+		expect(templateSettings("academy", raw).navigation).toEqual({
+			links: [{ label: "Pricing", url: "https://acme.com/pricing" }],
+			action: { label: "Get a demo", url: "https://acme.com/demo" },
+		});
+		expect(brandOf(raw).logoUrl).toBe("https://cdn.sanity.io/logo.svg");
+		const none = { ...raw, navigationSource: null };
+		expect(templateSettings("academy", none).navigation.links[0]?.label).toBe("Copied");
+		expect(brandOf(none).logoUrl).toBe("https://acme.com/old.svg");
+	});
+
 	it("hand the look and the name to the brand, which checks them again", () => {
 		expect(
 			toBrand(

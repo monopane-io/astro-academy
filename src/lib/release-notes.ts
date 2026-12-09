@@ -22,6 +22,7 @@ export const RELEASE_NOTES: readonly ReleaseNote[] = [
 	{
 		date: "2026-12-09",
 		changes: [
+			"Settings has a Sanity tab: connect your company's Sanity, and the header's links, button and logo follow your website's menu within five minutes. If Sanity cannot be reached, the header keeps what it read last.",
 			"A course's Translations tab: add a language, translate the course part by part beside the original, see what changed since, preview it and publish it. A part not translated is shown in the course's own words.",
 			"Sign-in links, invitations and training reminders are emailed in each person's language: the one they choose on the academy, else the academy's. A person's work details show it, and you can change it there.",
 			"The CRM page connects Salesforce too, a production org or a sandbox, by a Salesforce administrator: learning is kept on each Contact or Lead, with a record per enrolment for reports and a summary on the Account.",

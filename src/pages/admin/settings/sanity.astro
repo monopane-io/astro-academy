@@ -1,0 +1,146 @@
+---
+import Facts from "../../../components/blocks/Facts.astro";
+import FormCard from "../../../components/blocks/FormCard.astro";
+import Notice from "../../../components/blocks/Notice.astro";
+import PageHeader from "../../../components/blocks/PageHeader.astro";
+import Section from "../../../components/blocks/Section.astro";
+import Tabs from "../../../components/blocks/Tabs.astro";
+import Alert from "../../../components/ui/Alert.astro";
+import Button from "../../../components/ui/Button.astro";
+import Card from "../../../components/ui/Card.astro";
+import Checkbox from "../../../components/ui/Checkbox.astro";
+import Field from "../../../components/ui/Field.astro";
+import Admin from "../../../layouts/Admin.astro";
+import { longDate } from "../../../lib/admin/pages";
+import { type Sourced, sanityPage } from "../../../lib/admin/sanity";
+import { settingsTabs } from "../../../lib/admin/settings";
+
+const { response, data } = await sanityPage(Astro);
+if (response) return response;
+
+/** What the header shows, as text. */
+const shown = (sourced: Sourced) => [
+	{
+		name: "Links",
+		value:
+			sourced.navigation.links.map((link) => `${link.label} (${link.url})`).join(", ") || "None",
+	},
+	{
+		name: "Button",
+		value: sourced.navigation.action
+			? `${sourced.navigation.action.label} (${sourced.navigation.action.url})`
+			: "None",
+	},
+	{ name: "Logo", value: sourced.logoUrl ?? "The academy's own" },
+];
+const source = data.source;
+---
+
+<Admin title="Sanity" minutesLeft={data.minutesLeft}>
+	<Notice done={data.done} error={data.error} />
+	<PageHeader
+		title="Settings"
+		description="Read the header's links, button and logo from your company's Sanity, so a change to your website's menu reaches the academy within five minutes."
+	/>
+	<Tabs label="Settings" items={settingsTabs(Astro.url.pathname)} />
+
+	{
+		!data.onTemplate ? (
+			<Alert class="max-w-form" data-sanity-not-template>
+				This academy runs as your own code: its header is in that code.
+			</Alert>
+		) : (
+			<>
+				{source && (
+					<Section title="Now" description="What the header shows from Sanity.">
+						{source.error && (
+							<Alert class="mb-4 max-w-form" data-sanity-failed>
+								The last read failed: {source.error} The header shows what was read on{" "}
+								{longDate(source.fetchedAt)}.
+							</Alert>
+						)}
+						<Facts
+							class="max-w-form"
+							data-sanity-source
+							items={[
+								{ name: "Reads", value: `${source.projectId}, ${source.dataset}` },
+								{ name: "Last read", value: longDate(source.fetchedAt) },
+								{ name: "Read token", value: source.hasToken ? "Stored" : "None" },
+								...shown(source.result),
+							]}
+						/>
+					</Section>
+				)}
+
+				{data.tried && (
+					<Section title="Test" description="What the header would show. Nothing is saved yet.">
+						<Facts class="max-w-form" data-sanity-tried items={shown(data.tried)} />
+					</Section>
+				)}
+
+				{data.canChange ? (
+					<Section
+						title={source ? "Change" : "Connect"}
+						description="Your Sanity query must return the logo's address, up to six links and one button, each address starting with https://, each label plain text. A result that does not is refused, with the reason."
+					>
+						<FormCard do="save" data-sanity-form>
+							<Field label="Project ID" name="projectId" value={data.values.projectId} required />
+							<Field label="Dataset" name="dataset" value={data.values.dataset} required />
+							<Field
+								label="API version"
+								name="apiVersion"
+								value={data.values.apiVersion}
+								hint="A date, as Sanity writes it: v2025-02-19."
+								required
+							/>
+							<Field
+								label="Query"
+								name="query"
+								as="textarea"
+								rows={4}
+								code
+								value={data.values.query}
+								hint="Written against your own Sanity schema. The example reads a settings document with a logo, a list of links and a button."
+								required
+							/>
+							<Field
+								label="Read token"
+								name="token"
+								type="password"
+								autocomplete="off"
+								optional
+								hint={
+									source?.hasToken
+										? "One is stored. Leave this empty to keep it, unless you change the project, dataset or query: then give it again. It is kept encrypted and never shown again."
+										: "Only for a private dataset. It is kept encrypted and never shown again."
+								}
+							/>
+							{source?.hasToken && <Checkbox label="Remove the stored read token" name="removeToken" />}
+							<Button slot="actions" variant="ghost" type="submit" name="test" value="1">
+								Test
+							</Button>
+							<Button slot="actions" variant="primary" type="submit">
+								{source ? "Save" : "Connect"}
+							</Button>
+						</FormCard>
+						{source && (
+							<Card class="mt-6 max-w-form">
+								<form method="post" class="flex flex-wrap items-center justify-between gap-3" data-sanity-disconnect>
+									<input type="hidden" name="do" value="disconnect" />
+									<p class="text-muted-foreground text-sm">
+										Disconnect: the header shows the links in Settings, Academy again.
+									</p>
+									<Button variant="ghost" type="submit">Disconnect</Button>
+								</form>
+							</Card>
+						)}
+					</Section>
+				) : (
+					<Alert class="mt-10 max-w-form" data-settings-read-only>
+						Only the academy's owners and admins can connect Sanity.
+					</Alert>
+				)}
+			</>
+		)
+	}
+</Admin>

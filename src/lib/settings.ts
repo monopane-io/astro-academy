@@ -242,15 +242,20 @@ function readSettings(
 /**
  * Settings from what Monopane answers (`GET /projects/{id}/template-settings`),
  * checked value by value. A value that is missing or wrong takes the same
- * default Monopane gives it.
+ * default Monopane gives it. When the header's links come from the company's
+ * Sanity (Settings, Sanity), Monopane answers them in `navigationSource`, in
+ * place of the copied `navigation`.
  */
 export function templateSettings(template: string, raw: unknown): Settings {
-	return readSettings(
+	const settings = readSettings(
 		raw,
 		template,
 		TEMPLATE_DEFAULTS,
 		plain(section(raw, "words").text, 600, true),
 	);
+	const sourced = section(raw, "navigationSource");
+	if (Object.keys(sourced).length > 0) settings.navigation = readNavigation(sourced);
+	return settings;
 }
 
 /**
@@ -267,5 +272,10 @@ export function fileSettings(raw: unknown, tagline: string): Settings {
 
 /** The brand values among what Monopane answers: what lib/brand.ts takes. */
 export function brandOf(raw: unknown): Record<string, unknown> {
-	return { ...section(raw, "look"), name: section(raw, "words").name };
+	const sourcedLogo = httpsUrl(section(raw, "navigationSource").logoUrl);
+	return {
+		...section(raw, "look"),
+		...(sourcedLogo ? { logoUrl: sourcedLogo } : {}),
+		name: section(raw, "words").name,
+	};
 }

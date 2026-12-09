@@ -39,6 +39,7 @@ export const SETTINGS_PATH = "/admin/settings";
 export const DOMAIN_PATH = `${SETTINGS_PATH}/domain`;
 export const POINTS_PATH = `${SETTINGS_PATH}/points`;
 export const TUTOR_PATH = `${SETTINGS_PATH}/tutor`;
+export const SANITY_PATH = `${SETTINGS_PATH}/sanity`;
 
 /** The tabs of the Settings pages. */
 export function settingsTabs(path: string) {
@@ -52,6 +53,7 @@ export function settingsTabs(path: string) {
 		},
 		{ href: POINTS_PATH, label: "Points", current: path.startsWith(POINTS_PATH) },
 		{ href: TUTOR_PATH, label: "AI tutor", current: path.startsWith(TUTOR_PATH) },
+		{ href: SANITY_PATH, label: "Sanity", current: path.startsWith(SANITY_PATH) },
 	];
 }
 
@@ -95,6 +97,8 @@ interface ApiSettings extends SettingsDocument {
 	hasDraft: boolean;
 	updatedAt: string | null;
 	previewUrl?: string | null;
+	/** The header's links from the company's Sanity (Settings, Sanity); null: the ones here. */
+	navigationSource?: object | null;
 }
 
 /** A link to the company's own site in the academy's header. */
@@ -562,6 +566,8 @@ export interface SettingsData extends AdminPage {
 	hasDraft: boolean;
 	/** Where the draft shows; null until the academy has a preview address. */
 	previewUrl: string | null;
+	/** The header's links come from Sanity: the ones here are what it goes back to. */
+	fromSanity: boolean;
 	values: Record<string, string>;
 	/** What is wrong with each refused value, by field name. */
 	errors: Record<string, string>;
@@ -596,6 +602,7 @@ async function current(api: AdminApi, template: boolean) {
 			values: valuesOf(settings),
 			hasDraft: settings.hasDraft,
 			previewUrl: settings.previewUrl ?? null,
+			fromSanity: Boolean(settings.navigationSource),
 			updatedAt: settings.updatedAt,
 			canChange: can(project, "project.template_settings.manage"),
 		};
@@ -611,6 +618,7 @@ async function current(api: AdminApi, template: boolean) {
 		values,
 		hasDraft: false,
 		previewUrl: null,
+		fromSanity: false,
 		updatedAt: branding.updatedAt,
 		canChange: can(project, "project.branding.manage"),
 	};
@@ -1214,6 +1222,7 @@ export function settingsPage(context: PageContext): Promise<PageResult<SettingsD
 			canChange: now.canChange,
 			hasDraft: now.hasDraft,
 			previewUrl: config.previewUrl ?? now.previewUrl,
+			fromSanity: now.fromSanity,
 			values,
 			errors,
 			summary: summaryOf(values, template),

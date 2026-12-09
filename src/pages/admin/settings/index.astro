@@ -523,6 +523,11 @@ const description = template
 							id="navigation"
 							description="How the academy's header looks, and links to your company's website in it, after the academy's own (on a phone, in its menu). Import brand copies both from your website's header. No links: none."
 						>
+							{data.fromSanity && (
+								<Alert class="mb-4 max-w-form" data-from-sanity>
+									The header reads its links, button and logo from your Sanity (the Sanity tab). The links here are the ones it goes back to if you disconnect it.
+								</Alert>
+							)}
 							<Card class="max-w-form">
 								<FieldGroup>
 									<Field
