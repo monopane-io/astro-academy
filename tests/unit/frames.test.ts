@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
 	VIDEO_EMBED_ORIGINS,
-	contentOrigin,
+	contentOrigins,
 	frameSourcePolicy,
 	playerHeight,
 	playerMessage,
@@ -25,18 +25,20 @@ describe("what a user page may frame", () => {
 	});
 });
 
-describe("the project's content address", () => {
-	it("follows from its ID and the API's address", () => {
-		expect(contentOrigin("prj_abc123def456ghi789jkl012", "https://api.monopane.io")).toBe(
+describe("the project's content and SCORM addresses", () => {
+	it("follow from its ID and the API's address", () => {
+		expect(contentOrigins("prj_abc123def456ghi789jkl012", "https://api.monopane.io")).toEqual([
 			"https://prj-abc123def456ghi789jkl012--content.monopane.dev",
-		);
-		expect(contentOrigin("tnt_abc123def456ghi789jkl012", "https://api.monopane.io")).toBe(
+			"https://prj-abc123def456ghi789jkl012--scorm.monopane.dev",
+		]);
+		expect(contentOrigins("tnt_abc123def456ghi789jkl012", "https://api.monopane.io")[0]).toBe(
 			"https://tnt-abc123def456ghi789jkl012--content.monopane.dev",
 		);
-		expect(contentOrigin("prj_abc123", "http://localhost:8787")).toBe(
+		expect(contentOrigins("prj_abc123", "http://localhost:8787")).toEqual([
 			"http://prj-abc123--content.localhost:8787",
-		);
-		expect(contentOrigin("not an id", "https://api.monopane.io")).toBeNull();
+			"http://prj-abc123--scorm.localhost:8787",
+		]);
+		expect(contentOrigins("not an id", "https://api.monopane.io")).toEqual([]);
 	});
 });
 

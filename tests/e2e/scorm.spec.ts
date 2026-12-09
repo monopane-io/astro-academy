@@ -95,7 +95,7 @@ test("an admin uploads a SCORM package, and a user plays it in the lesson", asyn
 	await expect(activity.getByRole("button", { name: /Mark as/ })).toHaveCount(0);
 	const frame = activity.locator("iframe[data-scorm-player]");
 	const playerUrl = new URL((await frame.getAttribute("src")) ?? "");
-	expect(playerUrl.hostname).toMatch(/^(prj|tnt)-[a-z0-9]+--content\./);
+	expect(playerUrl.hostname).toMatch(/^(prj|tnt)-[a-z0-9]+--(content|scorm)\./);
 	// Every page may frame the player's address, and the site itself, and video
 	// hosts: the page above was swapped in, under the policy of the first.
 	for (const path of ["/", `/courses/${slug}/${lessonId}`]) {

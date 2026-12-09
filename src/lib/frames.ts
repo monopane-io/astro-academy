@@ -1,9 +1,10 @@
 /**
  * What a user page may show in a frame, as its Content-Security-Policy says:
- * this site, the video hosts src/lib/video.ts embeds, and the project's
- * content address, where Monopane serves its SCORM packages apart from this
- * site (`<project ID with - for _>--content.monopane.dev`). The page may frame
- * that address, and the policy gives it nothing else.
+ * this site, the video hosts src/lib/video.ts embeds, and the project's two
+ * addresses at Monopane, apart from this site: its content address
+ * (`<project ID with - for _>--content.monopane.dev`) and the one its SCORM
+ * packages play on (`...--scorm.monopane.dev`). The page may frame those
+ * addresses, and the policy gives it nothing else.
  *
  * Every page says so, not only a lesson's: the site swaps pages in place,
  * and the browser keeps the policy of the page it loaded first.
@@ -28,21 +29,23 @@ export function frameOrigin(address: string): string | null {
 }
 
 /**
- * The project's content address, worked out from its ID and the API's
- * address: `https://<label>.monopane.dev` for Monopane's own API, and
+ * The project's content and SCORM addresses, worked out from its ID and the
+ * API's address: `https://<label>.monopane.dev` for Monopane's own API, and
  * `<scheme>://<label>.<API host>` for one on a developer's machine
- * (`http://<label>.localhost:8787`), as Monopane serves it there.
+ * (`http://<label>.localhost:8787`), as Monopane serves them there.
  */
-export function contentOrigin(projectId: string, apiUrl: string): string | null {
+export function contentOrigins(projectId: string, apiUrl: string): string[] {
 	const match = /^(prj|tnt)_([a-z0-9]+)$/.exec(projectId);
-	if (!match) return null;
-	const label = `${match[1]}-${match[2]}--content`;
+	if (!match) return [];
 	try {
 		const api = new URL(apiUrl);
-		if (api.hostname === "api.monopane.io") return `https://${label}.monopane.dev`;
-		return `${api.protocol}//${label}.${api.host}`;
+		return ["content", "scorm"].map((ending) => {
+			const label = `${match[1]}-${match[2]}--${ending}`;
+			if (api.hostname === "api.monopane.io") return `https://${label}.monopane.dev`;
+			return `${api.protocol}//${label}.${api.host}`;
+		});
 	} catch {
-		return null;
+		return [];
 	}
 }
 

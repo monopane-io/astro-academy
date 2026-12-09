@@ -6,7 +6,7 @@ import { carryBookmark } from "./lib/bookmark";
 import { brandFromSettings, mergeBrand, toBrand, withoutLook } from "./lib/brand";
 import { withPageCaching } from "./lib/caching";
 import { type Config, SetupError, readConfig } from "./lib/config";
-import { contentOrigin, frameSourcePolicy } from "./lib/frames";
+import { contentOrigins, frameSourcePolicy } from "./lib/frames";
 import {
 	checkApiKey,
 	configure,
@@ -133,13 +133,10 @@ export const onRequest = defineMiddleware(async (context, next) => {
 		// players (with the address of any the page launched, should it differ).
 		if ((response.headers.get("Content-Type") ?? "").startsWith("text/html")) {
 			const players = [
-				contentOrigin(config.projectId, config.apiUrl),
+				...contentOrigins(config.projectId, config.apiUrl),
 				...(context.locals.frameOrigins ?? []),
 			];
-			response.headers.set(
-				"Content-Security-Policy",
-				frameSourcePolicy(players.filter((origin): origin is string => origin !== null)),
-			);
+			response.headers.set("Content-Security-Policy", frameSourcePolicy(players));
 		}
 		return withPageCaching(response, {
 			method: context.request.method,
