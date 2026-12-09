@@ -79,18 +79,18 @@ async function learner(
 	return page;
 }
 
+/** The whole page, header included, in light and in dark. */
 async function passesAxe(page: Page) {
-	// The page's own content: the header's account button is the same on every
-	// page, and has an issue of its own (#683).
-	const { violations } = await new AxeBuilder({ page })
-		.include("main")
-		.withTags(WCAG_22_AA)
-		.analyze();
-	expect(
-		violations.map(
-			(violation) => `${violation.id}: ${violation.nodes.map((node) => node.html).join(" | ")}`,
-		),
-	).toEqual([]);
+	for (const colorScheme of ["light", "dark"] as const) {
+		await page.emulateMedia({ colorScheme });
+		const { violations } = await new AxeBuilder({ page }).withTags(WCAG_22_AA).analyze();
+		expect(
+			violations.map(
+				(violation) => `${violation.id}: ${violation.nodes.map((node) => node.html).join(" | ")}`,
+			),
+		).toEqual([]);
+	}
+	await page.emulateMedia({ colorScheme: "light" });
 }
 
 test("points are turned on, earned by two people, and one leaves the leaderboard", async ({
