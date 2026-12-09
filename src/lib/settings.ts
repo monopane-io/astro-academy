@@ -76,6 +76,14 @@ export const MAX_NAVIGATION_LINKS = 6;
 export interface Settings {
 	/** The template Monopane runs the academy from; null when it runs as code of its own. */
 	template: string | null;
+	/**
+	 * The academy's language, a BCP 47 tag: its pages' when a visitor's
+	 * browser asks for none it offers, and the one its name and home page
+	 * text are written in. `en` when not set.
+	 */
+	language: string;
+	/** The languages its pages are offered in (src/lib/i18n.ts); always holds `language`. */
+	languages: string[];
 	/** The home page's heading; null: the academy's name. */
 	heading: string | null;
 	/** The home page's text; null: none. */
@@ -106,6 +114,8 @@ export const ALL_ON: Features = {
 export function codeSettings(tagline: string): Settings {
 	return {
 		template: null,
+		language: "en",
+		languages: ["en"],
 		heading: null,
 		text: tagline || null,
 		iconUrl: null,
@@ -163,6 +173,15 @@ function readNavigation(raw: unknown): Navigation {
 	};
 }
 
+/** A BCP 47 tag ("fr", "pt-BR"), or null. Which tags the academy has words for is src/lib/i18n.ts's. */
+function languageTag(value: unknown): string | null {
+	return typeof value === "string" &&
+		/^[A-Za-z]{2,3}(-[A-Za-z0-9]{2,8})*$/.test(value) &&
+		value.length <= 35
+		? value
+		: null;
+}
+
 function flag(value: unknown, otherwise: boolean): boolean {
 	return typeof value === "boolean" ? value : otherwise;
 }
@@ -186,8 +205,14 @@ function readSettings(
 	const words = section(raw, "words");
 	const features = section(raw, "features");
 	const signIn = section(raw, "signIn");
+	const language = languageTag(words.language) ?? "en";
+	const offered = Array.isArray(words.languages)
+		? words.languages.flatMap((tag) => languageTag(tag) ?? [])
+		: [];
 	const settings: Settings = {
 		template,
+		language,
+		languages: [...new Set([language, ...offered])],
 		heading: plain(words.heading, 120),
 		text,
 		iconUrl: httpsUrl(look.iconUrl),

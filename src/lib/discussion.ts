@@ -10,7 +10,10 @@
  * change is a form post with a `do` field, answered with a redirect back to
  * the post, so it works with no script at all; Edit, Reply and Report open
  * their form in place through the address (`?edit=`, `?reply=`, `?report=`).
+ * Its words and dates are in the page's language (`t`, `words`).
  */
+import { dateLocale } from "./format";
+import type { MessageKey, Translate, Words } from "./i18n";
 import {
 	type DiscussionPost,
 	type DiscussionRead,
@@ -74,34 +77,34 @@ export interface DiscussionView {
 	typed: { replyTo: string | null; body: string } | null;
 }
 
-export const REPORT_REASONS = [
-	{ value: "spam", label: "Spam or advertising" },
-	{ value: "abusive", label: "Abusive or unkind" },
-	{ value: "off_topic", label: "Not about this course" },
-	{ value: "other", label: "Something else" },
+/** Why a post is reported: the choices of the report form. */
+export const reportReasons = (t: Translate) => [
+	{ value: "spam", label: t("discussion.reasonSpam") },
+	{ value: "abusive", label: t("discussion.reasonAbusive") },
+	{ value: "off_topic", label: t("discussion.reasonOffTopic") },
+	{ value: "other", label: t("discussion.reasonOther") },
 ];
 
 /** Monopane's refusals, as the person reads them. */
-const REFUSALS: Record<string, string> = {
-	DISCUSSION_CLOSED: "This discussion is closed to new posts.",
-	DISCUSSION_BLOCKED:
-		"The academy has stopped you from posting in its discussions. You can still read them.",
-	ENROLLMENT_DROPPED: "You are no longer enrolled in this course.",
-	USER_DEACTIVATED: "Your access to the academy has ended.",
-	POSTING_TOO_FAST: "You have posted a lot in the last hour. Wait a while, then try again.",
-	ALREADY_REPORTED: "You have already reported this post. The academy will look at it.",
-	OWN_POST: "You cannot report your own post.",
-	NOT_FOUND: "That post is no longer there.",
+const REFUSALS: Record<string, MessageKey> = {
+	DISCUSSION_CLOSED: "discussion.refusedClosed",
+	DISCUSSION_BLOCKED: "discussion.refusedBlocked",
+	ENROLLMENT_DROPPED: "discussion.refusedDropped",
+	USER_DEACTIVATED: "discussion.refusedDeactivated",
+	POSTING_TOO_FAST: "discussion.refusedTooFast",
+	ALREADY_REPORTED: "discussion.refusedAlreadyReported",
+	OWN_POST: "discussion.refusedOwnPost",
+	NOT_FOUND: "discussion.refusedNotFound",
 };
 
-const refusal = (code: string) =>
-	REFUSALS[code] ?? "That did not work. Check what you wrote and try again.";
+const refusal = (code: string, t: Translate) =>
+	t(Object.hasOwn(REFUSALS, code) ? (REFUSALS[code] as MessageKey) : "discussion.refusedOther");
 
-const DONE: Record<string, string> = {
-	posted: "Posted",
-	edited: "Post changed",
-	deleted: "Post deleted",
-	reported: "Thank you. The academy will look at this post.",
+const DONE: Record<string, MessageKey> = {
+	posted: "discussion.donePosted",
+	edited: "discussion.doneEdited",
+	deleted: "discussion.doneDeleted",
+	reported: "discussion.doneReported",
 };
 
 /** Web addresses in plain text: up to a space, without the punctuation that ends a sentence. */
@@ -120,8 +123,6 @@ export function piecesOf(text: string): Piece[] {
 	if (at < text.length) pieces.push({ text: text.slice(at) });
 	return pieces;
 }
-
-const DAY = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "long", year: "numeric" });
 
 /** The page's address with no form open and no message. */
 function bare(here: string): string {
@@ -142,6 +143,7 @@ function postView(
 	open: URLSearchParams,
 	here: string,
 	canPost: boolean,
+	{ t, lang }: Words,
 ): PostView {
 	const mine = post.mine === true;
 	const shown = post.status !== "deleted" && post.body !== null;
@@ -149,16 +151,20 @@ function postView(
 		id: post.id,
 		author: post.author?.name ?? null,
 		team: post.author?.type === "team",
-		when: DAY.format(new Date(post.createdAt)),
+		when: new Intl.DateTimeFormat(dateLocale(lang), {
+			day: "numeric",
+			month: "long",
+			year: "numeric",
+		}).format(new Date(post.createdAt)),
 		edited: post.editedAt !== null,
 		state: post.status,
 		note:
 			post.status === "deleted"
-				? "This post was deleted."
+				? t("discussion.postDeleted")
 				: post.status === "hidden"
 					? mine
-						? "The academy has hidden this post: only you and the academy see it."
-						: "Hidden by the academy."
+						? t("discussion.hiddenMine")
+						: t("discussion.hidden")
 					: null,
 		pieces: shown ? piecesOf(post.body ?? "") : [],
 		body: post.body ?? "",
@@ -174,8 +180,9 @@ function postView(
 }
 
 /**
- * The view of what Monopane answered, for the page at `here`. `lessons`
- * names each thread's lesson, on a page that shows several lessons' threads.
+ * The view of what Monopane answered, for the page at `here`, in its
+ * language (`words`). `lessons` names each thread's lesson, on a page that
+ * shows several lessons' threads.
  */
 export function discussionView(
 	read: DiscussionRead,
@@ -185,15 +192,17 @@ export function discussionView(
 		moreHref?: string | null;
 		error?: string | null;
 		typed?: DiscussionView["typed"];
-	} = {},
+	},
+	words: Words,
 ): DiscussionView {
+	const { t } = words;
 	const here = `${url.pathname}${url.search}`;
 	const open = url.searchParams;
 	const done = open.get("done");
 	return {
 		threads: read.data.map((thread: DiscussionThread) => ({
-			...postView(thread, open, here, read.canPost),
-			replies: thread.replies.map((reply) => postView(reply, open, here, read.canPost)),
+			...postView(thread, open, here, read.canPost, words),
+			replies: thread.replies.map((reply) => postView(reply, open, here, read.canPost, words)),
 			lesson: thread.lessonId ? (opts.lessons?.get(thread.lessonId) ?? null) : null,
 			replying: read.canPost && open.get("reply") === thread.id,
 			replyHref: opening(here, "reply", thread.id),
@@ -202,11 +211,11 @@ export function discussionView(
 		closed: read.canPost
 			? null
 			: read.discussion === "read_only"
-				? "This discussion is closed to new posts. You can still read it."
-				: "You can read this discussion, but not post in it.",
+				? t("discussion.readOnly")
+				: t("discussion.cannotPost"),
 		here: `${bare(here)}#discussion`,
 		moreHref: opts.moreHref ?? null,
-		done: done ? (DONE[done] ?? null) : null,
+		done: done && Object.hasOwn(DONE, done) ? t(DONE[done] as MessageKey) : null,
 		error: opts.error ?? null,
 		typed: opts.typed ?? null,
 	};
@@ -225,13 +234,15 @@ export const isDiscussionForm = (form: FormData) =>
 
 /**
  * Carries out a discussion form as the enrollment's user. Returns where to go
- * once it is done, or why it was not, with what they typed.
+ * once it is done, or why it was not (in the page's words, `t`), with what
+ * they typed.
  */
 export async function discussionAction(
 	enrollmentId: string,
 	form: FormData,
 	here: URL,
 	lessonId: string | null,
+	t: Translate,
 ): Promise<{ redirect: string } | { error: string; typed: DiscussionView["typed"] }> {
 	const task = String(form.get("do"));
 	const postId = String(form.get("postId") ?? "");
@@ -262,11 +273,11 @@ export async function discussionAction(
 		});
 		done = "reported";
 	} else {
-		return { error: refusal(""), typed: null };
+		return { error: refusal("", t), typed: null };
 	}
 	if (refused) {
 		return {
-			error: refusal(refused),
+			error: refusal(refused, t),
 			typed: task === "discussion-post" ? { replyTo, body } : null,
 		};
 	}

@@ -8,16 +8,23 @@ import Icon from "../ui/Icon.astro";
  */
 interface Props {
 	outline: LessonPage["outline"];
+	/** The language the course is written in, for its modules' and lessons' titles. */
+	lang?: string | null;
 }
 
-const { outline } = Astro.props;
-const said = { todo: "not started", started: "in progress", done: "done" };
+const { outline, lang } = Astro.props;
+const { t } = Astro.locals;
+const said = {
+	todo: t("lessonOutlineList.notStarted"),
+	started: t("lessonOutlineList.inProgress"),
+	done: t("lessonOutlineList.done"),
+};
 ---
 
 {
 	outline.map((section) => (
 		<>
-			{section.moduleTitle && <h2 class="mt-5 mb-1 text-label first:mt-0">{section.moduleTitle}</h2>}
+			{section.moduleTitle && <h2 class="mt-5 mb-1 text-label first:mt-0" lang={lang}>{section.moduleTitle}</h2>}
 			<ol class="track">
 				{section.lessons.map((item) => (
 					<li data-lesson-state={item.status} data-locked={item.locked ? "" : undefined}>
@@ -26,7 +33,7 @@ const said = { todo: "not started", started: "in progress", done: "done" };
 							href={item.href}
 							aria-current={item.current ? "page" : undefined}
 						>
-							{item.title}
+							<span lang={lang}>{item.title}</span>
 							{!item.locked && <span class="sr-only"> ({said[item.status]})</span>}
 						</a>
 						{item.opens && (

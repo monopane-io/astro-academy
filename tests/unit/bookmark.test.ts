@@ -304,6 +304,7 @@ describe("a signed-out page", () => {
 			status: 200,
 			signedIn: false,
 			setsCookie: false,
+			languages: false,
 		});
 		expect(sent.map((request) => request.bookmark)).toEqual([null]);
 		expect(reply.headers.getSetCookie()).toEqual([]);

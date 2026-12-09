@@ -88,8 +88,8 @@ const empty = {
 							<a class="hover:text-primary" href={`/admin/users/${block.userId}`}>{block.name}</a>
 						</td>
 						<td class="hidden text-muted-foreground md:table-cell">{block.note ?? ""}</td>
-						<td class="whitespace-nowrap text-right text-muted-foreground text-sm">{block.when}</td>
-						<td class="text-right">
+						<td class="whitespace-nowrap text-end text-muted-foreground text-sm">{block.when}</td>
+						<td class="text-end">
 							{mayModerate && (
 								<Menu label={`Actions for ${block.name}`}>
 									<MenuItem fields={{ do: "unblock", user: block.userId }}>Unblock</MenuItem>
@@ -127,7 +127,7 @@ const empty = {
 						<td>
 							<Badge variant={tone[post.state]} data-state={post.state}>{post.stateLabel}</Badge>
 						</td>
-						<td class="text-right">
+						<td class="text-end">
 							{mayModerate && post.state !== "deleted" && (
 								<Menu label={`Actions for the post by ${post.author}`}>
 									<MenuItem href={post.replyHref}>Reply as the team</MenuItem>

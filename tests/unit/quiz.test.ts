@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { pageLanguage } from "../../src/lib/i18n";
 import {
 	answersFromForm,
 	attemptsText,
@@ -98,22 +99,30 @@ describe("answersFromForm", () => {
 });
 
 describe("attempts and waits", () => {
+	const { t } = pageLanguage("en");
+
 	it("counts attempts only for a quiz that limits them", () => {
-		expect(attemptsText({ attemptNumber: 2, maxAttempts: 3 })).toBe("Attempt 2 of 3");
-		expect(attemptsText({ attemptNumber: 5, maxAttempts: null })).toBeNull();
+		expect(attemptsText({ attemptNumber: 2, maxAttempts: 3 }, t)).toBe("Attempt 2 of 3");
+		expect(attemptsText({ attemptNumber: 2, maxAttempts: 3 }, pageLanguage("es").t)).toBe(
+			"Intento 2 de 3",
+		);
+		expect(attemptsText({ attemptNumber: 5, maxAttempts: null }, t)).toBeNull();
 	});
 
 	it("says how long to wait, rounded up to whole minutes", () => {
 		const now = new Date("2026-12-02T12:00:00Z");
-		expect(waitText("2026-12-02T12:29:30Z", now)).toBe("You can try again in 30 min.");
-		expect(waitText("2026-12-02T13:30:00Z", now)).toBe("You can try again in 1 h 30 min.");
-		expect(waitText("2026-12-02T11:00:00Z", now)).toBe("You can try again in 1 min.");
+		expect(waitText("2026-12-02T12:29:30Z", now, t)).toBe("You can try again in 30 min.");
+		expect(waitText("2026-12-02T13:30:00Z", now, t)).toBe("You can try again in 1 h 30 min.");
+		expect(waitText("2026-12-02T11:00:00Z", now, t)).toBe("You can try again in 1 min.");
+		expect(waitText("2026-12-02T13:30:00Z", now, pageLanguage("de").t)).toBe(
+			"Sie können es in 1 Std. 30 Min. erneut versuchen.",
+		);
 	});
 
 	it("says when no attempt is left", () => {
-		expect(exhaustedText(1)).toBe("You have used your one attempt at this quiz.");
-		expect(exhaustedText(3)).toBe("You have used all 3 attempts at this quiz.");
-		expect(exhaustedText(null)).toBe("You have no attempts left at this quiz.");
+		expect(exhaustedText(1, t)).toBe("You have used your one attempt at this quiz.");
+		expect(exhaustedText(3, t)).toBe("You have used all 3 attempts at this quiz.");
+		expect(exhaustedText(null, t)).toBe("You have no attempts left at this quiz.");
 	});
 
 	it("knows a quiz that draws its questions", () => {

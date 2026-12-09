@@ -19,6 +19,7 @@ interface Props {
 }
 
 const { prices, what, signedIn, redeemHref, includes, ...rest } = Astro.props;
+const { t } = Astro.locals;
 ---
 
 <ul class="flex w-full flex-col gap-4" {...rest}>
@@ -36,17 +37,21 @@ const { prices, what, signedIn, redeemHref, includes, ...rest } = Astro.props;
 			<form class="flex flex-wrap items-center gap-x-4 gap-y-2" method="post" data-astro-reload>
 				<input type="hidden" name="offer" value={price.offerId} />
 				<Button variant={index === 0 ? "primary" : "secondary"} size="lg" type="submit">
-					{prices.length > 1 ? `Buy ${price.name}` : `Buy this ${what}`}
+					{prices.length > 1
+						? t("priceList.buyOffer", { offer: price.name })
+						: what === "path"
+							? t("priceList.buyPath")
+							: t("priceList.buyCourse")}
 				</Button>
 			</form>
 		</li>
 	))}
 	{!signedIn && (
-		<li class="text-muted-foreground text-sm">You will be asked to sign in first. Payment is taken by Stripe.</li>
+		<li class="text-muted-foreground text-sm">{t("priceList.signInFirst")}</li>
 	)}
 	{redeemHref && (
 		<li class="text-sm" data-redeem-link>
-			<TextLink href={redeemHref}>Have an access code?</TextLink>
+			<TextLink href={redeemHref}>{t("priceList.accessCode")}</TextLink>
 		</li>
 	)}
 </ul>

@@ -12,31 +12,27 @@ import Card from "../../components/ui/Card.astro";
 import Field from "../../components/ui/Field.astro";
 import FieldGroup from "../../components/ui/FieldGroup.astro";
 import Base from "../../layouts/Base.astro";
-import { DEFAULT_KEY_NAME } from "../../lib/agent";
 import { agentPage } from "../../lib/pages";
 
 /** Connect your own AI agent: make a key for it, see it once, revoke it. */
 const { response, data } = await agentPage(Astro);
 if (response) return response;
 const { connectorUrl, keys, full, created, done, error } = data;
+const { t } = Astro.locals;
 ---
 
-<Base title="Connect your agent">
+<Base title={t("connectAgent.title")}>
 	<PageIntro
-		title="Connect your agent"
-		text="Let your own AI agent find courses here and teach you, one lesson at a time. It uses a key that acts as you and nobody else, until you revoke it."
-		back={{ href: "/my-learning", label: "My learning" }}
+		title={t("connectAgent.title")}
+		text={t("connectAgent.intro")}
+		back={{ href: "/my-learning", label: t("myLearning.title") }}
 	/>
 
 	<Notice done={done ?? undefined} error={error ?? undefined} />
 
 	{
 		created && (
-			<Section
-				title="Your new key"
-				description="Copy it now: it is shown only this once. Anyone who has it can learn here as you, so keep it to yourself."
-				id="new-key"
-			>
+			<Section title={t("connectAgent.newKey")} description={t("connectAgent.newKeyText")} id="new-key">
 				<Card data-agent-created>
 					<FieldGroup>
 						<Field label={created.name} name="key" value={created.key} code readonly data-agent-key />
@@ -60,49 +56,45 @@ const { connectorUrl, keys, full, created, done, error } = data;
 		)
 	}
 
-	<Section
-		title="Make a key"
-		description="Name it after the agent you will give it to, so you can tell your keys apart."
-		id="make-key"
-	>
+	<Section title={t("connectAgent.make")} description={t("connectAgent.makeText")} id="make-key">
 		<FormCard do="create" data-agent-form>
 			<Field
-				label="Name"
+				label={t("connectAgent.name")}
 				name="name"
-				value={DEFAULT_KEY_NAME}
+				value={t("connectAgent.defaultKeyName")}
 				maxlength="100"
-				hint={full ? "You have as many keys as you may. Revoke one to make another." : undefined}
+				hint={full ? t("connectAgent.full") : undefined}
 			/>
 			<Button slot="actions" variant="primary" type="submit" disabled={full}>
-				Make a key
+				{t("connectAgent.make")}
 			</Button>
 		</FormCard>
 	</Section>
 
-	<Section title="Your keys" id="keys">
+	<Section title={t("connectAgent.keys")} id="keys">
 		{
 			keys.length === 0 ? (
-				<Empty
-					title="No keys yet"
-					description="A key you make shows here until you revoke it."
-					icon="key"
-				/>
+				<Empty title={t("connectAgent.noKeys")} description={t("connectAgent.noKeysText")} icon="key" />
 			) : (
 				<ItemList data-agent-keys>
 					{keys.map((key) => (
 						<ItemRow title={key.name} meta={key.meta} data-agent-key-row={key.id}>
 							<Fragment slot="actions">
-								<Button size="sm" data-dialog-open={`confirm-revoke-${key.id}`} aria-label={`Revoke ${key.name}`}>
-									Revoke
+								<Button
+									size="sm"
+									data-dialog-open={`confirm-revoke-${key.id}`}
+									aria-label={t("connectAgent.revokeKey", { name: key.name })}
+								>
+									{t("connectAgent.revoke")}
 								</Button>
 								<DeleteAction
 									part="dialog"
 									do="revoke"
 									of={key.id}
 									fields={{ keyId: key.id }}
-									question={`Revoke ${key.name}?`}
-									consequence="An agent using this key can no longer learn here as you."
-									confirm="Revoke"
+									question={t("connectAgent.revokeQuestion", { name: key.name })}
+									consequence={t("connectAgent.revokeConsequence")}
+									confirm={t("connectAgent.revoke")}
 								/>
 							</Fragment>
 						</ItemRow>
@@ -112,13 +104,9 @@ const { connectorUrl, keys, full, created, done, error } = data;
 		}
 	</Section>
 
-	<Section
-		title="The connector"
-		description="An agent that asks for an MCP server's address and a header takes this address, with the header Authorization: Bearer and your key."
-		id="connector"
-	>
+	<Section title={t("connectAgent.connector")} description={t("connectAgent.connectorText")} id="connector">
 		<Card>
-			<Field label="Address" name="connector" value={connectorUrl} code readonly data-agent-connector />
+			<Field label={t("connectAgent.address")} name="connector" value={connectorUrl} code readonly data-agent-connector />
 		</Card>
 	</Section>
 </Base>

@@ -8,6 +8,7 @@
  */
 
 import type { AuthMode } from "../config";
+import type { Translate } from "../i18n";
 
 /** Someone the adapter has identified. `id` must be stable for that person. */
 export interface Identity {
@@ -47,6 +48,8 @@ export interface SignInForm {
 	origin: string;
 	/** Path to return to after signing in. */
 	next: string;
+	/** The words of the page the form was sent from: its messages, and the sign-in email this site writes. */
+	t: Translate;
 }
 
 export interface AuthAdapter {

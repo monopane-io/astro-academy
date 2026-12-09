@@ -17,6 +17,7 @@ interface Props {
 }
 
 const { title, frame } = Astro.props;
+const { t } = Astro.locals;
 ---
 
 {
@@ -41,12 +42,12 @@ const { title, frame } = Astro.props;
 					rel="noopener noreferrer"
 					data-embed-open
 				>
-					Open in a new tab
+					{t("embeddedPage.openNewTab")}
 					<Icon name="external" size="sm" />
 				</TextLink>
 			</p>
 		</div>
 	) : (
-		<Alert variant="error">This page cannot be shown right now.</Alert>
+		<Alert variant="error">{t("embeddedPage.cannotShow")}</Alert>
 	)
 }

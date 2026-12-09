@@ -1,5 +1,6 @@
 ---
 import type { ThreadView } from "../../lib/discussion";
+import { around } from "../../lib/i18n";
 import { surface } from "../../lib/ui";
 import Button from "../ui/Button.astro";
 import TextLink from "../ui/TextLink.astro";
@@ -20,21 +21,25 @@ interface Props {
 }
 
 const { thread, canPost, cancelHref, typed } = Astro.props;
+const { t } = Astro.locals;
 const replying = thread.replying || typed !== undefined;
+const [aboutBefore, aboutAfter] = around(t, "discussionThread.about", "lesson");
 ---
 
 <li class={`${surface} px-6 py-5`} data-thread={thread.id}>
 	{
 		thread.lesson && (
 			<p class="mb-3 text-muted-foreground text-sm" data-thread-lesson>
-				About <TextLink href={thread.lesson.href}>{thread.lesson.title}</TextLink>
+				{aboutBefore}
+				<TextLink href={thread.lesson.href}>{thread.lesson.title}</TextLink>
+				{aboutAfter}
 			</p>
 		)
 	}
 	<DiscussionPost post={thread} cancelHref={cancelHref} />
 	{
 		thread.replies.length > 0 && (
-			<ol class="mt-4 grid gap-4 border-border border-l-2 pl-4 sm:pl-6" aria-label="Replies">
+			<ol class="mt-4 grid gap-4 border-border border-s-2 ps-4 sm:ps-6" aria-label={t("discussionThread.replies")}>
 				{thread.replies.map((reply) => (
 					<li>
 						<DiscussionPost post={reply} cancelHref={cancelHref} />
@@ -51,14 +56,14 @@ const replying = thread.replying || typed !== undefined;
 						do="discussion-post"
 						scope={thread.id}
 						fields={{ replyTo: thread.id }}
-						label="Your reply"
-						submit="Reply"
+						label={t("discussionThread.yourReply")}
+						submit={t("discussionThread.reply")}
 						value={typed}
 						cancelHref={cancelHref}
 					/>
 				) : (
 					<Button variant="ghost" size="sm" href={thread.replyHref} data-reply-link>
-						Reply
+						{t("discussionThread.reply")}
 					</Button>
 				)}
 			</div>

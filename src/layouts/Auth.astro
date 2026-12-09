@@ -16,13 +16,13 @@ interface Props {
 }
 
 const { title, heading = title } = Astro.props;
-const { config } = Astro.locals;
+const { config, settings, t } = Astro.locals;
 ---
 
 <Document title={title} class="flex min-h-dvh flex-col bg-muted">
 	<DemoNotice />
 	<main id="main" class="flex flex-1 flex-col items-center justify-center gap-6 p-6 md:p-10">
-		<a class="flex items-center gap-2 self-center font-medium" href="/">
+		<a class="flex items-center gap-2 self-center font-medium" href="/" lang={settings.language}>
 			<Logo size="sm" mark />
 			{config.siteName}
 		</a>
@@ -32,7 +32,7 @@ const { config } = Astro.locals;
 				<slot />
 			</Card>
 			<p class="px-6 text-center text-muted-foreground text-sm">
-				<TextLink href="/">Back to the courses</TextLink>
+				<TextLink href="/">{t("auth.backToCourses")}</TextLink>
 			</p>
 		</div>
 	</main>

@@ -70,8 +70,8 @@ const canChange = await mayChange(Astro, "project.content.write");
 									{course.published ? "Published" : "Draft"}
 								</Badge>
 							</td>
-							<td class="text-right tabular-nums">{course.enrolled}</td>
-							<td class="hidden text-right tabular-nums md:table-cell">{course.completed}</td>
+							<td class="text-end tabular-nums">{course.enrolled}</td>
+							<td class="hidden text-end tabular-nums md:table-cell">{course.completed}</td>
 						</tr>
 					))}
 				</Table>
@@ -116,7 +116,7 @@ const canChange = await mayChange(Astro, "project.content.write");
 								</a>
 							</td>
 							<td class="hidden text-muted-foreground md:table-cell">{user.email ?? "Not given"}</td>
-							<td class="whitespace-nowrap text-right text-muted-foreground">{user.joinedOn}</td>
+							<td class="whitespace-nowrap text-end text-muted-foreground">{user.joinedOn}</td>
 						</tr>
 					))}
 				</Table>

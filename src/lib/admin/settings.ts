@@ -1,4 +1,3 @@
-import type { PageContext, PageResult } from "../pages";
 /**
  * The academy's settings: what the Settings pages of the admin area do
  * (/admin/settings, and /admin/settings/domain for its domain).
@@ -20,6 +19,8 @@ import type { PageContext, PageResult } from "../pages";
  * and the domain. Anyone else signed in sees them as text, never as a form
  * they cannot send.
  */
+import { LANGUAGE_TAGS } from "../i18n";
+import type { PageContext, PageResult } from "../pages";
 import { SETTINGS_VERSION } from "../settings";
 import { type AdminApi, AdminRequestFailed } from "./api";
 import {
@@ -80,6 +81,8 @@ export interface SettingsDocument {
 		text: string | null;
 		termsUrl: string | null;
 		privacyUrl: string | null;
+		language: string;
+		languages: string[];
 	};
 	header: { style: string };
 	navigation: { links: NavigationLink[]; action: NavigationLink | null };
@@ -204,6 +207,12 @@ export const CORNERS: { value: string; label: string }[] = [
 	{ value: "1.5", label: "Round" },
 ];
 
+/** The languages the academy's pages come in (its files in src/messages), by their English names. */
+export const LANGUAGE_CHOICES: { value: string; label: string }[] = LANGUAGE_TAGS.map((tag) => ({
+	value: tag,
+	label: new Intl.DisplayNames(["en"], { type: "language" }).of(tag) ?? tag,
+}));
+
 /** How the header is drawn (#640). */
 export const HEADER_STYLES: { value: string; label: string }[] = [
 	{ value: "bar", label: "A bar across the page" },
@@ -256,6 +265,10 @@ export function documentFrom(form: FormData): SettingsDocument {
 			text: blank(text(form, "words.text")),
 			termsUrl: blank(text(form, "words.termsUrl")),
 			privacyUrl: blank(text(form, "words.privacyUrl")),
+			language: text(form, "words.language") || "en",
+			languages: form
+				.getAll("words.languages")
+				.filter((tag): tag is string => typeof tag === "string"),
 		},
 		header: { style: text(form, "header.style") || "bar" },
 		navigation: navigationFrom(form),
@@ -296,6 +309,9 @@ export function valuesOf(document: SettingsDocument): Record<string, string> {
 				typeof value === "boolean" ? (value ? "on" : "") : value === null ? "" : String(value);
 		}
 	}
+	// The languages offered, as the boxes ticked: "en,fr".
+	values["words.language"] ||= "en";
+	values["words.languages"] ||= values["words.language"];
 	values["look.colorScheme"] ||= "auto";
 	values["header.style"] ||= "bar";
 	const links = document.navigation?.links ?? [];
@@ -359,7 +375,15 @@ export const FIELD_NAMES = Object.keys(
 			logoUrl: null,
 			iconUrl: null,
 		},
-		words: { name: null, heading: null, text: null, termsUrl: null, privacyUrl: null },
+		words: {
+			name: null,
+			heading: null,
+			text: null,
+			termsUrl: null,
+			privacyUrl: null,
+			language: "en",
+			languages: ["en"],
+		},
 		header: { style: "bar" },
 		navigation: { links: [], action: null },
 		features: Object.fromEntries(FEATURES.map((f) => [f.name, false])) as Record<
@@ -466,6 +490,23 @@ export function summaryOf(
 				{ name: "Text", value: shown(values["words.text"] ?? "", "None") },
 				{ name: "Terms page", value: shown(values["words.termsUrl"] ?? "", "None") },
 				{ name: "Privacy page", value: shown(values["words.privacyUrl"] ?? "", "None") },
+			],
+		},
+		{
+			title: "Languages",
+			items: [
+				{
+					name: "The academy's language",
+					value: label(LANGUAGE_CHOICES, values["words.language"] ?? "", "English"),
+				},
+				{
+					name: "Offered to visitors",
+					value: (values["words.languages"] ?? "")
+						.split(",")
+						.filter(Boolean)
+						.map((tag) => label(LANGUAGE_CHOICES, tag, tag))
+						.join(", "),
+				},
 			],
 		},
 		{
@@ -1145,10 +1186,15 @@ export function settingsPage(context: PageContext): Promise<PageResult<SettingsD
 				if (action !== "import") {
 					typed = Object.fromEntries(FIELD_NAMES.map((name) => [name, text(form, name)]));
 					// The header's links as they were sent, empty rows left out, so a
-					// refused one's error is on its own row.
-					for (const [name, value] of Object.entries(valuesOf(documentFrom(form)))) {
+					// refused one's error is on its own row; and every language ticked.
+					const sent = valuesOf(documentFrom(form));
+					for (const [name, value] of Object.entries(sent)) {
 						if (name.startsWith("navigation.")) typed[name] = value;
 					}
+					typed["words.languages"] = form
+						.getAll("words.languages")
+						.filter((tag) => typeof tag === "string")
+						.join(",");
 				}
 			}
 		}

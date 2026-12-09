@@ -7,6 +7,7 @@
  * who may; a viewer reads. What a session teaches is its activity, edited in
  * the lesson.
  */
+import { ENGLISH, pageLanguage } from "../i18n";
 import { whenText } from "../live-session";
 import type { LiveSession } from "../monopane";
 import type { PageContext, PageResult } from "../pages";
@@ -60,6 +61,10 @@ export const placesText = (session: LiveSession) =>
 		: `${session.registered} of ${session.capacity} places taken`;
 
 // --- Times in a session's own time zone -------------------------------------
+
+/** When a session runs, as the admin area says it: in English. */
+export const adminWhen = (session: LiveSession) =>
+	whenText(session, new Date(), pageLanguage(ENGLISH));
 
 /** The date and time a session's form shows, in its time zone. */
 function localParts(iso: string, timeZone: string): { date: string; time: string } {
@@ -187,7 +192,7 @@ export function liveSessionsPage(context: PageContext): Promise<PageResult<LiveS
 				href: sessionHref(item.id),
 				title: item.title,
 				course: titles.get(item.courseId) ?? "A course",
-				when: whenText(item),
+				when: adminWhen(item),
 				places: placesText(item),
 				waiting: item.waitlisted > 0 ? `${item.waitlisted} waiting` : "",
 				cancelled: item.status === "cancelled",
@@ -434,7 +439,7 @@ export function sessionPage(context: PageContext): Promise<PageResult<SessionDat
 		return {
 			session: live,
 			course: { title: course?.title ?? "A course", href: `/admin/courses/${live.courseId}` },
-			when: whenText(live),
+			when: adminWhen(live),
 			facts,
 			people: kept.filter((item) => item.status !== "waitlisted").map(rowOf),
 			waiting: kept.filter((item) => item.status === "waitlisted").map(rowOf),
@@ -537,7 +542,7 @@ export async function personSessions(api: AdminApi, userId: string) {
 					{
 						href: sessionHref(item.sessionId),
 						title: item.session.title,
-						when: whenText(item.session),
+						when: adminWhen(item.session),
 						state:
 							item.attendance === "attended"
 								? "Attended"

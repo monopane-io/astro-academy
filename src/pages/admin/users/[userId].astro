@@ -184,12 +184,12 @@ const facts = [
 									<span class="whitespace-nowrap text-muted-foreground tabular-nums">{enrollment.progressLabel}</span>
 								</span>
 							</td>
-							<td class="hidden whitespace-nowrap text-right text-muted-foreground md:table-cell">
+							<td class="hidden whitespace-nowrap text-end text-muted-foreground md:table-cell">
 								{enrollment.enrolledOn}
 								{enrollment.completedOn && <span class="block text-xs">Completed {enrollment.completedOn}</span>}
 							</td>
 							{data.canChange && (
-								<td class="text-right">
+								<td class="text-end">
 									<Menu label={`Actions for ${enrollment.courseTitle}`}>
 										{enrollment.restorable && (
 											<MenuItem fields={{ do: "restore", enrollment: enrollment.id, course: enrollment.courseTitle }}>
@@ -247,7 +247,7 @@ const facts = [
 							<td>
 								<Badge variant={path.completed ? "success" : "neutral"}>{path.status}</Badge>
 							</td>
-							<td class="hidden whitespace-nowrap text-right text-muted-foreground md:table-cell">
+							<td class="hidden whitespace-nowrap text-end text-muted-foreground md:table-cell">
 								{path.enrolledOn}
 								{path.completedOn && <span class="block text-xs">Completed {path.completedOn}</span>}
 							</td>
@@ -311,7 +311,7 @@ const facts = [
 								</span>
 								{quiz.waitLabel && <span class="block text-muted-foreground text-xs" data-attempts-wait>{quiz.waitLabel}</span>}
 							</td>
-							<td class="text-right">
+							<td class="text-end">
 								{canReset && quiz.canReset && (
 									<form method="post" action="#attempts">
 										<input type="hidden" name="do" value="reset-attempts" />

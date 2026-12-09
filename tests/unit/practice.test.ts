@@ -1,7 +1,10 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { gradeTriage, reportResult } from "../../seed/practice-grader.mjs";
+import { pageLanguage } from "../../src/lib/i18n";
 import type { AssessmentResult } from "../../src/lib/monopane";
 import { practiceStartHref, resultView } from "../../src/lib/practice";
+
+const ENGLISH = pageLanguage("en");
 
 const ids = {
 	enrollmentId: "enr_1",
@@ -66,6 +69,7 @@ describe("a reported result, as the page shows it", () => {
 				dimensions: [{ id: "d", label: "Delegation", level: 3, maxLevel: 5 }],
 				generatedBy: "ai",
 			}),
+			ENGLISH,
 		);
 		expect(view.score).toBe("80%");
 		expect(view.headline).toBe("You passed.");
@@ -83,10 +87,22 @@ describe("a reported result, as the page shows it", () => {
 		expect(view.byAi).toBe(true);
 	});
 
+	it("says it in the page's language, the backend's own words as written", () => {
+		const view = resultView(
+			result({ fields: [{ id: "a", label: "A", state: "wrong" }], headline: null }),
+			pageLanguage("fr"),
+		);
+		expect(view.score).toBe("80\u00a0%");
+		expect(view.headline).toBe("Vous avez réussi.");
+		expect(view.fields[0]).toMatchObject({ label: "A", verdict: "Faux" });
+	});
+
 	it("keeps the backend's headline, and says nothing about who wrote it when the result does not", () => {
-		const view = resultView(result({ passed: false, score: null, headline: "Close." }));
+		const view = resultView(result({ passed: false, score: null, headline: "Close." }), ENGLISH);
 		expect(view).toMatchObject({ headline: "Close.", score: null, writtenBy: null, byAi: false });
-		expect(resultView(result({ passed: false, headline: null })).headline).toBe("Not passed yet.");
+		expect(resultView(result({ passed: false, headline: null }), ENGLISH).headline).toBe(
+			"Not passed yet.",
+		);
 	});
 });
 

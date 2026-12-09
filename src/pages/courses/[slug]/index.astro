@@ -14,11 +14,14 @@ import Rating from "../../../components/ui/Rating.astro";
 import Tag from "../../../components/ui/Tag.astro";
 import TextLink from "../../../components/ui/TextLink.astro";
 import Base from "../../../layouts/Base.astro";
+import { around } from "../../../lib/i18n";
 import { coursePage } from "../../../lib/pages";
 
+const { t } = Astro.locals;
 const { response, data } = await coursePage(Astro);
 if (response) return response;
 const { course } = data;
+const [forBefore, forAfter] = around(t, "course.audience", "audience");
 // "For developers new to the API": an audience written as a phrase.
 const lowerFirst = (text: string) =>
 	/^[A-Z][a-z]/.test(text) ? text[0].toLowerCase() + text.slice(1) : text;
@@ -28,28 +31,29 @@ const lowerFirst = (text: string) =>
 	<PageIntro
 		title={course.title}
 		text={course.description}
-		back={{ href: "/", label: "All courses" }}
+		lang={course.lang}
+		back={{ href: "/", label: t("course.allCourses") }}
 		editHref={data.editHref}
-		editLabel="Edit this course"
+		editLabel={t("course.edit")}
 	>
 		{
 			(course.duration || course.level || course.language || course.rating || course.tags.length > 0) && (
 				<Fragment slot="meta">
 					{course.rating && (
-						<Rating class="mr-1 font-medium" average={course.rating.average} count={course.rating.count} />
+						<Rating class="me-1 font-medium" average={course.rating.average} count={course.rating.count} />
 					)}
 					{course.duration && (
-						<span class="mr-1 font-medium" data-course-duration>
+						<span class="me-1 font-medium" data-course-duration>
 							{course.duration}
 						</span>
 					)}
 					{course.level && (
-						<span class="mr-1 font-medium" data-course-level>
+						<span class="me-1 font-medium" data-course-level>
 							{course.level}
 						</span>
 					)}
 					{course.language && (
-						<span class="mr-1 text-muted-foreground" data-course-language>
+						<span class="me-1 text-muted-foreground" data-course-language>
 							{course.language}
 						</span>
 					)}
@@ -62,24 +66,30 @@ const lowerFirst = (text: string) =>
 			)
 		}
 	</PageIntro>
-	{course.audience && <p class="mt-4 text-muted-foreground" data-course-audience>For {lowerFirst(course.audience)}</p>}
+	{
+		course.audience && (
+			<p class="mt-4 text-muted-foreground" data-course-audience>
+				{forBefore}<span lang={course.lang}>{lowerFirst(course.audience)}</span>{forAfter}
+			</p>
+		)
+	}
 	{
 		course.imageUrl && (
 			<img class="mt-8 aspect-[16/9] w-full rounded-xl object-cover" src={course.imageUrl} alt="" />
 		)
 	}
 
-	<Objectives class="mt-8" title="What you'll learn" items={course.objectives} />
+	<Objectives class="mt-8" title={t("course.objectives")} items={course.objectives} lang={course.lang} />
 	{
 		data.before.length > 0 && (
 			<section class="mt-8" data-course-before>
-				<h2 class="text-heading">Before this course</h2>
+				<h2 class="text-heading">{t("course.before")}</h2>
 				<p class="mt-1 text-muted-foreground">
 					{data.enrolled
-						? "The courses this one builds on."
+						? t("course.beforeEnrolled")
 						: data.ready
-							? "You have completed the courses this one builds on."
-							: "Complete these first, in this order. This course opens once they are done."}
+							? t("course.beforeReady")
+							: t("course.beforeNotYet")}
 				</p>
 				<Checklist
 					class="mt-4"
@@ -94,13 +104,13 @@ const lowerFirst = (text: string) =>
 		data.team && data.hasLessons && (
 			<Section
 				class="mt-8"
-				title="Buy for a team"
-				description={`${data.team.price}, up to ${data.team.maxSeats} ${data.team.maxSeats === 1 ? "seat" : "seats"} at once. You get a link for each seat to hand out, and see how each person gets on. You take no seat yourself unless you use one.`}
+				title={t("course.team")}
+				description={t("course.teamText", { price: data.team.price, count: data.team.maxSeats })}
 				id="team"
 			>
 			{data.teamRefused && (
 				<Alert variant="error" class="mb-4" role="alert" data-team-refused>
-					The payment could not be started, and nothing was charged. Try again in a while.
+					{t("course.teamRefused")}
 				</Alert>
 			)}
 			<Card data-team-sale>
@@ -108,10 +118,10 @@ const lowerFirst = (text: string) =>
 				<form method="post" data-astro-reload>
 					<input type="hidden" name="do" value="seats" />
 					<FieldGroup>
-						<Field label="Seats" name="seats" type="number" min="1" max={data.team.maxSeats} value={Math.min(5, data.team.maxSeats)} required narrow />
-						<Field label="Who they are for" name="seatsFor" maxlength="120" optional hint="Your company or team, say. It names the seats." />
+						<Field label={t("course.seats")} name="seats" type="number" min="1" max={data.team.maxSeats} value={Math.min(5, data.team.maxSeats)} required narrow />
+						<Field label={t("course.seatsFor")} name="seatsFor" maxlength="120" optional hint={t("course.seatsForHint")} />
 						<div>
-							<Button variant="secondary" type="submit">Buy seats</Button>
+							<Button variant="secondary" type="submit">{t("course.buySeats")}</Button>
 						</div>
 					</FieldGroup>
 				</form>
@@ -123,13 +133,13 @@ const lowerFirst = (text: string) =>
 		data.lms && data.hasLessons && (
 			<Section
 				class="mt-8"
-				title="Use it in your own LMS"
-				description={`${data.lms.price}, up to ${data.lms.maxSeats} ${data.lms.maxSeats === 1 ? "seat" : "seats"} at once. Your organization plays the course in its own learning system; each person it sends takes a seat. You get a link for whoever runs it to set it up.`}
+				title={t("course.lms")}
+				description={t("course.lmsText", { price: data.lms.price, count: data.lms.maxSeats })}
 				id="lms"
 			>
 			{data.lmsRefused && (
 				<Alert variant="error" class="mb-4" role="alert" data-lms-refused>
-					The payment could not be started, and nothing was charged. Try again in a while.
+					{t("course.teamRefused")}
 				</Alert>
 			)}
 			<Card data-lms-sale>
@@ -137,10 +147,10 @@ const lowerFirst = (text: string) =>
 				<form method="post" data-astro-reload>
 					<input type="hidden" name="do" value="lms" />
 					<FieldGroup>
-						<Field label="Seats" name="seats" scope="lms" type="number" min="1" max={data.lms.maxSeats} value={Math.min(10, data.lms.maxSeats)} required narrow />
-						<Field label="Your organization" name="seatsFor" scope="lms" maxlength="120" optional hint="It names the seats." />
+						<Field label={t("course.seats")} name="seats" scope="lms" type="number" min="1" max={data.lms.maxSeats} value={Math.min(10, data.lms.maxSeats)} required narrow />
+						<Field label={t("course.lmsFor")} name="seatsFor" scope="lms" maxlength="120" optional hint={t("course.lmsForHint")} />
 						<div>
-							<Button variant="secondary" type="submit">Buy seats for your LMS</Button>
+							<Button variant="secondary" type="submit">{t("course.lmsBuy")}</Button>
 						</div>
 					</FieldGroup>
 				</form>
@@ -152,10 +162,10 @@ const lowerFirst = (text: string) =>
 		data.discussionHref && (
 			<p class="mt-4">
 				<TextLink href={data.discussionHref} data-course-discussion>
-					Discussion: questions and answers about this course
+					{t("course.discussion")}
 				</TextLink>
 			</p>
 		)
 	}
-	<CourseOutline outline={data.outline} enrolled={data.enrolled} />
+	<CourseOutline outline={data.outline} enrolled={data.enrolled} lang={course.lang} />
 </Base>

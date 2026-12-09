@@ -8,6 +8,15 @@ import { withPageCaching } from "./lib/caching";
 import { type Config, SetupError, readConfig } from "./lib/config";
 import { contentOrigins, frameSourcePolicy } from "./lib/frames";
 import {
+	ENGLISH,
+	chooseLanguage,
+	keepLanguage,
+	languageChoice,
+	languageCookieName,
+	offeredLanguages,
+	pageLanguage,
+} from "./lib/i18n";
+import {
 	checkApiKey,
 	configure,
 	getPointsSettings,
@@ -95,6 +104,39 @@ export const onRequest = defineMiddleware(async (context, next) => {
 		...(brand.name ? { siteName: brand.name } : {}),
 		tagline: context.locals.settings.text ?? "",
 	};
+
+	// The page's language (lib/i18n.ts): the visitor's choice, else their
+	// browser's, else the academy's; only ever one it offers. Choosing one
+	// (`?lang=fr`) keeps it in a cookie for a year and goes back to the same
+	// address without it. The admin area is in English.
+	const { own, offers } = offeredLanguages(context.locals.settings);
+	const admin = isAdminPath(context.url.pathname);
+	const choice =
+		admin || context.request.method !== "GET" ? null : languageChoice(context.url, offers);
+	if (choice) {
+		if (choice.keep) keepLanguage(context.cookies, context.url, choice.keep);
+		return withPageCaching(context.redirect(choice.to, 303), {
+			method: "GET",
+			pathname: context.url.pathname,
+			status: 303,
+			signedIn: false,
+			setsCookie: true,
+			languages: offers.length > 1,
+		});
+	}
+	Object.assign(
+		context.locals,
+		pageLanguage(
+			admin
+				? ENGLISH
+				: chooseLanguage(
+						offers,
+						own,
+						context.cookies.get(languageCookieName(context.url))?.value,
+						context.request.headers.get("Accept-Language"),
+					),
+		),
+	);
 	const signedIn = await signedInNow;
 	context.locals.user = signedIn.user;
 	// Points and the leaderboard are only ever shown to someone signed in.
@@ -103,7 +145,7 @@ export const onRequest = defineMiddleware(async (context, next) => {
 	if (
 		signedIn.ended &&
 		context.request.method === "GET" &&
-		!isAdminPath(context.url.pathname) &&
+		!admin &&
 		context.url.pathname !== SIGNED_OUT_PATH
 	) {
 		return signedOutReply(context.cookies, `${SIGNED_OUT_PATH}?${ACCESS_ENDED}`);
@@ -144,6 +186,7 @@ export const onRequest = defineMiddleware(async (context, next) => {
 			status: response.status,
 			signedIn: context.locals.user !== null || context.locals.admin !== null,
 			setsCookie: [...context.cookies.headers()].length > 0,
+			languages: offers.length > 1,
 		});
 	}
 	if (!fromThisSite(context.request, context.url)) {

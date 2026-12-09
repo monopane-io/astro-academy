@@ -86,7 +86,7 @@ const seesSso = await mayChange(Astro, "project.sso.read");
 							<span class="min-w-0">
 								{user.name}
 								{user.deactivated && (
-									<Badge class="ml-2 align-middle" variant="neutral" data-deactivated>
+									<Badge class="ms-2 align-middle" variant="neutral" data-deactivated>
 										Deactivated
 									</Badge>
 								)}
@@ -94,7 +94,7 @@ const seesSso = await mayChange(Astro, "project.sso.read");
 						</a>
 					</td>
 					<td class="hidden text-muted-foreground md:table-cell">{user.email ?? "Not given"}</td>
-					<td class="whitespace-nowrap text-right text-muted-foreground text-sm">{user.joinedOn}</td>
+					<td class="whitespace-nowrap text-end text-muted-foreground text-sm">{user.joinedOn}</td>
 				</tr>
 			))
 		}

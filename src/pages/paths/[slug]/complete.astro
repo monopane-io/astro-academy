@@ -6,22 +6,28 @@ import Button from "../../../components/ui/Button.astro";
 import ProgressRing from "../../../components/ui/ProgressRing.astro";
 import TextLink from "../../../components/ui/TextLink.astro";
 import Base from "../../../layouts/Base.astro";
+import { around } from "../../../lib/i18n";
 import { pathCompletePage } from "../../../lib/pages";
 
-const { config } = Astro.locals;
+const { config, t } = Astro.locals;
 const { response, data } = await pathCompletePage(Astro);
 if (response) return response;
 const { path, certificate, progress } = data;
+const [checkBefore, checkAfter] = around(t, "certificate.check", "link");
+const progressLine =
+	progress && progress.total > 0
+		? t("pathComplete.progress", { done: progress.done, count: progress.total })
+		: null;
 ---
 
-<Base title={`${path.title}: certificate`}>
+<Base title={t("certificate.pageTitle", { title: path.title })}>
 	{
 		certificate ? (
 			<>
 				<PageIntro
 					class="no-print"
-					title={`You completed ${path.title}`}
-					text={data.earned !== null ? `You earned ${data.earned} points.` : null}
+					title={t("certificate.completed", { title: path.title })}
+					text={data.earned !== null ? t("certificate.earned", { count: data.earned }) : null}
 					back={{ href: path.href, label: path.title }}
 				/>
 				<div class="mt-8">
@@ -34,26 +40,27 @@ const { path, certificate, progress } = data;
 					/>
 				</div>
 				<p class="no-print mt-8">
-					Anyone can check this certificate at{" "}
+					{checkBefore}
 					<TextLink class="break-all" href={certificate.verifyPath}>
 						{certificate.verifyUrl}
 					</TextLink>
+					{checkAfter}
 				</p>
 				<p class="no-print mt-2 text-muted-foreground text-sm">
-					To keep a copy, use your browser's Print command and choose "Save as PDF".
+					{t("certificate.keepCopy")}
 				</p>
 			</>
 		) : (
 			<Message
-				title="Not finished yet"
-				text={`${progress && progress.total > 0 ? `${progress.done} of ${progress.total} courses completed. ` : ""}You get a certificate when every required course in ${path.title} is completed.`}
+				title={t("certificate.notFinished")}
+				text={[progressLine, t("pathComplete.text", { path: path.title })].filter(Boolean).join(" ")}
 				data-not-finished
 			>
 				{progress && progress.total > 0 && (
 					<ProgressRing slot="lead" size="lg" value={progress.done} max={progress.total} />
 				)}
 				<Button variant="primary" size="lg" href={path.href}>
-					Go back to the path
+					{t("pathComplete.back")}
 				</Button>
 			</Message>
 		)

@@ -78,7 +78,7 @@ const mayAdd = await mayChange(Astro, "project.content.write");
 						</td>
 						<td class="hidden whitespace-nowrap text-muted-foreground text-sm md:table-cell">{course.length}</td>
 						<td class="hidden text-muted-foreground text-sm md:table-cell">{course.language}</td>
-						<td class="text-right">
+						<td class="text-end">
 							{course.courseHref ? (
 								<Button size="sm" variant="ghost" href={course.courseHref} aria-label={`Added: open ${course.title}`}>
 									Added

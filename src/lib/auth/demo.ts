@@ -20,7 +20,7 @@ export function createDemoAdapter(): AuthAdapter {
 		forProduction: false,
 		async start(form: SignInForm): Promise<SignInResult> {
 			const email = normaliseEmail(form.email);
-			if (!email) return { kind: "invalid", message: "Enter a valid email address." };
+			if (!email) return { kind: "invalid", message: form.t("signInForm.invalidEmail") };
 			return {
 				kind: "signed-in",
 				identity: { id: `demo:${email}`, name: normaliseName(form.name, email), email },

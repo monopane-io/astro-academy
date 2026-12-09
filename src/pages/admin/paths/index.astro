@@ -65,8 +65,8 @@ const canChange = await mayChange(Astro, "project.content.write");
 								{path.published ? "Published" : "Draft"}
 							</Badge>
 						</td>
-						<td class="text-right tabular-nums">{path.courses}</td>
-						<td class="hidden whitespace-nowrap text-right text-muted-foreground md:table-cell">
+						<td class="text-end tabular-nums">{path.courses}</td>
+						<td class="hidden whitespace-nowrap text-end text-muted-foreground md:table-cell">
 							{path.updatedOn}
 						</td>
 					</tr>

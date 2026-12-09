@@ -150,8 +150,8 @@ export function createJwtAdapter(): AuthAdapter {
 	return {
 		mode: "jwt",
 		forProduction: true,
-		async start() {
-			return { kind: "invalid", message: "Sign in from your account with us." };
+		async start(form) {
+			return { kind: "invalid", message: form.t("signInForm.fromAccount") };
 		},
 		async finish() {
 			return null;

@@ -11,6 +11,7 @@ vi.mock("../../src/lib/monopane", () => ({
 
 import type { AuthAdapter } from "../../src/lib/auth/types";
 import type { Config } from "../../src/lib/config";
+import { LANGUAGE_COOKIE_MAX_AGE, keepLanguage } from "../../src/lib/i18n";
 import { SESSION_MAX_AGE, sessionCookieName } from "../../src/lib/session";
 import { keepState, sessionCookieOptions, signIn, signOut, takeState } from "../../src/lib/sign-in";
 
@@ -93,6 +94,18 @@ describe("cookies the site sets", () => {
 		for (const cookie of await everyCookieWritten(HTTP)) expectHostOnly(cookie, false);
 	});
 
+	it("keep a visitor's choice of language a year, as host-only as the others (lib/i18n.ts)", () => {
+		for (const url of [HTTPS, HTTP]) {
+			const { cookies, written } = recordingCookies();
+			keepLanguage(cookies, url, "fr");
+			expect(written.map((w) => [w.op, w.name])).toEqual([
+				["set", url === HTTPS ? "__Host-lang" : "lang"],
+			]);
+			expectHostOnly(written[0] as Written, url === HTTPS);
+			expect(written[0]?.options.maxAge).toBe(LANGUAGE_COOKIE_MAX_AGE);
+		}
+	});
+
 	it("never name a Domain, whatever the hostname", () => {
 		for (const host of ["academy.example.com", "a.b.example.co.uk", "localhost"]) {
 			expect(sessionCookieOptions(new URL(`https://${host}/`))).not.toHaveProperty("domain");
@@ -109,7 +122,7 @@ describe("the site's source", () => {
 		});
 	}
 
-	it("sets cookies only through the sign-in modules and the bookmark, whose cookies are tested", () => {
+	it("sets cookies only through the sign-in modules, the bookmark and the language, whose cookies are tested", () => {
 		const root = join(__dirname, "../..");
 		const touching = [...sourceFiles(join(root, "src")), ...sourceFiles(join(root, "public"))]
 			.filter((path) => /\.(ts|js|mjs|astro|vue|tsx|jsx|svelte|html)$/.test(path))
@@ -117,10 +130,11 @@ describe("the site's source", () => {
 				/cookies\.(set|delete)\(|set-cookie|document\.cookie/i.test(readFileSync(path, "utf8")),
 			)
 			.map((path) => relative(root, path).split("\\").join("/"));
-		// The user's (above), the admin's (admin.test.ts) and the bookmark (bookmark.test.ts).
+		// The user's and the language's (above), the admin's (admin.test.ts) and the bookmark (bookmark.test.ts).
 		expect(touching.sort()).toEqual([
 			"src/lib/admin/sign-in.ts",
 			"src/lib/bookmark.ts",
+			"src/lib/i18n.ts",
 			"src/lib/sign-in.ts",
 		]);
 	});

@@ -24,7 +24,8 @@ import VideoTranscript from "./VideoTranscript.astro";
  * window), with the button that
  * marks it done (a quiz, a package, a lab and a practice task say themselves
  * when they are done; an acknowledgement is done when its statement is
- * confirmed).
+ * confirmed). What the course says (titles, text, questions) carries the
+ * course's own language, `lang`, when it says one.
  */
 interface Props {
 	activity: ActivityView;
@@ -32,31 +33,37 @@ interface Props {
 	action: string;
 	/** A preview in the admin area: every button is shown, and none sends anything. */
 	preview?: boolean;
+	/** The language the course is written in, when it says. */
+	lang?: string | null;
 }
 
-const { activity, action, preview = false } = Astro.props;
+const { activity, action, preview = false, lang } = Astro.props;
+const { t } = Astro.locals;
 const tone = activity.done ? "success" : "neutral";
+const doneState = activity.done ? t("activity.done") : t("activity.notDone");
 ---
 
 <section class="mt-10 flex flex-col gap-4 border-border border-t pt-10" id={activity.id} data-activity={activity.type}>
-	{activity.type === "quiz" && <Quiz quiz={activity} action={action} preview={preview} />}
+	{activity.type === "quiz" && <Quiz quiz={activity} action={action} preview={preview} lang={lang} />}
 
 	{
 		activity.type === "video" && (
 			<>
 				<ActivityHeader
 					title={activity.title}
-					state={activity.done ? "Watched" : "Not watched"}
+					state={activity.done ? t("activity.watched") : t("activity.notWatched")}
 					tone={tone}
 					meta={activity.duration}
+					lang={lang}
 				/>
-				{activity.description && <p class="text-lg">{activity.description}</p>}
+				{activity.description && <p class="text-lg" lang={lang}>{activity.description}</p>}
 				<VideoPlayer title={activity.title} player={activity.player} captions={activity.captions} />
 				<VideoTranscript
 					title={activity.title}
 					chapters={activity.chapters}
 					transcriptHtml={activity.transcriptHtml}
 					seekable={activity.player?.kind === "file"}
+					lang={lang}
 				/>
 			</>
 		)
@@ -67,11 +74,12 @@ const tone = activity.done ? "success" : "neutral";
 			<>
 				<ActivityHeader
 					title={activity.title}
-					state={activity.done ? "Done" : "Not done"}
+					state={doneState}
 					tone={tone}
-					meta={activity.minutes !== null ? `About ${activity.minutes} min to read.` : null}
+					meta={activity.minutes !== null ? t("activity.minutesToRead", { minutes: activity.minutes }) : null}
+					lang={lang}
 				/>
-				<div class="reading" set:html={activity.html} />
+				<div class="reading" lang={lang} set:html={activity.html} />
 			</>
 		)
 	}
@@ -79,10 +87,10 @@ const tone = activity.done ? "success" : "neutral";
 	{
 		activity.type === "external_link" && (
 			<>
-				<ActivityHeader title={activity.title} state={activity.done ? "Done" : "Not done"} tone={tone} />
-				{activity.description && <p class="text-lg">{activity.description}</p>}
+				<ActivityHeader title={activity.title} state={doneState} tone={tone} lang={lang} />
+				{activity.description && <p class="text-lg" lang={lang}>{activity.description}</p>}
 				{activity.url && activity.card && (
-					<LinkCard url={activity.url} card={activity.card} newTab={activity.newTab} />
+					<LinkCard url={activity.url} card={activity.card} newTab={activity.newTab} lang={lang} />
 				)}
 				{activity.url && !activity.card && (
 					<p>
@@ -103,8 +111,8 @@ const tone = activity.done ? "success" : "neutral";
 	{
 		activity.type === "embed" && (
 			<>
-				<ActivityHeader title={activity.title} state={activity.done ? "Done" : "Not done"} tone={tone} />
-				{activity.description && <p class="text-lg">{activity.description}</p>}
+				<ActivityHeader title={activity.title} state={doneState} tone={tone} lang={lang} />
+				{activity.description && <p class="text-lg" lang={lang}>{activity.description}</p>}
 				<EmbeddedPage title={activity.title} frame={activity.frame} />
 			</>
 		)
@@ -113,8 +121,8 @@ const tone = activity.done ? "success" : "neutral";
 	{
 		activity.type === "scorm" && (
 			<>
-				<ActivityHeader title={activity.title} state={activity.done ? "Done" : "Not done"} tone={tone} />
-				{activity.description && <p class="text-lg">{activity.description}</p>}
+				<ActivityHeader title={activity.title} state={doneState} tone={tone} lang={lang} />
+				{activity.description && <p class="text-lg" lang={lang}>{activity.description}</p>}
 				<ScormPlayer title={activity.title} player={activity.player} problem={activity.problem} />
 			</>
 		)
@@ -123,11 +131,8 @@ const tone = activity.done ? "success" : "neutral";
 	{
 		activity.type === "provider" && (
 			<>
-				<ActivityHeader title={activity.title} state={activity.done ? "Done" : "Not done"} tone={tone} />
-				<p class="text-lg">
-					This course plays in {activity.provider}'s player, in a new window. When you finish, come back
-					here: your progress is brought over when this page is shown again.
-				</p>
+				<ActivityHeader title={activity.title} state={doneState} tone={tone} lang={lang} />
+				<p class="text-lg">{t("activity.providerPlays", { provider: activity.provider })}</p>
 				{activity.problem && (
 					<Alert variant="info" data-provider-problem>
 						{activity.problem}
@@ -138,12 +143,12 @@ const tone = activity.done ? "success" : "neutral";
 						<form method="post" action={action} target="_blank" data-astro-reload>
 							<input type="hidden" name="activityId" value={activity.id} />
 							<Button size="lg" type="submit" disabled={preview}>
-								{activity.done ? "Open the course again" : "Start the course"}
+								{activity.done ? t("activity.openCourseAgain") : t("activity.startCourse")}
 							</Button>
 						</form>
 						{!activity.done && (
 							<Button variant="ghost" size="lg" href={`${action}?progress=${activity.id}#${activity.id}`}>
-								I have finished: show my progress
+								{t("activity.showMyProgress")}
 							</Button>
 						)}
 					</div>
@@ -152,13 +157,13 @@ const tone = activity.done ? "success" : "neutral";
 		)
 	}
 
-	{activity.type === "lab" && <Lab lab={activity} action={action} preview={preview} />}
+	{activity.type === "lab" && <Lab lab={activity} action={action} preview={preview} lang={lang} />}
 
-	{activity.type === "practice" && <Practice practice={activity} />}
+	{activity.type === "practice" && <Practice practice={activity} lang={lang} />}
 
-	{activity.type === "acknowledgement" && <Acknowledgement ack={activity} action={action} preview={preview} />}
+	{activity.type === "acknowledgement" && <Acknowledgement ack={activity} action={action} preview={preview} lang={lang} />}
 
-	{activity.type === "live_session" && <LiveSession session={activity} action={action} preview={preview} />}
+	{activity.type === "live_session" && <LiveSession session={activity} action={action} preview={preview} lang={lang} />}
 
 	{
 		(activity.type === "reading" ||
@@ -170,10 +175,10 @@ const tone = activity.done ? "success" : "neutral";
 				<input type="hidden" name="activityId" value={activity.id} />
 				<Button variant="secondary" size="lg" type="submit" disabled={preview}>
 					{activity.type === "video"
-						? "Mark as watched"
+						? t("activity.markWatched")
 						: activity.type === "reading"
-							? "Mark as read"
-							: "Mark as done"}
+							? t("activity.markRead")
+							: t("activity.markDone")}
 				</Button>
 			</form>
 		)

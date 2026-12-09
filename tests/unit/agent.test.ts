@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { AGENT_PAGE, agentSetups, connectorUrl, serverName } from "../../src/lib/agent";
 import { isShareablePage, pageCacheControl } from "../../src/lib/caching";
 import { buildCatalog, catalogText } from "../../src/lib/catalog";
+import { pageLanguage } from "../../src/lib/i18n";
 
 describe("connecting a user's agent", () => {
 	it("gives the project's connector address", () => {
@@ -16,12 +17,16 @@ describe("connecting a user's agent", () => {
 		expect(serverName("***")).toBe("academy");
 	});
 
-	it("lays out each agent's settings with the address and key", () => {
-		const setups = agentSetups({
-			name: "acme-academy",
-			url: "https://api.example/projects/p/learn/mcp",
-			key: "mpk_live_secret",
-		});
+	it("lays out each agent's settings with the address and key, saying where in the page's language", () => {
+		const setups = agentSetups(
+			{
+				name: "acme-academy",
+				url: "https://api.example/projects/p/learn/mcp",
+				key: "mpk_live_secret",
+			},
+			pageLanguage("en").t,
+		);
+		expect(setups[0]?.where).toBe("Run in a terminal");
 		expect(setups.map((s) => s.client)).toEqual([
 			"Claude Code",
 			"Claude Desktop",
@@ -55,6 +60,7 @@ describe("connecting a user's agent", () => {
 					status: 200,
 					signedIn: true,
 					setsCookie: false,
+					languages: false,
 				}),
 			).toBe("private, no-store");
 		}

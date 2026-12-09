@@ -51,7 +51,7 @@ const empty = Astro.slots.has("empty") ? (await Astro.slots.render("empty")).tri
 	}
 	<div class="overflow-x-auto">
 		<table
-			class="w-full text-left [&_tbody_tr:hover]:bg-muted/60 [&_tbody_tr]:border-border [&_tbody_tr]:border-t [&_tbody_tr]:transition-colors [&_td]:h-14 [&_td]:px-5 [&_td]:py-3 [&_td]:text-sm"
+			class="w-full text-start [&_tbody_tr:hover]:bg-muted/60 [&_tbody_tr]:border-border [&_tbody_tr]:border-t [&_tbody_tr]:transition-colors [&_td]:h-14 [&_td]:px-5 [&_td]:py-3 [&_td]:text-sm"
 			aria-label={label}
 		>
 			<thead class="bg-muted">
@@ -61,7 +61,7 @@ const empty = Astro.slots.has("empty") ? (await Astro.slots.render("empty")).tri
 							<th
 								class={cx(
 									"h-9 whitespace-nowrap px-5 py-2 font-semibold text-muted-foreground text-xs",
-									column.align === "right" && "text-right",
+									column.align === "right" && "text-end",
 									column.hide && "hidden md:table-cell",
 								)}
 								scope="col"

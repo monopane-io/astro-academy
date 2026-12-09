@@ -2,6 +2,7 @@ import { createHmac } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import { labCheckHandler, verifyLabCheck } from "../../seed/lab-check-endpoint.mjs";
 import { frameSourcePolicy } from "../../src/lib/frames";
+import { pageLanguage } from "../../src/lib/i18n";
 import {
 	LAB_FRAME_ALLOW,
 	LAB_FRAME_HEIGHT,
@@ -10,8 +11,11 @@ import {
 	isEmbeddedLab,
 	labEmbed,
 	labSteps,
+	stepLabel,
 	stepMessage,
 } from "../../src/lib/labs";
+
+const { t } = pageLanguage("en");
 
 describe("an embedded lab", () => {
 	it("is framed from its https address, at the height it asks for within reason", () => {
@@ -82,19 +86,29 @@ describe("a lab checked step by step", () => {
 			attempts: 1,
 			locked: false,
 		};
-		expect(stepMessage({ ...standing, status: "failed", message: "Not yet" })).toBe("Not yet");
-		expect(stepMessage({ ...standing, status: "error", message: null })).toMatch(
+		expect(stepMessage({ ...standing, status: "failed", message: "Not yet" }, t)).toBe("Not yet");
+		expect(stepMessage({ ...standing, status: "error", message: null }, t)).toMatch(
 			/could not be checked/,
 		);
-		expect(stepMessage(undefined)).toBeNull();
+		expect(stepMessage(undefined, t)).toBeNull();
+		expect(stepLabel("failed", t)).toBe("Not passed yet");
+		expect(stepLabel("passed", pageLanguage("de").t)).toBe("Bestanden");
 	});
 
-	it("says why a check did not run", () => {
-		expect(checkProblemText({ ran: false, problem: "wait", retryAfter: 12 })).toBe(
+	it("says why a check did not run, counting the seconds in the page's language", () => {
+		expect(checkProblemText({ ran: false, problem: "wait", retryAfter: 12 }, t)).toBe(
 			"That step was checked a lot just now. Try again in 12 seconds.",
 		);
-		expect(checkProblemText({ ran: false, problem: "locked", retryAfter: null })).toMatch(/before/);
-		expect(checkProblemText({ ran: false, problem: "unavailable", retryAfter: null })).toMatch(
+		expect(checkProblemText({ ran: false, problem: "wait", retryAfter: 1 }, t)).toBe(
+			"That step was checked a lot just now. Try again in 1 second.",
+		);
+		expect(
+			checkProblemText({ ran: false, problem: "wait", retryAfter: 1 }, pageLanguage("fr").t),
+		).toMatch(/dans 1 seconde\.$/);
+		expect(checkProblemText({ ran: false, problem: "locked", retryAfter: null }, t)).toMatch(
+			/before/,
+		);
+		expect(checkProblemText({ ran: false, problem: "unavailable", retryAfter: null }, t)).toMatch(
 			/cannot be checked/,
 		);
 	});

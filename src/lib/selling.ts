@@ -3,6 +3,7 @@
  * Worker, so it can be tested anywhere.
  */
 import { formatPrice } from "./format";
+import type { MessageKey, Translate, Words } from "./i18n";
 
 /** A price on a course or a learning path, as Monopane gives it. */
 export interface Offer {
@@ -38,18 +39,26 @@ export interface PriceView {
 	name: string;
 	/** "$49.00" */
 	price: string;
-	/** "", "every month" or "every year". */
+	/** "", "every month" or "every year", in the page's language. */
 	every: string;
 }
 
-const EVERY = { one_time: "", month: "every month", year: "every year" } as const;
+const EVERY: Record<Offer["interval"], MessageKey | null> = {
+	one_time: null,
+	month: "selling.everyMonth",
+	year: "selling.everyYear",
+};
 
-export const priceView = (offer: Offer): PriceView => ({
-	offerId: offer.id,
-	name: offer.name,
-	price: formatPrice(offer.amount, offer.currency),
-	every: EVERY[offer.interval] ?? "",
-});
+/** A price ready to show, in the page's language. */
+export function priceView(offer: Offer, words: Words): PriceView {
+	const every = EVERY[offer.interval];
+	return {
+		offerId: offer.id,
+		name: offer.name,
+		price: formatPrice(offer.amount, offer.currency, words.lang),
+		every: every ? words.t(every) : "",
+	};
+}
 
 /**
  * What a visitor is offered. Null when there is nothing to buy: the course
@@ -62,9 +71,14 @@ export function saleFor(
 	paidFor: boolean,
 	hasCourse: boolean,
 	offers: Offer[],
+	words: Words,
 ): { prices: PriceView[] } | null {
 	if (!paidFor || hasCourse) return null;
-	return { prices: offers.filter((offer) => offer.purchasable && takenHere(offer)).map(priceView) };
+	return {
+		prices: offers
+			.filter((offer) => offer.purchasable && takenHere(offer))
+			.map((offer) => priceView(offer, words)),
+	};
 }
 
 /** A price a team's seats can be bought at, ready to show. */
@@ -80,7 +94,7 @@ export interface TeamSale {
  * that is also sold by the seat. Buying seats is open to anyone, whether or
  * not they have the course themselves.
  */
-export function teamSaleOf(offers: Offer[]): TeamSale | null {
+export function teamSaleOf(offers: Offer[], words: Words): TeamSale | null {
 	const offer = offers.find(
 		(item) =>
 			item.purchasable &&
@@ -91,7 +105,9 @@ export function teamSaleOf(offers: Offer[]): TeamSale | null {
 	return offer
 		? {
 				offerId: offer.id,
-				price: `${formatPrice(offer.amount, offer.currency)} a seat`,
+				price: words.t("selling.perSeat", {
+					price: formatPrice(offer.amount, offer.currency, words.lang),
+				}),
 				maxSeats: offer.maxSeats as number,
 			}
 		: null;
@@ -106,13 +122,16 @@ export interface LmsSale {
 }
 
 /** Whether the course is sold as seats for an organization's own LMS: the first such price on sale. */
-export function lmsSaleOf(offers: Offer[]): LmsSale | null {
+export function lmsSaleOf(offers: Offer[], words: Words): LmsSale | null {
 	const offer = offers.find((item) => item.purchasable && item.delivery === "lms" && item.maxSeats);
 	if (!offer) return null;
 	const days = offer.durationDays;
+	const price = words.t("selling.perSeat", {
+		price: formatPrice(offer.amount, offer.currency, words.lang),
+	});
 	return {
 		offerId: offer.id,
-		price: `${formatPrice(offer.amount, offer.currency)} a seat${days ? `, for ${days === 1 ? "a day" : `${days} days`}` : ""}`,
+		price: days ? words.t("selling.forDays", { price, count: days }) : price,
 		maxSeats: offer.maxSeats as number,
 	};
 }
@@ -135,20 +154,21 @@ export function lmsPeopleViews(
 		status: string | null;
 		progress: { completed: number; total: number } | null;
 	}[],
+	t: Translate,
 ): LmsPersonView[] {
 	return people.map((person) => {
 		const done = person.progress?.completed ?? 0;
 		const total = person.progress?.total ?? 0;
 		const where =
 			person.status === "completed"
-				? "completed"
+				? t("selling.seatCompleted")
 				: person.status === "dropped"
-					? "no longer enrolled"
+					? t("selling.seatDropped")
 					: done > 0
-						? `${done} of ${total} done`
-						: "not started";
+						? t("selling.seatProgress", { done, total })
+						: t("selling.seatNotStarted");
 		return {
-			about: `${person.name ?? "Someone"}: ${where}`,
+			about: t("selling.seatAbout", { who: person.name ?? t("selling.someone"), where }),
 			progress: person.progress ? { done, total } : null,
 		};
 	});
@@ -160,7 +180,7 @@ export interface SeatView {
 	/** Where it is redeemed: the academy's own redeem page with the code in it. */
 	link: string;
 	state: "unused" | "sent" | "used";
-	/** "Not used yet", "Sent to sam@acme.com", "Ada Lovelace: 3 of 8 done". */
+	/** "Not used yet", "Sent to sam@acme.com", "Ada Lovelace: 3 of 8 done", in the page's language. */
 	about: string;
 	/** For a seat someone used: how far they are. */
 	progress: { done: number; total: number } | null;
@@ -183,6 +203,7 @@ export function seatViews(
 	}[],
 	redeemUrl: (code: string) => string,
 	longDate: (iso: string) => string,
+	t: Translate,
 ): SeatView[] {
 	const order = { unused: 0, sent: 1, used: 2 };
 	return seats
@@ -194,29 +215,37 @@ export function seatViews(
 							code: seat.code,
 							link,
 							state: "sent",
-							about: `Sent to ${seat.sentTo}`,
+							about: t("selling.seatSent", { email: seat.sentTo }),
 							progress: null,
 						}
-					: { code: seat.code, link, state: "unused", about: "Not used yet", progress: null };
+					: {
+							code: seat.code,
+							link,
+							state: "unused",
+							about: t("selling.seatUnused"),
+							progress: null,
+						};
 			}
 			const user = users.find((item) => item.code === seat.code);
 			// Their name only, never their address: the buyer sees nothing else of theirs.
-			const who = user ? (user.userName ?? "Someone") : "Someone no longer here";
+			const who = user ? (user.userName ?? t("selling.someone")) : t("selling.someoneGone");
 			const done = user?.progress?.completed ?? 0;
 			const total = user?.progress?.total ?? 0;
 			const where =
 				user?.status === "completed"
-					? `completed${user.completedAt ? ` on ${longDate(user.completedAt)}` : ""}`
+					? user.completedAt
+						? t("selling.seatCompletedOn", { date: longDate(user.completedAt) })
+						: t("selling.seatCompleted")
 					: user?.status === "dropped"
-						? "no longer enrolled"
+						? t("selling.seatDropped")
 						: done > 0
-							? `${done} of ${total} done`
-							: "not started";
+							? t("selling.seatProgress", { done, total })
+							: t("selling.seatNotStarted");
 			return {
 				code: seat.code,
 				link,
 				state: "used",
-				about: `${who}: ${where}`,
+				about: t("selling.seatAbout", { who, where }),
 				progress: user?.progress ? { done, total } : null,
 			};
 		})
@@ -238,21 +267,28 @@ export function seatsCsv(views: SeatView[]): string {
 		.join("");
 }
 
-const A = { one_time: "", month: " a month", year: " a year" } as const;
+const A: Record<Offer["interval"], MessageKey | null> = {
+	one_time: null,
+	month: "selling.perMonth",
+	year: "selling.perYear",
+};
 
 /**
  * What a course's tile in the catalogue says about its price, from the
  * course's offers: "$49.00", "$9.00 a month", or with several, "From $29.00"
  * (the lowest price paid once; the lowest subscription when every price is
- * one). Null when none can be bought now: the course page then says why.
+ * one), in the page's language. Null when none can be bought now: the
+ * course page then says why.
  */
-export function tilePrice(offers: Offer[]): string | null {
+export function tilePrice(offers: Offer[], words: Words): string | null {
 	const onSale = offers.filter((offer) => offer.purchasable && takenHere(offer));
 	if (onSale.length === 0) return null;
 	const once = onSale.filter((offer) => offer.interval === "one_time");
 	const lowest = (once.length > 0 ? once : onSale).reduce((low, offer) =>
 		offer.amount < low.amount ? offer : low,
 	);
-	const price = `${formatPrice(lowest.amount, lowest.currency)}${A[lowest.interval] ?? ""}`;
-	return onSale.length > 1 ? `From ${price}` : price;
+	const amount = formatPrice(lowest.amount, lowest.currency, words.lang);
+	const every = A[lowest.interval];
+	const price = every ? words.t(every, { price: amount }) : amount;
+	return onSale.length > 1 ? words.t("selling.from", { price }) : price;
 }

@@ -13,9 +13,11 @@ interface Props {
 	url: string;
 	card: LinkCard;
 	newTab: boolean;
+	/** The language the course is written in, for the button's words. */
+	lang?: string | null;
 }
 
-const { url, card, newTab } = Astro.props;
+const { url, card, newTab, lang } = Astro.props;
 const host = new URL(url).host;
 ---
 
@@ -39,7 +41,7 @@ const host = new URL(url).host;
 			rel="noopener noreferrer"
 			data-link-card-button
 		>
-			{card.buttonLabel}
+			<span lang={lang}>{card.buttonLabel}</span>
 			{newTab && <Icon name="external" size="sm" />}
 		</Button>
 	</div>

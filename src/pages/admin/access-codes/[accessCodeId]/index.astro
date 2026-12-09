@@ -151,7 +151,7 @@ const tone = {
 						<td class="hidden font-mono text-sm md:table-cell">{row.code}</td>
 						<td class="hidden text-muted-foreground text-sm md:table-cell">{row.on}</td>
 						<td data-status>{row.status}</td>
-						<td class="whitespace-nowrap text-right text-sm">{row.progress}</td>
+						<td class="whitespace-nowrap text-end text-sm">{row.progress}</td>
 					</tr>
 				))}
 				<Pager slot="footer" summary={`${data.redemptions.length} shown`} firstHref={null} nextHref={data.redemptionsMore} nextLabel="More" />

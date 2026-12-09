@@ -41,6 +41,7 @@ describe("the settings form", () => {
 				"words.text": "",
 				"words.termsUrl": "https://acme.test/terms",
 				"words.privacyUrl": "",
+				"words.language": "fr",
 				"header.style": "floating",
 				"features.catalog": "on",
 				"features.selling": "on",
@@ -65,6 +66,9 @@ describe("the settings form", () => {
 				text: null,
 				termsUrl: "https://acme.test/terms",
 				privacyUrl: null,
+				language: "fr",
+				// No box ticked: none, which Monopane refuses by name.
+				languages: [],
 			},
 			header: { style: "floating" },
 			navigation: { links: [], action: null },
@@ -131,11 +135,24 @@ describe("a refused setting", () => {
 });
 
 describe("the settings as text", () => {
+	it("offers the academy's pages in each language ticked", () => {
+		const ticked = form({ "words.language": "fr" });
+		ticked.append("words.languages", "fr");
+		ticked.append("words.languages", "en");
+		expect(documentFrom(ticked).words).toMatchObject({ language: "fr", languages: ["fr", "en"] });
+		expect(valuesOf(documentFrom(ticked))["words.languages"]).toBe("fr,en");
+	});
+
 	it("say what each one is, in words, for someone who may not change them", () => {
 		const values = valuesOf(
 			documentFrom(form({ "look.font": "lora", "features.paths": "on", "signIn.emailLink": "on" })),
 		);
-		const [look, words, header, features, signIn] = summaryOf(values, true);
+		const [look, words, languages, header, features, signIn] = summaryOf(values, true);
+		// No language chosen: English, offered alone.
+		expect(languages?.items).toEqual([
+			{ name: "The academy's language", value: "English" },
+			{ name: "Offered to visitors", value: "English" },
+		]);
 		expect(header?.items).toEqual([
 			{ name: "Style", value: "A bar across the page" },
 			{ name: "Links", value: "None" },

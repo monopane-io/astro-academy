@@ -41,7 +41,7 @@ const {
 	{Object.entries(fields).map(([name, field]) => <input type="hidden" name={name} value={field} />)}
 	<Field label={label} name="body" scope={scope} as="textarea" rows={3} value={value} maxlength={String(maxlength)} required />
 	<div class="flex flex-wrap items-center justify-end gap-2">
-		{cancelHref && <Button variant="ghost" href={cancelHref}>Cancel</Button>}
+		{cancelHref && <Button variant="ghost" href={cancelHref}>{Astro.locals.t("postForm.cancel")}</Button>}
 		<Button variant="primary" type="submit">{submit}</Button>
 	</div>
 </form>

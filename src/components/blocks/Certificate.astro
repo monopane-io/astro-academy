@@ -1,26 +1,33 @@
 ---
-/** The certificate itself. Printing the page prints this and nothing around it. */
+/**
+ * The certificate itself. Printing the page prints this and nothing around
+ * it. The issuer (the academy) is in the academy's language, and `course`
+ * in `lang`, the language the course is written in.
+ */
 interface Props {
 	issuer: string;
 	name: string;
 	course: string;
+	/** The language the course is written in, or null. */
+	lang?: string | null;
 	issuedOn: string;
 	code: string;
 }
 
-const { issuer, name, course, issuedOn, code } = Astro.props;
+const { issuer, name, course, lang, issuedOn, code } = Astro.props;
+const { t, settings } = Astro.locals;
 ---
 
 <div
 	class="rounded-xl border-2 border-foreground bg-card px-6 py-12 text-center sm:px-12 print:rounded-none print:border-4 print:py-24"
 	data-credential
 >
-	<p class="font-bold text-lg tracking-tight">{issuer}</p>
-	<p class="mt-10 text-muted-foreground">This certifies that</p>
+	<p class="font-bold text-lg tracking-tight" lang={settings.language}>{issuer}</p>
+	<p class="mt-10 text-muted-foreground">{t("certificate.certifies")}</p>
 	<p class="mt-2 text-display">{name}</p>
-	<p class="mt-6 text-muted-foreground">has completed</p>
-	<p class="mt-2 text-balance text-heading">{course}</p>
-	<p class="mt-6 text-muted-foreground">on {issuedOn}</p>
+	<p class="mt-6 text-muted-foreground">{t("certificate.hasCompleted")}</p>
+	<p class="mt-2 text-balance text-heading" lang={lang}>{course}</p>
+	<p class="mt-6 text-muted-foreground">{t("certificate.on", { date: issuedOn })}</p>
 	<p
 		class="mt-10 inline-block rounded-full bg-mark px-4 py-1.5 font-semibold text-mark-foreground tabular-nums tracking-wider [print-color-adjust:exact]"
 		data-credential-code

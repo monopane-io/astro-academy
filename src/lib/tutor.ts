@@ -1,3 +1,4 @@
+import type { MessageKey, Translate } from "./i18n";
 import { askTutor, tutorConversations } from "./monopane";
 
 /**
@@ -30,30 +31,33 @@ export type TutorProblem = { error: string; typed: string };
 
 export const isTutorForm = (form: FormData) => form.get("do") === "tutor-ask";
 
-const REFUSALS: Record<string, string> = {
-	AI_BUDGET_REACHED:
-		"The tutor has used this month's allowance. Ask again next month, or ask the academy's team.",
-	VALIDATION_ERROR: "Ask in 2,000 characters or fewer.",
+const REFUSALS: Record<string, MessageKey> = {
+	AI_BUDGET_REACHED: "tutor.budgetReached",
+	VALIDATION_ERROR: "tutor.tooLong",
 };
-const NOT_NOW = "The tutor could not answer just now. Try again in a moment.";
 
 /**
  * Asks the tutor the question in the form, as the user, from where they are
- * (`courseId` and `lessonId` on a lesson). Returns where to go once it is
- * answered, or why it was not, with what they typed.
+ * (`courseId` and `lessonId` on a lesson; none on the catalogue). Returns where
+ * to go once it is answered, or why it was not (in the page's words, `t`),
+ * with what they typed.
  */
 export async function tutorAction(
 	userId: string,
 	form: FormData,
 	here: URL,
-	place: { courseId?: string; lessonId?: string } = {},
+	place: { courseId?: string; lessonId?: string },
+	t: Translate,
 ): Promise<{ redirect: string } | TutorProblem> {
 	const message = String(form.get("body") ?? "").trim();
 	const conversationId = String(form.get("conversationId") ?? "") || undefined;
-	if (!message) return { error: "Write a question first.", typed: "" };
+	if (!message) return { error: t("tutor.writeFirst"), typed: "" };
 	const code = await askTutor(userId, { message, conversationId, ...place });
 	if (code === null) return { redirect: tutorHref(here) };
-	return { error: REFUSALS[code] ?? NOT_NOW, typed: message };
+	return {
+		error: t(Object.hasOwn(REFUSALS, code) ? (REFUSALS[code] as MessageKey) : "tutor.notNow"),
+		typed: message,
+	};
 }
 
 /**
@@ -81,7 +85,8 @@ export async function tutorView(
 	userId: string,
 	here: URL,
 	problem: TutorProblem | null,
-	place: { lessonId?: string } = {},
+	place: { lessonId?: string },
+	t: Translate,
 ): Promise<TutorView | null> {
 	const conversations = await tutorConversations(userId);
 	if (!conversations) return null;
@@ -98,7 +103,7 @@ export async function tutorView(
 			question: exchange.message,
 			answer: exchange.answer,
 			sources: exchange.sources.map((source) => ({
-				title: `${source.lessonTitle}, in ${source.courseTitle}`,
+				title: t("tutor.source", { lesson: source.lessonTitle, course: source.courseTitle }),
 				href: `/courses/${source.courseSlug}/${source.lessonId}`,
 			})),
 		})),

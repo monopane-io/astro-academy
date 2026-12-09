@@ -86,7 +86,7 @@ export function createMagicLinkAdapter(options: MagicLinkOptions): AuthAdapter {
 
 		async start(form: SignInForm): Promise<SignInResult> {
 			const email = normaliseEmail(form.email);
-			if (!email) return { kind: "invalid", message: "Enter a valid email address." };
+			if (!email) return { kind: "invalid", message: form.t("signInForm.invalidEmail") };
 
 			const link = await makeSignInLink(
 				options.store,
@@ -94,19 +94,21 @@ export function createMagicLinkAdapter(options: MagicLinkOptions): AuthAdapter {
 				MAGIC_LINK_TTL,
 				{ now, randomToken },
 			);
+			// In the language of the page it was asked from.
+			const site = { site: options.siteName };
 			try {
 				await options.sender.send({
 					to: email,
 					link,
 					siteName: options.siteName,
-					subject: `Sign in to ${options.siteName}`,
+					subject: form.t("signInEmail.subject", site),
 					text: [
-						`Use this link to sign in to ${options.siteName}:`,
+						form.t("signInEmail.intro", site),
 						"",
 						link,
 						"",
-						"It works once and expires in 15 minutes.",
-						"If you did not ask for it, ignore this email.",
+						form.t("signInEmail.once"),
+						form.t("signInEmail.ignore"),
 					].join("\n"),
 				});
 			} catch (error) {

@@ -614,7 +614,7 @@ export function userPage(context: PageContext): Promise<PageResult<UserData>> {
 				reference: plainReference(user.externalId),
 				joinedOn: longDate(user.createdAt),
 				deactivated: user.deactivatedAt ? `Deactivated on ${longDate(user.deactivatedAt)}` : null,
-				points: points ? pointsLine(points) : null,
+				points: points ? pointsLine(points, context.locals.t) : null,
 			},
 			work,
 			canChange,

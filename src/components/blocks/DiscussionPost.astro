@@ -1,5 +1,5 @@
 ---
-import { type PostView, REPORT_REASONS } from "../../lib/discussion";
+import { type PostView, reportReasons } from "../../lib/discussion";
 import AvatarLabel from "../ui/AvatarLabel.astro";
 import Badge from "../ui/Badge.astro";
 import Button from "../ui/Button.astro";
@@ -24,6 +24,7 @@ interface Props {
 }
 
 const { post, cancelHref } = Astro.props;
+const { t } = Astro.locals;
 const actions = post.canEdit || post.mine || (post.canReport && !post.reported);
 ---
 
@@ -31,8 +32,8 @@ const actions = post.canEdit || post.mine || (post.canReport && !post.reported);
 	<div class="flex items-start justify-between gap-3">
 		{
 			post.author ? (
-				<AvatarLabel name={post.author} size="sm" detail={`${post.when}${post.edited ? " · edited" : ""}`}>
-					{post.team && <Badge variant="primary" data-post-team>Team</Badge>}
+				<AvatarLabel name={post.author} size="sm" detail={post.edited ? t("discussionPost.edited", { when: post.when }) : post.when}>
+					{post.team && <Badge variant="primary" data-post-team>{t("discussionPost.team")}</Badge>}
 				</AvatarLabel>
 			) : (
 				<p class="text-muted-foreground text-sm">{post.when}</p>
@@ -40,10 +41,10 @@ const actions = post.canEdit || post.mine || (post.canReport && !post.reported);
 		}
 		{
 			actions && post.state !== "deleted" && (
-				<Menu label={`Actions for the post by ${post.author ?? "someone"}`}>
-					{post.canEdit && <MenuItem href={post.editHref}>Edit</MenuItem>}
-					{post.canReport && !post.reported && <MenuItem href={post.reportHref}>Report</MenuItem>}
-					{post.mine && <DeleteAction part="item" do="discussion-delete" of={post.id} label="Delete" />}
+				<Menu label={post.author ? t("discussionPost.actionsFor", { name: post.author }) : t("discussionPost.actionsForSomeone")}>
+					{post.canEdit && <MenuItem href={post.editHref}>{t("discussionPost.edit")}</MenuItem>}
+					{post.canReport && !post.reported && <MenuItem href={post.reportHref}>{t("discussionPost.report")}</MenuItem>}
+					{post.mine && <DeleteAction part="item" do="discussion-delete" of={post.id} label={t("discussionPost.delete")} />}
 				</Menu>
 			)
 		}
@@ -55,8 +56,8 @@ const actions = post.canEdit || post.mine || (post.canReport && !post.reported);
 				do="discussion-edit"
 				scope={post.id}
 				fields={{ postId: post.id }}
-				label="Your post"
-				submit="Save"
+				label={t("discussionPost.yourPost")}
+				submit={t("discussionPost.save")}
 				value={post.body}
 				cancelHref={cancelHref}
 			/>
@@ -76,18 +77,18 @@ const actions = post.canEdit || post.mine || (post.canReport && !post.reported);
 			)
 		)
 	}
-	{post.reported && <p class="text-muted-foreground text-sm" data-post-reported>You reported this post.</p>}
+	{post.reported && <p class="text-muted-foreground text-sm" data-post-reported>{t("discussionPost.youReported")}</p>}
 	{
 		post.reporting && (
 			<form method="post" class="grid gap-4 rounded-lg border border-border p-4" data-stay data-report-form>
 				<input type="hidden" name="do" value="discussion-report" />
 				<input type="hidden" name="postId" value={post.id} />
-				<RadioGroup label="Why are you reporting this post?" name="reason" options={REPORT_REASONS} required />
-				<Field label="Anything to add" name="note" scope={post.id} as="textarea" rows={2} maxlength="1000" optional />
-				<p class="text-muted-foreground text-sm">The academy sees your report. The person who wrote the post is not told who reported it.</p>
+				<RadioGroup label={t("discussionPost.whyReport")} name="reason" options={reportReasons(t)} required />
+				<Field label={t("discussionPost.anythingToAdd")} name="note" scope={post.id} as="textarea" rows={2} maxlength="1000" optional />
+				<p class="text-muted-foreground text-sm">{t("discussionPost.reportPrivacy")}</p>
 				<div class="flex flex-wrap justify-end gap-2">
-					<Button variant="ghost" href={cancelHref}>Cancel</Button>
-					<Button variant="primary" type="submit">Report</Button>
+					<Button variant="ghost" href={cancelHref}>{t("discussionPost.cancel")}</Button>
+					<Button variant="primary" type="submit">{t("discussionPost.report")}</Button>
 				</div>
 			</form>
 		)
@@ -99,8 +100,8 @@ const actions = post.canEdit || post.mine || (post.canReport && !post.reported);
 				do="discussion-delete"
 				of={post.id}
 				fields={{ postId: post.id }}
-				name="your post"
-				consequence="It is taken off the discussion. A post with replies stays as “This post was deleted”, so the replies keep their place."
+				name={t("discussionPost.deleteName")}
+				consequence={t("discussionPost.deleteConsequence")}
 			/>
 		)
 	}

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { formatMinutes, formatSeconds } from "../../src/lib/format";
+import { pageLanguage } from "../../src/lib/i18n";
 import { videoPlayer } from "../../src/lib/video";
 
 describe("videoPlayer", () => {
@@ -60,10 +61,11 @@ describe("videoPlayer", () => {
 
 describe("durations", () => {
 	it("are written the way a person says them", () => {
-		expect(formatMinutes(45)).toBe("45 min");
-		expect(formatMinutes(60)).toBe("1 h");
-		expect(formatMinutes(90)).toBe("1 h 30 min");
-		expect(formatSeconds(372)).toBe("7 min");
-		expect(formatSeconds(20)).toBe("1 min");
+		const { t } = pageLanguage("en");
+		expect(formatMinutes(45, t)).toBe("45 min");
+		expect(formatMinutes(60, t)).toBe("1 h");
+		expect(formatMinutes(90, t)).toBe("1 h 30 min");
+		expect(formatSeconds(372, t)).toBe("7 min");
+		expect(formatSeconds(20, t)).toBe("1 min");
 	});
 });

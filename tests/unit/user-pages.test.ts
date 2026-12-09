@@ -5,6 +5,7 @@ vi.mock("cloudflare:workers", () => ({ env: {} }));
 
 import type { User } from "../../src/lib/auth/types";
 import type { Config } from "../../src/lib/config";
+import { pageLanguage } from "../../src/lib/i18n";
 import { configure, forgetContent } from "../../src/lib/monopane";
 import {
 	type PageContext,
@@ -84,6 +85,7 @@ function userPage(
 		params: options.params ?? {},
 		locals: {
 			config,
+			...pageLanguage("en"),
 			user: options.user === undefined ? ANN : options.user,
 			settings: {
 				features: { ...ALL_ON, ...options.features },

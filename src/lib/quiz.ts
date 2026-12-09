@@ -5,6 +5,7 @@
  */
 import type { SubmissionAnswer } from "@monopane/sdk";
 import { formatMinutes } from "./format";
+import type { Translate } from "./i18n";
 
 export type QuestionType = "multiple_choice" | "multi_select" | "fill_in_blank" | "short_answer";
 
@@ -87,24 +88,24 @@ export function drawsQuestions(config: Record<string, unknown>): boolean {
 }
 
 /** "Attempt 2 of 3", for a quiz that limits attempts; null for one that does not. */
-export function attemptsText(attempt: {
-	attemptNumber: number;
-	maxAttempts: number | null;
-}): string | null {
+export function attemptsText(
+	attempt: { attemptNumber: number; maxAttempts: number | null },
+	t: Translate,
+): string | null {
 	if (attempt.maxAttempts === null) return null;
-	return `Attempt ${attempt.attemptNumber} of ${attempt.maxAttempts}`;
+	return t("quiz.attemptOf", { attempt: attempt.attemptNumber, max: attempt.maxAttempts });
 }
 
 /** "You can try again in 30 min.": the wait after a failed attempt, rounded up. */
-export function waitText(retryAt: string, now: Date = new Date()): string {
+export function waitText(retryAt: string, now: Date, t: Translate): string {
 	const minutes = Math.max(1, Math.ceil((Date.parse(retryAt) - now.getTime()) / 60_000));
-	return `You can try again in ${formatMinutes(minutes)}.`;
+	return t("quiz.tryAgainIn", { wait: formatMinutes(minutes, t) });
 }
 
 /** "You have used all 3 attempts at this quiz." */
-export function exhaustedText(maxAttempts: number | null): string {
-	if (maxAttempts === 1) return "You have used your one attempt at this quiz.";
+export function exhaustedText(maxAttempts: number | null, t: Translate): string {
+	if (maxAttempts === 1) return t("quiz.usedYourOne");
 	return maxAttempts === null
-		? "You have no attempts left at this quiz."
-		: `You have used all ${maxAttempts} attempts at this quiz.`;
+		? t("quiz.noAttemptsLeft")
+		: t("quiz.usedAll", { count: maxAttempts });
 }

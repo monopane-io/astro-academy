@@ -82,12 +82,12 @@ const canManage = await mayChange(Astro, "project.assignments.manage");
 							</span>
 						)}
 					</td>
-					<td class="text-right tabular-nums">{row.total}</td>
-					<td class="text-right tabular-nums" data-on-time>{row.onTime}</td>
-					<td class="hidden text-right tabular-nums md:table-cell">{row.late}</td>
-					<td class="text-right tabular-nums" data-overdue>{row.overdue}</td>
-					<td class="hidden text-right tabular-nums md:table-cell" data-excused>{row.excused}</td>
-					<td class="hidden text-right tabular-nums md:table-cell">{row.expired}</td>
+					<td class="text-end tabular-nums">{row.total}</td>
+					<td class="text-end tabular-nums" data-on-time>{row.onTime}</td>
+					<td class="hidden text-end tabular-nums md:table-cell">{row.late}</td>
+					<td class="text-end tabular-nums" data-overdue>{row.overdue}</td>
+					<td class="hidden text-end tabular-nums md:table-cell" data-excused>{row.excused}</td>
+					<td class="hidden text-end tabular-nums md:table-cell">{row.expired}</td>
 				</tr>
 			))
 		}

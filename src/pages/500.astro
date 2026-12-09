@@ -4,14 +4,12 @@ import Button from "../components/ui/Button.astro";
 import Base from "../layouts/Base.astro";
 
 /** Shown when a page could not be made. Nothing about what went wrong is put on the page. */
+const { t } = Astro.locals;
 ---
 
-<Base title="Something went wrong">
-	<Message
-		title="Something went wrong"
-		text="The page could not be shown. It is probably a passing problem: try again in a moment."
-	>
-		<Button variant="primary" size="lg" href={Astro.url.pathname}>Try again</Button>
-		<Button size="lg" href="/">See all courses</Button>
+<Base title={t("serverError.title")}>
+	<Message title={t("serverError.title")} text={t("serverError.text")}>
+		<Button variant="primary" size="lg" href={Astro.url.pathname}>{t("serverError.retry")}</Button>
+		<Button size="lg" href="/">{t("serverError.allCourses")}</Button>
 	</Message>
 </Base>

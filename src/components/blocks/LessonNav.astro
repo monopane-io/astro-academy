@@ -10,14 +10,15 @@ interface Props {
 }
 
 const { previous, following, courseHref } = Astro.props;
+const { t } = Astro.locals;
 ---
 
-<nav class="mt-12 flex h-16 flex-wrap items-center justify-between gap-2" aria-label="Lessons">
+<nav class="mt-12 flex h-16 flex-wrap items-center justify-between gap-2" aria-label={t("lessonNav.label")} data-lesson-nav>
 	{
 		previous ? (
-			<Button variant="secondary" size="sm" href={previous.href} class="max-w-full">
+			<Button variant="secondary" size="sm" href={previous.href} class="max-w-full" data-lesson-previous>
 				<Icon name="arrow-left" />
-				<span class="truncate">Previous: {previous.title}</span>
+				<span class="truncate">{t("lessonNav.previous", { title: previous.title })}</span>
 			</Button>
 		) : (
 			<span />
@@ -25,13 +26,13 @@ const { previous, following, courseHref } = Astro.props;
 	}
 	{
 		following ? (
-			<Button variant="secondary" size="sm" href={following.href} class="max-w-full">
-				<span class="truncate">Next: {following.title}</span>
+			<Button variant="secondary" size="sm" href={following.href} class="max-w-full" data-lesson-next>
+				<span class="truncate">{t("lessonNav.next", { title: following.title })}</span>
 				<Icon name="arrow-right" />
 			</Button>
 		) : (
-			<Button variant="secondary" size="sm" href={courseHref}>
-				Back to the course
+			<Button variant="secondary" size="sm" href={courseHref} data-lesson-next>
+				{t("lessonNav.backToCourse")}
 			</Button>
 		)
 	}

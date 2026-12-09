@@ -15,47 +15,47 @@ import { leaderboardPage } from "../lib/pages";
 const { response, data } = await leaderboardPage(Astro);
 if (response) return response;
 const { periods, hidden } = data;
+const { t, lang } = Astro.locals;
 ---
 
-<Base title="Leaderboard">
-	<PageIntro
-		title="Leaderboard"
-		text="The most points for finishing activities, courses and learning paths."
-	/>
+<Base title={t("leaderboard.title")}>
+	<PageIntro title={t("leaderboard.title")} text={t("leaderboard.intro")} />
 
 	<Section
-		title={hidden ? "You are hidden from the leaderboard" : "You are on the leaderboard"}
-		description={hidden
-			? "Nobody else sees your name or points. Your points still count for you."
-			: "Everyone signed in to the academy can see your name and points here."}
+		title={hidden ? t("leaderboard.hidden") : t("leaderboard.shown")}
+		description={hidden ? t("leaderboard.hiddenText") : t("leaderboard.shownText")}
 		id="your-place"
 	>
 		<form method="post" data-leaderboard-choice>
 			<input type="hidden" name="hidden" value={hidden ? "no" : "yes"} />
 			<Button variant="secondary" type="submit">
-				{hidden ? "Show me on the leaderboard" : "Hide me from the leaderboard"}
+				{hidden ? t("leaderboard.showMe") : t("leaderboard.hideMe")}
 			</Button>
 		</form>
 	</Section>
 
 	{
-		periods.map(({ title, board }) => (
-			<Section title={title} id={title === "All time" ? "all-time" : "last-30-days"}>
+		periods.map(({ id, title, board }) => (
+			<Section title={title} id={id}>
 				{board.me?.rank && (
 					<p class="mb-4 text-sm" data-my-rank>
-						You are number {board.me.rank} with {board.me.points.toLocaleString("en")} points.
+						{t("leaderboard.rank", { rank: board.me.rank, count: board.me.points })}
 					</p>
 				)}
 				<Table
-					label={`Leaderboard, ${title.toLowerCase()}`}
-					columns={[{ label: "Rank" }, { label: "Name" }, { label: "Points", align: "right" }]}
-					data-leaderboard={title === "All time" ? "all" : "30d"}
+					label={id === "all-time" ? t("leaderboard.tableAllTime") : t("leaderboard.tableLast30Days")}
+					columns={[
+						{ label: t("leaderboard.rankColumn") },
+						{ label: t("leaderboard.nameColumn") },
+						{ label: t("leaderboard.pointsColumn"), align: "right" },
+					]}
+					data-leaderboard={id === "all-time" ? "all" : "30d"}
 				>
 					{board.entries.map((entry) => (
 						<tr>
-							<td class="tabular-nums">{entry.rank}</td>
+							<td class="tabular-nums">{entry.rank.toLocaleString(lang)}</td>
 							<td>{entry.name}</td>
-							<td class="text-right tabular-nums">{entry.points.toLocaleString("en")}</td>
+							<td class="text-end tabular-nums">{entry.points.toLocaleString(lang)}</td>
 						</tr>
 					))}
 					{board.entries.length === 0 && (
@@ -63,8 +63,8 @@ const { periods, hidden } = data;
 							slot="empty"
 							bare
 							icon="award"
-							title="Nobody yet"
-							description="Points come with finishing activities, courses and learning paths."
+							title={t("leaderboard.empty")}
+							description={t("leaderboard.emptyText")}
 						/>
 					)}
 				</Table>

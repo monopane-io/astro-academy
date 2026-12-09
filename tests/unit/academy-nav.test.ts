@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { academyNav } from "../../src/lib/academy-nav";
+import { pageLanguage } from "../../src/lib/i18n";
 
 /**
  * academyNav (src/lib/academy-nav.ts): what any header needs to show the
@@ -12,7 +13,10 @@ function nav(path: string, locals: Record<string, unknown>) {
 			config: { siteName: "Acme Academy" },
 			user: null,
 			admin: null,
+			...pageLanguage("en"),
 			settings: {
+				language: "en",
+				languages: ["en"],
 				navigation: {
 					links: [{ label: "Pricing", url: "https://acme.com/pricing" }],
 					action: null,
@@ -32,6 +36,25 @@ describe("the academy's navigation", () => {
 		expect(signedOut.signIn).toEqual({ href: "/sign-in", label: "Sign in" });
 		expect(signedOut.company.links).toEqual([
 			{ label: "Pricing", url: "https://acme.com/pricing" },
+		]);
+		// One language offered: no list of languages.
+		expect(signedOut.languages).toEqual([]);
+	});
+
+	it("names its pages in the page's language, and links this page in each language it offers", () => {
+		const french = nav("/courses/sql?from=home", {
+			...pageLanguage("fr"),
+			settings: {
+				language: "en",
+				languages: ["en", "fr", "de"],
+				navigation: { links: [], action: null },
+			},
+		});
+		expect(french.pages).toEqual([{ href: "/", label: "Cours", current: false }]);
+		expect(french.languages).toEqual([
+			{ tag: "en", name: "English", href: "/courses/sql?from=home&lang=en", current: false },
+			{ tag: "fr", name: "Français", href: "/courses/sql?from=home&lang=fr", current: true },
+			{ tag: "de", name: "Deutsch", href: "/courses/sql?from=home&lang=de", current: false },
 		]);
 	});
 

@@ -95,7 +95,7 @@ const tone = { paid: "success", refunded: "destructive" } as const;
 							</span>
 						)}
 					</td>
-					<td class="whitespace-nowrap text-right">
+					<td class="whitespace-nowrap text-end">
 						{order.price}
 						{order.every && <span class="block text-muted-foreground text-sm">{order.every}</span>}
 					</td>
@@ -104,10 +104,10 @@ const tone = { paid: "success", refunded: "destructive" } as const;
 							{order.stateLabel}
 						</Badge>
 					</td>
-					<td class="hidden whitespace-nowrap text-right text-muted-foreground text-sm md:table-cell">
+					<td class="hidden whitespace-nowrap text-end text-muted-foreground text-sm md:table-cell">
 						{order.date}
 					</td>
-					<td class="text-right">
+					<td class="text-end">
 						{mayRefund && order.canRefund && (
 							<Menu label={`Actions for ${order.buyer}'s order`}>
 								<DeleteAction part="item" do="refund" of={order.id} label="Refund" />

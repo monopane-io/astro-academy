@@ -66,7 +66,7 @@ const canManage = await mayChange(Astro, "project.assignments.manage");
 						<td class="whitespace-nowrap">{rule.due}</td>
 						<td class="hidden md:table-cell">{rule.repeats}</td>
 						{canManage && (
-							<td class="text-right">
+							<td class="text-end">
 								<Menu label={`Actions for the rule ${rule.name}`}>
 									<DeleteAction part="item" do="delete-rule" of={rule.id} label="Delete rule" />
 								</Menu>

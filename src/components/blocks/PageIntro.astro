@@ -16,6 +16,8 @@ interface Props {
 	editLabel?: string;
 	/** A smaller title, for a page read in a narrow column: a lesson. */
 	compact?: boolean;
+	/** The language the title and text are written in, when it may not be the page's: a course's. */
+	lang?: string | null;
 	class?: string;
 }
 
@@ -24,8 +26,9 @@ const {
 	text,
 	back,
 	editHref,
-	editLabel = "Edit",
+	editLabel = Astro.locals.t("pageIntro.edit"),
 	compact = false,
+	lang,
 	class: extra,
 } = Astro.props;
 ---
@@ -41,8 +44,8 @@ const {
 			</p>
 		)
 	}
-	<h1 class={compact ? "text-title-sm" : "text-title"}>{title}</h1>
-	{text && <p class:list={["text-muted-foreground", compact ? "mt-3 text-base md:max-w-[80%]" : "mt-3 text-balance text-base sm:text-lg"]}>{text}</p>}
+	<h1 class={compact ? "text-title-sm" : "text-title"} lang={lang}>{title}</h1>
+	{text && <p class:list={["text-muted-foreground", compact ? "mt-3 text-base md:max-w-[80%]" : "mt-3 text-balance text-base sm:text-lg"]} lang={lang}>{text}</p>}
 	{
 		editHref && (
 			<p class="pt-4">

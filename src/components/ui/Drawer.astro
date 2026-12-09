@@ -35,7 +35,7 @@ const { id, label } = Astro.props;
 		type="button"
 		popovertarget={id}
 		popovertargetaction="hide"
-		aria-label="Close"
+		aria-label={Astro.locals.t("drawer.close")}
 		data-drawer-close
 	>
 		<span class="rounded-lg p-2 hover:bg-white/10">

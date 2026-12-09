@@ -338,7 +338,7 @@
 	}
 
 	.track > li {
-		@apply relative flex flex-wrap items-baseline justify-between gap-x-4 gap-y-0.5 py-2.5 pl-8;
+		@apply relative flex flex-wrap items-baseline justify-between gap-x-4 gap-y-0.5 py-2.5 ps-8;
 	}
 
 	.track-row > li {
@@ -353,7 +353,7 @@
 
 	.track > li::before {
 		content: "";
-		@apply absolute top-[0.95rem] left-0 z-10;
+		@apply absolute top-[0.95rem] start-0 z-10;
 	}
 
 	.track-row > li > a {
@@ -368,7 +368,7 @@
 	}
 
 	.track > li:not(:last-child)::after {
-		@apply absolute top-[1.4rem] bottom-[-0.95rem] left-[0.375rem] w-0.5;
+		@apply absolute top-[1.4rem] bottom-[-0.95rem] start-[0.375rem] w-0.5;
 	}
 
 	.track-row > li:not(:last-child)::after {
@@ -472,11 +472,11 @@
 	}
 
 	.reading ul {
-		@apply list-disc pl-6;
+		@apply list-disc ps-6;
 	}
 
 	.reading ol {
-		@apply list-decimal pl-6;
+		@apply list-decimal ps-6;
 	}
 
 	.reading li + li {
@@ -485,7 +485,7 @@
 
 	/* A callout: something to notice, set apart from the text around it. */
 	.reading blockquote {
-		@apply rounded-lg border-primary border-l-4 bg-primary-soft px-5 py-4 text-base text-foreground leading-7;
+		@apply rounded-lg border-primary border-s-4 bg-primary-soft px-5 py-4 text-base text-foreground leading-7;
 	}
 
 	.reading pre {
@@ -606,7 +606,7 @@ main[data-refreshing] {
 
 /* A thin line across the top while the next page is on its way. */
 .loading-bar {
-	@apply pointer-events-none fixed top-0 left-0 z-50 h-0.5 w-full origin-left scale-x-0 bg-primary opacity-0;
+	@apply pointer-events-none fixed top-0 start-0 z-50 h-0.5 w-full origin-left rtl:origin-right scale-x-0 bg-primary opacity-0;
 }
 
 .loading-bar[data-loading] {

@@ -1,4 +1,3 @@
-import { whenText } from "../live-session";
 import { clockTime } from "../metadata";
 import type { LiveSession } from "../monopane";
 /**
@@ -17,7 +16,7 @@ import type { LiveSession } from "../monopane";
  */
 import type { PageContext, PageResult } from "../pages";
 import { type AdminApi, AdminRequestFailed } from "./api";
-import { placesText, sessionHref } from "./live-sessions";
+import { adminWhen, placesText, sessionHref } from "./live-sessions";
 import {
 	type AdminPage,
 	doneMessage,
@@ -1541,7 +1540,7 @@ export function activityPage(context: PageContext): Promise<PageResult<ActivityD
 			package: pkg,
 			packageProblem,
 			sessions: sessions.map((item) => ({
-				when: whenText(item),
+				when: adminWhen(item),
 				places: item.status === "cancelled" ? "Cancelled" : placesText(item),
 				href: sessionHref(item.id),
 			})),

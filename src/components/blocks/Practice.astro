@@ -16,9 +16,12 @@ import ActivityHeader from "./ActivityHeader.astro";
  */
 interface Props {
 	practice: PracticeView;
+	/** The language the course is written in, for the task's description. */
+	lang?: string | null;
 }
 
-const { practice } = Astro.props;
+const { practice, lang } = Astro.props;
+const { t } = Astro.locals;
 const result = practice.result;
 const tones = {
 	right: "success",
@@ -37,22 +40,23 @@ const iconTones = {
 
 <ActivityHeader
 	title={practice.title}
-	state={practice.done ? "Done" : "Not done"}
+	state={practice.done ? t("practice.done") : t("practice.notDone")}
 	tone={practice.done ? "success" : "neutral"}
 	meta={practice.summary}
+	lang={lang}
 />
-{practice.description && <p class="text-lg">{practice.description}</p>}
+{practice.description && <p class="text-lg" lang={lang}>{practice.description}</p>}
 
 {
 	result && (
 		<div class="flex flex-col gap-6" data-practice-result={result.passed ? "passed" : "failed"}>
 			<Alert variant={result.passed ? "success" : "error"} role="status">
 				<span data-practice-headline>{result.headline}</span>
-				{result.score && <span class="font-medium"> Score: {result.score}.</span>}
+				{result.score && <span class="font-medium"> {t("practice.score", { score: result.score })}</span>}
 			</Alert>
 
 			{result.fields.length > 0 && (
-				<ul class={cx(surface, "flex flex-col divide-y divide-border")} aria-label="Your answers" data-practice-fields>
+				<ul class={cx(surface, "flex flex-col divide-y divide-border")} aria-label={t("practice.yourAnswers")} data-practice-fields>
 					{result.fields.map((field) => (
 						<li class="flex gap-3 px-6 py-4" data-practice-field={field.id} data-field-state={field.state}>
 							<Icon name={icons[field.state]} class={cx("mt-0.5", iconTones[field.state])} />
@@ -62,7 +66,9 @@ const iconTones = {
 									<Badge variant={tones[field.state]}>{field.verdict}</Badge>
 								</div>
 								{field.given && (
-									<p class="whitespace-pre-line text-muted-foreground text-sm">Your answer: {field.given}</p>
+									<p class="whitespace-pre-line text-muted-foreground text-sm">
+										{t("practice.yourAnswer", { answer: field.given })}
+									</p>
 								)}
 								{field.note && <p class="whitespace-pre-line text-sm">{field.note}</p>}
 							</div>
@@ -73,13 +79,13 @@ const iconTones = {
 
 			{result.didWell.length > 0 && (
 				<div class="flex flex-col gap-3" data-practice-did-well>
-					<h3 class="text-subheading">What you did well</h3>
-					<ul class="flex list-disc flex-col gap-3 pl-5">
+					<h3 class="text-subheading">{t("practice.didWell")}</h3>
+					<ul class="flex list-disc flex-col gap-3 ps-5">
 						{result.didWell.map((item) => (
 							<li>
 								<p class="whitespace-pre-line">{item.text}</p>
 								{item.quote && (
-									<blockquote class="mt-2 whitespace-pre-line border-border border-l-2 pl-3 text-muted-foreground text-sm">
+									<blockquote class="mt-2 whitespace-pre-line border-border border-s-2 ps-3 text-muted-foreground text-sm">
 										{item.quote}
 									</blockquote>
 								)}
@@ -91,8 +97,8 @@ const iconTones = {
 
 			{result.revisit.length > 0 && (
 				<div class="flex flex-col gap-3" data-practice-revisit>
-					<h3 class="text-subheading">Consider for next time</h3>
-					<ul class="flex list-disc flex-col gap-3 pl-5">
+					<h3 class="text-subheading">{t("practice.nextTime")}</h3>
+					<ul class="flex list-disc flex-col gap-3 ps-5">
 						{result.revisit.map((item) => (
 							<li>
 								<p class="font-medium">{item.topic}</p>
@@ -105,7 +111,7 @@ const iconTones = {
 
 			{result.levels.length > 0 && (
 				<div class="flex flex-col gap-3" data-practice-levels>
-					<h3 class="text-subheading">Your skills</h3>
+					<h3 class="text-subheading">{t("practice.yourSkills")}</h3>
 					<dl class="flex flex-col gap-3">
 						{result.levels.map((item) => (
 							<div class="flex flex-col gap-1" data-practice-level={item.id}>
@@ -136,7 +142,7 @@ const iconTones = {
 	practice.startHref && (
 		<div>
 			<Button variant="secondary" size="lg" href={practice.startHref} data-practice-start>
-				{result ? "Try again" : "Start the task"}
+				{result ? t("practice.tryAgain") : t("practice.start")}
 			</Button>
 		</div>
 	)

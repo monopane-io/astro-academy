@@ -16,19 +16,22 @@ interface Props {
 	action: string;
 	/** A preview in the admin area: the button is shown, and sends nothing. */
 	preview?: boolean;
+	/** The language the course is written in, for its statement. */
+	lang?: string | null;
 }
 
-const { ack, action, preview = false } = Astro.props;
+const { ack, action, preview = false, lang } = Astro.props;
 ---
 
 <ActivityHeader
 	title={ack.title}
-	state={ack.confirmed ?? "Not confirmed"}
+	state={ack.confirmed ?? Astro.locals.t("acknowledgement.notConfirmed")}
 	tone={ack.done ? "success" : "neutral"}
+	lang={lang}
 />
-{ack.html && <div class="reading" set:html={ack.html} />}
+{ack.html && <div class="reading" lang={lang} set:html={ack.html} />}
 {ack.notice && <Alert variant="error">{ack.notice}</Alert>}
-<blockquote class="whitespace-pre-line rounded-lg bg-muted px-5 py-4 text-lg" data-statement>
+<blockquote class="whitespace-pre-line rounded-lg bg-muted px-5 py-4 text-lg" lang={lang} data-statement>
 	{ack.statement}
 </blockquote>
 {

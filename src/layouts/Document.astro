@@ -24,7 +24,7 @@ interface Props {
 }
 
 const { title, description, image, class: bodyClass = "flex min-h-dvh flex-col" } = Astro.props;
-const { config, brand, fullPageLoad, settings } = Astro.locals;
+const { config, brand, fullPageLoad, settings, lang, dir, t } = Astro.locals;
 // The brand's values, set where global.css reads them; nothing when none is set.
 const style = (brand && brandStyle(brand)) || undefined;
 // Light or dark for everyone when the brand says so; otherwise each reader's
@@ -34,7 +34,7 @@ const theme = themeColors(brand);
 ---
 
 <!doctype html>
-<html lang="en" style={style} data-scheme={scheme}>
+<html lang={lang} dir={dir} style={style} data-scheme={scheme}>
 	<head>
 		<meta charset="utf-8" />
 		<meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -74,10 +74,10 @@ const theme = themeColors(brand);
 	</head>
 	<body class={bodyClass}>
 		<a
-			class="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-50 focus:rounded-md focus:bg-card focus:px-4 focus:py-2 focus:font-medium focus:text-sm focus:shadow-lg"
+			class="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:start-3 focus:z-50 focus:rounded-md focus:bg-card focus:px-4 focus:py-2 focus:font-medium focus:text-sm focus:shadow-lg"
 			href="#main"
 		>
-			Skip to the page
+			{t("page.skip")}
 		</a>
 		<div class="loading-bar" data-loading-bar transition:persist="loading-bar" aria-hidden="true">
 		</div>

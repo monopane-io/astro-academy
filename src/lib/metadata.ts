@@ -6,11 +6,13 @@
  * here with a check of its type rather than trusted.
  */
 
-const LEVELS: Record<string, string> = {
-	beginner: "Beginner",
-	intermediate: "Intermediate",
-	advanced: "Advanced",
-};
+import type { Translate } from "./i18n";
+
+const LEVELS = {
+	beginner: "level.beginner",
+	intermediate: "level.intermediate",
+	advanced: "level.advanced",
+} as const;
 
 type Fields = Record<string, unknown>;
 
@@ -21,25 +23,32 @@ function list(value: unknown): string[] {
 	return Array.isArray(value) ? value.flatMap((item) => text(item) ?? []) : [];
 }
 
-/** "Beginner", or null. */
-export function levelLabel(item: object): string | null {
+/** "Beginner", in the page's language, or null. */
+export function levelLabel(item: object, t: Translate): string | null {
 	const level = (item as Fields).level;
-	return typeof level === "string" ? (LEVELS[level] ?? null) : null;
+	return typeof level === "string" && Object.hasOwn(LEVELS, level)
+		? t(LEVELS[level as keyof typeof LEVELS])
+		: null;
 }
 
-/** The language a BCP 47 tag names, in English ("Brazilian Portuguese"), or the tag itself. */
-export function languageName(tag: string): string {
+/** The language a BCP 47 tag names, in the page's language `lang` ("Brazilian Portuguese", "portugais (Brésil)"), or the tag itself. */
+export function languageName(tag: string, lang: string): string {
 	try {
-		return new Intl.DisplayNames(["en"], { type: "language" }).of(tag) ?? tag;
+		return new Intl.DisplayNames([lang], { type: "language" }).of(tag) ?? tag;
 	} catch {
 		return tag;
 	}
 }
 
-/** The language a course is written in, by name, or null. */
-export function courseLanguage(course: object): string | null {
-	const tag = text((course as Fields).language);
-	return tag ? languageName(tag) : null;
+/** The BCP 47 tag of the language a course is written in, or null: its text's `lang`. */
+export function courseLang(course: object): string | null {
+	return text((course as Fields).language);
+}
+
+/** The language a course is written in, by name in the page's language `lang`, or null. */
+export function courseLanguage(course: object, lang: string): string | null {
+	const tag = courseLang(course);
+	return tag ? languageName(tag, lang) : null;
 }
 
 /** Who a course is for, or null. */
@@ -73,8 +82,8 @@ export interface Chapter {
 	title: string;
 }
 
-/** A video's caption files: https addresses only, one per language. */
-export function captionsOf(config: Fields): Caption[] {
+/** A video's caption files: https addresses only, one per language, each named in the page's language `lang`. */
+export function captionsOf(config: Fields, lang: string): Caption[] {
 	if (!Array.isArray(config.captions)) return [];
 	const seen = new Set<string>();
 	return config.captions.flatMap((entry) => {
@@ -82,7 +91,7 @@ export function captionsOf(config: Fields): Caption[] {
 		const src = text((entry as Fields)?.url);
 		if (!language || !src?.startsWith("https://") || seen.has(language.toLowerCase())) return [];
 		seen.add(language.toLowerCase());
-		return [{ language, label: languageName(language), src }];
+		return [{ language, label: languageName(language, lang), src }];
 	});
 }
 

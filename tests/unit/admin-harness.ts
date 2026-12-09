@@ -5,6 +5,7 @@
  */
 import { vi } from "vitest";
 import type { Config } from "../../src/lib/config";
+import { pageLanguage } from "../../src/lib/i18n";
 import type { PageContext } from "../../src/lib/pages";
 
 const API_URL = "https://api.example.test";
@@ -81,6 +82,8 @@ export function adminPage(
 		request: new Request(url, { method: body ? "POST" : "GET", body }),
 		params: options.params ?? {},
 		locals: {
+			// The admin area is in English.
+			...pageLanguage("en"),
 			admin: { token: "mpa_test", expires: Date.now() + 60 * 60 * 1000, email: "ann@acme.com" },
 			config: {
 				projectId: "prj_test",

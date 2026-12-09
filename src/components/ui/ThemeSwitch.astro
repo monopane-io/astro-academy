@@ -8,11 +8,12 @@ import Icon from "./Icon.astro";
  * company chose. Hidden until its script runs, since without it the buttons
  * would do nothing.
  */
+const { t } = Astro.locals;
 const fixed = Astro.locals.brand?.colorScheme;
 const choices = [
-	{ value: "system", label: "System", icon: "monitor" },
-	{ value: "light", label: "Light", icon: "sun" },
-	{ value: "dark", label: "Dark", icon: "moon" },
+	{ value: "system", label: t("themeSwitch.system"), icon: "monitor" },
+	{ value: "light", label: t("themeSwitch.light"), icon: "sun" },
+	{ value: "dark", label: t("themeSwitch.dark"), icon: "moon" },
 ] as const;
 const button = cx(
 	"inline-flex size-7 cursor-pointer items-center justify-center rounded-sm text-muted-foreground transition-colors",
@@ -23,7 +24,7 @@ const button = cx(
 
 {
 	!fixed && (
-		<div class="inline-flex w-fit items-center gap-0.5 rounded-md border border-border p-0.5" role="group" aria-label="Theme" data-theme-switch hidden>
+		<div class="inline-flex w-fit items-center gap-0.5 rounded-md border border-border p-0.5" role="group" aria-label={t("themeSwitch.label")} data-theme-switch hidden>
 			{choices.map((choice) => (
 				<button type="button" class={button} aria-label={choice.label} title={choice.label} aria-pressed="false" data-scheme-choice={choice.value}>
 					<Icon name={choice.icon} size="sm" />

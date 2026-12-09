@@ -10,14 +10,7 @@
  */
 import { env } from "cloudflare:workers";
 import type { APIContext } from "astro";
-import {
-	AGENT_PAGE,
-	type AgentSetup,
-	DEFAULT_KEY_NAME,
-	agentSetups,
-	connectorUrl,
-	serverName,
-} from "./agent";
+import { AGENT_PAGE, type AgentSetup, agentSetups, connectorUrl, serverName } from "./agent";
 import { getAuthAdapter } from "./auth";
 import { loginRedirect, verifyHandoff } from "./auth/jwt";
 import {
@@ -47,15 +40,16 @@ import {
 	isDiscussionForm,
 } from "./discussion";
 import { type EmbedFrame, type LinkCard, embedFrame, linkCard } from "./embeds";
-import { formatMinutes, formatSeconds } from "./format";
+import { andList, dateLocale, formatMinutes, formatSeconds, longDate } from "./format";
+import type { MessageKey, Translate, Words } from "./i18n";
 import {
 	type LabEmbed,
-	STEP_LABELS,
 	type StepStatus,
 	checkProblemText,
 	isEmbeddedLab,
 	labEmbed,
 	labSteps,
+	stepLabel,
 	stepMessage,
 } from "./labs";
 import {
@@ -75,6 +69,7 @@ import {
 	captionsOf,
 	chaptersOf,
 	courseAudience,
+	courseLang,
 	courseLanguage,
 	lessonMinutes,
 	levelLabel,
@@ -286,9 +281,8 @@ async function signInAndGo<T>(
 const notFound = async <T>(context: PageContext): Promise<PageResult<T>> =>
 	respond(await context.rewrite("/404"));
 
-const longDate = (iso: string) =>
-	new Date(iso).toLocaleDateString("en-GB", { dateStyle: "long", timeZone: "UTC" });
-const percent = (fraction: number) => `${Math.round(fraction * 100)}%`;
+const percent = (fraction: number, lang: string) =>
+	new Intl.NumberFormat(lang, { style: "percent", maximumFractionDigits: 0 }).format(fraction);
 
 // --- Shared view models -----------------------------------------------------
 
@@ -305,8 +299,10 @@ export interface CourseCard {
 	duration: string | null;
 	/** "Beginner", "Intermediate" or "Advanced", or null. */
 	level: string | null;
-	/** The language it is written in, by name ("Brazilian Portuguese"), or null. */
+	/** The language it is written in, by name in the page's language ("Brazilian Portuguese"), or null. */
 	language: string | null;
+	/** That language's tag, the `lang` of its title and text, or null when it does not say. */
+	lang: string | null;
 	/** Who it is for, or null. */
 	audience: string | null;
 	/** What a person will be able to do after it. */
@@ -365,9 +361,11 @@ function catalogHref(query: string, tag: string | null): string {
 
 export function courseCard(
 	course: Course,
+	words: Words,
 	enrollment?: Pick<Enrollment, "status"> & { progress?: EnrollmentProgress },
 	offers: Offer[] = [],
 ): CourseCard {
+	const { t, lang } = words;
 	const enrolled = enrollment?.status;
 	const progress = enrollment?.progress;
 	const has = enrolled === "active" || enrolled === "completed";
@@ -378,22 +376,23 @@ export function courseCard(
 		href: `/courses/${course.slug}`,
 		imageUrl: course.imageUrl,
 		tags: course.tags.map((name) => ({ name, href: catalogHref("", name) })),
-		duration: course.estimatedMinutes ? formatMinutes(course.estimatedMinutes) : null,
-		level: levelLabel(course),
-		language: courseLanguage(course),
+		duration: course.estimatedMinutes ? formatMinutes(course.estimatedMinutes, t) : null,
+		level: levelLabel(course, t),
+		language: courseLanguage(course, lang),
+		lang: courseLang(course),
 		audience: courseAudience(course),
 		objectives: objectivesOf(course),
 		enrolled: has ? enrolled : null,
 		progress: progress && has ? { done: progress.completed, total: progress.total } : null,
-		price: isPaid(course) && !has ? tilePrice(offers) : null,
+		price: isPaid(course) && !has ? tilePrice(offers, words) : null,
 		// `source` is newer than some versions of the SDK's types.
 		purchased: has && (enrollment as { source?: string }).source === "purchase",
 	};
 }
 
-export function lessonDuration(lesson: Lesson): string | null {
+export function lessonDuration(lesson: Lesson, t: Translate): string | null {
 	const minutes = lessonMinutes(lesson);
-	return minutes ? formatMinutes(minutes) : null;
+	return minutes ? formatMinutes(minutes, t) : null;
 }
 
 function lessonStatus(state: LessonState | undefined): LessonStatus {
@@ -401,18 +400,18 @@ function lessonStatus(state: LessonState | undefined): LessonStatus {
 	return state.done >= state.total ? "done" : "started";
 }
 
-function lessonStatusLabel(state: LessonState | undefined): string {
+function lessonStatusLabel(state: LessonState | undefined, t: Translate): string {
 	if (!state) return "";
-	if (state.total === 0) return "Nothing to do yet";
-	if (state.done >= state.total) return "Done";
-	if (state.done === 0) return "Not started";
-	return `${state.done} of ${state.total} done`;
+	if (state.total === 0) return t("outline.nothingYet");
+	if (state.done >= state.total) return t("outline.done");
+	if (state.done === 0) return t("outline.notStarted");
+	return t("outline.doneOf", { done: state.done, total: state.total });
 }
 
 /** A day in words, "12 January", with the year when it is not this one. In UTC, as every date here. */
-function dayOf(iso: string, now = new Date()): string {
+function dayOf(iso: string, lang: string, now = new Date()): string {
 	const at = new Date(iso);
-	return at.toLocaleDateString("en-GB", {
+	return at.toLocaleDateString(dateLocale(lang), {
 		day: "numeric",
 		month: "long",
 		...(at.getUTCFullYear() === now.getUTCFullYear() ? {} : { year: "numeric" }),
@@ -422,26 +421,40 @@ function dayOf(iso: string, now = new Date()): string {
 
 /**
  * When a lesson that is not open yet opens, in words: "Opens on 12 January"
- * or "Opens when you finish Setting up". Null for an open one.
+ * or "Opens when you finish Setting up" (with `next`, "Your next lesson,
+ * Week two, opens on 12 January."). Null for an open one.
  */
 function opensText(
 	opening: LessonOpening | undefined,
 	lessons: { id: string; title: string }[],
+	words: Words,
+	next?: string,
 ): string | null {
 	if (!opening || opening.state === "open") return null;
+	const { t, lang } = words;
 	if (opening.state === "waiting") {
 		const before = lessons.find((lesson) => lesson.id === opening.waitingFor);
-		return `Opens when you finish ${before?.title ?? "the lesson before it"}`;
+		if (next !== undefined) {
+			return before
+				? t("outline.nextOpensAfter", { lesson: next, before: before.title })
+				: t("outline.nextOpensAfterPrevious", { lesson: next });
+		}
+		return before
+			? t("outline.opensAfter", { lesson: before.title })
+			: t("outline.opensAfterPrevious");
 	}
-	return `Opens on ${dayOf(opening.opensAt)}`;
+	const day = dayOf(opening.opensAt, lang);
+	return next !== undefined
+		? t("outline.nextOpensOn", { lesson: next, day })
+		: t("outline.opensOn", { day });
 }
 
-/** A lesson's or module's rule in words: "7 days after enrolling", "on 12 January". */
-function ruleText(rule: ReleaseRule, on = "on "): string {
-	if (rule.afterDays !== null) {
-		return `${rule.afterDays} ${rule.afterDays === 1 ? "day" : "days"} after enrolling`;
-	}
-	return `${on}${dayOf(rule.date ?? "")}`;
+/** A lesson's or module's rule in words: "7 days after enrolling", "on 12 January" ("12 January" without `on`). */
+function ruleText(rule: ReleaseRule, words: Words, on = true): string {
+	if (rule.afterDays !== null)
+		return words.t("outline.daysAfterEnrolling", { count: rule.afterDays });
+	const day = dayOf(rule.date ?? "", words.lang);
+	return on ? words.t("outline.onDay", { day }) : day;
 }
 
 /**
@@ -450,7 +463,12 @@ function ruleText(rule: ReleaseRule, on = "on "): string {
  * once the lessons before it are finished". Lessons that open with the
  * course are left out.
  */
-export function releaseNotes(course: Course, sections: OutlineSection[]): Map<string, string> {
+export function releaseNotes(
+	course: Course,
+	sections: OutlineSection[],
+	words: Words,
+): Map<string, string> {
+	const { t } = words;
 	const notes = new Map<string, string>();
 	const inOrder = isSequential(course);
 	let first = true;
@@ -460,14 +478,18 @@ export function releaseNotes(course: Course, sections: OutlineSection[]): Map<st
 			const rules = [releaseRuleOf(lesson), moduleRule].filter((rule) => rule !== null);
 			const times =
 				rules.length === 2
-					? `at the later of ${ruleText(rules[0], "")} and ${ruleText(rules[1], "")}`
+					? t("outline.laterOf", {
+							first: ruleText(rules[0], words, false),
+							second: ruleText(rules[1], words, false),
+						})
 					: rules.length === 1
-						? ruleText(rules[0])
+						? ruleText(rules[0], words)
 						: null;
-			const after = inOrder && !first ? "once the lessons before it are finished" : null;
+			const after = inOrder && !first ? t("outline.afterBefore") : null;
 			first = false;
-			if (times && after) notes.set(lesson.id, `Opens ${times}, ${after}`);
-			else if (times || after) notes.set(lesson.id, `Opens ${times ?? after}`);
+			if (times && after) notes.set(lesson.id, t("outline.opensWhenAnd", { when: times, after }));
+			else if (times || after)
+				notes.set(lesson.id, t("outline.opensWhen", { when: times ?? after ?? "" }));
 		}
 	}
 	return notes;
@@ -491,6 +513,7 @@ export function outline(
 	course: Course,
 	sections: OutlineSection[],
 	states: Map<string, LessonState>,
+	words: Words,
 	currentLessonId?: string,
 	options: OutlineOptions = {},
 ): Outline[] {
@@ -500,14 +523,14 @@ export function outline(
 		moduleTitle: section.module?.title ?? null,
 		moduleDescription: section.module?.description ?? null,
 		lessons: section.lessons.map((lesson) => {
-			const opens = opensText(options.openings?.get(lesson.id), all);
+			const opens = opensText(options.openings?.get(lesson.id), all, words);
 			return {
 				id: lesson.id,
 				title: lesson.title,
 				description: lesson.description ?? null,
 				href: hrefOf(lesson.id),
 				status: lessonStatus(states.get(lesson.id)),
-				statusLabel: opens ? "" : lessonStatusLabel(states.get(lesson.id)),
+				statusLabel: opens ? "" : lessonStatusLabel(states.get(lesson.id), words.t),
 				current: lesson.id === currentLessonId,
 				locked: opens !== null,
 				opens: opens ?? options.notes?.get(lesson.id) ?? null,
@@ -524,6 +547,7 @@ export function outline(
 async function standing(
 	course: Course,
 	enrollmentId: string,
+	words: Words,
 ): Promise<{ progress: LessonState; nextHref: string | null; opensNext: string | null }> {
 	const [sections, done] = await Promise.all([
 		getOutline(course.id),
@@ -538,7 +562,7 @@ async function standing(
 	return {
 		progress: totals(states),
 		nextHref: next ? `/courses/${course.slug}/${next.id}` : null,
-		opensNext: next ? null : waitingText(lessons, openings),
+		opensNext: next ? null : waitingText(lessons, openings, words),
 	};
 }
 
@@ -554,7 +578,7 @@ export async function continuePage(context: PageContext): Promise<PageResult<nev
 	const course = await getPublishedCourse(slug);
 	if (!course) return notFound(context);
 	const enrollment = await findEnrollment(user.userId, course.id);
-	const next = enrollment ? (await standing(course, enrollment.id)).nextHref : null;
+	const next = enrollment ? (await standing(course, enrollment.id, context.locals)).nextHref : null;
 	return respond(context.redirect(next ?? `/courses/${course.slug}`));
 }
 
@@ -578,13 +602,15 @@ function nextLesson(
 	return lessons[0];
 }
 
-/** "Your next lesson, Week two, opens on 12 January": the first lesson not open yet. */
-function waitingText(lessons: Lesson[], openings: Map<string, LessonOpening>): string | null {
+/** "Your next lesson, Week two, opens on 12 January.": the first lesson not open yet. */
+function waitingText(
+	lessons: Lesson[],
+	openings: Map<string, LessonOpening>,
+	words: Words,
+): string | null {
 	const lesson = lessons.find((item) => openings.has(item.id));
 	if (!lesson) return null;
-	const opens = opensText(openings.get(lesson.id), lessons);
-	if (!opens) return null;
-	return `Your next lesson, ${lesson.title}, ${opens.replace(/^Opens/, "opens")}.`;
+	return opensText(openings.get(lesson.id), lessons, words, lesson.title);
 }
 
 // --- Home -------------------------------------------------------------------
@@ -637,12 +663,17 @@ export interface HomePage {
 }
 
 /** "2 courses and 1 path found", "Nothing found". */
-function foundLine(courses: number, paths: number): string {
-	const parts = [
-		courses > 0 ? `${courses} ${courses === 1 ? "course" : "courses"}` : null,
-		paths > 0 ? `${paths} ${paths === 1 ? "path" : "paths"}` : null,
-	].filter(Boolean);
-	return parts.length === 0 ? "Nothing found" : `${parts.join(" and ")} found`;
+function foundLine(courses: number, paths: number, words: Words): string {
+	const { t } = words;
+	if (courses > 0 && paths > 0) {
+		return t("home.foundBoth", {
+			courses: t("home.courses", { count: courses }),
+			paths: t("home.paths", { count: paths }),
+		});
+	}
+	if (courses > 0) return t("home.foundCourses", { count: courses });
+	if (paths > 0) return t("home.foundPaths", { count: paths });
+	return t("home.foundNothing");
 }
 
 /** A learning path in a list: its name, and how many courses or how far along. */
@@ -656,7 +687,7 @@ export interface PathRow {
 const FEATURED_TOPIC = "featured";
 
 export async function homePage(context: PageContext): Promise<PageResult<HomePage>> {
-	const { user } = context.locals;
+	const { user, t } = context.locals;
 	const { features } = context.locals.settings;
 	// A question to the tutor, from a signed-in user, where the catalogue is on:
 	// the tutor answers from every published course, which an academy with its
@@ -666,7 +697,7 @@ export async function homePage(context: PageContext): Promise<PageResult<HomePag
 		tutorHere && context.request.method === "POST" ? await context.request.formData() : null;
 	let tutorProblem: TutorProblem | null = null;
 	if (user && form && isTutorForm(form)) {
-		const done = await tutorAction(user.userId, form, context.url);
+		const done = await tutorAction(user.userId, form, context.url, {}, context.locals.t);
 		if ("redirect" in done) return respond(context.redirect(done.redirect, 303));
 		tutorProblem = done;
 	}
@@ -703,7 +734,7 @@ export async function homePage(context: PageContext): Promise<PageResult<HomePag
 			searchFor(wanted),
 			courseRatings(),
 			user && tutorHere
-				? tutorView(user.userId, context.url, tutorProblem).catch(() => null)
+				? tutorView(user.userId, context.url, tutorProblem, {}, context.locals.t).catch(() => null)
 				: null,
 		]);
 	const tag = wanted && tags.includes(wanted) ? wanted : null;
@@ -715,6 +746,7 @@ export async function homePage(context: PageContext): Promise<PageResult<HomePag
 	const all = courses.map((course) => ({
 		...courseCard(
 			course,
+			context.locals,
 			enrolled.get(course.id),
 			offers.filter((offer) => offer.courseId === course.id),
 		),
@@ -726,11 +758,10 @@ export async function homePage(context: PageContext): Promise<PageResult<HomePag
 	const found = hits ? searchedCards(hits, courses, cards) : null;
 	const featured =
 		tag === null && features.catalog && !found
-			? (cards.find((card) => card.tags.some((t) => t.name.toLowerCase() === FEATURED_TOPIC)) ??
+			? (cards.find((card) => card.tags.some((tag) => tag.name.toLowerCase() === FEATURED_TOPIC)) ??
 				null)
 			: null;
 	const completed = cards.filter((card) => card.enrolled === "completed").length;
-	const count = `${cards.length} ${cards.length === 1 ? "course" : "courses"}`;
 	const withPaths = tag === null && features.paths;
 	const foundPaths = (list: Path[]) =>
 		hits
@@ -747,7 +778,7 @@ export async function homePage(context: PageContext): Promise<PageResult<HomePag
 	const currentCourse = inProgress && courses.find((c) => c.id === inProgress.courseId);
 	const [[paths, pathEnrollments], currentStanding] = await Promise.all([
 		wanted === null ? pathsIfNoTopic : pathsFor(withPaths),
-		inProgress && currentCourse ? standing(currentCourse, inProgress.id) : null,
+		inProgress && currentCourse ? standing(currentCourse, inProgress.id, context.locals) : null,
 	]);
 	// A path sold as one shows its price, as a course's tile does (read once, kept).
 	const pathOffers = features.selling && paths.some(isPaid) ? await listAllOffers() : [];
@@ -770,7 +801,9 @@ export async function homePage(context: PageContext): Promise<PageResult<HomePag
 			state:
 				card.enrolled === "completed" ? "done" : card.enrolled === "active" ? "started" : "todo",
 		})),
-		pathCaption: user ? `${completed} of ${count} completed` : count,
+		pathCaption: user
+			? t("home.coursesCompleted", { done: completed, count: cards.length })
+			: t("home.courses", { count: cards.length }),
 		featured,
 		current,
 		// A search shows its results only.
@@ -783,7 +816,7 @@ export async function homePage(context: PageContext): Promise<PageResult<HomePag
 			tags.length === 0
 				? []
 				: [
-						{ name: "All", href: catalogHref(query, null), current: tag === null },
+						{ name: t("home.allTopics"), href: catalogHref(query, null), current: tag === null },
 						...tags.map((name) => ({
 							name,
 							href: catalogHref(query, name),
@@ -795,20 +828,27 @@ export async function homePage(context: PageContext): Promise<PageResult<HomePag
 			? {
 					query,
 					tag,
-					found: found ? foundLine(found.length, foundPaths(paths).length) : null,
+					found: found ? foundLine(found.length, foundPaths(paths).length, context.locals) : null,
 					clearHref: catalogHref("", tag),
 				}
 			: null,
 		learningPaths: foundPaths(paths).map((path) => {
 			const enrollment = pathEnrollments.find((e) => e.pathId === path.id);
-			const count = coursesCount(path, courses);
+			const count = coursesCount(path, courses, t);
 			const price = isPaid(path)
-				? tilePrice(pathOffers.filter((offer) => offer.pathId === path.id))
+				? tilePrice(
+						pathOffers.filter((offer) => offer.pathId === path.id),
+						context.locals,
+					)
 				: null;
 			return {
 				title: path.title,
 				href: pathHref(path),
-				meta: enrollment ? pathProgressLine(enrollment) : price ? `${price} for ${count}` : count,
+				meta: enrollment
+					? pathProgressLine(enrollment, context.locals)
+					: price
+						? t("home.pathPrice", { price, courses: count })
+						: count,
 			};
 		}),
 		tutor,
@@ -838,18 +878,18 @@ function searchedCards(hits: SearchHit[], courses: Course[], cards: CourseCard[]
 const pathHref = (path: Pick<Path, "slug">) => `/paths/${path.slug}`;
 
 /** "3 courses": the path's courses a user can see. */
-function coursesCount(path: Path, published: Course[]): string {
+function coursesCount(path: Path, published: Course[], t: Translate): string {
 	const shown = path.courses.filter((entry) => published.some((c) => c.id === entry.courseId));
-	return `${shown.length} ${shown.length === 1 ? "course" : "courses"}`;
+	return t("home.courses", { count: shown.length });
 }
 
 /** "1 of 3 courses completed", or "Completed on 1 December 2026". */
-function pathProgressLine(enrollment: PathEnrollment): string {
+function pathProgressLine(enrollment: PathEnrollment, words: Words): string {
 	if (enrollment.status === "completed" && enrollment.completedAt) {
-		return `Completed on ${longDate(enrollment.completedAt)}`;
+		return words.t("path.completedOn", { date: longDate(enrollment.completedAt, words.lang) });
 	}
 	const progress = enrollment.progress ?? { completed: 0, total: 0 };
-	return `${progress.completed} of ${progress.total} courses completed`;
+	return words.t("home.coursesCompleted", { done: progress.completed, count: progress.total });
 }
 
 export type PathStepState = "done" | "started" | "todo" | "locked" | "buy";
@@ -907,12 +947,12 @@ const STEP_STATE: Record<string, PathStepState> = {
 	locked: "locked",
 	to_buy: "buy",
 };
-const STEP_LABEL: Record<PathStepState, string> = {
-	done: "Completed",
-	started: "In progress",
-	todo: "Not started",
-	locked: "Opens when the courses before it are completed",
-	buy: "To buy",
+const STEP_LABEL: Record<PathStepState, MessageKey> = {
+	done: "path.stepDone",
+	started: "path.stepStarted",
+	todo: "path.stepTodo",
+	locked: "path.stepLocked",
+	buy: "path.stepBuy",
 };
 
 function pathSteps(
@@ -920,7 +960,9 @@ function pathSteps(
 	published: Course[],
 	enrollment: PathEnrollment | null,
 	offers: Map<string, Offer[]>,
+	words: Words,
 ): PathStep[] {
+	const { t, lang } = words;
 	return path.courses.flatMap((entry) => {
 		const course = published.find((c) => c.id === entry.courseId);
 		if (!course) return [];
@@ -939,11 +981,11 @@ function pathSteps(
 		const said = enrollment
 			? [
 					waitingFor.length > 0
-						? `Opens when you complete ${andList(waitingFor)}`
-						: STEP_LABEL[state],
+						? t("path.stepWaiting", { courses: andList(waitingFor, lang) })
+						: t(STEP_LABEL[state]),
 				]
 			: [];
-		if (!entry.required) said.push("Optional");
+		if (!entry.required) said.push(t("path.stepOptional"));
 		return [
 			{
 				title: course.title,
@@ -951,12 +993,15 @@ function pathSteps(
 				description: course.description ?? null,
 				state,
 				required: entry.required,
-				label: said.join(". "),
+				label:
+					said.length === 2
+						? t("path.stepAnd", { state: said[0] ?? "", optional: said[1] ?? "" })
+						: (said[0] ?? ""),
 				prices:
 					state === "buy"
 						? (offers.get(course.id) ?? [])
 								.filter((offer) => offer.purchasable && takenHere(offer))
-								.map(priceView)
+								.map((offer) => priceView(offer, words))
 						: null,
 			},
 		];
@@ -1014,7 +1059,7 @@ export async function pathPage(context: PageContext): Promise<PageResult<PathPag
 	const offers = new Map(
 		await Promise.all(toBuy.map(async (c) => [c.courseId, await listOffers(c.courseId)] as const)),
 	);
-	const steps = pathSteps(path, published, enrollment, offers);
+	const steps = pathSteps(path, published, enrollment, offers, context.locals);
 	// The first course the user can work on: required ones before optional
 	// ones, and one they can start before one they have to buy.
 	const open = (step: PathStep) => step.state === "started" || step.state === "todo";
@@ -1042,8 +1087,8 @@ export async function pathPage(context: PageContext): Promise<PageResult<PathPag
 				? { href: next.href, started: next.state === "started", buy: next.state === "buy" }
 				: null,
 		certificateHref: `${here}/complete`,
-		courseCount: coursesCount(path, published),
-		sale: saleFor(paidFor, holding(enrollment) !== null, pathOffers),
+		courseCount: coursesCount(path, published, context.locals.t),
+		sale: saleFor(paidFor, holding(enrollment) !== null, pathOffers, context.locals),
 		paid: Boolean(theirs && order?.status === "paid" && holding(enrollment)),
 		confirming:
 			theirs && order?.status === "pending" && !holding(enrollment)
@@ -1130,7 +1175,7 @@ export async function pathCompletePage(
 		certificate: credential
 			? {
 					code: credential.code,
-					issuedOn: longDate(credential.issuedAt),
+					issuedOn: longDate(credential.issuedAt, context.locals.lang),
 					verifyPath,
 					verifyUrl: new URL(verifyPath, context.url).href,
 				}
@@ -1153,13 +1198,6 @@ export interface CourseBefore {
 	href: string;
 	/** Completed by the signed-in user; false for a visitor. */
 	done: boolean;
-}
-
-/** "A", "A and B", "A, B and C". */
-function andList(items: string[]): string {
-	return items.length < 2
-		? (items[0] ?? "")
-		: `${items.slice(0, -1).join(", ")} and ${items[items.length - 1]}`;
 }
 
 /**
@@ -1272,7 +1310,9 @@ export async function coursePage(context: PageContext): Promise<PageResult<Cours
 			const seatsRefused = respond<CoursePage>(
 				context.redirect(`${here}?${REFUSED_PARAM}=seats#team`, 303),
 			);
-			const team = context.locals.settings.features.accessCodes ? teamSaleOf(offers) : null;
+			const team = context.locals.settings.features.accessCodes
+				? teamSaleOf(offers, context.locals)
+				: null;
 			const seats = Number(form.get("seats"));
 			if (!team || !Number.isInteger(seats) || seats < 1 || seats > team.maxSeats) {
 				return seatsRefused;
@@ -1298,7 +1338,7 @@ export async function coursePage(context: PageContext): Promise<PageResult<Cours
 			const lmsRefused = respond<CoursePage>(
 				context.redirect(`${here}?${REFUSED_PARAM}=lms#lms`, 303),
 			);
-			const lms = lmsSaleOf(offers);
+			const lms = lmsSaleOf(offers, context.locals);
 			const seats = Number(form.get("seats"));
 			if (!lms || !Number.isInteger(seats) || seats < 1 || seats > lms.maxSeats) return lmsRefused;
 			const seatsFor = String(form.get("seatsFor") ?? "")
@@ -1366,24 +1406,24 @@ export async function coursePage(context: PageContext): Promise<PageResult<Cours
 
 	return page({
 		course: {
-			...courseCard(course, enrollment ? { status: enrollment.status } : undefined),
+			...courseCard(course, context.locals, enrollment ? { status: enrollment.status } : undefined),
 			rating: ratings.get(course.id) ?? null,
 		},
 		editHref: context.locals.admin ? `/admin/courses/${course.id}` : null,
-		outline: outline(course, sections, states, undefined, { openings }),
+		outline: outline(course, sections, states, context.locals, undefined, { openings }),
 		hasLessons: lessons.length > 0,
 		signedIn: user !== null,
 		enrolled: enrollment !== null,
 		completed: enrollment?.status === "completed",
 		progress: enrollment ? totals(states) : null,
 		nextHref: next ? `${here}/${next.id}` : null,
-		opensNext: next ? null : waitingText(lessons, openings),
+		opensNext: next ? null : waitingText(lessons, openings, context.locals),
 		certificateHref: `${here}/complete`,
 		discussionHref: enrollment && discussionOn(course) ? `${here}/discussion` : null,
-		sale: saleFor(paidFor, enrollment !== null, offers),
-		team: context.locals.settings.features.accessCodes ? teamSaleOf(offers) : null,
+		sale: saleFor(paidFor, enrollment !== null, offers, context.locals),
+		team: context.locals.settings.features.accessCodes ? teamSaleOf(offers, context.locals) : null,
 		teamRefused: context.url.searchParams.get(REFUSED_PARAM) === "seats",
-		lms: lmsSaleOf(offers),
+		lms: lmsSaleOf(offers, context.locals),
 		lmsRefused: context.url.searchParams.get(REFUSED_PARAM) === "lms",
 		paid: Boolean(theirs && order?.status === "paid" && enrollment),
 		confirming:
@@ -1414,16 +1454,20 @@ export interface RedeemPage {
 }
 
 /** Monopane's refusals of a code, as the person reads them. */
-const REDEEM_REFUSALS: Record<string, string> = {
-	CODE_NOT_FOUND: "There is no such access code. Check it and try again.",
-	CODE_OFF: "This access code is not in use any more. Ask whoever gave it to you.",
-	CODE_EXPIRED: "This access code has expired. Ask whoever gave it to you for a new one.",
-	CODE_FULL: "Every place this access code gives has been taken. Ask whoever gave it to you.",
-	CODE_USED: "This access code has already been used by someone else. Each one is for one person.",
-	CODE_NOT_FOR_YOU:
-		"This access code is for people with an email address at another organization. Sign in with your work email address.",
-	TOO_MANY_ATTEMPTS: "Too many tries. Wait a minute, then try again.",
+const REDEEM_REFUSALS: Record<string, MessageKey> = {
+	CODE_NOT_FOUND: "redeemPage.notFound",
+	CODE_OFF: "redeemPage.off",
+	CODE_EXPIRED: "redeemPage.expired",
+	CODE_FULL: "redeemPage.full",
+	CODE_USED: "redeemPage.used",
+	CODE_NOT_FOR_YOU: "redeemPage.notForYou",
+	TOO_MANY_ATTEMPTS: "redeemPage.tooMany",
 };
+
+/** A refusal by its code, in words, from `refusals`; "That did not work just now" for any other. */
+function refusalText(refusals: Record<string, MessageKey>, code: string, t: Translate): string {
+	return t(Object.hasOwn(refusals, code) ? (refusals[code] as MessageKey) : "page.failed");
+}
 
 /**
  * The Redeem page: someone whose company was given an access code types it
@@ -1442,14 +1486,10 @@ export async function redeemPage(context: PageContext): Promise<PageResult<Redee
 	const code = String(form.get("code") ?? "")
 		.trim()
 		.slice(0, 100);
-	if (!code) return page({ code, error: "Type the access code you were given." });
+	if (!code) return page({ code, error: context.locals.t("redeemPage.noCode") });
 	const redeemed = await redeemAccessCode(user.userId, code);
 	if ("refused" in redeemed) {
-		return page({
-			code,
-			error:
-				REDEEM_REFUSALS[redeemed.refused] ?? "That did not work just now. Try again in a while.",
-		});
+		return page({ code, error: refusalText(REDEEM_REFUSALS, redeemed.refused, context.locals.t) });
 	}
 	// Enrolled: My learning and the course's page show it at once.
 	forgetContent();
@@ -1512,44 +1552,38 @@ export interface SeatsPage {
 }
 
 /** What the page says after a change, by its `done` key. */
-const SEATS_DONE: Record<string, string> = {
-	sent: "Seat emailed. It shows here as sent until it is used.",
-	replaced: "Code replaced. The old one no longer works.",
+const SEATS_DONE: Record<string, MessageKey> = {
+	sent: "seatsPage.sent",
+	replaced: "seatsPage.replaced",
 };
 
 /** Monopane's refusals, and the page's own, as the buyer reads them. */
-const SEATS_REFUSALS: Record<string, string> = {
-	CODE_USED: "Someone has used that seat already: it stays theirs.",
-	CODE_NOT_FOUND: "That code is no longer one of your seats.",
-	CODE_OFF: "The academy has turned these seats off. Ask the academy about them.",
-	CODE_EXPIRED: "These seats can no longer be used: their end date has passed. Ask the academy.",
-	CODE_FULL: "Every seat has been used.",
-	NOT_THE_BUYER: "Only the person who bought these seats hands them out.",
-	TOO_MANY_CODES: "No more seats can be added to these. Buy them on the course's page instead.",
-	EMAIL_LIMIT:
-		"Too many emails have been sent for now. Copy the seat's link and send it yourself, or try later.",
+const SEATS_REFUSALS: Record<string, MessageKey> = {
+	CODE_USED: "seatsPage.used",
+	CODE_NOT_FOUND: "seatsPage.notYours",
+	CODE_OFF: "seatsPage.off",
+	CODE_EXPIRED: "seatsPage.expired",
+	CODE_FULL: "seatsPage.full",
+	NOT_THE_BUYER: "seatsPage.notTheBuyer",
+	TOO_MANY_CODES: "seatsPage.tooManyCodes",
+	EMAIL_LIMIT: "seatsPage.emailLimit",
 	// A site not hosted by Monopane hands out the link itself.
-	LINK_NOT_HOSTED:
-		"This academy cannot email seats from this address. Copy the seat's link and send it yourself.",
-	EMAIL_NOT_CONFIGURED:
-		"Emails cannot be sent from this academy right now. Copy the seat's link instead.",
-	EMAIL_UNAVAILABLE: "The email could not be sent just now. Try again in a while.",
-	NO_SEAT: "Every seat has been sent or used. Replace a sent one to send it again.",
-	NO_EMAIL: "Give the email address to send the seat to.",
-	VALIDATION_ERROR: "Check what you typed: the email address, or the number of seats.",
-	CODE_NOT_FOR_YOU: "These seats are for people with an email address at another organization.",
-	TOO_MANY_ATTEMPTS: "Too many tries. Wait a minute, then try again.",
-	PAYMENT_PENDING:
-		"An earlier payment of yours for these seats is still on its way. They are added when it arrives.",
-	SETUP_FAILED: "The set-up link could not be made just now. Try again in a while.",
-	DISPATCH_OFF: "The academy has turned these seats off. Ask the academy about them.",
+	LINK_NOT_HOSTED: "seatsPage.linkNotHosted",
+	EMAIL_NOT_CONFIGURED: "seatsPage.emailNotConfigured",
+	EMAIL_UNAVAILABLE: "seatsPage.emailUnavailable",
+	NO_SEAT: "seatsPage.noSeat",
+	NO_EMAIL: "seatsPage.noEmail",
+	VALIDATION_ERROR: "seatsPage.invalid",
+	CODE_NOT_FOR_YOU: "seatsPage.notForYou",
+	TOO_MANY_ATTEMPTS: "seatsPage.tooMany",
+	PAYMENT_PENDING: "seatsPage.paymentPending",
+	SETUP_FAILED: "seatsPage.setupFailed",
+	DISPATCH_OFF: "seatsPage.off",
 };
 
 /** Where a seat is used: this site's redeem page with its code. */
 const seatLink = (origin: string, code: string) =>
 	`${origin}${REDEEM_PAGE}?code=${encodeURIComponent(code)}`;
-
-const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
 /**
  * A bought code's seats, as its buyer sees them.
@@ -1561,24 +1595,37 @@ async function purchaseOf(
 	courses: Course[],
 	paths: Path[],
 	selling: boolean,
+	words: Words,
 ): Promise<SeatsPurchase> {
+	const { t } = words;
 	const [{ seats, users }, offers] = await Promise.all([
 		seatsOf(code.id),
 		selling && code.courseId ? listOffers(code.courseId) : Promise.resolve([]),
 	]);
-	const views = seatViews(seats, users, (text) => seatLink(origin, text), longDate);
+	const views = seatViews(
+		seats,
+		users,
+		(text) => seatLink(origin, text),
+		(iso) => longDate(iso, words.lang),
+		t,
+	);
 	const count = (state: SeatView["state"]) => views.filter((view) => view.state === state).length;
 	const course = courses.find((item) => item.id === code.courseId);
 	const path = paths.find((item) => item.id === code.pathId);
 	const usable = code.state === "active" || code.state === "full";
 	return {
 		id: code.id,
-		title: course?.title ?? path?.title ?? "A course no longer offered",
+		title: course?.title ?? path?.title ?? t("seatsPage.gone"),
 		for: code.name,
-		summary: `${plural(views.length, "seat", "seats")}: ${count("used")} used, ${count("sent")} sent, ${count("unused")} not used yet`,
+		summary: t("seatsPage.summary", {
+			seats: t("seatsPage.seats", { count: views.length }),
+			used: count("used"),
+			sent: count("sent"),
+			unused: count("unused"),
+		}),
 		seats: views,
 		csvHref: `${SEATS_PAGE}.csv?code=${encodeURIComponent(code.id)}`,
-		moreUpTo: usable ? (teamSaleOf(offers)?.maxSeats ?? null) : null,
+		moreUpTo: usable ? (teamSaleOf(offers, words)?.maxSeats ?? null) : null,
 		usable,
 		canSend: usable && count("unused") > 0,
 	};
@@ -1593,28 +1640,35 @@ async function lmsPurchaseOf(
 	courses: Course[],
 	selling: boolean,
 	setup: { url: string; expiresAt: string } | null,
+	words: Words,
 ): Promise<LmsPurchase> {
+	const { t, lang } = words;
 	const [people, offers] = await Promise.all([
 		lmsPeopleOf(dispatch.id),
 		selling ? listOffers(dispatch.courseId) : Promise.resolve([]),
 	]);
-	const seats =
-		dispatch.maxUsers === null ? "" : ` of ${plural(dispatch.maxUsers, "seat", "seats")}`;
-	const when =
+	// "1 of 3 seats used", then whether the seats are off or until when.
+	const used =
+		dispatch.maxUsers === null
+			? t("seatsPage.lmsUsed", { count: dispatch.userCount })
+			: t("seatsPage.lmsUsedOf", { used: dispatch.userCount, count: dispatch.maxUsers });
+	const summary =
 		dispatch.state === "off"
-			? ": turned off by the academy"
+			? t("seatsPage.lmsOff", { used })
 			: dispatch.expiresAt
-				? `, ${dispatch.state === "expired" ? "ended" : "until"} ${longDate(dispatch.expiresAt)}`
-				: "";
+				? t(dispatch.state === "expired" ? "seatsPage.lmsEnded" : "seatsPage.lmsUntil", {
+						used,
+						date: longDate(dispatch.expiresAt, lang),
+					})
+				: used;
 	return {
 		id: dispatch.id,
-		title:
-			courses.find((item) => item.id === dispatch.courseId)?.title ?? "A course no longer offered",
+		title: courses.find((item) => item.id === dispatch.courseId)?.title ?? t("seatsPage.gone"),
 		for: dispatch.name,
-		summary: `${dispatch.userCount}${seats} used${when}`,
-		people: lmsPeopleViews(people),
-		moreUpTo: dispatch.state === "off" ? null : (lmsSaleOf(offers)?.maxSeats ?? null),
-		setup: setup ? { url: setup.url, until: longDate(setup.expiresAt) } : null,
+		summary,
+		people: lmsPeopleViews(people, t),
+		moreUpTo: dispatch.state === "off" ? null : (lmsSaleOf(offers, words)?.maxSeats ?? null),
+		setup: setup ? { url: setup.url, until: longDate(setup.expiresAt, lang) } : null,
 	};
 }
 
@@ -1658,7 +1712,7 @@ export async function seatsPage(context: PageContext): Promise<PageResult<SeatsP
 			if (!link) return say("error", "SETUP_FAILED");
 			setup = { dispatchId: dispatch.id, ...link };
 		} else if (dispatch && form.get("do") === "more-lms" && features.selling) {
-			const lms = lmsSaleOf(await listOffers(dispatch.courseId));
+			const lms = lmsSaleOf(await listOffers(dispatch.courseId), context.locals);
 			const seats = Number(form.get("seats"));
 			if (!lms || !Number.isInteger(seats) || seats < 1 || seats > lms.maxSeats) {
 				return say("error", "UNKNOWN");
@@ -1712,7 +1766,7 @@ export async function seatsPage(context: PageContext): Promise<PageResult<SeatsP
 			}
 			const inUse = code.state === "active" || code.state === "full";
 			if (action === "more" && features.selling && inUse && code.courseId) {
-				const team = teamSaleOf(await listOffers(code.courseId));
+				const team = teamSaleOf(await listOffers(code.courseId), context.locals);
 				const seats = Number(form.get("seats"));
 				if (!team || !Number.isInteger(seats) || seats < 1 || seats > team.maxSeats) {
 					return say("error", "UNKNOWN");
@@ -1759,7 +1813,9 @@ export async function seatsPage(context: PageContext): Promise<PageResult<SeatsP
 	const errorKey = asked.get("error");
 	return page({
 		purchases: await Promise.all(
-			bought.map((code) => purchaseOf(code, context.url.origin, courses, paths, features.selling)),
+			bought.map((code) =>
+				purchaseOf(code, context.url.origin, courses, paths, features.selling, context.locals),
+			),
 		),
 		lms: await Promise.all(
 			boughtForLms.map((dispatch) =>
@@ -1768,6 +1824,7 @@ export async function seatsPage(context: PageContext): Promise<PageResult<SeatsP
 					courses,
 					features.selling,
 					setup?.dispatchId === dispatch.id ? setup : null,
+					context.locals,
 				),
 			),
 		),
@@ -1775,12 +1832,11 @@ export async function seatsPage(context: PageContext): Promise<PageResult<SeatsP
 			order && order.userId === user.userId && order.status === "pending"
 				? `${SEATS_PAGE}?${ORDER_PARAM}=${order.id}`
 				: null,
-		done: SEATS_DONE[asked.get("done") ?? ""] ?? null,
+		done: Object.hasOwn(SEATS_DONE, asked.get("done") ?? "")
+			? context.locals.t(SEATS_DONE[asked.get("done") ?? ""] as MessageKey)
+			: null,
 		// A set-up link made on a page that said a try before failed: the new one stands alone.
-		error:
-			errorKey && !setup
-				? (SEATS_REFUSALS[errorKey] ?? "That did not work just now. Try again in a while.")
-				: null,
+		error: errorKey && !setup ? refusalText(SEATS_REFUSALS, errorKey, context.locals.t) : null,
 	});
 }
 
@@ -1794,7 +1850,13 @@ export async function seatsCsvFile(context: PageContext): Promise<Response> {
 	const code = (await listBoughtCodes(user.userId)).find((item) => item.id === id);
 	if (!code) return new Response("Not found", { status: 404 });
 	const { seats, users } = await seatsOf(code.id);
-	const views = seatViews(seats, users, (text) => seatLink(context.url.origin, text), longDate);
+	const views = seatViews(
+		seats,
+		users,
+		(text) => seatLink(context.url.origin, text),
+		(iso) => longDate(iso, context.locals.lang),
+		context.locals.t,
+	);
 	return new Response(seatsCsv(views), {
 		headers: {
 			"Content-Type": "text/csv; charset=utf-8",
@@ -2005,19 +2067,17 @@ interface ProviderProblem {
 	text: string;
 }
 
-const PROVIDER_PROBLEMS: Record<ProviderProblem["kind"], string> = {
-	withdrawn:
-		"This course is no longer offered by its provider, so it cannot be started. What you did in it is kept.",
-	"not-connected":
-		"This course cannot be started at the moment. The academy's team has been told how to fix it.",
-	refused: "The provider would not open this course.",
-	unavailable: "The provider could not be reached. Try again in a moment.",
+const PROVIDER_PROBLEMS: Record<ProviderProblem["kind"], MessageKey> = {
+	withdrawn: "lessonPage.providerWithdrawn",
+	"not-connected": "lessonPage.providerNotConnected",
+	refused: "lessonPage.providerRefused",
+	unavailable: "lessonPage.providerUnavailable",
 };
 
-function providerProblem(kind: string | null): ProviderProblem | null {
-	if (!kind || !(kind in PROVIDER_PROBLEMS)) return null;
+function providerProblem(kind: string | null, t: Translate): ProviderProblem | null {
+	if (!kind || !Object.hasOwn(PROVIDER_PROBLEMS, kind)) return null;
 	const known = kind as ProviderProblem["kind"];
-	return { kind: known, text: PROVIDER_PROBLEMS[known] };
+	return { kind: known, text: t(PROVIDER_PROBLEMS[known]) };
 }
 
 /** The kinds of activity a user marks done themselves, with "Mark as done". */
@@ -2039,7 +2099,8 @@ interface CheckRefused {
 export interface LessonPage {
 	/** Where an admin edits this, when one is signed in. Null for everyone else. */
 	editHref: string | null;
-	course: { title: string; href: string };
+	/** `lang`: the language the course is written in, for its text's `lang`, or null. */
+	course: { title: string; href: string; lang: string | null };
 	lesson: {
 		title: string;
 		description: string | null;
@@ -2078,6 +2139,7 @@ export interface LessonPage {
  */
 export function activityView(
 	activity: Activity,
+	words: Words,
 	record: Progress | undefined,
 	graded: { activityId: string; submission: GradedSubmission } | null,
 	given: Map<string, string[]>,
@@ -2103,6 +2165,7 @@ export function activityView(
 	const config = activity.config ?? {};
 	const base = { id: activity.id, title: activity.title, done: isDone(record) };
 	const text = (value: unknown) => (typeof value === "string" ? value : null);
+	const { t, lang } = words;
 
 	if (activity.type === "reading") {
 		return {
@@ -2139,10 +2202,12 @@ export function activityView(
 			type: "video",
 			player: videoPlayer(text(config.url) ?? ""),
 			duration:
-				typeof config.durationSeconds === "number" ? formatSeconds(config.durationSeconds) : null,
+				typeof config.durationSeconds === "number"
+					? formatSeconds(config.durationSeconds, t)
+					: null,
 			description: text(config.description),
 			transcriptHtml: transcript ? renderText(transcript) : null,
-			captions: captionsOf(config),
+			captions: captionsOf(config, lang),
 			chapters: chaptersOf(config),
 		};
 	}
@@ -2172,9 +2237,9 @@ export function activityView(
 			base.done || !state || !("problem" in state)
 				? null
 				: state.problem === "cooldown"
-					? { reason: "cooldown" as const, text: waitText(state.retryAt) }
+					? { reason: "cooldown" as const, text: waitText(state.retryAt, new Date(), t) }
 					: state.problem === "exhausted"
-						? { reason: "exhausted" as const, text: exhaustedText(state.maxAttempts) }
+						? { reason: "exhausted" as const, text: exhaustedText(state.maxAttempts, t) }
 						: null;
 		return {
 			...base,
@@ -2193,35 +2258,36 @@ export function activityView(
 			result: submission
 				? {
 						passed: submission.passed,
-						score: percent(submission.score),
-						needed: percent(passingThreshold(config)),
+						score: percent(submission.score, lang),
+						needed: percent(passingThreshold(config), lang),
 						hint: !open
 							? null
 							: pooled
-								? "Try again with new questions."
-								: "Change your answers and try again.",
+								? t("lessonPage.quizNewQuestions")
+								: t("lessonPage.quizChangeAnswers"),
 					}
 				: null,
-			bestScore: record?.bestScore != null ? percent(record.bestScore) : null,
+			bestScore: record?.bestScore != null ? percent(record.bestScore, lang) : null,
 			// Shown with a result, or to be answered; not while the user must wait.
 			showForm: shown.length > 0 && (submission !== null || (!base.done && blocked === null)),
 			canSubmit,
-			submitLabel: failedBefore || submission ? "Submit answers again" : "Submit answers",
+			submitLabel:
+				failedBefore || submission ? t("lessonPage.quizSubmitAgain") : t("lessonPage.quizSubmit"),
 			attemptId: canSubmit && attempt ? attempt.id : null,
-			attempts: canSubmit && attempt ? attemptsText(attempt) : null,
+			attempts: canSubmit && attempt ? attemptsText(attempt, t) : null,
 			blocked,
 			retry: open && pooled && submission !== null,
 			notice:
 				stale === activity.id
-					? "Those answers were for an attempt already sent. Here is the quiz as it is now."
+					? t("lessonPage.quizStale")
 					: preview && drawsQuestions(config)
-						? "Each attempt draws its questions from these. The preview shows them all."
+						? t("lessonPage.quizPool")
 						: null,
 		};
 	}
 	// `provider` is newer than some versions of the SDK's types.
 	if ((activity.type as string) === "provider") {
-		const name = config.provider === "go1" ? "Go1" : "the provider";
+		const name = config.provider === "go1" ? "Go1" : t("lessonPage.theProvider");
 		const refusal = providerProblems.get(activity.id) ?? null;
 		return {
 			...base,
@@ -2229,7 +2295,7 @@ export function activityView(
 			provider: name,
 			startable: !preview && refusal?.kind !== "withdrawn",
 			problem: preview
-				? `This course plays in ${name}'s player, only for someone enrolled in the course.`
+				? t("lessonPage.providerPreview", { provider: name })
 				: (refusal?.text ?? null),
 		};
 	}
@@ -2245,10 +2311,10 @@ export function activityView(
 				launch && "url" in launch
 					? null
 					: preview
-						? "A SCORM package plays only for someone enrolled in the course."
+						? t("lessonPage.scormPreview")
 						: launch?.problem === "no-package"
-							? "This activity has no content yet."
-							: "This activity cannot be played right now. Try again in a moment.",
+							? t("lessonPage.scormEmpty")
+							: t("lessonPage.scormUnavailable"),
 		};
 	}
 	// `lab` is newer than some versions of the SDK's types.
@@ -2263,7 +2329,7 @@ export function activityView(
 				steps: [],
 				summary: null,
 				embed,
-				problem: embed ? null : "This lab cannot be shown right now.",
+				problem: embed ? null : t("lessonPage.labUnavailable"),
 			};
 		}
 		const standing = labs.get(activity.id);
@@ -2276,8 +2342,8 @@ export function activityView(
 				title: step.title,
 				html: renderText(step.instructions),
 				status,
-				label: STEP_LABELS[status],
-				message: stepMessage(found),
+				label: stepLabel(status, t),
+				message: stepMessage(found, t),
 				locked: found?.locked ?? false,
 				problem:
 					refused?.activityId === activity.id && refused.stepId === step.id ? refused.text : null,
@@ -2291,15 +2357,15 @@ export function activityView(
 			type: "lab",
 			description,
 			steps,
-			summary: `${passed} of ${steps.length} ${steps.length === 1 ? "step" : "steps"} passed`,
+			summary: t("lessonPage.labPassed", { passed, count: steps.length }),
 			embed: null,
-			problem: standing || preview ? null : "Your progress in this lab cannot be read right now.",
+			problem: standing || preview ? null : t("lessonPage.labUnread"),
 		};
 	}
 	// `practice` is newer than some versions of the SDK's types.
 	if ((activity.type as string) === "practice") {
 		const state = practices.get(activity.id);
-		const result = state?.result ? resultView(state.result) : null;
+		const result = state?.result ? resultView(state.result, words) : null;
 		return {
 			...base,
 			// Done when Monopane says so: its progress, or a passed result.
@@ -2308,13 +2374,13 @@ export function activityView(
 			description: text(config.description),
 			startHref: state?.startHref ?? null,
 			result,
-			summary: result ? `Attempt ${result.attempt}` : null,
+			summary: result ? t("lessonPage.practiceAttempt", { attempt: result.attempt }) : null,
 			problem: preview
-				? "A practice task starts only for someone enrolled in the course."
+				? t("lessonPage.practicePreview")
 				: !state?.startHref
-					? "This task cannot be started right now."
+					? t("lessonPage.practiceUnavailable")
 					: state.result === undefined
-						? "Your results for this task cannot be read right now."
+						? t("lessonPage.practiceUnread")
 						: null,
 		};
 	}
@@ -2327,16 +2393,13 @@ export function activityView(
 			type: "acknowledgement",
 			html: description ? renderText(description) : null,
 			statement: text(config.statement) ?? "",
-			confirmLabel: text(config.confirmLabel) ?? "I confirm",
+			confirmLabel: text(config.confirmLabel) ?? t("lessonPage.ackConfirm"),
 			confirmed: base.done
 				? confirmedAt
-					? `Confirmed on ${longDate(confirmedAt)}`
-					: "Confirmed"
+					? t("lessonPage.ackConfirmedOn", { date: longDate(confirmedAt, lang) })
+					: t("lessonPage.ackConfirmed")
 				: null,
-			notice:
-				acknowledgements.changed === activity.id
-					? "The statement changed while you were reading it. Read it again, then confirm."
-					: null,
+			notice: acknowledgements.changed === activity.id ? t("lessonPage.ackChanged") : null,
 		};
 	}
 	// `live_session` is newer than the SDK's types. Done once the academy marks the person attended.
@@ -2347,6 +2410,8 @@ export function activityView(
 			live.states.get(activity.id),
 			live.here,
 			live.refused?.activityId === activity.id ? live.refused.text : null,
+			new Date(),
+			words,
 		);
 	}
 	// A kind of activity this site does not know yet is left out.
@@ -2383,7 +2448,7 @@ export async function lessonPage(context: PageContext): Promise<PageResult<Lesso
 	// A lesson not open yet for the user shows when it opens, and no
 	// activities. A form sent to it does nothing; Monopane refuses the work too.
 	const openings = await lessonOpenings(course, sections, enrollment.id);
-	const opens = opensText(openings.get(lesson.id), lessons);
+	const opens = opensText(openings.get(lesson.id), lessons, context.locals);
 	if (opens) {
 		if (context.request.method === "POST") return respond(context.redirect(here, 303));
 		const progress = await progressByActivity(enrollment.id);
@@ -2393,16 +2458,16 @@ export async function lessonPage(context: PageContext): Promise<PageResult<Lesso
 		const link = (item: Lesson | undefined) =>
 			item ? { title: item.title, href: `${coursePath}/${item.id}` } : null;
 		return page({
-			course: { title: course.title, href: coursePath },
+			course: { title: course.title, href: coursePath, lang: courseLang(course) },
 			lesson: {
 				title: lesson.title,
 				description: lesson.description ?? null,
 				objectives: objectivesOf(lesson),
-				duration: lessonDuration(lesson),
+				duration: lessonDuration(lesson, context.locals.t),
 			},
 			editHref: context.locals.admin ? `/admin/courses/${course.id}/lessons/${lesson.id}` : null,
 			action: here,
-			outline: outline(course, sections, states, lesson.id, { openings }),
+			outline: outline(course, sections, states, context.locals, lesson.id, { openings }),
 			locked: { opens, next: next && next.id !== lesson.id ? link(next) : null },
 			activities: [],
 			// Its thread shows beside it once it opens; the course's Discussion page has them all.
@@ -2429,7 +2494,13 @@ export async function lessonPage(context: PageContext): Promise<PageResult<Lesso
 	const form = context.request.method === "POST" ? await context.request.formData() : null;
 	if (form && isDiscussionForm(form)) {
 		if (!discussionOn(course)) return notFound(context);
-		const done = await discussionAction(enrollment.id, form, context.url, lesson.id);
+		const done = await discussionAction(
+			enrollment.id,
+			form,
+			context.url,
+			lesson.id,
+			context.locals.t,
+		);
 		if ("redirect" in done) return respond(context.redirect(done.redirect, 303));
 		discussionProblem = done;
 	} else if (form && isLiveSessionForm(form)) {
@@ -2437,12 +2508,12 @@ export async function lessonPage(context: PageContext): Promise<PageResult<Lesso
 		const activityId = String(form.get("activityId") ?? "");
 		const activity = activities.find((item) => item.id === activityId);
 		if ((activity?.type as string) !== "live_session") return notFound(context);
-		const refused = await liveSessionAction(enrollment.id, form);
+		const refused = await liveSessionAction(enrollment.id, form, context.locals.t);
 		if (!refused) return respond(context.redirect(`${here}#${activityId}`, 303));
 		liveRefused = { activityId, text: refused };
 	} else if (form && isTutorForm(form)) {
 		const place = { courseId: course.id, lessonId: lesson.id };
-		const done = await tutorAction(user.userId, form, context.url, place);
+		const done = await tutorAction(user.userId, form, context.url, place, context.locals.t);
 		if ("redirect" in done) return respond(context.redirect(done.redirect, 303));
 		tutorProblem = done;
 	} else if (form) {
@@ -2475,7 +2546,7 @@ export async function lessonPage(context: PageContext): Promise<PageResult<Lesso
 			if (typeof stepId !== "string") return notFound(context);
 			const run = await runLabCheck(enrollment.id, activity.id, stepId);
 			if (run.ran) return respond(context.redirect(`${here}#${activity.id}`, 303));
-			refused = { activityId: activity.id, stepId, text: checkProblemText(run) };
+			refused = { activityId: activity.id, stepId, text: checkProblemText(run, context.locals.t) };
 		} else if ((activity.type as string) === "provider") {
 			// "Start the course": a link to the provider's player that works
 			// once, asked for now. The form opens in a new window, which goes on
@@ -2588,7 +2659,7 @@ export async function lessonPage(context: PageContext): Promise<PageResult<Lesso
 
 	const asked = context.url.searchParams;
 	const providerProblems = new Map<string, ProviderProblem>();
-	const failed = providerProblem(asked.get("problem"));
+	const failed = providerProblem(asked.get("problem"), context.locals.t);
 	const failedActivity = asked.get("activity");
 	if (failed && failedActivity) providerProblems.set(failedActivity, failed);
 
@@ -2625,7 +2696,13 @@ export async function lessonPage(context: PageContext): Promise<PageResult<Lesso
 		),
 		// A quiz graded here may have opened the next lesson of a course taken in order.
 		form ? lessonOpenings(course, sections, enrollmentId) : openings,
-		tutorView(user.userId, context.url, tutorProblem, { lessonId: lesson.id }).catch(() => null),
+		tutorView(
+			user.userId,
+			context.url,
+			tutorProblem,
+			{ lessonId: lesson.id },
+			context.locals.t,
+		).catch(() => null),
 	]);
 	const quizzes = new Map(quizList);
 	const confirmed = new Map(confirmedList);
@@ -2637,21 +2714,24 @@ export async function lessonPage(context: PageContext): Promise<PageResult<Lesso
 		item ? { title: item.title, href: `${coursePath}/${item.id}` } : null;
 
 	return page({
-		course: { title: course.title, href: coursePath },
+		course: { title: course.title, href: coursePath, lang: courseLang(course) },
 		lesson: {
 			title: lesson.title,
 			description: lesson.description ?? null,
 			objectives: objectivesOf(lesson),
-			duration: lessonDuration(lesson),
+			duration: lessonDuration(lesson, context.locals.t),
 		},
 		editHref: context.locals.admin ? `/admin/courses/${course.id}/lessons/${lesson.id}` : null,
 		action: here,
-		outline: outline(course, sections, states, lesson.id, { openings: openingsNow }),
+		outline: outline(course, sections, states, context.locals, lesson.id, {
+			openings: openingsNow,
+		}),
 		locked: null,
 		activities: activities
 			.map((activity) =>
 				activityView(
 					activity,
+					context.locals,
 					progress.get(activity.id),
 					graded,
 					given,
@@ -2670,7 +2750,9 @@ export async function lessonPage(context: PageContext): Promise<PageResult<Lesso
 			.filter((view) => view !== null),
 		courseCompleted: enrollment.status === "completed",
 		certificateHref: `${coursePath}/complete`,
-		discussion: read ? discussionView(read, context.url, discussionProblem ?? {}) : null,
+		discussion: read
+			? discussionView(read, context.url, discussionProblem ?? {}, context.locals)
+			: null,
 		discussionHref: read ? `${coursePath}/discussion` : null,
 		tutor,
 		previous: link(lessons[index - 1]),
@@ -2681,7 +2763,8 @@ export async function lessonPage(context: PageContext): Promise<PageResult<Lesso
 // --- A course's discussion --------------------------------------------------
 
 export interface DiscussionPage {
-	course: { title: string; href: string };
+	/** `lang`: the language the course is written in, for its title's `lang`, or null. */
+	course: { title: string; href: string; lang: string | null };
 	discussion: DiscussionView;
 	/** The lessons it can be narrowed to, and the one it is. */
 	lessons: { id: string; title: string }[];
@@ -2720,7 +2803,13 @@ export async function discussionPage(context: PageContext): Promise<PageResult<D
 	if (context.request.method === "POST") {
 		const form = await context.request.formData();
 		if (!isDiscussionForm(form)) return notFound(context);
-		const done = await discussionAction(enrollment.id, form, context.url, lessonId || null);
+		const done = await discussionAction(
+			enrollment.id,
+			form,
+			context.url,
+			lessonId || null,
+			context.locals.t,
+		);
 		if ("redirect" in done) return respond(context.redirect(done.redirect, 303));
 		problem = done;
 	}
@@ -2734,17 +2823,22 @@ export async function discussionPage(context: PageContext): Promise<PageResult<D
 	const more = new URLSearchParams(lessonId ? { lesson: lessonId } : {});
 	if (read.nextCursor) more.set("after", read.nextCursor);
 	return page({
-		course: { title: course.title, href: coursePath },
-		discussion: discussionView(read, context.url, {
-			...problem,
-			lessons: new Map(
-				lessons.map((lesson) => [
-					lesson.id,
-					{ title: lesson.title, href: `${coursePath}/${lesson.id}` },
-				]),
-			),
-			moreHref: read.hasMore && read.nextCursor ? `${here}?${more}` : null,
-		}),
+		course: { title: course.title, href: coursePath, lang: courseLang(course) },
+		discussion: discussionView(
+			read,
+			context.url,
+			{
+				...problem,
+				lessons: new Map(
+					lessons.map((lesson) => [
+						lesson.id,
+						{ title: lesson.title, href: `${coursePath}/${lesson.id}` },
+					]),
+				),
+				moreHref: read.hasMore && read.nextCursor ? `${here}?${more}` : null,
+			},
+			context.locals,
+		),
 		lessons: lessons.map((lesson) => ({ id: lesson.id, title: lesson.title })),
 		lessonId,
 		oneThread: threadId !== "",
@@ -2802,6 +2896,8 @@ export interface ComingSession {
 	meta: string;
 	/** "Waiting list: number 2", "Cancelled"; null with a place. */
 	state: string | null;
+	/** The session is cancelled. */
+	cancelled: boolean;
 	/** The meeting link while they hold a place; `now` from 15 minutes before the start. */
 	join: { href: string; now: boolean } | null;
 	calendarHref: string | null;
@@ -2833,7 +2929,7 @@ export interface MyLearningPage {
 }
 
 export async function myLearningPage(context: PageContext): Promise<PageResult<MyLearningPage>> {
-	const { user } = context.locals;
+	const { user, t, lang } = context.locals;
 	if (!user) return respond(context.redirect(signInUrl("/my-learning")));
 
 	// The discussions' two forms: reply emails on or off, and new replies read.
@@ -2898,13 +2994,13 @@ export async function myLearningPage(context: PageContext): Promise<PageResult<M
 		const progress = enrollment.progress ?? { completed: 0, total: 0 };
 		return [
 			{
-				course: courseCard(course, { status: enrollment.status }),
+				course: courseCard(course, context.locals, { status: enrollment.status }),
 				// `source` is newer than some versions of the SDK's types.
 				purchased: (enrollment as { source?: string }).source === "purchase",
 				progress: { done: progress.completed, total: progress.total },
 				nextHref: `/courses/${course.slug}/continue`,
 				started: progress.completed > 0,
-				completedOn: enrollment.completedAt ? longDate(enrollment.completedAt) : null,
+				completedOn: enrollment.completedAt ? longDate(enrollment.completedAt, lang) : null,
 				certificateHref: `/courses/${course.slug}/complete`,
 				rateHref: toRate.has(enrollment.id) ? `/courses/${course.slug}/complete#survey` : null,
 			},
@@ -2922,13 +3018,13 @@ export async function myLearningPage(context: PageContext): Promise<PageResult<M
 				href: pathHref(path),
 				progress: { done: progress.completed, total: progress.total },
 				completed: enrollment.status === "completed",
-				meta: pathProgressLine(enrollment),
+				meta: pathProgressLine(enrollment, context.locals),
 				certificateHref: `${pathHref(path)}/complete`,
 			},
 		];
 	});
 
-	const training = trainingItems(assignments, courses, paths, items);
+	const training = trainingItems(assignments, courses, paths, items, context.locals);
 	// A required course is listed once, under required training.
 	const required = new Set(training.map((item) => item.href));
 	// The discussions of their courses: new replies, and the email of them.
@@ -2952,13 +3048,17 @@ export async function myLearningPage(context: PageContext): Promise<PageResult<M
 			{
 				title: session.title,
 				href: `${lessonHref}#${session.activityId}`,
-				meta: `${whenText(session)} · ${course.title}`,
+				meta: t("myLearningPage.sessionMeta", {
+					when: whenText(session, new Date(), context.locals),
+					course: course.title,
+				}),
 				state:
 					session.status === "cancelled"
-						? "Cancelled"
+						? t("myLearningPage.sessionCancelled")
 						: registration.status === "waitlisted"
-							? `Waiting list: number ${registration.waitlistPosition ?? 1}`
+							? t("myLearningPage.waitlisted", { position: registration.waitlistPosition ?? 1 })
 							: null,
+				cancelled: session.status === "cancelled",
 				join: holds && session.joinUrl ? { href: session.joinUrl, now: joinNow(session) } : null,
 				calendarHref:
 					holds && Date.parse(session.startsAt) > Date.now()
@@ -2983,8 +3083,14 @@ export async function myLearningPage(context: PageContext): Promise<PageResult<M
 			const excerpt = (reply.body ?? "").replace(/\s+/g, " ").trim();
 			return [
 				{
-					title: `${reply.author?.name ?? "Someone"} replied in ${course.title}`,
-					meta: `${excerpt.length > 120 ? `${excerpt.slice(0, 117)}...` : excerpt} · ${longDate(reply.createdAt)}`,
+					title: t("myLearningPage.replied", {
+						name: reply.author?.name ?? t("myLearningPage.someone"),
+						course: course.title,
+					}),
+					meta: t("myLearningPage.replyMeta", {
+						excerpt: excerpt.length > 120 ? `${excerpt.slice(0, 117)}...` : excerpt,
+						date: longDate(reply.createdAt, lang),
+					}),
 					href: `/courses/${course.slug}/discussion?thread=${reply.threadId}#post-${reply.id}`,
 				},
 			];
@@ -3001,15 +3107,17 @@ export async function myLearningPage(context: PageContext): Promise<PageResult<M
 export const LEADERBOARD_PAGE = "/leaderboard";
 
 /** "240 points, 3 days in a row". */
-export function pointsLine(points: MyPoints): string {
+export function pointsLine(points: MyPoints, t: Translate): string {
 	const days = points.streak.current;
-	const total = `${points.points.toLocaleString("en")} ${points.points === 1 ? "point" : "points"}`;
-	return days > 0 ? `${total}, ${days} ${days === 1 ? "day" : "days"} in a row` : total;
+	const total = t("points.points", { count: points.points });
+	return days > 0
+		? t("points.streak", { points: total, days: t("points.days", { count: days }) })
+		: total;
 }
 
 export interface LeaderboardPage {
 	/** The last 30 days, and all time. */
-	periods: { title: string; board: Leaderboard }[];
+	periods: { id: "last-30-days" | "all-time"; title: string; board: Leaderboard }[];
 	/** Whether the person left the leaderboard. */
 	hidden: boolean;
 }
@@ -3036,8 +3144,8 @@ export async function leaderboardPage(context: PageContext): Promise<PageResult<
 	if (!recent || !always) return notFound(context);
 	return page({
 		periods: [
-			{ title: "Last 30 days", board: recent },
-			{ title: "All time", board: always },
+			{ id: "last-30-days", title: context.locals.t("leaderboardPage.recent"), board: recent },
+			{ id: "all-time", title: context.locals.t("leaderboardPage.always"), board: always },
 		],
 		hidden: always.me?.hidden ?? false,
 	});
@@ -3082,12 +3190,12 @@ export interface MyTeamPage {
 }
 
 const TEAM_STATES = {
-	assigned: "To do",
-	overdue: "Overdue",
-	expired: "Expired",
-	completed: "Done",
-	excused: "Excused",
-} as const;
+	assigned: "teamPage.stateTodo",
+	overdue: "teamPage.stateOverdue",
+	expired: "teamPage.stateExpired",
+	completed: "teamPage.stateDone",
+	excused: "teamPage.stateExcused",
+} as const satisfies Record<string, MessageKey>;
 
 /**
  * `/my-learning/team`: the people who report to the signed-in user, from
@@ -3102,7 +3210,7 @@ const TEAM_STATES = {
  * same training, and none to someone deactivated.
  */
 export async function myTeamPage(context: PageContext): Promise<PageResult<MyTeamPage>> {
-	const { user } = context.locals;
+	const { user, t, lang } = context.locals;
 	const indirect = context.url.searchParams.get("include") === "indirect";
 	const here = `/my-learning/team${indirect ? "?include=indirect" : ""}`;
 	if (!user) return respond(context.redirect(signInUrl(here)));
@@ -3133,7 +3241,7 @@ export async function myTeamPage(context: PageContext): Promise<PageResult<MyTea
 			const path = paths.find((p) => p.id === assignment.pathId);
 			if (!course && !path) return [];
 			if (course) required.add(course.id);
-			const due = longDate(assignment.dueAt);
+			const due = longDate(assignment.dueAt, lang);
 			// Someone deactivated has nothing to do: what was open is not overdue (as in the report).
 			const open = ["assigned", "overdue", "expired"].includes(assignment.state);
 			if (member.deactivated && open) {
@@ -3141,8 +3249,8 @@ export async function myTeamPage(context: PageContext): Promise<PageResult<MyTea
 					{
 						title: course?.title ?? path?.title ?? assignment.title ?? "",
 						href: course ? `/courses/${course.slug}` : pathHref(path as Path),
-						meta: `Was due ${due}`,
-						state: "Deactivated",
+						meta: t("teamPage.wasDue", { date: due }),
+						state: t("teamPage.deactivated"),
 						tone: "neutral",
 						progress: null,
 					},
@@ -3150,20 +3258,18 @@ export async function myTeamPage(context: PageContext): Promise<PageResult<MyTea
 			}
 			const meta =
 				assignment.state === "completed"
-					? `Completed on ${longDate(assignment.completedAt ?? assignment.dueAt)}`
-					: assignment.state === "overdue"
-						? `Overdue since ${due}`
-						: assignment.state === "expired"
-							? `Expired on ${due}`
-							: assignment.state === "excused"
-								? "Excused"
-								: `Due ${due}`;
+					? t("path.completedOn", {
+							date: longDate(assignment.completedAt ?? assignment.dueAt, lang),
+						})
+					: assignment.state === "excused"
+						? t("teamPage.stateExcused")
+						: dueText(assignment.state, due, t);
 			return [
 				{
 					title: course?.title ?? path?.title ?? assignment.title ?? "",
 					href: course ? `/courses/${course.slug}` : pathHref(path as Path),
 					meta,
-					state: TEAM_STATES[assignment.state],
+					state: t(TEAM_STATES[assignment.state]),
 					tone:
 						assignment.state === "overdue" || assignment.state === "expired"
 							? "destructive"
@@ -3182,8 +3288,8 @@ export async function myTeamPage(context: PageContext): Promise<PageResult<MyTea
 					href: `/courses/${course.slug}`,
 					meta:
 						enrollment.status === "completed" && enrollment.completedAt
-							? `Completed on ${longDate(enrollment.completedAt)}`
-							: `${completed} of ${total} activities done`,
+							? t("path.completedOn", { date: longDate(enrollment.completedAt, lang) })
+							: t("teamPage.activitiesDone", { done: completed, count: total }),
 					state: null,
 					tone: "neutral",
 					progress: { done: completed, total },
@@ -3197,19 +3303,19 @@ export async function myTeamPage(context: PageContext): Promise<PageResult<MyTea
 		const boss =
 			member.managerId === user.userId ? null : team.find((m) => m.id === member.managerId);
 		const standing = member.deactivated
-			? "Deactivated"
+			? t("teamPage.deactivated")
 			: late.length > 0
-				? `${late.length} overdue`
+				? t("teamPage.overdue", { count: late.length })
 				: open.length > 0
-					? `${open.length} to do`
+					? t("teamPage.toDo", { count: open.length })
 					: training.length > 0
-						? "Up to date"
-						: "No required training";
+						? t("teamPage.upToDate")
+						: t("teamPage.noTraining");
 		return {
 			id: member.id,
-			name: nameOf(member),
+			name: nameOf(member, t),
 			about: [member.title, member.department].filter(Boolean).join(", ") || null,
-			standing: boss ? `${standing}. Reports to ${nameOf(boss)}` : standing,
+			standing: boss ? t("teamPage.reportsTo", { standing, manager: nameOf(boss, t) }) : standing,
 			behind: late.length > 0,
 			remind: late.length + open.length > 0,
 			rows: [...training, ...taking],
@@ -3224,25 +3330,33 @@ export async function myTeamPage(context: PageContext): Promise<PageResult<MyTea
 		people,
 		behind: people.filter((person) => person.behind).length,
 		indirect,
-		done: query.has("sent") ? remindedLine(sent, skipped) : null,
-		error: query.has("failed") ? "The reminder could not be sent. Try again later." : null,
+		done: query.has("sent") ? remindedLine(sent, skipped, t) : null,
+		error: query.has("failed") ? t("teamPage.remindFailed") : null,
 	});
 }
 
-const nameOf = (member: TeamMember) => member.displayName ?? member.email ?? "Someone";
+const nameOf = (member: TeamMember, t: Translate) =>
+	member.displayName ?? member.email ?? t("myLearningPage.someone");
 
-/** "Reminder sent to 2 people. 1 was not: reminded today already, or email is off." */
-function remindedLine(sent: number, skipped: number): string {
-	const people = (n: number) => (n === 1 ? "1 person" : `${n} people`);
-	const notSent =
-		skipped > 0
-			? `${people(skipped)} not reminded: reminded today already, or reminders are off.`
-			: "";
-	if (sent === 0) return notSent || "Nobody had anything to be reminded of.";
-	return `Reminder sent to ${people(sent)}.${notSent ? ` ${notSent}` : ""}`;
+/** "Due 3 March 2026", "Overdue since ...", "Expired on ...". */
+function dueText(state: string, due: string, t: Translate): string {
+	if (state === "overdue") return t("teamPage.overdueSince", { date: due });
+	if (state === "expired") return t("teamPage.expiredOn", { date: due });
+	return t("teamPage.due", { date: due });
 }
 
-const TRAINING_KINDS = { renewal: "Renewal", recompletion: "Required again" } as const;
+/** "Reminder sent to 2 people. 1 person not reminded: reminded today already, or reminders are off." */
+function remindedLine(sent: number, skipped: number, t: Translate): string {
+	const notSent = skipped > 0 ? t("teamPage.notReminded", { count: skipped }) : "";
+	if (sent === 0) return notSent || t("teamPage.nobodyToRemind");
+	const reminded = t("teamPage.reminded", { count: sent });
+	return notSent ? t("teamPage.remindedAndNot", { reminded, notSent }) : reminded;
+}
+
+const TRAINING_KINDS = {
+	renewal: "trainingItem.renewal",
+	recompletion: "trainingItem.again",
+} as const satisfies Record<string, MessageKey>;
 
 /**
  * Required training still to do: what is overdue or expired first, then the
@@ -3254,7 +3368,9 @@ function trainingItems(
 	courses: Course[],
 	paths: Path[],
 	items: LearningItem[],
+	words: Words,
 ): TrainingItem[] {
+	const { t, lang } = words;
 	const open = assignments.filter(
 		(a): a is Assignment & { state: TrainingItem["state"] } =>
 			a.state === "assigned" || a.state === "overdue" || a.state === "expired",
@@ -3267,21 +3383,20 @@ function trainingItems(
 		if (!course && !path) return [];
 		const href = course ? `/courses/${course.slug}` : pathHref(path as Path);
 		const taking = course ? items.find((item) => item.course.slug === course.slug) : undefined;
-		const due = longDate(assignment.dueAt);
+		const due = longDate(assignment.dueAt, lang);
+		const kind = assignment.kind === "initial" ? undefined : TRAINING_KINDS[assignment.kind];
 		return [
 			{
 				title: course?.title ?? path?.title ?? assignment.title ?? "",
 				href,
-				due:
-					assignment.state === "overdue"
-						? `Overdue since ${due}`
-						: assignment.state === "expired"
-							? `Expired on ${due}`
-							: `Due ${due}`,
+				due: dueText(assignment.state, due, t),
 				state: assignment.state,
-				stateLabel: TEAM_STATES[assignment.state],
-				kind: assignment.kind === "initial" ? null : (TRAINING_KINDS[assignment.kind] ?? null),
-				action: { label: taking?.started ? "Continue" : "Start", href: taking?.nextHref ?? href },
+				stateLabel: t(TEAM_STATES[assignment.state]),
+				kind: kind ? t(kind) : null,
+				action: {
+					label: taking?.started ? t("trainingItem.continue") : t("trainingItem.start"),
+					href: taking?.nextHref ?? href,
+				},
 			},
 		];
 	});
@@ -3301,8 +3416,6 @@ export interface AgentPage {
 	done: string | null;
 	error: string | null;
 }
-
-const AGENT_DONE: Record<string, string> = { revoked: "The key is revoked." };
 
 /**
  * `/my-learning/agent`: the signed-in user makes a key for their own AI agent
@@ -3336,32 +3449,41 @@ export async function agentPage(context: PageContext): Promise<PageResult<AgentP
 			const name =
 				String(form.get("name") ?? "")
 					.trim()
-					.slice(0, 100) || DEFAULT_KEY_NAME;
+					.slice(0, 100) || context.locals.t("connectAgent.defaultKeyName");
 			const made = await makeAgentKey(user.userId, name);
 			if (made) {
 				created = {
 					name: made.name,
 					key: made.rawKey,
-					setups: agentSetups({
-						name: serverName(config.siteName),
-						url: connectorUrl(config.apiUrl, config.projectId),
-						key: made.rawKey,
-					}),
+					setups: agentSetups(
+						{
+							name: serverName(config.siteName),
+							url: connectorUrl(config.apiUrl, config.projectId),
+							key: made.rawKey,
+						},
+						context.locals.t,
+					),
 				};
 			} else {
-				error = `You have ${MAX_AGENT_KEYS} keys already. Revoke one you no longer use, then make a new one.`;
+				error = context.locals.t("agentPage.full", { count: MAX_AGENT_KEYS });
 			}
 		}
 	}
 
 	const keys = await listAgentKeys(user.userId);
-	const done = AGENT_DONE[context.url.searchParams.get("done") ?? ""] ?? null;
+	const done =
+		context.url.searchParams.get("done") === "revoked"
+			? context.locals.t("agentPage.revoked")
+			: null;
 	return page({
 		connectorUrl: connectorUrl(config.apiUrl, config.projectId),
 		keys: keys.map((key) => ({
 			id: key.id,
 			name: key.name,
-			meta: `Made on ${longDate(key.createdAt)}, starts ${key.prefix}`,
+			meta: context.locals.t("agentPage.keyMeta", {
+				date: longDate(key.createdAt, context.locals.lang),
+				prefix: key.prefix,
+			}),
 		})),
 		full: keys.length >= MAX_AGENT_KEYS,
 		created,
@@ -3429,7 +3551,8 @@ const givenOf = (answers: SurveyAnswer[]) =>
 	new Map(answers.map((answer) => [answer.questionId, [answer.value].flat().map(String)]));
 
 export interface CompletePage {
-	course: { title: string; href: string };
+	/** `lang`: the language the course is written in, for its title's `lang`, or null. */
+	course: { title: string; href: string; lang: string | null };
 	userName: string;
 	completed: boolean;
 	/** The survey asked after the course, once it is completed; null when none is. */
@@ -3476,15 +3599,15 @@ export async function completePage(context: PageContext): Promise<PageResult<Com
 			return respond(context.redirect(`${coursePath}/complete#survey`, 303));
 		}
 		surveyError = missing
-			? "Answer every question that is not marked optional, then send them again."
-			: "Your answers could not be saved: they may have been sent already.";
+			? context.locals.t("completePage.surveyMissing")
+			: context.locals.t("completePage.surveyNotSaved");
 		typed = givenOf(answers);
 	}
 	const changing = context.url.searchParams.has("change") && survey?.anonymous === false;
 
 	const { points } = context.locals;
 	return page({
-		course: { title: course.title, href: coursePath },
+		course: { title: course.title, href: coursePath, lang: courseLang(course) },
 		userName: user.name,
 		completed,
 		earned: completed && points?.enabled ? points.pointsPerCourse : null,
@@ -3506,7 +3629,7 @@ export async function completePage(context: PageContext): Promise<PageResult<Com
 		certificate: credential
 			? {
 					code: credential.code,
-					issuedOn: longDate(credential.issuedAt),
+					issuedOn: longDate(credential.issuedAt, context.locals.lang),
 					verifyPath,
 					verifyUrl: new URL(verifyPath, context.url).href,
 				}
@@ -3521,6 +3644,8 @@ export interface CredentialPage {
 		/** What it was earned for: a course, or a learning path. */
 		kind: "course" | "path";
 		courseTitle: string;
+		/** The language the course is written in, for its title's `lang`; null for a path, or when it does not say. */
+		lang: string | null;
 		userName: string;
 		issuedBy: string;
 		issuedOn: string;
@@ -3546,9 +3671,16 @@ export async function credentialPage(context: PageContext): Promise<PageResult<C
 	const credential = result?.valid ? result.credential : null;
 	if (!credential || !result) return page({ credential: null });
 
+	const { t, lang } = context.locals;
 	const courseTitle = result.courseTitle ?? "";
 	const issuedBy = result.projectName ?? "";
-	const issuedOn = longDate(credential.issuedAt);
+	const issuedOn = longDate(credential.issuedAt, lang);
+	const kind = (credential as { kind?: string }).kind === "path" ? "path" : "course";
+	// The course's own language, for its title: a published course's, read from the kept list.
+	const course =
+		kind === "course"
+			? (await listPublishedCourses()).find((c) => c.id === credential.courseId)
+			: null;
 	const pagePath = `/credentials/${credential.code}`;
 	// Monopane says whether the credential can be had as a signed badge. One
 	// that cannot (an older API, a credential outside production) has no link.
@@ -3560,12 +3692,18 @@ export async function credentialPage(context: PageContext): Promise<PageResult<C
 		credential: {
 			code: credential.code,
 			// Older APIs give no kind: every credential was for a course.
-			kind: (credential as { kind?: string }).kind === "path" ? "path" : "course",
+			kind,
 			courseTitle,
-			userName: result.userName ?? "Someone (no name on record)",
+			lang: course ? courseLang(course) : null,
+			userName: result.userName ?? t("credentialPage.noName"),
 			issuedBy,
 			issuedOn,
-			summary: `${result.userName ?? "Someone"} completed ${courseTitle}. Issued by ${issuedBy} on ${issuedOn}.`,
+			summary: t("credentialPage.summary", {
+				name: result.userName ?? t("myLearningPage.someone"),
+				course: courseTitle,
+				issuer: issuedBy,
+				date: issuedOn,
+			}),
 			image: badge?.image ?? null,
 			share: signed
 				? {
@@ -3698,7 +3836,7 @@ export interface SignInPage {
 }
 
 export async function signInPage(context: PageContext): Promise<PageResult<SignInPage>> {
-	const { config, user } = context.locals;
+	const { config, user, t } = context.locals;
 	const adapter = getAuthAdapter(config, env.MAGIC_LINKS);
 	const next = safeNext(context.url.searchParams.get("next"));
 	if (user) return respond(context.redirect(next));
@@ -3730,7 +3868,7 @@ export async function signInPage(context: PageContext): Promise<PageResult<SignI
 			return respond(context.redirect(location, 302));
 		} catch (error) {
 			console.error("OpenID Connect sign-in could not start:", error);
-			data.error = "Signing in is not available right now. Try again in a few minutes.";
+			data.error = t("signInPage.unavailable");
 			return page(data);
 		}
 	}
@@ -3750,7 +3888,7 @@ export async function signInPage(context: PageContext): Promise<PageResult<SignI
 		if (isPrefetch(context.request)) return respond(noSignInForPrefetch());
 		const going = await toCompanySignIn<SignInPage>(context, { connectionId }, next);
 		if (going && going !== "none") return going;
-		data.error = "Signing in is not available right now. Try again in a few minutes.";
+		data.error = t("signInPage.unavailable");
 		return page(data);
 	}
 
@@ -3764,15 +3902,14 @@ export async function signInPage(context: PageContext): Promise<PageResult<SignI
 		if (adapter.mode === "magic-link" && email && ways.singleSignOn) {
 			const going = await toCompanySignIn<SignInPage>(context, { email }, next);
 			if (going === null) {
-				data.error = "Signing in is not available right now. Try again in a few minutes.";
+				data.error = t("signInPage.unavailable");
 				return page(data);
 			}
 			if (going !== "none") return going;
 		}
 		// Only through a company's own sign-in (lib/settings.ts): no email is sent.
 		if (adapter.mode === "magic-link" && !ways.emailLink) {
-			data.error =
-				"This academy signs people in through their company. Use your work email address, or ask the people who run the academy.";
+			data.error = t("signInPage.companyOnly");
 			return page(data);
 		}
 		const result = await adapter.start({
@@ -3780,6 +3917,7 @@ export async function signInPage(context: PageContext): Promise<PageResult<SignI
 			email: data.email,
 			origin: context.url.origin,
 			next,
+			t,
 		});
 		if (result.kind === "signed-in") {
 			return signInAndGo(context, result.identity, adapter, next);
@@ -3855,7 +3993,7 @@ export async function ssoCallbackPage(context: PageContext): Promise<PageResult<
 	await keepSession(
 		{
 			id: user.externalId,
-			name: user.displayName || email.split("@")[0] || "User",
+			name: user.displayName || email.split("@")[0] || context.locals.t("myLearningPage.someone"),
 			email,
 			emailVerified: true,
 			userId: user.id,

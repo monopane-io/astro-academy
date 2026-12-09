@@ -12,16 +12,13 @@ import { redeemPage } from "../lib/pages";
  */
 const { response, data } = await redeemPage(Astro);
 if (response) return response;
+const { t } = Astro.locals;
 ---
 
-<Auth title="Have an access code?">
-	<p class="mt-2 text-center text-muted-foreground text-sm">
-		Type the code your company gave you to get its course or learning path. Capitals, spaces and
-		dashes do not matter.
-	</p>
+<Auth title={t("redeem.title")}>
+	<p class="mt-2 text-center text-muted-foreground text-sm">{t("redeem.intro")}</p>
 	<p class="mt-2 text-center text-muted-foreground text-sm" data-redeem-buyer-notice>
-		If someone bought this seat for you, they will see your name, whether you have started and
-		finished the course, and how far you are.
+		{t("redeem.buyerNotice")}
 	</p>
 	{
 		data.error && (
@@ -33,7 +30,7 @@ if (response) return response;
 	<form class="mt-6" method="post" data-redeem-form>
 		<FieldGroup>
 			<Field
-				label="Access code"
+				label={t("redeem.code")}
 				name="code"
 				required
 				maxlength="100"
@@ -43,7 +40,7 @@ if (response) return response;
 				value={data.code}
 				code
 			/>
-			<Button variant="primary" type="submit">Redeem</Button>
+			<Button variant="primary" type="submit">{t("redeem.redeem")}</Button>
 		</FieldGroup>
 	</form>
 </Auth>

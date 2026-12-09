@@ -13,6 +13,7 @@ interface Props {
 }
 
 const { steps } = Astro.props;
+const { t } = Astro.locals;
 const track = {
 	done: "done",
 	started: "started",
@@ -23,7 +24,7 @@ const track = {
 ---
 
 <section class="mt-10">
-	<h2 class="text-heading">Courses</h2>
+	<h2 class="text-heading">{t("pathOutline.courses")}</h2>
 	<ol class="track mt-3" data-path-outline>
 		{
 			steps.map((step) => (
@@ -35,7 +36,7 @@ const track = {
 					{step.description && <span class="basis-full text-muted-foreground">{step.description}</span>}
 					{step.prices && step.prices.length === 0 && (
 						<span class="basis-full text-muted-foreground text-sm" data-path-not-on-sale>
-							Not on sale yet.
+							{t("pathOutline.notOnSale")}
 						</span>
 					)}
 					{step.prices && step.prices.length > 0 && (
@@ -55,9 +56,13 @@ const track = {
 										<Button
 											variant="secondary"
 											type="submit"
-											aria-label={step.prices && step.prices.length > 1 ? `Buy ${step.title}: ${price.name}` : `Buy ${step.title}`}
+											aria-label={
+												step.prices && step.prices.length > 1
+													? t("pathOutline.buyOffer", { course: step.title, offer: price.name })
+													: t("pathOutline.buyCourse", { course: step.title })
+											}
 										>
-											Buy
+											{t("pathOutline.buy")}
 										</Button>
 									</form>
 								</li>

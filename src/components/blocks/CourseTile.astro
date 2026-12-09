@@ -1,4 +1,5 @@
 ---
+import { around } from "../../lib/i18n";
 import type { CourseCard } from "../../lib/pages";
 import { surface } from "../../lib/ui";
 import Badge from "../ui/Badge.astro";
@@ -19,6 +20,9 @@ interface Props {
 }
 
 const { course } = Astro.props;
+const { t } = Astro.locals;
+// "In “Welcome”": the lesson's name, in the course's language, inside the page's words.
+const [matchBefore, matchAfter] = around(t, "courseTile.match", "lesson");
 // Level, length and language, in that order, each with the attribute the browser test finds it by.
 const facts = [
 	{ text: course.level, attribute: "data-course-level" },
@@ -53,20 +57,20 @@ const facts = [
 	<div class="flex flex-1 flex-col p-4 sm:p-6">
 		<h3 class="flex flex-wrap items-center gap-x-2 gap-y-1 font-medium text-lg wrap-anywhere">
 			{/* The whole tile is the link; tags sit above it so they stay clickable. */}
-			<a class="outline-none after:absolute after:inset-0 focus-visible:ring-0 group-hover:text-primary" href={course.href}>
+			<a class="outline-none after:absolute after:inset-0 focus-visible:ring-0 group-hover:text-primary" href={course.href} lang={course.lang}>
 				{course.title}
 			</a>
-			{course.purchased && <Badge data-course-purchased>Purchased</Badge>}
+			{course.purchased && <Badge data-course-purchased>{t("courseTile.purchased")}</Badge>}
 		</h3>
 		{course.description && (
-			<p class="mt-2 line-clamp-3 text-muted-foreground text-sm/relaxed">{course.description}</p>
+			<p class="mt-2 line-clamp-3 text-muted-foreground text-sm/relaxed" lang={course.lang}>{course.description}</p>
 		)}
 		{
 			course.match && (
 				// Where a search found it: the lesson, and the words around the match.
-				<p class="mt-3 line-clamp-3 border-primary/40 border-l-2 pl-3 text-sm/relaxed wrap-anywhere" data-course-match>
-					<span class="font-medium">In “{course.match.lesson}”</span>
-					{course.match.excerpt && <span class="text-muted-foreground">: {course.match.excerpt}</span>}
+				<p class="mt-3 line-clamp-3 border-primary/40 border-s-2 ps-3 text-sm/relaxed wrap-anywhere" data-course-match>
+					<span class="font-medium">{matchBefore}<span lang={course.lang}>{course.match.lesson}</span>{matchAfter}</span>
+					{course.match.excerpt && <span class="text-muted-foreground">: <span lang={course.lang}>{course.match.excerpt}</span></span>}
 				</p>
 			)
 		}
@@ -96,19 +100,19 @@ const facts = [
 						</span>
 					)}
 					{course.price && (
-						<span class="ml-auto font-medium" data-course-price>
+						<span class="ms-auto font-medium" data-course-price>
 							{course.price}
 						</span>
 					)}
-					{course.enrolled === "completed" && <Badge variant="success" class="ml-auto">Completed</Badge>}
+					{course.enrolled === "completed" && <Badge variant="success" class="ms-auto">{t("courseTile.completed")}</Badge>}
 					{course.enrolled === "active" && course.progress && course.progress.total > 0 && (
-						<span class="ml-auto flex items-center gap-2 text-muted-foreground tabular-nums" data-course-progress>
+						<span class="ms-auto flex items-center gap-2 text-muted-foreground tabular-nums" data-course-progress>
 							<ProgressRing size="xs" value={course.progress.done} max={course.progress.total} />
-							{course.progress.done} of {course.progress.total} done
+							{t("courseTile.progress", { done: course.progress.done, total: course.progress.total })}
 						</span>
 					)}
 					{course.enrolled === "active" && !(course.progress && course.progress.total > 0) && (
-						<Badge variant="neutral" class="ml-auto">In progress</Badge>
+						<Badge variant="neutral" class="ms-auto">{t("courseTile.inProgress")}</Badge>
 					)}
 				</div>
 			)

@@ -12,6 +12,7 @@
  * `monopane_activity` and `monopane_return`. The task's backend checks that
  * the enrollment is the signed-in person's before it reports.
  */
+import type { MessageKey, Words } from "./i18n";
 import type { AssessmentResult } from "./monopane";
 
 type Config = Record<string, unknown>;
@@ -38,11 +39,11 @@ export function practiceStartHref(
 export type FieldState = "right" | "wrong" | "blank" | "unclear";
 
 /** Each verdict in words, as its badge says it. */
-export const FIELD_LABELS: Record<FieldState, string> = {
-	right: "Right",
-	wrong: "Wrong",
-	blank: "Left blank",
-	unclear: "Could not tell",
+const FIELD_LABELS: Record<FieldState, MessageKey> = {
+	right: "practice.right",
+	wrong: "practice.wrong",
+	blank: "practice.blank",
+	unclear: "practice.unclear",
 };
 
 export interface FieldView {
@@ -73,26 +74,36 @@ export interface ResultView {
 	byAi: boolean;
 }
 
-const percent = (score: number) => `${Math.round(score * 100)}%`;
-
-const WRITTEN_BY: Record<string, string> = {
-	ai: "Written by AI and can be wrong.",
-	human: "Written by a reviewer.",
-	rules: "Worked out by fixed rules.",
+const WRITTEN_BY: Record<string, MessageKey> = {
+	ai: "practice.byAi",
+	human: "practice.byReviewer",
+	rules: "practice.byRules",
 };
 
-/** A reported result, as the page shows it. All of it is plain text. */
-export function resultView(result: AssessmentResult): ResultView {
+/**
+ * A reported result, as the page shows it in its language `lang`. All of it
+ * is plain text; what the project's backend wrote is shown as it wrote it.
+ */
+export function resultView(result: AssessmentResult, { t, lang }: Words): ResultView {
+	const verdict = (state: string) =>
+		Object.hasOwn(FIELD_LABELS, state) ? t(FIELD_LABELS[state as FieldState]) : state;
+	const by = result.generatedBy;
 	return {
 		attempt: result.attempt,
 		passed: result.passed,
-		score: typeof result.score === "number" ? percent(result.score) : null,
-		headline: result.headline ?? (result.passed ? "You passed." : "Not passed yet."),
+		score:
+			typeof result.score === "number"
+				? new Intl.NumberFormat(lang, { style: "percent", maximumFractionDigits: 0 }).format(
+						result.score,
+					)
+				: null,
+		headline:
+			result.headline ?? (result.passed ? t("practice.passed") : t("practice.notPassedYet")),
 		fields: result.fields.map((field) => ({
 			id: field.id,
 			label: field.label,
 			state: field.state,
-			verdict: FIELD_LABELS[field.state] ?? field.state,
+			verdict: verdict(field.state),
 			given: field.given ?? null,
 			note: field.note ?? null,
 		})),
@@ -101,10 +112,10 @@ export function resultView(result: AssessmentResult): ResultView {
 		levels: result.dimensions.map((dimension) => ({
 			id: dimension.id,
 			label: dimension.label,
-			level: `Level ${dimension.level} of ${dimension.maxLevel}`,
+			level: t("practice.level", { level: dimension.level, max: dimension.maxLevel }),
 			rationale: dimension.rationale ?? null,
 		})),
-		writtenBy: result.generatedBy ? (WRITTEN_BY[result.generatedBy] ?? null) : null,
+		writtenBy: by && Object.hasOwn(WRITTEN_BY, by) ? t(WRITTEN_BY[by] as MessageKey) : null,
 		byAi: result.generatedBy === "ai",
 	};
 }

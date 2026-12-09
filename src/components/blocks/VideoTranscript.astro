@@ -14,9 +14,12 @@ interface Props {
 	transcriptHtml: string | null;
 	/** The video is a file in a <video> on this page, so a chapter can seek it. */
 	seekable: boolean;
+	/** The language the course is written in, for the chapters and the transcript. */
+	lang?: string | null;
 }
 
-const { title, chapters, transcriptHtml, seekable } = Astro.props;
+const { title, chapters, transcriptHtml, seekable, lang } = Astro.props;
+const { t } = Astro.locals;
 const summary =
 	"flex cursor-pointer list-none items-center gap-2 py-3 font-medium text-sm outline-none hover:text-primary focus-visible:ring-[3px] focus-visible:ring-ring/50 rounded-md [&::-webkit-details-marker]:hidden";
 ---
@@ -27,17 +30,17 @@ const summary =
 			{chapters.length > 0 && (
 				<details class="group/disclosure" data-video-chapters>
 					<summary class={summary}>
-						<Icon name="chevron-right" size="sm" class="transition group-open/disclosure:rotate-90" />
-						Chapters
+						<Icon name="chevron-right" size="sm" class="transition group-open/disclosure:rotate-90 rtl:group-open/disclosure:-rotate-90" />
+						{t("videoTranscript.chapters")}
 						<span class="font-normal text-muted-foreground">{chapters.length}</span>
 					</summary>
-					<ol class="flex flex-col gap-1 pb-4" aria-label={`Chapters of ${title}`}>
+					<ol class="flex flex-col gap-1 pb-4" aria-label={t("videoTranscript.chaptersOf", { title })} lang={lang}>
 						{chapters.map((chapter) => (
 							<li class="flex items-baseline gap-3 text-sm">
 								{seekable ? (
 									<button
 										type="button"
-										class="inline-flex items-baseline gap-3 rounded-md text-left outline-none hover:text-primary focus-visible:ring-[3px] focus-visible:ring-ring/50"
+										class="inline-flex items-baseline gap-3 rounded-md text-start outline-none hover:text-primary focus-visible:ring-[3px] focus-visible:ring-ring/50"
 										data-seek={chapter.seconds}
 									>
 										<span class="w-14 shrink-0 text-muted-foreground tabular-nums">{chapter.time}</span>
@@ -57,10 +60,10 @@ const summary =
 			{transcriptHtml && (
 				<details class="group/disclosure" data-video-transcript>
 					<summary class={summary}>
-						<Icon name="chevron-right" size="sm" class="transition group-open/disclosure:rotate-90" />
-						Transcript
+						<Icon name="chevron-right" size="sm" class="transition group-open/disclosure:rotate-90 rtl:group-open/disclosure:-rotate-90" />
+						{t("videoTranscript.transcript")}
 					</summary>
-					<div class="reading max-h-96 overflow-y-auto pb-4" role="region" aria-label={`Transcript of ${title}`} tabindex="0" set:html={transcriptHtml} />
+					<div class="reading max-h-96 overflow-y-auto pb-4" role="region" aria-label={t("videoTranscript.transcriptOf", { title })} lang={lang} tabindex="0" set:html={transcriptHtml} />
 				</details>
 			)}
 		</div>

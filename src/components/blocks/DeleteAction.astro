@@ -42,20 +42,23 @@ interface Props {
 	undoable?: boolean;
 }
 
+const { t } = Astro.locals;
 const {
 	part,
 	do: task,
 	of,
 	action,
 	fields = {},
-	label = "Delete",
-	name = "this",
+	label = t("deleteAction.delete"),
+	name = t("deleteAction.this"),
 	consequence = "",
 	question,
-	confirm = "Delete",
+	confirm = t("deleteAction.delete"),
 	disabled = false,
 	undoable = false,
 } = Astro.props;
+// What the dialog says: the consequence, and that it is final unless it can be undone.
+const said = [consequence, undoable ? "" : t("deleteAction.final")].filter(Boolean).join(" ");
 const dialog = `confirm-${task}${of ? `-${of}` : ""}`.replace(/[^a-zA-Z0-9_-]/g, "-");
 ---
 
@@ -69,12 +72,12 @@ const dialog = `confirm-${task}${of ? `-${of}` : ""}`.replace(/[^a-zA-Z0-9_-]/g,
 
 {
 	part === "dialog" && (
-		<Dialog id={dialog} title={question ?? `Delete ${name}?`} alert>
-			{consequence}{undoable ? "" : " This cannot be undone."}
+		<Dialog id={dialog} title={question ?? t("deleteAction.question", { name })} alert>
+			{said}
 			<Fragment slot="actions">
 				<form method="dialog">
 					<Button type="submit" class="w-full">
-						Cancel
+						{t("deleteAction.cancel")}
 					</Button>
 				</form>
 				<form method="post" action={action}>

@@ -14,6 +14,7 @@ const signedOut: PageReply = {
 	status: 200,
 	signedIn: false,
 	setsCookie: false,
+	languages: false,
 };
 
 describe("page caching", () => {
@@ -48,10 +49,22 @@ describe("page caching", () => {
 		expect(pageCacheControl({ ...signedOut, setsCookie: true })).toBe(PRIVATE_PAGE);
 	});
 
-	it("varies a shareable reply on Cookie, so signing in or out asks again", () => {
+	it("varies a shareable reply on Cookie, so signing in or out, or choosing a language, asks again", () => {
 		const reply = withPageCaching(new Response("<p>hi</p>"), signedOut);
 		expect(reply.headers.get("Cache-Control")).toBe(PUBLIC_PAGE);
+		// One language: Monopane's cache in front of the site keeps it.
 		expect(reply.headers.get("Vary")).toBe("Cookie");
+	});
+
+	it("varies on Accept-Language too where the academy offers several languages, but not the catalogue for agents", () => {
+		const several = { ...signedOut, languages: true };
+		expect(withPageCaching(new Response("<p>hi</p>"), several).headers.get("Vary")).toBe(
+			"Cookie, Accept-Language",
+		);
+		for (const pathname of ["/catalog.json", "/llms.txt", "/search.json"]) {
+			const reply = withPageCaching(new Response("{}"), { ...several, pathname });
+			expect(reply.headers.get("Vary"), pathname).toBe("Cookie");
+		}
 	});
 
 	it("treats a reply that sets a cookie as private", () => {

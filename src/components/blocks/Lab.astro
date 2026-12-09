@@ -18,9 +18,12 @@ interface Props {
 	action: string;
 	/** A preview in the admin area: the buttons are shown, and check nothing. */
 	preview?: boolean;
+	/** The language the course is written in, for its steps. */
+	lang?: string | null;
 }
 
-const { lab, action, preview = false } = Astro.props;
+const { lab, action, preview = false, lang } = Astro.props;
+const { t } = Astro.locals;
 const tones = {
 	not_checked: "neutral",
 	passed: "success",
@@ -32,11 +35,12 @@ const track = { not_checked: "todo", passed: "done", failed: "started", error: "
 
 <ActivityHeader
 	title={lab.title}
-	state={lab.done ? "Done" : "Not done"}
+	state={lab.done ? t("lab.done") : t("lab.notDone")}
 	tone={lab.done ? "success" : "neutral"}
 	meta={lab.summary}
+	lang={lang}
 />
-{lab.description && <p class="text-lg">{lab.description}</p>}
+{lab.description && <p class="text-lg" lang={lang}>{lab.description}</p>}
 
 {
 	lab.steps.length > 0 && (
@@ -45,12 +49,12 @@ const track = { not_checked: "todo", passed: "done", failed: "started", error: "
 				<li data-track={track[step.status]} data-lab-step={step.id}>
 					<div class="flex w-full min-w-0 flex-col gap-3 pb-6">
 						<div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-							<h3 class="text-subheading">{step.title}</h3>
+							<h3 class="text-subheading" lang={lang}>{step.title}</h3>
 							<Badge variant={tones[step.status]} data-step-state>
 								{step.label}
 							</Badge>
 						</div>
-						<div class="reading" set:html={step.html} />
+						<div class="reading" lang={lang} set:html={step.html} />
 						{step.message && (
 							<p
 								class:list={[
@@ -72,10 +76,10 @@ const track = { not_checked: "todo", passed: "done", failed: "started", error: "
 								<input type="hidden" name="activityId" value={lab.id} />
 								<input type="hidden" name="stepId" value={step.id} />
 								<Button variant="secondary" type="submit" disabled={step.locked || preview}>
-									Check my work
+									{t("lab.checkMyWork")}
 								</Button>
 								{step.locked && (
-									<span class="text-muted-foreground text-sm">Pass the step before this one first.</span>
+									<span class="text-muted-foreground text-sm">{t("lab.passStepBefore")}</span>
 								)}
 							</form>
 						)}

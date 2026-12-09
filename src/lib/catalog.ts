@@ -11,7 +11,11 @@
  */
 import type { Course } from "@monopane/sdk";
 import { formatMinutes } from "./format";
+import { ENGLISH, pageLanguage } from "./i18n";
 import type { Path, SearchHit } from "./monopane";
+
+/** The catalogue is for agents, in English, whatever the page's language; each course's text as written. */
+const ENGLISH_WORDS = pageLanguage(ENGLISH).t;
 
 export const CATALOG_VERSION = 1;
 
@@ -234,7 +238,7 @@ export function catalogText(catalog: Catalog): string {
 	for (const course of catalog.courses) {
 		const facts = [
 			course.level,
-			course.estimatedMinutes ? formatMinutes(course.estimatedMinutes) : null,
+			course.estimatedMinutes ? formatMinutes(course.estimatedMinutes, ENGLISH_WORDS) : null,
 			course.language,
 			course.access === "paid" ? "paid" : null,
 			course.tags.length > 0 ? `topics: ${course.tags.join(", ")}` : null,

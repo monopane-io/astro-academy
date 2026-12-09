@@ -17,7 +17,9 @@
 		"heading": null,
 		"text": null,
 		"termsUrl": null,
-		"privacyUrl": null
+		"privacyUrl": null,
+		"language": "en",
+		"languages": ["en"]
 	},
 	"header": {
 		"style": "bar"

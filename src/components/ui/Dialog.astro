@@ -26,7 +26,7 @@ const { id, title, alert = false } = Astro.props;
 	closedby={alert ? "closerequest" : "any"}
 >
 	<div class="grid gap-4">
-		<div class:list={["flex flex-col gap-2", !alert && "pr-6"]}>
+		<div class:list={["flex flex-col gap-2", !alert && "pe-6"]}>
 			<h2 class="font-semibold text-lg leading-none" id={`${id}-title`}>{title}</h2>
 			<p class="text-muted-foreground text-sm" id={`${id}-text`}><slot /></p>
 		</div>
@@ -36,11 +36,11 @@ const { id, title, alert = false } = Astro.props;
 	</div>
 	{
 		!alert && (
-			<form method="dialog" class="absolute top-4 right-4">
+			<form method="dialog" class="absolute top-4 end-4">
 				<button
 					class="cursor-pointer rounded-xs opacity-70 outline-none transition-opacity hover:opacity-100 focus-visible:ring-[3px] focus-visible:ring-ring/50"
 					type="submit"
-					aria-label="Close"
+					aria-label={Astro.locals.t("dialog.close")}
 				>
 					<Icon name="x" />
 				</button>

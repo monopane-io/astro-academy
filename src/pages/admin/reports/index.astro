@@ -90,7 +90,7 @@ const columns = (first: string) => [
 								<a class="inline-flex min-h-6 items-center font-medium hover:text-primary" href={course.href}>
 									{course.title}
 								</a>
-								{course.state && <Badge class="ml-2 align-middle">{course.state}</Badge>}
+								{course.state && <Badge class="ms-2 align-middle">{course.state}</Badge>}
 								{course.peopleHref && (
 									<span class="block">
 										<a class="inline-flex min-h-6 items-center text-muted-foreground text-xs hover:text-primary" href={course.peopleHref}>
@@ -99,11 +99,11 @@ const columns = (first: string) => [
 									</span>
 								)}
 							</td>
-							<td class="text-right tabular-nums" data-enrolled>{course.enrolled}</td>
-							<td class="hidden text-right tabular-nums md:table-cell" data-in-progress>{course.inProgress}</td>
-							<td class="text-right tabular-nums" data-completed>{course.completed}</td>
-							<td class="hidden text-right tabular-nums md:table-cell" data-dropped>{course.dropped}</td>
-							<td class="whitespace-nowrap text-right tabular-nums" data-rate>{course.rate}</td>
+							<td class="text-end tabular-nums" data-enrolled>{course.enrolled}</td>
+							<td class="hidden text-end tabular-nums md:table-cell" data-in-progress>{course.inProgress}</td>
+							<td class="text-end tabular-nums" data-completed>{course.completed}</td>
+							<td class="hidden text-end tabular-nums md:table-cell" data-dropped>{course.dropped}</td>
+							<td class="whitespace-nowrap text-end tabular-nums" data-rate>{course.rate}</td>
 						</tr>
 					))}
 				</Table>
@@ -121,13 +121,13 @@ const columns = (first: string) => [
 								<a class="inline-flex min-h-6 items-center font-medium hover:text-primary" href={path.href}>
 									{path.title}
 								</a>
-								{path.state && <Badge class="ml-2 align-middle">{path.state}</Badge>}
+								{path.state && <Badge class="ms-2 align-middle">{path.state}</Badge>}
 							</td>
-							<td class="text-right tabular-nums" data-enrolled>{path.enrolled}</td>
-							<td class="hidden text-right tabular-nums md:table-cell" data-in-progress>{path.inProgress}</td>
-							<td class="text-right tabular-nums" data-completed>{path.completed}</td>
-							<td class="hidden text-right tabular-nums md:table-cell" data-dropped>{path.dropped}</td>
-							<td class="whitespace-nowrap text-right tabular-nums" data-rate>{path.rate}</td>
+							<td class="text-end tabular-nums" data-enrolled>{path.enrolled}</td>
+							<td class="hidden text-end tabular-nums md:table-cell" data-in-progress>{path.inProgress}</td>
+							<td class="text-end tabular-nums" data-completed>{path.completed}</td>
+							<td class="hidden text-end tabular-nums md:table-cell" data-dropped>{path.dropped}</td>
+							<td class="whitespace-nowrap text-end tabular-nums" data-rate>{path.rate}</td>
 						</tr>
 					))}
 				</Table>

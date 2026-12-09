@@ -52,7 +52,7 @@ const custom = Astro.slots.has("trigger");
 	<div
 		class:list={[
 			"absolute z-30 mt-1 flex w-max min-w-56 max-w-[calc(100vw-5rem)] flex-col rounded-md border border-border bg-card p-1 shadow-md",
-			align === "start" ? "left-0" : "right-0",
+			align === "start" ? "start-0" : "end-0",
 		]}
 		role="group"
 		aria-label={text || custom ? label : undefined}

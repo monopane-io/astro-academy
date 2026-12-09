@@ -5,6 +5,7 @@ import PathOutline from "../../../components/blocks/PathOutline.astro";
 import Base from "../../../layouts/Base.astro";
 import { pathPage } from "../../../lib/pages";
 
+const { t } = Astro.locals;
 const { response, data } = await pathPage(Astro);
 if (response) return response;
 const { path } = data;
@@ -14,12 +15,12 @@ const { path } = data;
 	<PageIntro
 		title={path.title}
 		text={path.description}
-		back={{ href: "/", label: "All courses" }}
+		back={{ href: "/", label: t("path.allCourses") }}
 	>
 		{
 			data.sequential && (
 				<span slot="meta" class="text-muted-foreground" data-path-sequential>
-					Taken in order
+					{t("path.sequential")}
 				</span>
 			)
 		}

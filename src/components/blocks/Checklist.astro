@@ -13,11 +13,12 @@ interface Props {
 }
 
 const { steps, linkDone = false, ...rest } = Astro.props;
+const { t } = Astro.locals;
 const done = steps.filter((step) => step.done).length;
 ---
 
 <div {...rest}>
-	<p class="mb-2 text-muted-foreground text-sm">{done} of {steps.length} done</p>
+	<p class="mb-2 text-muted-foreground text-sm">{t("checklist.progress", { done, total: steps.length })}</p>
 	<Progress value={done} max={steps.length} />
 	<ol class="track mt-3">
 		{
@@ -32,7 +33,7 @@ const done = steps.filter((step) => step.done).length;
 							step.label
 						)}
 					</span>
-					<span class="text-muted-foreground text-sm">{step.done ? "Done" : "To do"}</span>
+					<span class="text-muted-foreground text-sm">{step.done ? t("checklist.done") : t("checklist.toDo")}</span>
 					{step.hint && !step.done && <span class="basis-full text-muted-foreground text-sm">{step.hint}</span>}
 				</li>
 			))

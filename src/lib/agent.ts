@@ -11,12 +11,10 @@
  *
  * Nothing here holds a key; these functions only lay out what the page shows.
  */
+import type { Translate } from "./i18n";
 
 /** The page where a signed-in person makes and revokes their agent's keys. */
 export const AGENT_PAGE = "/my-learning/agent";
-
-/** What a key is called when the person leaves the name empty. */
-export const DEFAULT_KEY_NAME = "My AI agent";
 
 /** The address of the project's connector for its users. */
 export function connectorUrl(apiUrl: string, projectId: string): string {
@@ -40,7 +38,7 @@ export function serverName(siteName: string): string {
 export interface AgentSetup {
 	/** Which agent: "Claude Code". */
 	client: string;
-	/** Where it goes: "Run in a terminal", "In ~/.cursor/mcp.json". */
+	/** Where it goes, in the page's language: "Run in a terminal", "In ~/.cursor/mcp.json". */
 	where: string;
 	/** What to paste. */
 	text: string;
@@ -53,18 +51,21 @@ const json = (value: unknown) => JSON.stringify(value, null, 2);
  * key is a header on every request; Claude Desktop reaches a server with a
  * header through `mcp-remote`, run by npx.
  */
-export function agentSetups(input: { name: string; url: string; key: string }): AgentSetup[] {
+export function agentSetups(
+	input: { name: string; url: string; key: string },
+	t: Translate,
+): AgentSetup[] {
 	const { name, url, key } = input;
 	const authorization = `Bearer ${key}`;
 	return [
 		{
 			client: "Claude Code",
-			where: "Run in a terminal",
+			where: t("agent.whereClaudeCode"),
 			text: `claude mcp add --transport http ${name} ${url} --header "Authorization: ${authorization}"`,
 		},
 		{
 			client: "Claude Desktop",
-			where: "In claude_desktop_config.json (Settings, Developer, Edit config), then restart it",
+			where: t("agent.whereClaudeDesktop"),
 			text: json({
 				mcpServers: {
 					[name]: {
@@ -77,12 +78,12 @@ export function agentSetups(input: { name: string; url: string; key: string }): 
 		},
 		{
 			client: "Cursor",
-			where: "In ~/.cursor/mcp.json",
+			where: t("agent.whereCursor"),
 			text: json({ mcpServers: { [name]: { url, headers: { Authorization: authorization } } } }),
 		},
 		{
 			client: "VS Code",
-			where: "In .vscode/mcp.json, or your user settings' MCP servers",
+			where: t("agent.whereVsCode"),
 			text: json({
 				servers: { [name]: { type: "http", url, headers: { Authorization: authorization } } },
 			}),

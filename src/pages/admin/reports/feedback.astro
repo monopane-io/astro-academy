@@ -46,8 +46,8 @@ const { course } = data;
 									{row.title}
 								</a>
 							</td>
-							<td class="text-right tabular-nums" data-feedback-count>{row.count}</td>
-							<td class="whitespace-nowrap text-right tabular-nums" data-feedback-average>{row.average}</td>
+							<td class="text-end tabular-nums" data-feedback-count>{row.count}</td>
+							<td class="whitespace-nowrap text-end tabular-nums" data-feedback-average>{row.average}</td>
 						</tr>
 					))}
 				</Table>
@@ -89,8 +89,8 @@ const { course } = data;
 							{course.months.map((month) => (
 								<tr>
 									<td>{month.month}</td>
-									<td class="text-right tabular-nums">{month.count}</td>
-									<td class="text-right tabular-nums">{month.average}</td>
+									<td class="text-end tabular-nums">{month.count}</td>
+									<td class="text-end tabular-nums">{month.average}</td>
 								</tr>
 							))}
 						</Table>

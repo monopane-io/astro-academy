@@ -115,15 +115,22 @@ test.describe("the admin area's settings", () => {
 		await expect(form.getByLabel("Home page heading")).toHaveValue("Before");
 
 		// Preview: kept as a draft, and the preview opens in a tab of its own.
+		// The academy in French alone (#605): the preview's pages are French.
 		await form.getByLabel("Home page heading").fill("Only in the preview");
+		await expect(form.getByRole("checkbox", { name: "English" })).toBeChecked();
+		await form.getByLabel("The academy's language").selectOption("fr");
+		await form.getByRole("checkbox", { name: "French" }).check();
+		await form.getByRole("checkbox", { name: "English" }).uncheck();
 		const opened = page.context().waitForEvent("page");
 		await form.getByRole("button", { name: "Preview" }).click();
 		const preview = await opened;
 		await preview.waitForLoadState();
 		expect(new URL(preview.url()).origin).toBe(new URL(PREVIEW).origin);
 		await headingOn(preview, PREVIEW, "Only in the preview");
-		// The academy's own address still shows what is live.
+		await expect(preview.locator("html")).toHaveAttribute("lang", "fr");
+		// The academy's own address still shows what is live, in English.
 		await headingOn(page, `${SITE}/`, "Before");
+		await expect(page.locator("html")).toHaveAttribute("lang", "en");
 		expect((await settings()).hasDraft).toBe(true);
 
 		// Back in Settings: the draft is said, and shown in the form.
@@ -134,6 +141,7 @@ test.describe("the admin area's settings", () => {
 		await expect(page.locator("[data-admin-done]")).toContainText("Draft discarded");
 		await expect(page.locator("[data-settings-draft]")).toHaveCount(0);
 		await expect(form.getByLabel("Home page heading")).toHaveValue("Before");
+		await expect(form.getByLabel("The academy's language")).toHaveValue("en");
 		await headingOn(preview, PREVIEW, "Before");
 
 		// A bad value is refused next to its field, and nothing is saved.

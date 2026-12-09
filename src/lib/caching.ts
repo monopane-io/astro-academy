@@ -18,18 +18,11 @@ export const PUBLIC_PAGE_SECONDS = 10;
 export const PUBLIC_PAGE = `public, max-age=${PUBLIC_PAGE_SECONDS}, s-maxage=${PUBLIC_PAGE_SECONDS}`;
 export const PRIVATE_PAGE = "private, no-store";
 
-/**
- * The pages that are the same for every visitor who is not signed in, and the
- * catalogue for agents (`/catalog.json`, `/llms.txt`, `/search.json`; lib/catalog.ts).
- */
-const SHAREABLE = [
-	/^\/$/,
-	/^\/courses\/[^/]+\/?$/,
-	/^\/paths\/[^/]+\/?$/,
-	/^\/catalog\.json$/,
-	/^\/llms\.txt$/,
-	/^\/search\.json$/,
-];
+/** The catalogue for agents (lib/catalog.ts): in English whatever the browser asks for. */
+const FOR_AGENTS = [/^\/catalog\.json$/, /^\/llms\.txt$/, /^\/search\.json$/];
+
+/** The pages that are the same for every visitor who is not signed in, and the catalogue for agents. */
+const SHAREABLE = [/^\/$/, /^\/courses\/[^/]+\/?$/, /^\/paths\/[^/]+\/?$/, ...FOR_AGENTS];
 
 export function isShareablePage(pathname: string): boolean {
 	return SHAREABLE.some((pattern) => pattern.test(pathname));
@@ -43,6 +36,8 @@ export interface PageReply {
 	signedIn: boolean;
 	/** The reply sets or clears a cookie (`Astro.cookies`, the only way the site does). */
 	setsCookie: boolean;
+	/** The academy offers more than one language: a page's is the browser's best match (lib/i18n.ts). */
+	languages: boolean;
 }
 
 /** The Cache-Control a page's reply gets. */
@@ -59,8 +54,13 @@ export function pageCacheControl(reply: PageReply): string {
 /**
  * Sets Cache-Control on a page's reply, unless the page set it itself. A
  * shareable reply also varies on Cookie, so a browser that signs in or out
- * asks again instead of showing the page it kept. Returns the reply to send:
- * a copy, when the reply's headers cannot be changed.
+ * (or chooses another language) asks again instead of showing the page it
+ * kept. In an academy that offers more than one language, a page also varies
+ * on Accept-Language, whose best match is its language when none is chosen
+ * (lib/i18n.ts); Monopane's cache in front of the site then does not keep it,
+ * as it keys on no language. The catalogue for agents is English, and never
+ * varies on it. Returns the reply to send: a copy, when the reply's headers
+ * cannot be changed.
  */
 export function withPageCaching(response: Response, reply: PageReply): Response {
 	if (response.headers.has("Cache-Control")) return response;
@@ -73,6 +73,13 @@ export function withPageCaching(response: Response, reply: PageReply): Response 
 		out = new Response(response.body, response);
 		out.headers.set("Cache-Control", cacheControl);
 	}
-	if (cacheControl === PUBLIC_PAGE) out.headers.append("Vary", "Cookie");
+	if (cacheControl === PUBLIC_PAGE) {
+		out.headers.append(
+			"Vary",
+			reply.languages && !FOR_AGENTS.some((pattern) => pattern.test(reply.pathname))
+				? "Cookie, Accept-Language"
+				: "Cookie",
+		);
+	}
 	return out;
 }

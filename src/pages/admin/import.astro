@@ -85,7 +85,7 @@ const kindLabel = check?.kind === "assignments" ? "open training" : "completions
 						>
 							{check.lines.map((line) => (
 								<tr data-import-line={line.line}>
-									<td class="whitespace-nowrap text-right tabular-nums text-muted-foreground">{line.line}</td>
+									<td class="whitespace-nowrap text-end tabular-nums text-muted-foreground">{line.line}</td>
 									<td class="break-words">{line.who}</td>
 									<td class="break-words">{line.course}</td>
 									<td>

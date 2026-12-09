@@ -17,13 +17,15 @@ import PostForm from "./PostForm.astro";
 interface Props {
 	discussion: DiscussionView;
 	title: string;
-	/** What "Start a thread" asks about: "this lesson", "this course". */
-	about: string;
+	/** What "Start a thread" asks about: this lesson, or this course. */
+	about: "lesson" | "course";
 	/** In place of the space above it (`mt-12`, under a lesson). */
 	class?: string;
 }
 
 const { discussion, title, about, class: extra } = Astro.props;
+const { t } = Astro.locals;
+const onLesson = about === "lesson";
 const startTyped =
 	discussion.typed && discussion.typed.replyTo === null ? discussion.typed.body : "";
 ---
@@ -41,8 +43,8 @@ const startTyped =
 			<PostForm
 				do="discussion-post"
 				scope="start"
-				label={`Start a thread about ${about}`}
-				submit="Start a thread"
+				label={onLesson ? t("discussion.startAboutLesson") : t("discussion.startAboutCourse")}
+				submit={t("discussion.startThread")}
 				value={startTyped}
 				data-start-thread
 			/>
@@ -50,7 +52,7 @@ const startTyped =
 	}
 	{
 		discussion.threads.length > 0 ? (
-			<ol class="grid gap-4" aria-label="Threads">
+			<ol class="grid gap-4" aria-label={t("discussion.threads")}>
 				{discussion.threads.map((thread) => (
 					<DiscussionThread
 						thread={thread}
@@ -63,15 +65,23 @@ const startTyped =
 		) : (
 			<Empty
 				icon="inbox"
-				title="No threads yet"
-				description={discussion.canPost ? `Ask a question or share a tip about ${about}.` : `Nobody has posted about ${about}.`}
+				title={t("discussion.noThreads")}
+				description={
+					discussion.canPost
+						? onLesson
+							? t("discussion.askAboutLesson")
+							: t("discussion.askAboutCourse")
+						: onLesson
+							? t("discussion.nobodyAboutLesson")
+							: t("discussion.nobodyAboutCourse")
+				}
 			/>
 		)
 	}
 	{
 		discussion.moreHref && (
 			<div>
-				<Button variant="secondary" href={discussion.moreHref}>Older threads</Button>
+				<Button variant="secondary" href={discussion.moreHref}>{t("discussion.olderThreads")}</Button>
 			</div>
 		)
 	}

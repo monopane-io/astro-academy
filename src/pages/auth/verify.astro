@@ -8,27 +8,28 @@ import { verifyLinkPage } from "../../lib/pages";
 /** Where an emailed sign-in link lands. See verifyLinkPage for why it shows a button. */
 const { response, data } = await verifyLinkPage(Astro);
 if (response) return response;
+const { t } = Astro.locals;
 ---
 
-<Auth title="Sign in">
+<Auth title={t("authVerify.title")}>
 		{
 			data.failed ? (
 				<>
 					<Alert variant="error" class="mt-6" role="alert" data-link-failed>
-						This sign-in link has been used or has expired.
+						{t("authVerify.failed")}
 					</Alert>
 					<p class="mt-6">
 						<TextLink href="/sign-in">
-							Ask for a new link
+							{t("authVerify.newLink")}
 						</TextLink>
 					</p>
 				</>
 			) : (
 				<form method="post">
 					<input type="hidden" name="token" value={data.token} />
-					<p class="mt-2 text-center text-muted-foreground text-sm">Press the button to finish signing in.</p>
+					<p class="mt-2 text-center text-muted-foreground text-sm">{t("authVerify.press")}</p>
 					<Button variant="primary" class="mt-6 w-full" type="submit">
-						Finish signing in
+						{t("authVerify.finish")}
 					</Button>
 				</form>
 			)

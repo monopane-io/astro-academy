@@ -19,33 +19,34 @@ import { LEADERBOARD_PAGE, REDEEM_PAGE, myLearningPage, pointsLine } from "../li
 const { response, data } = await myLearningPage(Astro);
 if (response) return response;
 const { training, paths, inProgress, completed } = data;
+const { t } = Astro.locals;
 ---
 
-<Base title="My learning">
+<Base title={t("myLearning.title")}>
 	{
 		training.length + paths.length + inProgress.length + completed.length === 0 ? (
-			<Message title="My learning" text="You are not enrolled in anything yet.">
+			<Message title={t("myLearning.title")} text={t("myLearning.empty")}>
 				<Button variant="primary" size="lg" href="/">
-					Browse courses
+					{t("myLearning.browse")}
 				</Button>
 			</Message>
 		) : (
-			<PageIntro title="My learning" />
+			<PageIntro title={t("myLearning.title")} />
 		)
 	}
 
 	{
 		data.points && (
-			<Section title="Your points" description={pointsLine(data.points)} id="points">
+			<Section title={t("myLearning.points")} description={pointsLine(data.points, t)} id="points">
 				{data.leaderboard && (
 					<form method="post" action={LEADERBOARD_PAGE} class="flex flex-wrap gap-2" data-leaderboard-choice>
 						<input type="hidden" name="back" value="/my-learning" />
 						<input type="hidden" name="hidden" value={data.points.onLeaderboard ? "yes" : "no"} />
 						<Button variant="secondary" href={LEADERBOARD_PAGE}>
-							See the leaderboard
+							{t("myLearning.seeLeaderboard")}
 						</Button>
 						<Button variant="ghost" type="submit">
-							{data.points.onLeaderboard ? "Hide me from the leaderboard" : "Show me on the leaderboard"}
+							{data.points.onLeaderboard ? t("leaderboard.hideMe") : t("leaderboard.showMe")}
 						</Button>
 					</form>
 				)}
@@ -55,7 +56,7 @@ const { training, paths, inProgress, completed } = data;
 
 	{
 		training.length > 0 && (
-			<LearningList title="Required training" data-training>
+			<LearningList title={t("myLearning.required")} data-training>
 				{training.map((item) => (
 					<LearningRow
 						title={item.title}
@@ -76,19 +77,19 @@ const { training, paths, inProgress, completed } = data;
 
 	{
 		data.comingUp.length > 0 && (
-			<LearningList title="Coming up" data-coming-up>
+			<LearningList title={t("myLearning.comingUp")} data-coming-up>
 				{data.comingUp.map((item) => (
 					<LearningRow
 						title={item.title}
 						href={item.href}
 						meta={item.meta}
 						state={item.state}
-						tone={item.state === "Cancelled" ? "destructive" : "neutral"}
+						tone={item.cancelled ? "destructive" : "neutral"}
 						data-coming-session
 					>
 						{item.calendarHref && (
 							<Button slot="action" variant="ghost" size="lg" href={item.calendarHref} download data-add-to-calendar>
-								Add to calendar
+								{t("myLearning.addToCalendar")}
 							</Button>
 						)}
 						{item.join && (
@@ -101,7 +102,7 @@ const { training, paths, inProgress, completed } = data;
 								rel="noopener noreferrer"
 								data-join
 							>
-								Join
+								{t("myLearning.join")}
 							</Button>
 						)}
 					</LearningRow>
@@ -112,17 +113,17 @@ const { training, paths, inProgress, completed } = data;
 
 	{
 		paths.length > 0 && (
-			<LearningList title="Learning paths" data-paths>
+			<LearningList title={t("myLearning.paths")} data-paths>
 				{paths.map((path) => (
 					<LearningRow title={path.title} href={path.href} meta={path.meta}>
 						<ProgressRing slot="lead" value={path.progress.done} max={path.progress.total} />
 						{path.completed ? (
 							<Button slot="action" variant="secondary" size="lg" href={path.certificateHref}>
-								See your certificate
+								{t("myLearning.seeCertificate")}
 							</Button>
 						) : (
 							<Button slot="action" variant="secondary" size="lg" href={path.href}>
-								Open the path
+								{t("myLearning.openPath")}
 							</Button>
 						)}
 					</LearningRow>
@@ -133,17 +134,17 @@ const { training, paths, inProgress, completed } = data;
 
 	{
 		inProgress.length > 0 && (
-			<LearningList title="In progress" data-in-progress>
+			<LearningList title={t("myLearning.inProgress")} data-in-progress>
 				{inProgress.map(({ course, progress, nextHref, started, purchased }) => (
 					<LearningRow
 						title={course.title}
 						href={course.href}
-						meta={`${progress.done} of ${progress.total} activities done`}
-						state={purchased ? "Purchased" : null}
+						meta={t("myLearning.progress", { done: progress.done, count: progress.total })}
+						state={purchased ? t("myLearning.purchased") : null}
 					>
 						<ProgressRing slot="lead" value={progress.done} max={progress.total} />
 						<Button slot="action" variant="primary" size="lg" href={nextHref}>
-							{started ? "Continue" : "Start"}
+							{started ? t("myLearning.continue") : t("myLearning.start")}
 						</Button>
 					</LearningRow>
 				))}
@@ -153,21 +154,21 @@ const { training, paths, inProgress, completed } = data;
 
 	{
 		completed.length > 0 && (
-			<LearningList title="Completed" data-completed>
+			<LearningList title={t("myLearning.completed")} data-completed>
 				{completed.map(({ course, completedOn, certificateHref, purchased, rateHref }) => (
 					<LearningRow
 						title={course.title}
 						href={course.href}
-						meta={completedOn ? `Completed on ${completedOn}` : null}
-						state={purchased ? "Purchased" : null}
+						meta={completedOn ? t("myLearning.completedOn", { date: completedOn }) : null}
+						state={purchased ? t("myLearning.purchased") : null}
 					>
 						{rateHref && (
 							<Button slot="action" variant="ghost" size="lg" href={rateHref} data-rate-course>
-								Rate this course
+								{t("myLearning.rate")}
 							</Button>
 						)}
 						<Button slot="action" variant="secondary" size="lg" href={certificateHref}>
-							See your certificate
+							{t("myLearning.seeCertificate")}
 						</Button>
 					</LearningRow>
 				))}
@@ -178,7 +179,7 @@ const { training, paths, inProgress, completed } = data;
 	{
 		data.replies.length > 0 && (
 			<Fragment>
-				<LearningList title="New replies" id="replies" data-new-replies>
+				<LearningList title={t("myLearning.replies")} id="replies" data-new-replies>
 					{data.replies.map((reply) => (
 						<LearningRow title={reply.title} href={reply.href} meta={reply.meta} />
 					))}
@@ -186,7 +187,7 @@ const { training, paths, inProgress, completed } = data;
 				<form method="post" class="mt-3 flex justify-end" data-stay>
 					<input type="hidden" name="do" value="replies-seen" />
 					<input type="hidden" name="seenAt" value={data.newestReply} />
-					<Button variant="secondary" size="sm" type="submit">Mark as read</Button>
+					<Button variant="secondary" size="sm" type="submit">{t("myLearning.markRead")}</Button>
 				</form>
 			</Fragment>
 		)
@@ -194,16 +195,12 @@ const { training, paths, inProgress, completed } = data;
 
 	{
 		data.replyEmails !== null && (
-			<Section
-				title="Reply emails"
-				description="When someone replies in a discussion you started or took part in, the academy can email you, once a day at most."
-				id="reply-emails"
-			>
+			<Section title={t("myLearning.replyEmails")} description={t("myLearning.replyEmailsText")} id="reply-emails">
 				<form method="post" class="grid gap-4" data-stay data-reply-emails>
 					<input type="hidden" name="do" value="reply-emails" />
-					<Toggle label="Email me new replies" name="replyEmails" checked={data.replyEmails} />
+					<Toggle label={t("myLearning.replyEmailsToggle")} name="replyEmails" checked={data.replyEmails} />
 					<div>
-						<Button type="submit">Save</Button>
+						<Button type="submit">{t("myLearning.save")}</Button>
 					</div>
 				</form>
 			</Section>
@@ -212,13 +209,9 @@ const { training, paths, inProgress, completed } = data;
 
 	{
 		data.managesSomeone && (
-			<Section
-				title="Your team"
-				description="See how the people who report to you are doing with their required training and their courses."
-				id="team"
-			>
+			<Section title={t("myLearning.team")} description={t("myLearning.teamText")} id="team">
 				<Button variant="secondary" href="/my-learning/team" data-team-link>
-					See your team
+					{t("myLearning.seeTeam")}
 				</Button>
 			</Section>
 		)
@@ -226,38 +219,26 @@ const { training, paths, inProgress, completed } = data;
 
 	{
 		data.boughtSeats && (
-			<Section
-				title="Seats you bought"
-				description="Hand out the seats you bought for others, and see how each person is getting on."
-				id="seats"
-			>
+			<Section title={t("myLearning.seats")} description={t("myLearning.seatsText")} id="seats">
 				<Button variant="secondary" href="/my-learning/seats" data-seats-link>
-					See your seats
+					{t("myLearning.seeSeats")}
 				</Button>
 			</Section>
 		)
 	}
 
 	{Astro.locals.settings.features.accessCodes && (
-		<Section
-			title="Have an access code?"
-			description="If your company gave you a code for a course or a learning path, redeem it here to start."
-			id="redeem"
-		>
+		<Section title={t("myLearning.redeem")} description={t("myLearning.redeemText")} id="redeem">
 			<Button variant="secondary" href={REDEEM_PAGE} data-redeem-link>
-				Redeem a code
+				{t("myLearning.redeemButton")}
 			</Button>
 		</Section>
 	)}
 
 	{Astro.locals.settings.features.userConnector && (
-	<Section
-		title="Learn with your AI agent"
-		description="Connect Claude, Cursor or another agent to this academy, and it can find courses for you, teach them one lesson at a time and take the quizzes with you."
-		id="agent"
-	>
+	<Section title={t("myLearning.agent")} description={t("myLearning.agentText")} id="agent">
 		<Button variant="secondary" href={AGENT_PAGE} data-agent-link>
-			Connect your agent
+			{t("myLearning.agentButton")}
 		</Button>
 	</Section>
 	)}

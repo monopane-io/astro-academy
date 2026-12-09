@@ -92,7 +92,7 @@ export function amountFrom(typed: string, currency: string): number | null {
 export const priceRow = (offer: Offer, here: string): PriceRow => ({
 	id: offer.id,
 	name: offer.name,
-	price: formatPrice(offer.amount, offer.currency),
+	price: formatPrice(offer.amount, offer.currency, "en"),
 	often: OFTEN[offer.interval] ?? "Once",
 	onSale: offer.purchasable,
 	archiveHref: `${here}?archive=${encodeURIComponent(offer.id)}#prices`,

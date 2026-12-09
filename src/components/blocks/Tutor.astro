@@ -13,33 +13,31 @@ import PostForm from "./PostForm.astro";
  */
 interface Props {
 	tutor: TutorView;
-	/** What the box asks about: "this lesson", "the courses". */
-	about: string;
+	/** What the box asks about: this lesson, or the courses. */
+	about: "lesson" | "courses";
 	/** In place of the space above it (`mt-12`). */
 	class?: string;
 }
 
 const { tutor, about, class: extra } = Astro.props;
+const { t } = Astro.locals;
 ---
 
 <section class:list={["grid gap-6", extra ?? "mt-12"]} id="tutor" aria-labelledby="tutor-title" data-tutor>
 	<div class="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-2">
-		<h2 class="text-heading" id="tutor-title">Ask the tutor</h2>
-		{tutor.newHref && <TextLink href={tutor.newHref} data-tutor-new>Start a new conversation</TextLink>}
+		<h2 class="text-heading" id="tutor-title">{t("tutor.title")}</h2>
+		{tutor.newHref && <TextLink href={tutor.newHref} data-tutor-new>{t("tutor.newConversation")}</TextLink>}
 	</div>
-	<p class="text-muted-foreground">
-		Answers come from this academy's courses, with the lessons they come from. Written by AI and
-		can be wrong: the lessons are what count.
-	</p>
+	<p class="text-muted-foreground">{t("tutor.disclaimer")}</p>
 	{
 		tutor.exchanges.length > 0 && (
-			<ol class="grid gap-4" aria-label="This conversation">
+			<ol class="grid gap-4" aria-label={t("tutor.conversation")}>
 				{tutor.exchanges.map((exchange) => (
 					<li class={`${surface} grid gap-3 px-6 py-5`} data-tutor-exchange>
 						<p class="font-medium whitespace-pre-line wrap-anywhere">{exchange.question}</p>
 						<p class="whitespace-pre-line wrap-anywhere" data-tutor-answer>{exchange.answer}</p>
 						{exchange.sources.length > 0 && (
-							<ol class="text-muted-foreground list-decimal ps-5 text-sm" aria-label="Lessons this answer comes from" data-tutor-sources>
+							<ol class="text-muted-foreground list-decimal ps-5 text-sm" aria-label={t("tutor.sources")} data-tutor-sources>
 								{exchange.sources.map((source) => (
 									<li>
 										<TextLink href={source.href}>{source.title}</TextLink>
@@ -57,8 +55,8 @@ const { tutor, about, class: extra } = Astro.props;
 		do="tutor-ask"
 		scope="tutor"
 		fields={tutor.conversationId ? { conversationId: tutor.conversationId } : {}}
-		label={`Ask about ${about}`}
-		submit="Ask"
+		label={about === "lesson" ? t("tutor.askAboutLesson") : t("tutor.askAboutCourses")}
+		submit={t("tutor.ask")}
 		value={tutor.typed}
 		maxlength={2000}
 		data-tutor-form

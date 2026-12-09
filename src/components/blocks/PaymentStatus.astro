@@ -16,21 +16,22 @@ interface Props {
 }
 
 const { what, paid, confirming, refused } = Astro.props;
+const { t } = Astro.locals;
 ---
 
-{paid && <Toast data-payment="paid">Payment received. You are enrolled.</Toast>}
+{paid && <Toast data-payment="paid">{t("paymentStatus.paid")}</Toast>}
 {
 	confirming && (
 		<Alert class="mt-8" role="status" data-payment="confirming">
-			Your payment is being confirmed, which can take a moment. The {what} opens here once it is.{" "}
-			<TextLink href={confirming.href}>Check again</TextLink>
+			{what === "path" ? t("paymentStatus.confirmingPath") : t("paymentStatus.confirmingCourse")}{" "}
+			<TextLink href={confirming.href}>{t("paymentStatus.checkAgain")}</TextLink>
 		</Alert>
 	)
 }
 {
 	refused && (
 		<Alert variant="error" class="mt-8" role="alert" data-payment="refused">
-			The payment could not be started, and nothing was charged. Try again in a while.
+			{t("paymentStatus.refused")}
 		</Alert>
 	)
 }

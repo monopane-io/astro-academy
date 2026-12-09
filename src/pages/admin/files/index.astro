@@ -76,9 +76,9 @@ if (response) return response;
 						<td class="hidden md:table-cell">
 							<a class="hover:text-primary" href={file.usedHref}>{file.usedFor}</a>
 						</td>
-						<td class="hidden whitespace-nowrap text-right text-muted-foreground text-sm md:table-cell">{file.size}</td>
-						<td class="hidden whitespace-nowrap text-right text-muted-foreground text-sm md:table-cell">{file.uploadedOn}</td>
-						<td class="text-right">
+						<td class="hidden whitespace-nowrap text-end text-muted-foreground text-sm md:table-cell">{file.size}</td>
+						<td class="hidden whitespace-nowrap text-end text-muted-foreground text-sm md:table-cell">{file.uploadedOn}</td>
+						<td class="text-end">
 							{data.canDelete && (
 								<Menu label={`Actions for ${file.name}`}>
 									<DeleteAction part="item" do="delete-file" of={file.id} label="Delete file" />

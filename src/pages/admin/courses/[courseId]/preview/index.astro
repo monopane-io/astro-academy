@@ -20,9 +20,9 @@ const { course } = data;
 		{
 			(course.duration || course.level || course.language || course.tags.length > 0) && (
 				<Fragment slot="meta">
-					{course.duration && <span class="mr-1 font-medium">{course.duration}</span>}
-					{course.level && <span class="mr-1 font-medium">{course.level}</span>}
-					{course.language && <span class="mr-1 text-muted-foreground">{course.language}</span>}
+					{course.duration && <span class="me-1 font-medium">{course.duration}</span>}
+					{course.level && <span class="me-1 font-medium">{course.level}</span>}
+					{course.language && <span class="me-1 text-muted-foreground">{course.language}</span>}
 					{course.tags.map((tag) => (
 						<Tag size="sm" href={tag.href}>{tag.name}</Tag>
 					))}

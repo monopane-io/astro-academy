@@ -1,9 +1,9 @@
 ---
 import Card from "../ui/Card.astro";
 
-/** A few facts about one thing, each with its name. */
+/** A few facts about one thing, each with its name; `lang` on a value written in another language than the page's (a course's title). */
 interface Props {
-	items: { name: string; value: string; code?: boolean }[];
+	items: { name: string; value: string; code?: boolean; lang?: string | null }[];
 	title?: string;
 	/** Name above value, for a narrow column. */
 	stacked?: boolean;
@@ -26,6 +26,7 @@ const { items, title, stacked = false, class: extra, ...rest } = Astro.props;
 							!stacked && "sm:col-span-2",
 							item.code && "tabular-nums tracking-wider",
 						]}
+						lang={item.lang}
 					>
 						{item.value}
 					</dd>

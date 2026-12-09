@@ -26,6 +26,7 @@ interface Props {
 }
 
 const { id, describedBy, ...box } = Astro.props;
+const { t } = Astro.locals;
 // As tall as the box would be: a few lines for a note, more for a reading.
 const tall = Number(box.rows ?? 3) > 4;
 const tools: {
@@ -36,24 +37,24 @@ const tools: {
 	keys?: string;
 }[][] = [
 	[
-		{ command: "heading", label: "Heading", icon: "heading" },
-		{ command: "subheading", label: "Subheading", icon: "subheading" },
+		{ command: "heading", label: t("textEditor.heading"), icon: "heading" },
+		{ command: "subheading", label: t("textEditor.subheading"), icon: "subheading" },
 	],
 	[
-		{ command: "bold", label: "Bold", glyph: "B", keys: "Control+B" },
-		{ command: "italic", label: "Italic", glyph: "I", keys: "Control+I" },
-		{ command: "code", label: "Code", icon: "code", keys: "Control+E" },
-		{ command: "link", label: "Link", icon: "link", keys: "Control+K" },
+		{ command: "bold", label: t("textEditor.bold"), glyph: "B", keys: "Control+B" },
+		{ command: "italic", label: t("textEditor.italic"), glyph: "I", keys: "Control+I" },
+		{ command: "code", label: t("textEditor.code"), icon: "code", keys: "Control+E" },
+		{ command: "link", label: t("textEditor.link"), icon: "link", keys: "Control+K" },
 	],
 	[
-		{ command: "bullets", label: "Bulleted list", icon: "list" },
-		{ command: "numbers", label: "Numbered list", icon: "list-ordered" },
-		{ command: "callout", label: "Callout", icon: "quote" },
-		{ command: "codeblock", label: "Block of code", icon: "code-block" },
+		{ command: "bullets", label: t("textEditor.bullets"), icon: "list" },
+		{ command: "numbers", label: t("textEditor.numbers"), icon: "list-ordered" },
+		{ command: "callout", label: t("textEditor.callout"), icon: "quote" },
+		{ command: "codeblock", label: t("textEditor.codeBlock"), icon: "code-block" },
 	],
 	[
-		{ command: "picture", label: "Picture", icon: "image" },
-		{ command: "video", label: "Video", icon: "video" },
+		{ command: "picture", label: t("textEditor.picture"), icon: "image" },
+		{ command: "video", label: t("textEditor.video"), icon: "video" },
 	],
 ];
 const toggles = new Set([
@@ -80,7 +81,7 @@ const dialogId = `${id}-dialog`;
 	<div
 		class="flex flex-wrap items-center rounded-t-md border border-border border-b-0 bg-muted/60 p-1"
 		role="toolbar"
-		aria-label="Formatting"
+		aria-label={t("textEditor.toolbar")}
 		aria-controls={`${id}-visual`}
 		data-text-editor-toolbar
 		hidden
@@ -113,13 +114,13 @@ const dialogId = `${id}-dialog`;
 		}
 		<button
 			type="button"
-			class={cx(tool, "ml-auto w-auto px-2.5 font-medium")}
+			class={cx(tool, "ms-auto w-auto px-2.5 font-medium")}
 			data-command="markdown"
 			aria-pressed="false"
-			title="Write as plain text, with marks for the formatting"
+			title={t("textEditor.plainTextHint")}
 			tabindex="-1"
 		>
-			Plain text
+			{t("textEditor.plainText")}
 		</button>
 	</div>
 	<div
@@ -140,7 +141,7 @@ const dialogId = `${id}-dialog`;
 	>
 	</div>
 	<Input as="textarea" id={id} aria-describedby={describedBy} {...box} />
-	<p class="mt-2 text-destructive text-sm" data-text-editor-problem role="alert" hidden>Write something here first.</p>
+	<p class="mt-2 text-destructive text-sm" data-text-editor-problem role="alert" hidden>{t("textEditor.empty")}</p>
 	<dialog
 		id={dialogId}
 		class="m-auto w-full max-w-[calc(100%-2rem)] rounded-lg border border-border bg-card p-6 text-foreground shadow-lg backdrop:bg-black/50 sm:max-w-lg"
@@ -148,21 +149,21 @@ const dialogId = `${id}-dialog`;
 		closedby="any"
 	>
 		<div class="grid gap-4">
-			<h2 class="font-semibold text-lg leading-none" id={`${dialogId}-title`} data-dialog-title>Link</h2>
+			<h2 class="font-semibold text-lg leading-none" id={`${dialogId}-title`} data-dialog-title>{t("textEditor.link")}</h2>
 			<div class="flex flex-col gap-3">
-				<label class="font-medium text-sm" for={`${dialogId}-address`}>Address</label>
+				<label class="font-medium text-sm" for={`${dialogId}-address`}>{t("textEditor.address")}</label>
 				<Input id={`${dialogId}-address`} inputmode="url" autocomplete="off" data-dialog-input="address" aria-describedby={`${dialogId}-hint`} />
 				<p class="text-muted-foreground text-sm" id={`${dialogId}-hint`} data-dialog-hint></p>
 			</div>
 			<div class="flex flex-col gap-3" data-dialog-field="words">
-				<label class="font-medium text-sm" for={`${dialogId}-words`}>Words to link</label>
+				<label class="font-medium text-sm" for={`${dialogId}-words`}>{t("textEditor.words")}</label>
 				<Input id={`${dialogId}-words`} data-dialog-input="words" />
 			</div>
 			<p class="text-destructive text-sm" role="alert" data-dialog-problem hidden></p>
 			<div class="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
-				<Button type="button" variant="ghost" class="sm:mr-auto" data-dialog-action="remove" hidden>Remove link</Button>
-				<Button type="button" variant="secondary" data-dialog-action="cancel">Cancel</Button>
-				<Button type="button" variant="primary" data-dialog-action="ok">Done</Button>
+				<Button type="button" variant="ghost" class="sm:me-auto" data-dialog-action="remove" hidden>{t("textEditor.removeLink")}</Button>
+				<Button type="button" variant="secondary" data-dialog-action="cancel">{t("textEditor.cancel")}</Button>
+				<Button type="button" variant="primary" data-dialog-action="ok">{t("textEditor.done")}</Button>
 			</div>
 		</div>
 	</dialog>

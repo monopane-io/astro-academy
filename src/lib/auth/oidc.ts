@@ -413,8 +413,8 @@ export function createOidcAdapter(): AuthAdapter {
 	return {
 		mode: "oidc",
 		forProduction: true,
-		async start() {
-			return { kind: "invalid", message: "Sign in with your account." };
+		async start(form) {
+			return { kind: "invalid", message: form.t("signInForm.withAccount") };
 		},
 		async finish() {
 			return null;

@@ -9,7 +9,8 @@ import LessonOutlineList from "./LessonOutlineList.astro";
  * until asked for.
  */
 interface Props {
-	course: { title: string; href: string };
+	/** `lang`: the language the course is written in, when it says. */
+	course: { title: string; href: string; lang?: string | null };
 	outline: LessonPage["outline"];
 }
 
@@ -17,14 +18,14 @@ const { course, outline } = Astro.props;
 ---
 
 <p class="mb-4 text-sm">
-	<a class="text-muted-foreground hover:text-primary" href={course.href}>{course.title}</a>
+	<a class="text-muted-foreground hover:text-primary" href={course.href} lang={course.lang}>{course.title}</a>
 </p>
 <details class:list={[surface, "lg:hidden"]} data-outline="folded">
-	<summary class="cursor-pointer px-4 py-3 font-semibold text-sm">Course contents</summary>
+	<summary class="cursor-pointer px-4 py-3 font-semibold text-sm">{Astro.locals.t("lessonOutline.contents")}</summary>
 	<div class="px-4 pb-3">
-		<LessonOutlineList outline={outline} />
+		<LessonOutlineList outline={outline} lang={course.lang} />
 	</div>
 </details>
 <div class="hidden lg:block" data-outline="open">
-	<LessonOutlineList outline={outline} />
+	<LessonOutlineList outline={outline} lang={course.lang} />
 </div>

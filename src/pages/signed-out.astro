@@ -6,29 +6,29 @@ import { ACCESS_ENDED } from "../lib/pages";
 
 // Signed out by whoever runs the academy, who deactivated them, rather than by themselves.
 const ended = Astro.url.searchParams.has(ACCESS_ENDED);
-const { config } = Astro.locals;
+const { config, t } = Astro.locals;
 ---
 
-<Base title={ended ? "Your access has ended" : "Signed out"}>
+<Base title={ended ? t("signedOut.ended") : t("signedOut.title")}>
 	{
 		ended ? (
 			<Message
 				icon="log-out"
-				title="Your access has ended"
-				text={`Whoever runs ${config.siteName} has ended your access, so you are signed out. Your progress is kept. If you think this is a mistake, ask them to let you back in.`}
+				title={t("signedOut.ended")}
+				text={t("signedOut.endedText", { site: config.siteName })}
 				data-signed-out="ended"
 			>
-				<Button variant="primary" size="lg" href="/">See all courses</Button>
+				<Button variant="primary" size="lg" href="/">{t("signedOut.allCourses")}</Button>
 			</Message>
 		) : (
 			<Message
 				icon="log-out"
-				title="You are signed out"
-				text="Your progress is saved. Sign in again with the same address to carry on where you left off."
+				title={t("signedOut.heading")}
+				text={t("signedOut.text")}
 				data-signed-out
 			>
-				<Button variant="primary" size="lg" href="/">See all courses</Button>
-				<Button size="lg" href="/sign-in" data-astro-prefetch="false">Sign in again</Button>
+				<Button variant="primary" size="lg" href="/">{t("signedOut.allCourses")}</Button>
+				<Button size="lg" href="/sign-in" data-astro-prefetch="false">{t("signedOut.signInAgain")}</Button>
 			</Message>
 		)
 	}

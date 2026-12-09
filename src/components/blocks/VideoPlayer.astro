@@ -16,6 +16,7 @@ interface Props {
 }
 
 const { title, player, captions = [] } = Astro.props;
+const { t } = Astro.locals;
 const frame = "aspect-video w-full rounded-xl bg-muted";
 ---
 
@@ -51,9 +52,9 @@ const frame = "aspect-video w-full rounded-xl bg-muted";
 	player?.kind === "link" && (
 		<p>
 			<TextLink href={player.href} target="_blank" rel="noopener noreferrer">
-				Watch the video
+				{t("videoPlayer.watch")}
 			</TextLink>
 		</p>
 	)
 }
-{!player && <Alert variant="error">This video's address cannot be played.</Alert>}
+{!player && <Alert variant="error">{t("videoPlayer.cannotPlay")}</Alert>}

@@ -98,9 +98,9 @@ if (response) return response;
 							<tr data-results-person={person.name}>
 								<td class="font-medium">{person.name}</td>
 								<td>{person.status}</td>
-								<td class="hidden text-right tabular-nums md:table-cell">{person.score}</td>
-								<td class="whitespace-nowrap text-right tabular-nums" data-results-time>{person.time}</td>
-								<td class="hidden text-right tabular-nums md:table-cell">{person.sessions}</td>
+								<td class="hidden text-end tabular-nums md:table-cell">{person.score}</td>
+								<td class="whitespace-nowrap text-end tabular-nums" data-results-time>{person.time}</td>
+								<td class="hidden text-end tabular-nums md:table-cell">{person.sessions}</td>
 								<td class="hidden whitespace-nowrap md:table-cell">{person.saved}</td>
 							</tr>
 						))}

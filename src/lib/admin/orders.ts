@@ -223,7 +223,7 @@ export function ordersPage(context: PageContext): Promise<PageResult<OrdersData>
 				course: order.pathId
 					? (titles.get(order.pathId) ?? "A learning path that was deleted")
 					: (titles.get(order.courseId ?? "") ?? "A course that was deleted"),
-				price: formatPrice(order.amount, order.currency),
+				price: formatPrice(order.amount, order.currency, "en"),
 				every: EVERY[order.interval] ?? "",
 				state: order.status,
 				stateLabel: STATE_LABEL[order.status] ?? order.status,

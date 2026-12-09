@@ -22,6 +22,8 @@ describe("the academy's settings", () => {
 	it("are everything on when the academy runs as code of its own", () => {
 		expect(codeSettings("Courses for you")).toEqual({
 			template: null,
+			language: "en",
+			languages: ["en"],
 			heading: null,
 			text: "Courses for you",
 			iconUrl: null,
@@ -66,6 +68,8 @@ describe("the academy's settings", () => {
 		});
 		expect(settings).toEqual({
 			template: "academy",
+			language: "en",
+			languages: ["en"],
 			heading: "Learn Acme",
 			text: "Line one\nLine two",
 			iconUrl: "https://acme.test/icon.png",
@@ -142,6 +146,8 @@ describe("the academy's settings", () => {
 		);
 		expect(settings).toEqual({
 			template: null,
+			language: "en",
+			languages: ["en"],
 			heading: "Learn Acme",
 			// "": no text, not the tagline, as the template showed none.
 			text: null,

@@ -16,19 +16,21 @@ import Tag from "../components/ui/Tag.astro";
 import Base from "../layouts/Base.astro";
 import { homePage } from "../lib/pages";
 
-const { config, settings } = Astro.locals;
+const { config, settings, t } = Astro.locals;
 const { response, data } = await homePage(Astro);
 if (response) return response;
 const searched = data.search?.found ? data.search : null;
 const heading = searched
-	? `Results for “${searched.query}”${data.tag ? ` in ${data.tag}` : ""}`
+	? data.tag
+		? t("index.resultsIn", { query: searched.query, topic: data.tag })
+		: t("index.results", { query: searched.query })
 	: data.tag
-		? `Courses: ${data.tag}`
-		: "Courses";
+		? t("index.coursesIn", { topic: data.tag })
+		: t("index.courses");
 ---
 
 <Base title={config.siteName} description={config.tagline} wide>
-	<Hero slot="band" title={settings.heading ?? config.siteName} text={config.tagline}>
+	<Hero slot="band" title={settings.heading ?? config.siteName} text={config.tagline} lang={settings.language}>
 		{data.path.length > 1 && <CoursePath steps={data.path} caption={data.pathCaption} />}
 		{data.current && <CurrentCourse slot="aside" course={data.current} />}
 	</Hero>
@@ -43,7 +45,7 @@ const heading = searched
 		<div class="flex w-full flex-wrap items-center gap-x-4 gap-y-3 sm:w-auto">
 			{
 				data.filters.length > 0 && (
-					<nav class="flex flex-wrap gap-1.5" aria-label="Filter courses by topic">
+					<nav class="flex flex-wrap gap-1.5" aria-label={t("index.filter")}>
 						{data.filters.map((filter) => (
 							<Tag href={filter.href} current={filter.current}>
 								{filter.name}
@@ -62,11 +64,11 @@ const heading = searched
 							icon="search"
 							value={data.search.query}
 							maxlength="200"
-							placeholder="Search courses"
-							aria-label="Search courses"
+							placeholder={t("index.searchLabel")}
+							aria-label={t("index.searchLabel")}
 						/>
 						{data.search.tag && <input type="hidden" name="tag" value={data.search.tag} />}
-						<Button type="submit">Search</Button>
+						<Button type="submit">{t("index.search")}</Button>
 					</form>
 				)
 			}
@@ -77,16 +79,15 @@ const heading = searched
 	{
 		searched && data.courses.length === 0 && data.learningPaths.length === 0 ? (
 			<div class="mt-6" data-search-empty>
-				<Empty icon="search" title={`Nothing matches “${searched.query}”`} description="Try fewer words, or other words.">
-					<Button href={searched.clearHref}>Clear search</Button>
+				<Empty icon="search" title={t("index.nothing", { query: searched.query })} description={t("index.nothingHint")}>
+					<Button href={searched.clearHref}>{t("index.clearSearch")}</Button>
 				</Empty>
 			</div>
 		) : searched ? (
 			data.courses.length > 0 && <CourseGrid courses={data.courses} />
 		) : data.courses.length === 0 && !data.featured ? (
 			<Alert variant="info" class="mt-6">
-				No courses are published yet. Publish a course in Monopane and it appears here within a
-				minute.
+				{t("index.noCourses")}
 			</Alert>
 		) : (
 			<CourseGrid courses={data.courses} />
@@ -97,16 +98,14 @@ const heading = searched
 	{
 		!data.catalog && !data.current && (
 			<Alert variant="info" data-no-catalog>
-				{Astro.locals.user
-					? "Your courses appear here once you are enrolled in one."
-					: "Sign in to see your courses."}
+				{Astro.locals.user ? t("index.noCatalogSignedIn") : t("index.noCatalogSignedOut")}
 			</Alert>
 		)
 	}
 
 	{
 		data.learningPaths.length > 0 && (
-			<LearningList title="Learning paths" data-paths-list>
+			<LearningList title={t("index.paths")} data-paths-list>
 				{data.learningPaths.map((path) => (
 					<LearningRow title={path.title} href={path.href} meta={path.meta} />
 				))}
@@ -114,5 +113,5 @@ const heading = searched
 		)
 	}
 
-	{data.tutor && <Tutor tutor={data.tutor} about="the courses" />}
+	{data.tutor && <Tutor tutor={data.tutor} about="courses" />}
 </Base>

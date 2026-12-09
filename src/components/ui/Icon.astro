@@ -127,6 +127,8 @@ interface Props {
 const { name, size = "md", class: extra } = Astro.props;
 const Glyph = icons[name];
 const sizes = { sm: "size-3.5", md: "size-4", lg: "size-5" };
+// An icon that points along the line of text turns around on a page read right to left.
+const turns = /^(arrow|chevron)-(left|right)$|^log-out$/.test(name);
 ---
 
-<Glyph class={cx("shrink-0", sizes[size], extra)} stroke-width={1.75} aria-hidden="true" />
+<Glyph class={cx("shrink-0", sizes[size], turns && "rtl:-scale-x-100", extra)} stroke-width={1.75} aria-hidden="true" />

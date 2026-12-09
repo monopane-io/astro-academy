@@ -16,16 +16,19 @@ const { value, max, size = "md", class: extra } = Astro.props;
 const share = max > 0 ? Math.min(Math.max(value / max, 0), 1) : 0;
 const percent = Math.round(share * 100);
 const sizes = { xs: "size-5", sm: "size-12 text-xs", md: "size-16 text-sm", lg: "size-20 text-lg" };
+const { t, lang } = Astro.locals;
+// "45%", "45 %": written as the page's language writes a percentage.
+const shown = new Intl.NumberFormat(lang, { style: "percent" }).format(percent / 100);
 ---
 
 <span
 	class={cx("relative inline-flex shrink-0 items-center justify-center font-semibold tabular-nums", sizes[size], extra)}
 	role="progressbar"
-	aria-label="Progress"
+	aria-label={t("progressRing.label")}
 	aria-valuenow={percent}
 	aria-valuemin={0}
 	aria-valuemax={100}
-	aria-valuetext={`${percent}% done`}
+	aria-valuetext={t("progressRing.done", { percent: shown })}
 >
 	<svg class="-rotate-90 absolute inset-0 size-full" viewBox="0 0 36 36" fill="none" aria-hidden="true">
 		<circle class="stroke-border" cx="18" cy="18" r="15.5" stroke-width="3"></circle>
@@ -44,5 +47,5 @@ const sizes = { xs: "size-5", sm: "size-12 text-xs", md: "size-16 text-sm", lg: 
 			)
 		}
 	</svg>
-	{size !== "xs" && <span aria-hidden="true">{percent}%</span>}
+	{size !== "xs" && <span aria-hidden="true">{shown}</span>}
 </span>

@@ -29,7 +29,7 @@ const { title, player, problem } = Astro.props;
 		/>
 	)
 }
-{!player && <Alert variant="error">{problem ?? "This activity cannot be played right now."}</Alert>}
+{!player && <Alert variant="error">{problem ?? Astro.locals.t("scormPlayer.cannotPlay")}</Alert>}
 
 <script>
 	import { frameOrigin, playerHeight, playerMessage } from "../../lib/frames";

@@ -13,11 +13,17 @@ interface Props {
 }
 
 const { average, count, class: extra } = Astro.props;
+const { t, lang } = Astro.locals;
 const shown = average.toFixed(1);
+// "4.5", "4,5": one decimal place, as the page's language writes it.
+const written = new Intl.NumberFormat(lang, {
+	minimumFractionDigits: 1,
+	maximumFractionDigits: 1,
+}).format(average);
 ---
 
 <span class={cx("inline-flex items-center gap-1", extra)} data-course-rating={shown}>
 	<Icon name="star" size="sm" class="fill-current" />
-	<span aria-hidden="true">{shown} ({count})</span>
-	<span class="sr-only">Rated {shown} out of 5 by {count} people</span>
+	<span aria-hidden="true">{written} ({new Intl.NumberFormat(lang).format(count)})</span>
+	<span class="sr-only">{t("rating.label", { average: written, count })}</span>
 </span>

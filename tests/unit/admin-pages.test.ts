@@ -301,6 +301,39 @@ describe("Import brand on the Settings page", () => {
 		});
 	});
 
+	it("draws every language ticked again when Monopane refuses a save", async () => {
+		monopane({
+			"GET /template-settings": SETTINGS,
+			"PUT /template-settings": new Response(
+				JSON.stringify({
+					error: {
+						code: "VALIDATION_ERROR",
+						message: "Offer the academy's own language too",
+						details: {
+							fields: [
+								{ field: "words.languages", message: "Offer the academy's own language too" },
+							],
+						},
+					},
+				}),
+				{ status: 422, headers: { "Content-Type": "application/json" } },
+			),
+		});
+		const context = adminPage("/admin/settings", { config: { template: "academy" } as never });
+		const form = new FormData();
+		form.set("do", "save");
+		form.set("words.language", "es");
+		for (const tag of ["en", "de", "fr"]) form.append("words.languages", tag);
+		(context as { request: Request }).request = new Request(context.url, {
+			method: "POST",
+			body: form,
+		});
+		const result = await settingsPage(context);
+		expect(result.data?.errors["words.languages"]).toBe("Offer the academy's own language too");
+		expect(result.data?.values["words.language"]).toBe("es");
+		expect(result.data?.values["words.languages"]).toBe("en,de,fr");
+	});
+
 	it("applies it to a template's draft, links included, keeping the rest of the draft", async () => {
 		const calls = monopane({
 			"GET /template-settings": SETTINGS,

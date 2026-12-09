@@ -45,13 +45,13 @@ const control = cx(
 	"outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:cursor-not-allowed",
 	"border-border aria-invalid:border-destructive aria-invalid:ring-destructive/20",
 	as === "textarea" ? "field-sizing-content min-h-16 py-2 leading-6" : "h-9",
-	as === "select" && "cursor-pointer appearance-none pr-9",
+	as === "select" && "cursor-pointer appearance-none pe-9",
 	// A file: the browser's own button, quiet, inside the control (as shadcn's input).
 	type === "file" &&
-		"cursor-pointer py-1 file:mr-3 file:inline-flex file:h-7 file:cursor-pointer file:border-0 file:bg-transparent file:font-medium file:text-foreground file:text-sm",
+		"cursor-pointer py-1 file:me-3 file:inline-flex file:h-7 file:cursor-pointer file:border-0 file:bg-transparent file:font-medium file:text-foreground file:text-sm",
 	code && "font-mono text-sm",
-	icon && "pl-9",
-	prefix && "rounded-l-none",
+	icon && "ps-9",
+	prefix && "rounded-s-none",
 );
 const frame = cx(
 	"relative flex has-disabled:opacity-50",
@@ -65,14 +65,14 @@ const shared = { "aria-invalid": invalid ? ("true" as const) : undefined, ...res
 <div class={frame}>
 	{
 		prefix && (
-			<span class="inline-flex h-9 shrink-0 items-center rounded-l-md border border-border border-r-0 bg-muted px-3 text-muted-foreground text-sm">
+			<span class="inline-flex h-9 shrink-0 items-center rounded-s-md border border-border border-e-0 bg-muted px-3 text-muted-foreground text-sm">
 				{prefix}
 			</span>
 		)
 	}
 	{
 		icon && (
-			<span class="pointer-events-none absolute inset-y-0 left-3 flex items-center text-muted-foreground">
+			<span class="pointer-events-none absolute inset-y-0 start-3 flex items-center text-muted-foreground">
 				<Icon name={icon} />
 			</span>
 		)
@@ -85,7 +85,7 @@ const shared = { "aria-invalid": invalid ? ("true" as const) : undefined, ...res
 				<select class={control} {...shared}>
 					<slot />
 				</select>
-				<span class="pointer-events-none absolute inset-y-0 right-3.5 flex select-none items-center text-muted-foreground opacity-50">
+				<span class="pointer-events-none absolute inset-y-0 end-3.5 flex select-none items-center text-muted-foreground opacity-50">
 					<Icon name="chevron-down" />
 				</span>
 			</>

@@ -80,11 +80,11 @@ export function coursePreviewPage(context: PageContext): Promise<PageResult<Cour
 		const lessons = sections.flatMap((section) => section.lessons);
 		const here = previewPath(course.id);
 		return {
-			course: courseCard(course),
+			course: courseCard(course, context.locals),
 			// Every lesson is shown; one that opens later for a learner says when.
-			outline: outline(course, sections, new Map(), undefined, {
+			outline: outline(course, sections, new Map(), context.locals, undefined, {
 				hrefOf: (lessonId) => `${here}/${lessonId}`,
-				notes: releaseNotes(course, sections),
+				notes: releaseNotes(course, sections, context.locals),
 			}),
 			startHref: lessons[0] ? `${here}/${lessons[0].id}` : null,
 			editHref: `/admin/courses/${course.id}`,
@@ -156,21 +156,21 @@ export function lessonPreviewPage(context: PageContext): Promise<PageResult<Less
 		);
 		const link = (item: Lesson | undefined) =>
 			item ? { title: item.title, href: `${here}/${item.id}` } : null;
-		const notes = releaseNotes(course, sections);
+		const notes = releaseNotes(course, sections, context.locals);
 		return {
 			course: { title: course.title, href: here },
 			lesson: {
 				title: lesson.title,
 				description: lesson.description ?? null,
 				objectives: objectivesOf(lesson),
-				duration: lessonDuration(lesson),
+				duration: lessonDuration(lesson, context.locals.t),
 				draft: lesson.status !== "published",
 				opens: notes.get(lesson.id) ?? null,
 			},
 			// A form sent here (a button can be enabled in the browser's tools)
 			// draws the page again and sends nothing.
 			action: `${here}/${lesson.id}`,
-			outline: outline(course, sections, new Map(), lesson.id, {
+			outline: outline(course, sections, new Map(), context.locals, lesson.id, {
 				hrefOf: (lessonId) => `${here}/${lessonId}`,
 				notes,
 			}),
@@ -178,6 +178,7 @@ export function lessonPreviewPage(context: PageContext): Promise<PageResult<Less
 				.map((activity) =>
 					activityView(
 						activity,
+						context.locals,
 						undefined,
 						null,
 						new Map(),

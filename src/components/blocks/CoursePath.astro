@@ -10,8 +10,14 @@ interface Props {
 }
 
 const { steps, caption } = Astro.props;
+const { t } = Astro.locals;
 const shown = steps.slice(0, 12);
-const said = { todo: "", started: " (in progress)", done: " (completed)" };
+const said = (step: Props["steps"][number]) =>
+	step.state === "started"
+		? t("coursePath.inProgress", { title: step.title })
+		: step.state === "done"
+			? t("coursePath.completed", { title: step.title })
+			: step.title;
 ---
 
 <div data-course-path>
@@ -19,7 +25,7 @@ const said = { todo: "", started: " (in progress)", done: " (completed)" };
 		{
 			shown.map((step) => (
 				<li data-track={step.state} data-path-state={step.state}>
-					<a href={step.href} title={step.title} aria-label={`${step.title}${said[step.state]}`} />
+					<a href={step.href} title={step.title} aria-label={said(step)} />
 				</li>
 			))
 		}

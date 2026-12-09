@@ -237,6 +237,12 @@ catch one, go back to pass 1.
   only; the control has its own label.
 - A dash used to join two thoughts in a label or a sentence. Write two
   sentences.
+- A word of a user page written in its markup, or in `src/lib/pages.ts`,
+  instead of a message (see "Words in every language").
+- `ml-`, `mr-`, `pl-`, `pr-`, `left-`, `right-`, `text-left`, `border-l` or
+  any other utility placed by left or right: `ms-`, `me-`, `ps-`, `pe-`,
+  `start-`, `end-`, `text-start`, `border-s` mirror on a page read right to
+  left.
 - A secret (a key) shown in an `Alert`, a `Toast` or an address. A secret
   shown once is a read-only `Field` with `code`, in a `Card`, under a
   `Section` that says it will not be shown again; what to paste it into is a
@@ -563,6 +569,42 @@ alone is not one) and `aria-pressed` where it is on or off; the toolbar is one
 stop for Tab, with the arrow keys along it. Without JavaScript, or with
 "Plain text" pressed, the box is what shows. To turn it off, delete the
 `<script>` that imports `text-editor` in `src/layouts/Admin.astro`.
+
+### Words in every language
+
+A user page takes every word from the messages, `src/messages/<tag>.ts`,
+one file per language, English's (`en.ts`) the reference: `const { t } =
+Astro.locals` and `{t("courseAction.enrol")}`, in markup, a label, an
+`aria-label` or a placeholder alike. `src/lib/pages.ts` does the same with
+`context.locals.t` for the sentences it builds. A unit test fails on a word
+left in a user page's markup or in `pages.ts`.
+
+- **A new word** gets a key named for where it is used
+  (`<component>.<what>`) in `en.ts` and in every other language's file, in
+  the same change.
+- **A message is plain text.** A value is a `{placeholder}` the page fills;
+  a number given as a number is written the language's way. A sentence with
+  a link in it is one message with `{link}`: `around(t, key, "link")` gives
+  the words before and after it. Never two halves of a sentence glued in
+  markup: word order is not the same in every language.
+- **Counting** is a plural message, `{ one, other }` (and the forms a
+  language has), chosen by `{count}`. Never `n === 1 ? ... : ...`.
+- **Dates, prices, numbers and lengths** come from `src/lib/format.ts` with
+  the page's language (`Astro.locals.lang`): `longDate`, `formatPrice`,
+  `formatMinutes`.
+- **A script's words** (a button that changes its label, "Copied") are
+  written by the server into a `data-` attribute of the element the script
+  finds; the script reads it from there.
+- **The academy's and a course's own words** (its name, heading and text; a
+  course's title, text and lessons) are shown as written, in an element
+  carrying their own `lang` (`settings.language`, a course's `lang`) when
+  that is not the page's.
+- **Right to left.** Place things by start and end, never left and right,
+  and give an icon that points along the line (`arrow-right`,
+  `chevron-left`) to `Icon`, which turns it around on a page read right to
+  left.
+
+The admin area is in English; its words stay in its pages.
 
 ## Everyone can use it
 

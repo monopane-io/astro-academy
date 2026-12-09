@@ -14,19 +14,14 @@ if (response) return response;
 Astro.response.status = 400;
 Astro.response.headers.set("Cache-Control", "no-store");
 Astro.response.headers.set("Referrer-Policy", "no-referrer");
+const { t } = Astro.locals;
 ---
 
-<Auth title="Sign in">
+<Auth title={t("authJwt.title")}>
 	<Alert variant="error" class="mt-6" role="alert" data-sso-failed>
-		This sign-in link did not work. It may have expired or been used already.
+		{t("authJwt.failed")}
 	</Alert>
 	<p class="mt-6 text-center text-sm">
-		{
-			data.retry ? (
-				<TextLink href={data.retry}>Sign in again</TextLink>
-			) : (
-				"Go back to your account with us and follow its link to the academy again."
-			)
-		}
+		{data.retry ? <TextLink href={data.retry}>{t("authJwt.signInAgain")}</TextLink> : t("authJwt.goBack")}
 	</p>
 </Auth>

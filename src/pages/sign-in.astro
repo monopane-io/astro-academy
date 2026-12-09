@@ -8,9 +8,10 @@ import { signInPage } from "../lib/pages";
 
 const { response, data } = await signInPage(Astro);
 if (response) return response;
+const { t } = Astro.locals;
 ---
 
-<Auth title="Sign in">
+<Auth title={t("signIn.title")}>
 	{
 		data.mode === "jwt" || data.mode === "oidc" ? (
 			<>
@@ -20,22 +21,18 @@ if (response) return response;
 					</Alert>
 				) : (
 					<p class="mt-2 text-center text-muted-foreground text-sm" data-sso-elsewhere>
-						You sign in to this academy from your account with us. Sign in there, then follow its
-						link to the academy.
+						{t("signIn.elsewhere")}
 					</p>
 				)}
 			</>
 		) : data.linkSent ? (
 			<Alert variant="success" class="mt-6" data-link-sent>
-				If that address can receive email, a sign-in link is on its way. It works once and expires in
-				15 minutes.
+				{t("signIn.linkSent")}
 			</Alert>
 		) : (
 			<>
 				<p class="mt-2 text-center text-muted-foreground text-sm">
-					{data.mode === "demo"
-						? "Enter a name and an email address to try the academy. Nothing is sent to you."
-						: "Enter your email address and we will send you a link that signs you in."}
+					{data.mode === "demo" ? t("signIn.demo") : t("signIn.intro")}
 				</p>
 				{data.error && (
 					<Alert variant="error" class="mt-6" role="alert">
@@ -44,9 +41,9 @@ if (response) return response;
 				)}
 				<form class="mt-6" method="post" data-astro-reload>
 					<FieldGroup>
-					<Field label="Your name" name="name" autocomplete="name" value={data.name} />
+					<Field label={t("signIn.name")} name="name" autocomplete="name" value={data.name} />
 					<Field
-						label="Email address"
+						label={t("signIn.email")}
 						name="email"
 						type="email"
 						autocomplete="email"
@@ -54,7 +51,7 @@ if (response) return response;
 						value={data.email}
 					/>
 					<Button variant="primary" type="submit">
-						{data.mode === "demo" ? "Sign in" : "Email me a sign-in link"}
+						{data.mode === "demo" ? t("signIn.demoSubmit") : t("signIn.submit")}
 					</Button>
 					</FieldGroup>
 				</form>

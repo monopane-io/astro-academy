@@ -10,6 +10,7 @@ import Tabs from "../../../components/blocks/Tabs.astro";
 import Alert from "../../../components/ui/Alert.astro";
 import Button from "../../../components/ui/Button.astro";
 import Card from "../../../components/ui/Card.astro";
+import Checkbox from "../../../components/ui/Checkbox.astro";
 import Field from "../../../components/ui/Field.astro";
 import FieldGroup from "../../../components/ui/FieldGroup.astro";
 import TextLink from "../../../components/ui/TextLink.astro";
@@ -21,6 +22,7 @@ import {
 	FEATURES,
 	FONTS,
 	HEADER_STYLES,
+	LANGUAGE_CHOICES,
 	NAVIGATION_ROWS,
 	SIGN_IN_METHODS,
 	TINTS,
@@ -35,6 +37,7 @@ if (response) return response;
 const { values, errors, template, canChange } = data;
 const v = (name: string) => values[name] ?? "";
 const signInError = errors["signIn.emailLink"] ?? errors["signIn.singleSignOn"] ?? errors.signIn;
+const offered = v("words.languages").split(",");
 const description = template
 	? "How your academy looks, what it says, what is on in it and how people sign in. Preview a change on the preview address before it is live, then save it."
 	: "How your academy looks. It is read on every page, so a change shows at once.";
@@ -173,7 +176,7 @@ const description = template
 												{data.imported.links.slice(0, 4).map((link) => <span>{link.label}</span>)}
 											</span>
 											<span
-												class="ml-auto inline-flex h-8 items-center px-3 font-semibold text-sm"
+												class="ms-auto inline-flex h-8 items-center px-3 font-semibold text-sm"
 												style={`background: ${data.imported.preview.color}; color: ${data.imported.preview.onColor}; border-radius: ${data.imported.preview.radius};`}
 											>
 												{data.imported.action?.label ?? "Sign in"}
@@ -475,6 +478,47 @@ const description = template
 
 					{template && (
 						<Section
+							title="Languages"
+							id="languages"
+							description="The language of the academy's pages. Each visitor sees the one they chose at the foot of a page, else the one their browser asks for, else the academy's own. The name, heading and text above are shown as you wrote them."
+						>
+							<Card class="max-w-form">
+								<FieldGroup>
+									<Field
+										label="The academy's language"
+										name="words.language"
+										as="select"
+										error={errors["words.language"]}
+										hint="The one its name, heading and text are written in, and the one a visitor sees when their browser asks for none of those offered."
+									>
+										{LANGUAGE_CHOICES.map((language) => (
+											<option value={language.value} selected={v("words.language") === language.value}>{language.label}</option>
+										))}
+									</Field>
+									<fieldset class="flex flex-col gap-3" data-languages-offered>
+										<legend class="mb-1 font-medium text-sm">Offered to visitors</legend>
+										{LANGUAGE_CHOICES.map((language) => (
+											<Checkbox
+												label={language.label}
+												name="words.languages"
+												value={language.value}
+												checked={offered.includes(language.value)}
+											/>
+										))}
+										<p class="text-muted-foreground text-sm">With more than one, a list at the foot of every page lets people choose. Keep the academy's own language ticked.</p>
+										{errors["words.languages"] && (
+											<p class="text-destructive text-sm" role="alert" data-field-error="words.languages">
+												{errors["words.languages"]}
+											</p>
+										)}
+									</fieldset>
+								</FieldGroup>
+							</Card>
+						</Section>
+					)}
+
+					{template && (
+						<Section
 							title="Header"
 							id="navigation"
 							description="How the academy's header looks, and links to your company's website in it, after the academy's own (on a phone, in its menu). Import brand copies both from your website's header. No links: none."
@@ -588,7 +632,7 @@ const description = template
 						data-settings-actions
 					>
 						{data.updatedOn && (
-							<p class="mr-auto text-muted-foreground text-sm">Last saved {data.updatedOn}</p>
+							<p class="me-auto text-muted-foreground text-sm">Last saved {data.updatedOn}</p>
 						)}
 						{data.hasDraft && (
 							<Button variant="ghost" type="submit" name="do" value="discard">

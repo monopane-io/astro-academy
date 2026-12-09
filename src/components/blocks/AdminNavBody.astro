@@ -73,13 +73,13 @@ const left = `Signed in for ${minutesLeft} more ${minutesLeft === 1 ? "minute" :
 <div class="pt-4 lg:pt-5">
 	<p class="px-4 font-bold text-lg tracking-tight lg:px-5">
 		{config.siteName}
-		<span class="ml-1 font-medium text-muted-foreground text-sm">Admin</span>
+		<span class="ms-1 font-medium text-muted-foreground text-sm">Admin</span>
 	</p>
 	<nav aria-label="Admin" class="flex flex-col gap-5 px-4 pt-5">
 		<ul class="flex flex-col">
 			<li class="py-px">
 				<a class={item} href={overview.href} aria-current={overview.current ? "page" : undefined}>
-					<Icon name={overview.icon} size="lg" class="mr-2 opacity-70" />
+					<Icon name={overview.icon} size="lg" class="me-2 opacity-70" />
 					<span class="flex-1 truncate">{overview.label}</span>
 				</a>
 			</li>
@@ -94,7 +94,7 @@ const left = `Signed in for ${minutesLeft} more ${minutesLeft === 1 ? "minute" :
 						{group.items.map((section) => (
 							<li class="py-px">
 								<a class={item} href={section.href} aria-current={section.current ? "page" : undefined}>
-									<Icon name={section.icon} size="lg" class="mr-2 opacity-70" />
+									<Icon name={section.icon} size="lg" class="me-2 opacity-70" />
 									<span class="flex-1 truncate">{section.label}</span>
 								</a>
 							</li>
@@ -109,14 +109,14 @@ const left = `Signed in for ${minutesLeft} more ${minutesLeft === 1 ? "minute" :
 	<ul class="flex flex-col">
 		<li class="py-px">
 			<a class={item} href="/">
-				<Icon name="external" size="lg" class="mr-2 opacity-70" />
+				<Icon name="external" size="lg" class="me-2 opacity-70" />
 				<span class="flex-1 truncate">View the site</span>
 			</a>
 		</li>
 		<li class="py-px">
 			<form method="post" action="/admin/sign-out">
-				<button class={`${item} cursor-pointer text-left`} type="submit">
-					<Icon name="log-out" size="lg" class="mr-2 opacity-70" />
+				<button class={`${item} cursor-pointer text-start`} type="submit">
+					<Icon name="log-out" size="lg" class="me-2 opacity-70" />
 					<span class="flex-1 truncate">Leave admin</span>
 				</button>
 			</form>

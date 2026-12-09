@@ -8,11 +8,13 @@
 interface Props {
 	title: string;
 	text?: string | null;
+	/** The language the title and text are written in, when it may not be the page's: the academy's own words. */
+	lang?: string;
 	/** The https address of a picture. */
 	image?: string | null;
 }
 
-const { title, text, image } = Astro.props;
+const { title, text, lang, image } = Astro.props;
 // A slot that was passed but came out empty (a condition that was false) takes no room.
 const rendered = async (name: string) =>
 	Astro.slots.has(name) ? (await Astro.slots.render(name)).trim() : "";
@@ -28,8 +30,8 @@ const aside = await rendered("aside");
 		]}
 	>
 		<div>
-			<h1 class="max-w-prose text-display">{title}</h1>
-			{text && <p class="mt-4 max-w-prose whitespace-pre-line text-pretty text-base text-muted-foreground sm:text-lg/relaxed">{text}</p>}
+			<h1 class="max-w-prose text-display" lang={lang}>{title}</h1>
+			{text && <p class="mt-4 max-w-prose whitespace-pre-line text-pretty text-base text-muted-foreground sm:text-lg/relaxed" lang={lang}>{text}</p>}
 			{
 				body && (
 					<div class="mt-4 flex flex-wrap gap-4 sm:mt-6">

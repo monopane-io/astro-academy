@@ -1,4 +1,5 @@
 ---
+import { around } from "../../lib/i18n";
 import type { LiveSessionView } from "../../lib/live-session";
 import { surface } from "../../lib/ui";
 import Alert from "../ui/Alert.astro";
@@ -21,9 +22,12 @@ interface Props {
 	action: string;
 	/** A preview in the admin area: the buttons are shown, and none sends anything. */
 	preview?: boolean;
+	/** The language the course is written in, for what the session covers. */
+	lang?: string | null;
 }
 
-const { session: live, action, preview = false } = Astro.props;
+const { session: live, action, preview = false, lang } = Astro.props;
+const { t } = Astro.locals;
 const mine = live.mine;
 const tone = {
 	registered: "success",
@@ -33,19 +37,26 @@ const tone = {
 	cancelled: "destructive",
 } as const;
 const words = {
-	register: "Register",
-	waitlist: "Join the waiting list",
-	change: "Change to this session",
+	register: t("liveSession.register"),
+	waitlist: t("liveSession.joinWaitlist"),
+	change: t("liveSession.changeToThis"),
 } as const;
 const timesId = `${live.id}-times`;
+/** "Online, with Ada", "Room 4, with Ada, 3 places left". */
+const details = (line: { place: string; host: string | null }, places?: string | null) =>
+	[line.place, line.host && t("liveSession.withHost", { host: line.host }), places]
+		.filter(Boolean)
+		.join(", ");
+const leaving = mine?.state === "waitlisted";
 ---
 
 <ActivityHeader
 	title={live.title}
-	state={live.done ? "Attended" : (mine?.label ?? "Not registered")}
+	state={live.done ? t("liveSession.stateAttended") : (mine?.label ?? t("liveSession.notRegistered"))}
 	tone={live.done ? "success" : "neutral"}
+	lang={lang}
 />
-{live.html && <div class="reading" set:html={live.html} />}
+{live.html && <div class="reading" lang={lang} set:html={live.html} />}
 {live.problem && <Alert variant="error" role="alert" data-live-problem>{live.problem}</Alert>}
 
 {
@@ -55,9 +66,7 @@ const timesId = `${live.id}-times`;
 				<h3 class="text-subheading">{mine.session.when}</h3>
 				<Badge variant={tone[mine.state]} data-my-session-state>{mine.label}</Badge>
 			</div>
-			<p class="text-muted-foreground text-sm">
-				{[mine.session.place, mine.session.host && `with ${mine.session.host}`].filter(Boolean).join(", ")}
-			</p>
+			<p class="text-muted-foreground text-sm">{details(mine.session)}</p>
 			{mine.session.cancelled && <Alert variant="info" data-session-cancelled>{mine.session.cancelled}</Alert>}
 			<div class="flex flex-wrap items-center gap-3">
 				{mine.joinUrl && (
@@ -69,22 +78,22 @@ const timesId = `${live.id}-times`;
 						rel="noopener noreferrer"
 						data-join
 					>
-						Join
+						{t("liveSession.join")}
 					</Button>
 				)}
 				{mine.calendarHref && (
 					<Button variant="secondary" href={mine.calendarHref} download data-add-to-calendar>
-						Add to calendar
+						{t("liveSession.addToCalendar")}
 					</Button>
 				)}
 				{mine.open && mine.state === "registered" && live.times.some((time) => time.action === "change") && (
 					<Button variant="ghost" href={`#${timesId}`} data-change-session>
-						Change session
+						{t("liveSession.changeSession")}
 					</Button>
 				)}
 				{mine.open && (
 					<Button variant="ghost" type="button" data-dialog-open={`confirm-live-cancel-${live.id}`} disabled={preview} data-cancel-place>
-						{mine.state === "waitlisted" ? "Leave the waiting list" : "Cancel my place"}
+						{leaving ? t("liveSession.leaveWaitlist") : t("liveSession.cancelPlace")}
 					</Button>
 				)}
 			</div>
@@ -95,11 +104,9 @@ const timesId = `${live.id}-times`;
 					of={live.id}
 					action={action}
 					fields={{ activityId: live.id, session: mine.session.id }}
-					question={mine.state === "waitlisted" ? "Leave the waiting list?" : "Cancel your place?"}
-					consequence={mine.state === "waitlisted"
-						? "You lose your place in the line."
-						: "Your place goes to the next person waiting, if anyone is. You can register again while there is room."}
-					confirm={mine.state === "waitlisted" ? "Leave the waiting list" : "Cancel my place"}
+					question={leaving ? t("liveSession.leaveWaitlistQuestion") : t("liveSession.cancelPlaceQuestion")}
+					consequence={leaving ? t("liveSession.leaveWaitlistConsequence") : t("liveSession.cancelPlaceConsequence")}
+					confirm={leaving ? t("liveSession.leaveWaitlist") : t("liveSession.cancelPlace")}
 					undoable
 				/>
 			)}
@@ -110,15 +117,13 @@ const timesId = `${live.id}-times`;
 {
 	live.times.length > 0 && (
 		<div class="flex flex-col gap-3" id={timesId}>
-			<h3 class="text-subheading">{mine?.open ? "Other times" : "Times"}</h3>
+			<h3 class="text-subheading">{mine?.open ? t("liveSession.otherTimes") : t("liveSession.times")}</h3>
 			<ul class="flex flex-col gap-3" data-session-times>
 				{live.times.map((time) => (
 					<li class={`flex flex-wrap items-center gap-4 p-4 ${surface}`} data-session={time.id}>
 						<div class="min-w-48 flex-1">
 							<p class="font-medium">{time.when}</p>
-							<p class="mt-1 text-muted-foreground text-sm">
-								{[time.place, time.host && `with ${time.host}`, time.places].filter(Boolean).join(", ")}
-							</p>
+							<p class="mt-1 text-muted-foreground text-sm">{details(time, time.places)}</p>
 						</div>
 						{time.action && (
 							<form method="post" action={action} data-stay>
@@ -138,21 +143,25 @@ const timesId = `${live.id}-times`;
 }
 {
 	!mine && live.times.length === 0 && !live.problem && (
-		<p class="text-muted-foreground" data-no-sessions>No times are set yet. Come back later to register.</p>
+		<p class="text-muted-foreground" data-no-sessions>{t("liveSession.noTimes")}</p>
 	)
 }
 
 {
 	live.recordings.length > 0 && (
 		<ul class="flex flex-col gap-2" data-recordings>
-			{live.recordings.map((recording) => (
-				<li>
-					<TextLink href={recording.recordingUrl ?? ""} target="_blank" rel="noopener noreferrer">
-						Watch the recording
-					</TextLink>
-					<span class="text-muted-foreground text-sm"> of {recording.when}</span>
-				</li>
-			))}
+			{live.recordings.map((recording) => {
+				const [before, after] = around(t, "liveSession.recordingOf", "link", { when: recording.when });
+				return (
+					<li>
+						{before && <span class="text-muted-foreground text-sm">{before}</span>}
+						<TextLink href={recording.recordingUrl ?? ""} target="_blank" rel="noopener noreferrer">
+							{t("liveSession.watchRecording")}
+						</TextLink>
+						<span class="text-muted-foreground text-sm">{after}</span>
+					</li>
+				);
+			})}
 		</ul>
 	)
 }

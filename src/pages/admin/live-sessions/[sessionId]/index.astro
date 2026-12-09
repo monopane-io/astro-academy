@@ -114,7 +114,7 @@ const tone = { attended: "success", absent: "destructive" } as const;
 							{person.attendanceLabel}
 						</Badge>
 					</td>
-					<td class="text-right">
+					<td class="text-end">
 						{canMark && open && (
 							<Menu label={`Attendance of ${person.name}`}>
 								<MenuItem fields={{ do: "mark", user: person.userId, attended: "yes" }}>Mark attended</MenuItem>
@@ -139,7 +139,7 @@ const tone = { attended: "success", absent: "destructive" } as const;
 								{person.email && <span class="block break-all text-muted-foreground text-sm">{person.email}</span>}
 							</td>
 							<td>{person.place}</td>
-							<td class="hidden whitespace-nowrap text-right text-muted-foreground text-sm md:table-cell">{person.registered}</td>
+							<td class="hidden whitespace-nowrap text-end text-muted-foreground text-sm md:table-cell">{person.registered}</td>
 						</tr>
 					))}
 				</Table>

@@ -18,6 +18,7 @@ interface Props {
 }
 
 const { page } = Astro.props;
+const { t } = Astro.locals;
 const { progress, sale } = page;
 const forSale = sale !== null && sale.prices.length > 0 && page.steps.length > 0;
 ---
@@ -31,8 +32,8 @@ const forSale = sale !== null && sale.prices.length > 0 && page.steps.length > 0
 				<ProgressRing value={progress.done} max={progress.total} />
 				<p class="font-medium">
 					{page.completed
-						? "You have completed this path."
-						: `${progress.done} of ${progress.total} courses completed`}
+						? t("pathAction.completed")
+						: t("pathAction.progress", { done: progress.done, count: progress.total })}
 				</p>
 			</div>
 		)
@@ -40,7 +41,7 @@ const forSale = sale !== null && sale.prices.length > 0 && page.steps.length > 0
 	{
 		page.completed ? (
 			<Button variant="primary" size="lg" href={page.certificateHref}>
-				See your certificate
+				{t("pathAction.certificate")}
 			</Button>
 		) : forSale && sale ? (
 			<PriceList
@@ -48,36 +49,38 @@ const forSale = sale !== null && sale.prices.length > 0 && page.steps.length > 0
 				what="path"
 				signedIn={page.signedIn}
 				redeemHref={page.redeemHref}
-				includes={`for ${page.courseCount}`}
+				includes={t("pathAction.includes", { courses: page.courseCount })}
 				data-path-sale
 			/>
 		) : sale && page.steps.length > 0 ? (
 			<p class="text-muted-foreground" data-path-not-on-sale>
-				This path is not on sale yet.
+				{t("pathAction.notOnSale")}
 				{page.redeemHref && (
 					<>
 						{" "}
-						<TextLink href={page.redeemHref} data-redeem-link>Have an access code?</TextLink>
+						<TextLink href={page.redeemHref} data-redeem-link>{t("pathAction.accessCode")}</TextLink>
 					</>
 				)}
 			</p>
 		) : page.enrolled && page.next ? (
 			<Button variant="primary" size="lg" href={page.next.href}>
-				{page.next.buy ? "Buy the next course" : page.next.started ? "Continue" : "Start the next course"}
+				{page.next.buy
+					? t("pathAction.buyNext")
+					: page.next.started
+						? t("pathAction.continue")
+						: t("pathAction.startNext")}
 			</Button>
 		) : !page.enrolled && page.steps.length > 0 ? (
 			<form class="flex flex-wrap items-center gap-x-4 gap-y-2" method="post">
 				<Button variant="primary" size="lg" type="submit">
-					Enrol in this path
+					{t("pathAction.enrol")}
 				</Button>
 				<p class="text-muted-foreground text-sm">
-					{page.signedIn
-						? "You are enrolled in its courses as well."
-						: "You will be asked to sign in first."}
+					{page.signedIn ? t("pathAction.coursesToo") : t("pathAction.signInFirst")}
 				</p>
 			</form>
 		) : null
 	}
-	{page.steps.length === 0 && <p class="text-muted-foreground">This path has no published courses yet.</p>}
+	{page.steps.length === 0 && <p class="text-muted-foreground">{t("pathAction.noCourses")}</p>}
 	</div>
 </Card>

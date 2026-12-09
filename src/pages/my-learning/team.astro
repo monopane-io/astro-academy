@@ -18,14 +18,16 @@ import { myTeamPage } from "../../lib/pages";
 const { response, data } = await myTeamPage(Astro);
 if (response) return response;
 const { people, behind, indirect, done, error } = data;
-const count = people.length === 1 ? "One person reports" : `${people.length} people report`;
+const { t } = Astro.locals;
+const reports = t(indirect ? "myTeam.reportsIndirect" : "myTeam.reports", { count: people.length });
+const behindLine = behind === 0 ? t("myTeam.behindNone") : t("myTeam.behind", { count: behind });
 ---
 
-<Base title="My team">
+<Base title={t("myTeam.title")}>
 	<PageIntro
-		title="My team"
-		back={{ href: "/my-learning", label: "My learning" }}
-		text={`${count} to you${indirect ? ", directly or through others" : ""}. ${behind === 0 ? "Nobody is behind on required training." : `${behind} ${behind === 1 ? "is" : "are"} behind on required training.`}`}
+		title={t("myTeam.title")}
+		back={{ href: "/my-learning", label: t("myLearning.title") }}
+		text={`${reports} ${behindLine}`}
 	>
 		<Fragment slot="meta">
 			{
@@ -33,13 +35,13 @@ const count = people.length === 1 ? "One person reports" : `${people.length} peo
 					<form method="post">
 						<input type="hidden" name="do" value="remind" />
 						<Button variant="primary" size="sm" type="submit" data-remind-overdue>
-							Remind everyone overdue
+							{t("myTeam.remindOverdue")}
 						</Button>
 					</form>
 				)
 			}
 			<TextLink href={indirect ? "/my-learning/team" : "/my-learning/team?include=indirect"} data-team-indirect>
-				{indirect ? "Show direct reports only" : "Show their teams too"}
+				{indirect ? t("myTeam.directOnly") : t("myTeam.indirect")}
 			</TextLink>
 		</Fragment>
 	</PageIntro>
@@ -50,13 +52,19 @@ const count = people.length === 1 ? "One person reports" : `${people.length} peo
 		people.map((person) => (
 			<LearningList title={person.about ? `${person.name}, ${person.about}` : person.name} data-team-member={person.name}>
 				<li class="flex flex-wrap items-center justify-between gap-2 text-muted-foreground text-sm" data-team-standing>
-					{person.rows.length === 0 ? `${person.standing}. Not enrolled in anything yet.` : person.standing}
+					{person.rows.length === 0 ? t("myTeam.notEnrolled", { standing: person.standing }) : person.standing}
 					{person.remind && (
 						<form method="post">
 							<input type="hidden" name="do" value="remind" />
 							<input type="hidden" name="userId" value={person.id} />
-							<Button variant="secondary" size="sm" type="submit" aria-label={`Remind ${person.name}`} data-remind>
-								Remind
+							<Button
+								variant="secondary"
+								size="sm"
+								type="submit"
+								aria-label={t("myTeam.remindPerson", { name: person.name })}
+								data-remind
+							>
+								{t("myTeam.remind")}
 							</Button>
 						</form>
 					)}

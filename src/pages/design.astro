@@ -92,6 +92,7 @@ const tile = (
 	duration: "45 min",
 	level: "Beginner",
 	language: null,
+	lang: null,
 	audience: null,
 	objectives: [],
 	enrolled,
@@ -283,6 +284,8 @@ const sampleDiscussion = discussionView(
 		canPost: true,
 	},
 	new URL("http://design/design?reply=pst_1"),
+	{},
+	Astro.locals,
 );
 ---
 
@@ -527,12 +530,12 @@ const sampleDiscussion = discussionView(
 			<tr>
 				<td class="font-medium">A tour of this academy</td>
 				<td><Badge variant="success">Published</Badge></td>
-				<td class="text-right tabular-nums">128</td>
+				<td class="text-end tabular-nums">128</td>
 			</tr>
 			<tr>
 				<td class="font-medium">Onboarding</td>
 				<td><Badge>Draft</Badge></td>
-				<td class="text-right tabular-nums">0</td>
+				<td class="text-end tabular-nums">0</td>
 			</tr>
 			<Pager slot="footer" summary="The newest 2" firstHref="#" firstLabel="Newest" nextHref="#" nextLabel="Older" />
 		</Table>
@@ -810,7 +813,7 @@ const sampleDiscussion = discussionView(
 		description="Ours, after GitHub Discussions' and Discourse's threads: a thread on a surface, its replies set in, Team on the academy's own posts, a hidden post in its place, and Reply opened in place."
 	>
 		<div class="max-w-prose">
-			<Discussion discussion={sampleDiscussion} title="Discussion of this lesson" about="this lesson" class="" />
+			<Discussion discussion={sampleDiscussion} title="Discussion of this lesson" about="lesson" class="" />
 		</div>
 	</Section>
 
@@ -820,7 +823,7 @@ const sampleDiscussion = discussionView(
 	>
 		<div class="max-w-prose">
 			<Tutor
-				about="this lesson"
+				about="lesson"
 				class=""
 				tutor={{
 					conversationId: "tuc_sample",

@@ -4,20 +4,22 @@ import ThemeSwitch from "../ui/ThemeSwitch.astro";
 
 /**
  * The foot of every user page: the academy's name, its pages once more, and
- * links to its terms and privacy pages when its settings name them, and the
- * reader's choice of light or dark.
+ * links to its terms and privacy pages when its settings name them, the
+ * languages it offers when more than one (each link named in its own
+ * language), and the reader's choice of light or dark. The academy's name
+ * and text are in its own language, whatever the page's.
  */
-const { config, settings } = Astro.locals;
-const { pages, user, signIn } = academyNav(Astro);
+const { config, settings, t } = Astro.locals;
+const { pages, user, signIn, languages } = academyNav(Astro);
 ---
 
 <footer class="no-print border-border border-t">
 	<div class="mx-auto flex max-w-page flex-wrap items-center justify-between gap-x-8 gap-y-3 p-4 text-muted-foreground text-sm sm:px-6">
-		<p>
+		<p lang={settings.language}>
 			<span class="font-semibold text-foreground">{config.siteName}</span>
-			{config.tagline && <span class="ml-2 hidden sm:inline">{config.tagline}</span>}
+			{config.tagline && <span class="ms-2 hidden sm:inline">{config.tagline}</span>}
 		</p>
-		<nav aria-label="Footer">
+		<nav aria-label={t("footer.label")}>
 			<ul class="flex flex-wrap items-center gap-x-4 gap-y-2 font-medium md:gap-x-6">
 				{
 					pages.map((page) => (
@@ -32,7 +34,7 @@ const { pages, user, signIn } = academyNav(Astro);
 					!user && (
 						<li>
 							<a class="hover:underline" href={signIn.href} data-astro-prefetch="false">
-								Sign in
+								{signIn.label}
 							</a>
 						</li>
 					)
@@ -41,7 +43,7 @@ const { pages, user, signIn } = academyNav(Astro);
 					settings.termsUrl && (
 						<li>
 							<a class="hover:underline" href={settings.termsUrl} rel="noopener" data-terms-link>
-								Terms
+								{t("footer.terms")}
 							</a>
 						</li>
 					)
@@ -50,13 +52,38 @@ const { pages, user, signIn } = academyNav(Astro);
 					settings.privacyUrl && (
 						<li>
 							<a class="hover:underline" href={settings.privacyUrl} rel="noopener" data-privacy-link>
-								Privacy
+								{t("footer.privacy")}
 							</a>
 						</li>
 					)
 				}
 			</ul>
 		</nav>
+		{
+			// Choosing is a whole new page, never fetched ahead: the choice is kept in a cookie.
+			languages.length > 0 && (
+				<nav aria-labelledby="footer-languages" class="flex flex-wrap items-center gap-x-3 gap-y-1" data-languages>
+					<span id="footer-languages">{t("languages.label")}</span>
+					<ul class="flex flex-wrap items-center gap-x-3 gap-y-1 font-medium">
+						{languages.map((language) => (
+							<li>
+								<a
+									class="hover:underline aria-[current]:text-foreground aria-[current]:underline"
+									href={language.href}
+									lang={language.tag}
+									hreflang={language.tag}
+									aria-current={language.current ? "true" : undefined}
+									data-astro-reload
+									data-astro-prefetch="false"
+								>
+									{language.name}
+								</a>
+							</li>
+						))}
+					</ul>
+				</nav>
+			)
+		}
 		<ThemeSwitch />
 	</div>
 </footer>

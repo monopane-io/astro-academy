@@ -48,6 +48,12 @@ declare namespace App {
 		points: import("./lib/monopane").PointsSettings | null;
 		/** Its words, what is on and how people sign in (src/lib/settings.ts). */
 		settings: import("./lib/settings").Settings;
+		/** The page's language, a BCP 47 tag (src/lib/i18n.ts); English in the admin area. */
+		lang: string;
+		/** Which way its text runs. */
+		dir: "ltr" | "rtl";
+		/** Its words: a message in the page's language (src/messages). */
+		t: import("./lib/i18n").Translate;
 		/** Addresses this page frames besides video hosts: SCORM players, embedded labs (src/lib/frames.ts). */
 		frameOrigins?: string[];
 		/**

@@ -16,12 +16,12 @@ const { config } = Astro.locals;
 ---
 
 <div
-	class="flex h-14 items-center justify-between border-border border-b bg-card p-3 pl-4 lg:hidden"
+	class="flex h-14 items-center justify-between border-border border-b bg-card p-3 ps-4 lg:hidden"
 	data-admin-bar
 >
 	<p class="font-bold text-lg tracking-tight">
 		{config.siteName}
-		<span class="ml-1 font-medium text-muted-foreground text-sm">Admin</span>
+		<span class="ms-1 font-medium text-muted-foreground text-sm">Admin</span>
 	</p>
 	<Drawer id="admin-menu" label="Menu">
 		<AdminNavBody minutesLeft={minutesLeft} />
@@ -29,7 +29,7 @@ const { config } = Astro.locals;
 </div>
 
 <aside
-	class="hidden h-dvh w-full flex-col justify-between overflow-auto border-border border-r bg-card lg:sticky lg:top-0 lg:flex"
+	class="hidden h-dvh w-full flex-col justify-between overflow-auto border-border border-e bg-card lg:sticky lg:top-0 lg:flex"
 	data-admin-bar
 >
 	<AdminNavBody minutesLeft={minutesLeft} />

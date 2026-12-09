@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { pageLanguage } from "../../src/lib/i18n";
 import {
 	captionsOf,
 	chaptersOf,
@@ -11,36 +12,44 @@ import {
 	transcriptOf,
 } from "../../src/lib/metadata";
 
+const { t } = pageLanguage("en");
+
 describe("a course's and a lesson's metadata", () => {
 	it("is read when set, and is nothing when missing or of the wrong kind", () => {
-		expect(levelLabel({ level: "beginner" })).toBe("Beginner");
-		expect(levelLabel({ level: "expert" })).toBeNull();
-		expect(levelLabel({})).toBeNull();
-		expect(courseLanguage({ language: "en" })).toBe("English");
-		expect(courseLanguage({ language: null })).toBeNull();
+		expect(levelLabel({ level: "beginner" }, t)).toBe("Beginner");
+		expect(levelLabel({ level: "beginner" }, pageLanguage("fr").t)).toBe("Débutant");
+		expect(levelLabel({ level: "expert" }, t)).toBeNull();
+		expect(levelLabel({ level: "constructor" }, t)).toBeNull();
+		expect(levelLabel({}, t)).toBeNull();
+		expect(courseLanguage({ language: "en" }, "en")).toBe("English");
+		expect(courseLanguage({ language: null }, "en")).toBeNull();
 		expect(objectivesOf({ objectives: ["One", " ", 3, "Two"] })).toEqual(["One", "Two"]);
 		expect(objectivesOf({})).toEqual([]);
 		expect(lessonMinutes({ estimatedMinutes: 12 })).toBe(12);
 		expect(lessonMinutes({ estimatedMinutes: "12" })).toBeNull();
 	});
 
-	it("names a language, or keeps the tag it cannot name", () => {
-		expect(languageName("pt-BR")).toBe("Brazilian Portuguese");
-		expect(languageName("not a tag")).toBe("not a tag");
+	it("names a language in the page's language, or keeps the tag it cannot name", () => {
+		expect(languageName("pt-BR", "en")).toBe("Brazilian Portuguese");
+		expect(languageName("es", "fr")).toBe("espagnol");
+		expect(languageName("not a tag", "en")).toBe("not a tag");
 	});
 });
 
 describe("a video's text", () => {
 	it("keeps https caption files, one per language", () => {
 		expect(
-			captionsOf({
-				captions: [
-					{ language: "en", url: "https://cdn.example.com/en.vtt" },
-					{ language: "EN", url: "https://cdn.example.com/again.vtt" },
-					{ language: "fr", url: "http://cdn.example.com/fr.vtt" },
-					{ language: "de" },
-				],
-			}),
+			captionsOf(
+				{
+					captions: [
+						{ language: "en", url: "https://cdn.example.com/en.vtt" },
+						{ language: "EN", url: "https://cdn.example.com/again.vtt" },
+						{ language: "fr", url: "http://cdn.example.com/fr.vtt" },
+						{ language: "de" },
+					],
+				},
+				"en",
+			),
 		).toEqual([{ language: "en", label: "English", src: "https://cdn.example.com/en.vtt" }]);
 	});
 

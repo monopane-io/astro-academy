@@ -13,6 +13,7 @@ interface Props {
 }
 
 const { result } = Astro.props;
+const { t } = Astro.locals;
 ---
 
 <Alert
@@ -20,10 +21,9 @@ const { result } = Astro.props;
 	role="status"
 	data-quiz-result={result.passed ? "passed" : "failed"}
 >
-	You scored {result.score}
 	{
 		result.passed
-			? ". You passed."
-			: `. You need ${result.needed} to pass.${result.hint ? ` ${result.hint}` : ""}`
+			? t("quizResult.passed", { score: result.score })
+			: `${t("quizResult.failed", { score: result.score, needed: result.needed })}${result.hint ? ` ${result.hint}` : ""}`
 	}
 </Alert>

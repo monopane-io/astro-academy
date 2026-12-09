@@ -12,16 +12,17 @@ interface Props {
 }
 
 const { courses } = Astro.props;
+const { t } = Astro.locals;
 ---
 
 <section class="mb-12" aria-labelledby="continue" data-continue-more>
-	<h2 class="text-heading" id="continue">Also in progress</h2>
+	<h2 class="text-heading" id="continue">{t("continue.title")}</h2>
 	<ul class="mt-4 grid gap-3 sm:grid-cols-2">
 		{
 			courses.map((course) => (
 				<LearningRow title={course.title} href={course.href}>
 					<Button slot="action" variant="secondary" href={course.href}>
-						Continue
+						{t("continue.button")}
 					</Button>
 				</LearningRow>
 			))

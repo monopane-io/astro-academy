@@ -22,21 +22,22 @@ interface Props {
 
 const { course } = Astro.props;
 const { done, total } = course.progress;
+const { t } = Astro.locals;
 ---
 
 <section class={`flex flex-col gap-5 p-6 ${surface}`} aria-labelledby="current-course" data-continue>
 	<div class="flex items-center gap-4">
 		<ProgressRing value={done} max={total} />
 		<div class="min-w-0">
-			<p class="text-label">Where you left off</p>
+			<p class="text-label">{t("currentCourse.title")}</p>
 			<h2 class="mt-1 text-subheading wrap-anywhere" id="current-course">
 				<a class="hover:text-primary" href={course.href}>{course.title}</a>
 			</h2>
 			<p class="mt-1 text-muted-foreground text-sm tabular-nums" data-course-progress>
-				{done} of {total} activities done
+				{t("currentCourse.progress", { done, count: total })}
 			</p>
 			{course.opensNext && <p class="mt-1 text-muted-foreground text-sm" data-course-waiting>{course.opensNext}</p>}
 		</div>
 	</div>
-	<Button variant="primary" size="lg" href={course.nextHref}>Continue</Button>
+	<Button variant="primary" size="lg" href={course.nextHref}>{t("currentCourse.continue")}</Button>
 </section>

@@ -282,7 +282,8 @@ template. Its people then set it up in Monopane and in the admin area, and
 (kept a few seconds, as the branding is) instead of the ones above:
 `src/lib/settings.ts` says which. They are the look (the brand values, a logo
 and an icon), the words (the academy's name, the home page's heading and
-text, links to a terms and a privacy page), what is on (the catalogue,
+text, links to a terms and a privacy page, the academy's language and the
+languages it offers), what is on (the catalogue,
 learning paths, selling, certificates, keys for users' own agents, and the
 admin area's dispatches) and how people sign in (an emailed link, their
 company's single sign-on, or both). A preview deployment shows their draft.
@@ -299,7 +300,7 @@ is on and the words are empty, so the name and the home page's text are
 | Section | What it holds |
 |---|---|
 | `look` | `color`, `darkColor`, `headerColor`, `colorScheme`, `font`, `radius`, `tint` and `logoUrl`, as the `BRAND_*` settings take them (which win over the file), and `iconUrl`: an `https://` address of the icon browsers show in a tab. |
-| `words` | `name` (wins over `SITE_NAME`), `heading` (the home page's heading; null: "Welcome to" and the name), `text` (the home page's text; null: `SITE_TAGLINE`, `""`: none), `termsUrl` and `privacyUrl` (links in every page's footer; null: none). |
+| `words` | `name` (wins over `SITE_NAME`), `heading` (the home page's heading; null: "Welcome to" and the name), `text` (the home page's text; null: `SITE_TAGLINE`, `""`: none), `termsUrl` and `privacyUrl` (links in every page's footer; null: none), `language` (the academy's language, a tag of a file in `src/messages`: `"en"` when left out) and `languages` (those its pages are offered in, the academy's own always among them; left out: the academy's own alone). See "Languages". |
 | `header` | `style`: `"bar"` (the default), a bar the full width of the page, or `"floating"`, inset from the page's edges with its corners rounded as the look's, over a see-through ground. |
 | `navigation` | Links to your company's own website in the header, after the academy's own (on a phone, in its menu): `links`, up to six `{ "label", "url" }` with `https://` addresses, and `action`, one more shown as a button ("Get a demo"), or null. Empty: none. |
 | `features` | `catalog`, `paths`, `selling`, `certificates`, `userConnector` (users may give their own agent a key) `dispatches` (the admin area's tab for sending a course to another learning platform) and `accessCodes` (the `/redeem` page where people use an access code, and its links, and seats bought for a team): `true` or `false`. Left out: on. |
@@ -309,6 +310,33 @@ The project's branding in Monopane's console still wins over the look and
 the name, as it does over the `BRAND_*` settings. When Monopane turns an
 academy it ran from a template into your own code, it writes that academy's
 settings into this file, so the build serves the same academy.
+
+### Languages
+
+Every word of the user pages is in a messages file per language,
+`src/messages/<tag>.ts`: English (`en`), French (`fr`), German (`de`),
+Spanish (`es`) and Brazilian Portuguese (`pt-BR`). A page is in the
+language its visitor chose from the list at the foot of every page (kept in
+a `lang` cookie for a year), else the one their browser asks for (`fr-CA`
+gets French, `pt` Brazilian Portuguese), else the academy's own
+(`words.language`); only ever one listed in `words.languages`. An academy
+that changes nothing is English only. Dates, numbers, prices and lengths
+follow the page's language; the academy's name, heading and text, and each
+course's own text, are shown as written, marked with their own language. A
+page has one address in every language, so search engines index the
+academy's own. The admin area is in English.
+
+The French, German, Spanish and Brazilian Portuguese words were translated
+with the starter and have not yet been reviewed by a native speaker: have
+someone who speaks the language read them before your people do.
+
+To add a language: copy `src/messages/en.ts` to `src/messages/<tag>.ts`
+(a BCP 47 tag: `it`, `ja`, `ar`), translate each message (keep each
+`{placeholder}`, and give a counted message the plural forms the language
+has), and add the tag to `languages` in `academy.json`. `npm test` fails on
+a key missing or extra, or a placeholder that differs from English's. A
+language written right to left (`ar`, `he`) turns the pages around by
+itself. A new word in a page goes into every file in the same change.
 
 ### The academy's API key
 
@@ -508,7 +536,7 @@ Things worth knowing before you change it:
 - **Quiz answers never reach the site.** Activities are requested with `answers=omit`, so Monopane leaves the answer keys out. Quizzes are marked by Monopane, which says which questions were right and nothing more.
 - **Course content is cached for 30 seconds** in the Worker's memory, because it is the same for every user. Past that it is still served at once, for up to five more minutes, while a fresh copy is read in the background for the next visitor (stale-while-revalidate), so only a first read or one after a quiet spell is waited for. The branding and settings are kept 5 seconds and never shown past that, so a change to them shows on the next page. A change made in the admin area clears what is kept, so it shows at once. Progress is never cached. Change `CONTENT_CACHE_SECONDS` and `STALE_SECONDS` in `lib/monopane.ts`.
 - **Reads happen together.** The middleware checks the key, reads the look and checks who is signed in at the same time, and the home, course and lesson pages read what does not depend on something else at the same time: a page waits for its slowest read, not for all of them in a row.
-- **A signed-out visitor's pages may be kept for 10 seconds.** The catalogue, a course and a learning path, shown to someone not signed in, and `/catalog.json` and `/llms.txt`, are sent with `Cache-Control: public, max-age=10, s-maxage=10` and `Vary: Cookie`. Every other page, every page for a signed-in user or admin, and any reply that sets a cookie is sent with `private, no-store`, so nobody sees old progress. See `lib/caching.ts`.
+- **A signed-out visitor's pages may be kept for 10 seconds.** The catalogue, a course and a learning path, shown to someone not signed in, and `/catalog.json` and `/llms.txt`, are sent with `Cache-Control: public, max-age=10, s-maxage=10` and `Vary: Cookie` (and `Accept-Language`, in an academy that offers more than one language: the catalogue for agents is English). Every other page, every page for a signed-in user or admin, and any reply that sets a cookie is sent with `private, no-store`, so nobody sees old progress. See `lib/caching.ts`.
 - **A signed-in person's reads are answered near them.** Monopane's database has read-only copies around the world. Every answer of Monopane's carries a bookmark (`X-Bookmark`: how far the database had got), and a read that sends it back is answered by the nearest copy that has got as far, so the page is quicker and still shows every change the person made, whichever copy of the site handled it. The site keeps a signed-in person's bookmark in a cookie and sends it with their reads; the course content it keeps for everyone is read without one. A missing or stale bookmark only makes a page slower. See `lib/bookmark.ts`.
 - **The cookies the site sets**, all `HttpOnly`, `SameSite=Lax`, `Path=/`, and `Secure` with the `__Host-` prefix over https (the prefix is left off on `http://localhost`):
 
@@ -518,11 +546,12 @@ Things worth knowing before you change it:
   | `__Host-site_oidc` | the state of a sign-in through your identity provider (`AUTH_MODE=oidc`) | 10 minutes |
   | `__Host-site_sso` | the state and verifier of a sign-in through a client company's identity provider | 10 minutes |
   | `__Host-site_bookmark` | the signed-in user's bookmark, nothing else | a day, or until they sign out |
+  | `__Host-lang` | the language the visitor chose at the foot of a page, a tag, nothing else | a year |
   | `__Host-admin` | the admin's Monopane token, encrypted | an hour, or until they leave |
   | `__Host-admin_start` | the state of an admin sign-in | 10 minutes |
   | `__Host-admin_left` | that the admin chose to leave, so the next sign-in asks for their password | 30 days, or until they sign in again |
   | `__Host-admin_bookmark` | the admin's bookmark, nothing else | a day, or until they leave |
-- **Links are fetched ahead.** The client router fetches a link's page while the pointer rests on it (Astro's `prefetch`, in `astro.config.mjs`), and on a touch screen from the moment a finger comes down (`src/layouts/Document.astro`). A signed-out page fetched that way is the one shown on click; a signed-in page is fetched again. Hosted on Monopane, these pages are also kept at the edge for those 10 seconds and served to visitors who carry no cookie. If you put a cache of your own in front of the site, make sure it never serves a stored page to a request that carries the session cookie: not every cache honours `Vary: Cookie`. A page that starts a sign-in (`/sign-in` with OpenID Connect or a company connection, `/admin/sign-in`) is never started by a fetch ahead: it answers a request marked `Sec-Purpose: prefetch` with an empty 204, and the sign-in links carry `data-astro-prefetch="false"`. Starting a sign-in writes a cookie, and one written ahead would race the click's own.
+- **Links are fetched ahead.** The client router fetches a link's page while the pointer rests on it (Astro's `prefetch`, in `astro.config.mjs`), and on a touch screen from the moment a finger comes down (`src/layouts/Document.astro`). A signed-out page fetched that way is the one shown on click; a signed-in page is fetched again. Hosted on Monopane, these pages are also kept at the edge for those 10 seconds and served to visitors who carry no cookie, in an academy that offers one language (Monopane's cache keys on no language, so it keeps none of the pages of one that offers several). If you put a cache of your own in front of the site, make sure it never serves a stored page to a request that carries the session cookie: not every cache honours `Vary: Cookie`. A page that starts a sign-in (`/sign-in` with OpenID Connect or a company connection, `/admin/sign-in`) is never started by a fetch ahead: it answers a request marked `Sec-Purpose: prefetch` with an empty 204, and the sign-in links carry `data-astro-prefetch="false"`. Starting a sign-in writes a cookie, and one written ahead would race the click's own.
 - **A course page makes one request per lesson** the first time it is shown, to count activities. Cloudflare's free plan allows 50 outgoing requests per page view, so a course with more than about 40 lessons needs a paid plan or a change to how progress is counted.
 - **Forms are protected against cross-site requests** by Astro's origin check, which is on by default. Leave it on.
 - **Readings** understand a small, safe subset of Markdown (see `lib/markdown.ts`): headings, paragraphs, lists, callouts, blocks of code, **bold**, *italic*, `code`, links, pictures by their `https` address (`![what it shows](https://...)`), and a video's address alone on a line, which plays as its host's player (the hosts `lib/video.ts` knows, or a video file). A backslash before a mark shows the mark itself. All text is escaped. If you replace the renderer with full Markdown, turn the admin area's visual editor off (see [The admin area](#the-admin-area)): it writes only this subset.
@@ -573,7 +602,7 @@ The end-to-end test needs the site running (`npm run dev`) in demo mode against 
 - **Look:** set the brand in the academy's admin area (`/admin/settings`, where Import brand copies it from your company's website), or set `BRAND_COLOR`, `BRAND_DARK`, `BRAND_HEADER`, `BRAND_COLOR_SCHEME`, `BRAND_FONT`, `BRAND_RADIUS`, `BRAND_TINT` and `BRAND_LOGO_URL` (see "Settings"), or change the five brand values at the top of `src/styles/global.css` (colour, dark mode's colour, typeface, corner radius, tint). Dark mode is worked out from its own colour when one is given (a dark website with a lime accent beside a light product in blue), else from the main one. A header colour fills the header, in light and dark, with white or black words on it: for a logo made for a coloured bar. Monopane's branding wins where it sets a value, then the settings, then the stylesheet. The site reads Monopane's on each request (kept a few seconds), so a change there shows without a redeploy. Every other colour, light and dark, follows from those values, with readable text on every button whatever the colour; a value that is not what it should be (a colour that is not `#rrggbb`, a logo that is not `https://`) is ignored. The colours are named the way shadcn-style kits name theirs (`background`, `foreground`, `primary`, `border`, ...). The elements themselves are components; see "How the pages are built" below.
 - **Name, words and what is on:** `academy.json` (see "The academy's own settings"), with `SITE_NAME` and `SITE_TAGLINE` for a name and tagline it leaves out.
 - **Pages:** each is one `.astro` file under `src/pages`, and is almost all HTML. What a page does (who may see it, what a form does, what it shows) is a function in `src/lib/pages.ts`; the page calls it and draws the result. So you can rewrite every page's HTML, or rebuild the site on a UI library, without touching how it behaves.
-- **Words:** all the text users see is in those page files and in `layouts/Base.astro`.
+- **Words:** all the text users see is in `src/messages`, one file per language (see "Languages"); a page asks for each by its key with `t("key")`. The admin area's words are in its own pages, in English.
 - **Course tiles:** a course with an `imageUrl` shows that image; one without gets its first letter on a tinted cover (`src/components/blocks/CourseTile.astro`).
 
 ### How the pages are built

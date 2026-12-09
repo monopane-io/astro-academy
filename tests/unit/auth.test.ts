@@ -3,6 +3,7 @@ import { createDemoAdapter } from "../../src/lib/auth/demo";
 import { monopaneSender } from "../../src/lib/auth/email";
 import { MAGIC_LINK_TTL, createMagicLinkAdapter } from "../../src/lib/auth/magic-link";
 import type { EmailMessage, EmailSender, TokenStore } from "../../src/lib/auth/types";
+import { pageLanguage } from "../../src/lib/i18n";
 
 /** An in-memory stand-in for the KV namespace. */
 function memoryStore() {
@@ -61,6 +62,8 @@ const form = {
 	email: "Ada@Example.com",
 	origin: "https://academy.example",
 	next: "/courses/intro",
+	// The words of the page the form was sent from.
+	t: pageLanguage("en").t,
 };
 
 describe("demo sign-in", () => {
@@ -182,6 +185,27 @@ describe("magic-link sign-in", () => {
 		expect((await t.adapter.start({ ...form, email: "nope" })).kind).toBe("invalid");
 		expect(t.sent).toHaveLength(0);
 		expect(t.items.size).toBe(0);
+	});
+
+	it("writes the email in the language of the page it was asked from", async () => {
+		const t = setup();
+		await t.adapter.start({ ...form, t: pageLanguage("fr").t });
+		expect(t.sent[0]?.subject).toBe("Connexion à Acme Academy");
+		expect(t.sent[0]?.text).toBe(
+			[
+				"Utilisez ce lien pour vous connecter à Acme Academy\u00a0:",
+				"",
+				t.sent[0]?.link,
+				"",
+				"Il ne fonctionne qu’une fois et expire dans 15\u00a0minutes.",
+				"Si vous ne l’avez pas demandé, ignorez cet e-mail.",
+			].join("\n"),
+		);
+		// And a bad address is refused in it too.
+		expect(await t.adapter.start({ ...form, email: "nope", t: pageLanguage("de").t })).toEqual({
+			kind: "invalid",
+			message: "Geben Sie eine gültige E-Mail-Adresse ein.",
+		});
 	});
 });
 

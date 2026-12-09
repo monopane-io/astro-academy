@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { instantIn } from "../../src/lib/admin/live-sessions";
+import { pageLanguage } from "../../src/lib/i18n";
 import { liveSessionView, whenText } from "../../src/lib/live-session";
 import type { LiveSession, LiveSessionRegistration } from "../../src/lib/monopane";
 
@@ -9,6 +10,7 @@ import type { LiveSession, LiveSessionRegistration } from "../../src/lib/monopan
  * person in each state.
  */
 const NOW = new Date("2027-03-01T12:00:00Z");
+const ENGLISH = pageLanguage("en");
 
 function session(fields: Partial<LiveSession> = {}): LiveSession {
 	return {
@@ -58,11 +60,12 @@ const view = (sessions: LiveSession[], registrations: LiveSessionRegistration[],
 		"/courses/live/lsn_1",
 		null,
 		now,
+		ENGLISH,
 	);
 
 describe("whenText", () => {
 	it("names the day, the times and the zone", () => {
-		expect(whenText(session(), NOW)).toBe("Tuesday 9 March, 15:00 to 16:30, London time");
+		expect(whenText(session(), NOW, ENGLISH)).toBe("Tuesday 9 March, 15:00 to 16:30, London time");
 		expect(
 			whenText(
 				session({
@@ -71,8 +74,15 @@ describe("whenText", () => {
 					endsAt: "2028-01-04T16:00:00Z",
 				}),
 				NOW,
+				ENGLISH,
 			),
 		).toBe("Tuesday 4 January 2028, 10:00 to 11:00, New York time");
+	});
+
+	it("says it in the page's language", () => {
+		expect(whenText(session(), NOW, pageLanguage("fr"))).toBe(
+			"mardi 9 mars, de 15:00 à 16:30, heure de London",
+		);
 	});
 });
 

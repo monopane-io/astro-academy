@@ -14,10 +14,10 @@ const { text } = Astro.props;
 <span class="group/tip relative inline-flex">
 	<slot />
 	<span
-		class="-translate-x-1/2 pointer-events-none invisible absolute bottom-full left-1/2 z-50 mb-1.5 w-max max-w-56 text-balance rounded-md bg-foreground px-3 py-1.5 text-background text-xs opacity-0 transition-opacity delay-150 group-focus-within/tip:visible group-focus-within/tip:opacity-100 group-hover/tip:visible group-hover/tip:opacity-100"
+		class="-translate-x-1/2 rtl:translate-x-1/2 pointer-events-none invisible absolute bottom-full start-1/2 z-50 mb-1.5 w-max max-w-56 text-balance rounded-md bg-foreground px-3 py-1.5 text-background text-xs opacity-0 transition-opacity delay-150 group-focus-within/tip:visible group-focus-within/tip:opacity-100 group-hover/tip:visible group-hover/tip:opacity-100"
 		aria-hidden="true"
 	>
 		{text}
-		<span class="-translate-x-1/2 absolute top-full left-1/2 -mt-1 size-2.5 rotate-45 rounded-[2px] bg-foreground" />
+		<span class="-translate-x-1/2 rtl:translate-x-1/2 absolute top-full start-1/2 -mt-1 size-2.5 rotate-45 rounded-[2px] bg-foreground" />
 	</span>
 </span>

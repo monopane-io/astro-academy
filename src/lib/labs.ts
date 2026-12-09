@@ -9,6 +9,7 @@
  * when the provider says so.
  */
 import { httpsFrame } from "./embeds";
+import type { MessageKey, Translate } from "./i18n";
 import type { LabCheckRun, LabStepStanding } from "./monopane";
 
 /**
@@ -84,29 +85,28 @@ export function labSteps(config: Config | undefined): LabStepSource[] {
 
 export type StepStatus = LabStepStanding["status"];
 
-/** A step's state in words, as its badge shows it. */
-export const STEP_LABELS: Record<StepStatus, string> = {
-	not_checked: "Not checked",
-	passed: "Passed",
-	failed: "Not passed yet",
-	error: "Could not check",
+const STEP_LABELS: Record<StepStatus, MessageKey> = {
+	not_checked: "labs.notChecked",
+	passed: "labs.passed",
+	failed: "labs.notPassedYet",
+	error: "labs.couldNotCheck",
 };
 
+/** A step's state in words, as its badge shows it. */
+export function stepLabel(status: StepStatus, t: Translate): string {
+	return t(STEP_LABELS[status]);
+}
+
 /** What to say under a step: the check's own message, or why there is none. */
-export function stepMessage(standing: LabStepStanding | undefined): string | null {
+export function stepMessage(standing: LabStepStanding | undefined, t: Translate): string | null {
 	if (!standing) return null;
-	if (standing.status === "error") {
-		return "Your work could not be checked just now. Try again in a moment.";
-	}
+	if (standing.status === "error") return t("labs.checkFailed");
 	return standing.message;
 }
 
 /** Why pressing "Check my work" did not check anything, in words for the user. */
-export function checkProblemText(run: Exclude<LabCheckRun, { ran: true }>): string {
-	if (run.problem === "wait") {
-		const seconds = run.retryAfter ?? 60;
-		return `That step was checked a lot just now. Try again in ${seconds} second${seconds === 1 ? "" : "s"}.`;
-	}
-	if (run.problem === "locked") return "Finish the step before this one first.";
-	return "This lab cannot be checked right now. Try again later.";
+export function checkProblemText(run: Exclude<LabCheckRun, { ran: true }>, t: Translate): string {
+	if (run.problem === "wait") return t("labs.checkedALot", { count: run.retryAfter ?? 60 });
+	if (run.problem === "locked") return t("labs.finishStepBefore");
+	return t("labs.cannotCheck");
 }

@@ -68,7 +68,7 @@ const canManage = await mayChange(Astro, "project.assignments.manage");
 							{row.stateLabel}
 						</Badge>
 					</td>
-					<td class="hidden whitespace-nowrap text-right text-muted-foreground text-sm md:table-cell">{row.when}</td>
+					<td class="hidden whitespace-nowrap text-end text-muted-foreground text-sm md:table-cell">{row.when}</td>
 				</tr>
 			))
 		}

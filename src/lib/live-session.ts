@@ -6,8 +6,11 @@
  *
  * Times are shown in each session's own time zone, named ("London time"): the
  * site does not know where each person is. The calendar file carries the
- * instant, so their own calendar shows it in their local time.
+ * instant, so their own calendar shows it in their local time. Every word
+ * and date is in the page's language (`words`).
  */
+import { dateLocale } from "./format";
+import { ENGLISH, type MessageKey, type Translate, type Words } from "./i18n";
 import {
 	type LiveSession,
 	type LiveSessionRegistration,
@@ -24,33 +27,49 @@ const JOIN_EARLY_MS = 15 * 60_000;
 const RECORDINGS_DAYS = 90;
 
 /** "London time" for Europe/London; "UTC" for UTC. */
-function zoneName(timeZone: string): string {
+function zoneName(timeZone: string, t: Translate): string {
 	if (timeZone === "UTC" || timeZone === "Etc/UTC") return "UTC";
-	return `${(timeZone.split("/").pop() ?? timeZone).replaceAll("_", " ")} time`;
+	return t("liveSession.zone", {
+		zone: (timeZone.split("/").pop() ?? timeZone).replaceAll("_", " "),
+	});
 }
 
-function inZone(iso: string, timeZone: string, options: Intl.DateTimeFormatOptions): string {
-	return new Intl.DateTimeFormat("en-GB", { ...options, timeZone }).format(new Date(iso));
+function inZone(
+	iso: string,
+	timeZone: string,
+	lang: string,
+	options: Intl.DateTimeFormatOptions,
+): string {
+	return new Intl.DateTimeFormat(dateLocale(lang), { ...options, timeZone }).format(new Date(iso));
 }
 
-/** "Tuesday 9 March, 15:00 to 16:30, London time", with the year when it is not this one. */
-export function whenText(session: LiveSession, now = new Date()): string {
+/**
+ * "Tuesday 9 March, 15:00 to 16:30, London time", with the year when it is
+ * not this one, in the page's language.
+ */
+export function whenText(session: LiveSession, now: Date, { t, lang }: Words): string {
 	const { startsAt, endsAt, timeZone } = session;
 	const year =
-		inZone(startsAt, timeZone, { year: "numeric" }) !==
-		inZone(now.toISOString(), timeZone, { year: "numeric" });
-	const dayOf = (iso: string) =>
-		inZone(iso, timeZone, {
+		inZone(startsAt, timeZone, lang, { year: "numeric" }) !==
+		inZone(now.toISOString(), timeZone, lang, { year: "numeric" });
+	const dayOf = (iso: string) => {
+		const day = inZone(iso, timeZone, lang, {
 			weekday: "long",
 			day: "numeric",
 			month: "long",
 			...(year ? { year: "numeric" } : {}),
-		}).replace(",", "");
+		});
+		// English's commas are the sentence's own.
+		return lang === ENGLISH ? day.replace(",", "") : day;
+	};
 	const time = (iso: string) =>
-		inZone(iso, timeZone, { hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
+		inZone(iso, timeZone, lang, { hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
 	const day = dayOf(startsAt);
-	const end = dayOf(endsAt) === day ? time(endsAt) : `${dayOf(endsAt)}, ${time(endsAt)}`;
-	return `${day}, ${time(startsAt)} to ${end}, ${zoneName(timeZone)}`;
+	const end =
+		dayOf(endsAt) === day
+			? time(endsAt)
+			: t("liveSession.dayAndTime", { day: dayOf(endsAt), time: time(endsAt) });
+	return t("liveSession.when", { day, start: time(startsAt), end, zone: zoneName(timeZone, t) });
 }
 
 /** Whether "Join" is the main button: from 15 minutes before the start until the end. */
@@ -78,25 +97,26 @@ export interface SessionLine {
 	recordingUrl: string | null;
 }
 
-function lineOf(session: LiveSession, now: Date): SessionLine {
+function lineOf(session: LiveSession, now: Date, words: Words): SessionLine {
+	const { t } = words;
 	const full = session.placesLeft === 0;
 	return {
 		id: session.id,
-		when: whenText(session, now),
+		when: whenText(session, now, words),
 		host: session.host,
 		// A session read without its join link cannot say it is online too.
-		place: session.location ?? "Online",
+		place: session.location ?? t("liveSession.online"),
 		places:
 			session.placesLeft === null
 				? null
 				: full
-					? "Full"
-					: `${session.placesLeft} ${session.placesLeft === 1 ? "place" : "places"} left`,
+					? t("liveSession.full")
+					: t("liveSession.placesLeft", { count: session.placesLeft }),
 		full,
 		started: Date.parse(session.startsAt) <= now.getTime(),
 		cancelled:
 			session.status === "cancelled"
-				? ["This session is cancelled.", session.cancelMessage ?? ""].join(" ").trim()
+				? [t("liveSession.sessionCancelled"), session.cancelMessage ?? ""].join(" ").trim()
 				: null,
 		recordingUrl: session.recordingUrl,
 	};
@@ -197,10 +217,10 @@ export const cancelledWithSession = (item: LiveSessionRegistration) =>
 	item.updatedAt === item.session.cancelledAt;
 
 const LABELS = {
-	registered: "You have a place",
-	attended: "You attended",
-	absent: "Marked absent",
-	cancelled: "Cancelled",
+	registered: "liveSession.haveAPlace",
+	attended: "liveSession.attended",
+	absent: "liveSession.markedAbsent",
+	cancelled: "liveSession.cancelled",
 } as const;
 
 export function liveSessionView(
@@ -209,8 +229,10 @@ export function liveSessionView(
 	state: LiveSessionState | null | undefined,
 	here: string,
 	refusal: string | null,
-	now = new Date(),
+	now: Date,
+	words: Words,
 ): LiveSessionView {
+	const { t } = words;
 	const description = typeof config.description === "string" ? config.description : "";
 	const view: LiveSessionView = {
 		...base,
@@ -219,14 +241,14 @@ export function liveSessionView(
 		mine: null,
 		times: [],
 		recordings: [],
-		problem: refusal ?? (state ? null : "The times of this session cannot be shown right now."),
+		problem: refusal ?? (state ? null : t("liveSession.cannotShow")),
 	};
 	if (!state) return view;
 
 	const own = ownOf(state.registrations, now);
 	if (own?.session) {
 		const session = own.session;
-		const line = lineOf(session, now);
+		const line = lineOf(session, now, words);
 		const holds = own.status === "registered" && own.attendance === null;
 		const ended = Date.parse(session.endsAt) <= now.getTime();
 		const status =
@@ -239,13 +261,16 @@ export function liveSessionView(
 		view.mine = {
 			session: {
 				...line,
-				place: session.location && session.joinUrl ? `${session.location}, and online` : line.place,
+				place:
+					session.location && session.joinUrl
+						? t("liveSession.andOnline", { place: session.location })
+						: line.place,
 			},
 			state: status,
 			label:
 				status === "waitlisted"
-					? `On the waiting list: number ${own.waitlistPosition ?? 1}`
-					: LABELS[status],
+					? t("liveSession.waitlisted", { position: own.waitlistPosition ?? 1 })
+					: t(LABELS[status]),
 			joinUrl: holds && !ended && session.status === "scheduled" ? (session.joinUrl ?? null) : null,
 			joinNow: holds && joinNow(session, now),
 			calendarHref:
@@ -261,7 +286,7 @@ export function liveSessionView(
 	const settled = holdsPlace && !view.mine?.open;
 	for (const session of state.sessions) {
 		if (session.id === own?.sessionId) continue;
-		const line = lineOf(session, now);
+		const line = lineOf(session, now, words);
 		const ended = Date.parse(session.endsAt) <= now.getTime();
 		if (ended) {
 			if (session.recordingUrl && session.status === "scheduled") view.recordings.push(line);
@@ -294,12 +319,12 @@ export function liveSessionView(
 export const isLiveSessionForm = (form: FormData) =>
 	String(form.get("do") ?? "").startsWith("live-");
 
-const REFUSALS: Record<string, string> = {
-	SESSION_STARTED: "That session has started, so places in it can no longer change.",
-	SESSION_CANCELLED: "That session has been cancelled.",
-	ENROLLMENT_DROPPED: "You are no longer enrolled in this course.",
-	USER_DEACTIVATED: "Your account is not active.",
-	LESSON_NOT_OPEN: "This lesson is not open for you yet.",
+const REFUSALS: Record<string, MessageKey> = {
+	SESSION_STARTED: "liveSession.refusedStarted",
+	SESSION_CANCELLED: "liveSession.refusedCancelled",
+	ENROLLMENT_DROPPED: "liveSession.refusedDropped",
+	USER_DEACTIVATED: "liveSession.refusedDeactivated",
+	LESSON_NOT_OPEN: "liveSession.refusedNotOpen",
 };
 
 /**
@@ -309,6 +334,7 @@ const REFUSALS: Record<string, string> = {
 export async function liveSessionAction(
 	enrollmentId: string,
 	form: FormData,
+	t: Translate,
 ): Promise<string | null> {
 	const sessionId = String(form.get("session") ?? "");
 	const task = String(form.get("do"));
@@ -318,7 +344,10 @@ export async function liveSessionAction(
 		enrollmentId,
 		sessionId,
 	);
-	return refused === null
-		? null
-		: (REFUSALS[refused] ?? "That could not be done. Try again in a moment.");
+	if (refused === null) return null;
+	return t(
+		Object.hasOwn(REFUSALS, refused)
+			? (REFUSALS[refused] as MessageKey)
+			: "liveSession.refusedOther",
+	);
 }
