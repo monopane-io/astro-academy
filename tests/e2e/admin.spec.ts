@@ -1271,12 +1271,16 @@ test("an admin reads the trends, and narrows the reports to a department and a t
 
 	// --- Trends: both weeks in the chart's numbers, narrowed to the department --
 	await page.getByRole("link", { name: "Trends", exact: true }).click();
-	// Both tabs are headed "Reports": wait for Trends itself before filling its filter.
+	// Both tabs are headed "Reports", and the address changes before the client
+	// router swaps the page in: wait for a chart, which only Trends has, or the
+	// filter is filled and sent on the Completions tab.
 	await expect(page).toHaveURL(/\/admin\/reports\/trends/);
-	await expect(heading).toHaveText("Reports");
+	await expect(page.locator('[data-trend="Completed"]')).toBeVisible();
 	await page.getByLabel("Department").fill(department);
 	await page.getByRole("button", { name: "Apply" }).click();
 	await expect(page).toHaveURL(/department=/);
+	// The address changes before the page is swapped: the download's address carries the narrowing once it is.
+	await expect(page.locator("[data-trends-csv]")).toHaveAttribute("href", /department=/);
 	const completed = page.locator('[data-trend="Completed"]');
 	await expect(completed.getByRole("img")).toHaveAttribute(
 		"aria-label",

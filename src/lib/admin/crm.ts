@@ -224,10 +224,18 @@ export function crmPeoplePage(context: PageContext): Promise<PageResult<CrmPeopl
 			label: "Matched to a contact",
 		};
 		const after = context.url.searchParams.get("after") ?? undefined;
-		const page = await api.get<{ data: ApiCrmPerson[]; nextCursor: string | null }>(
-			"/crm-connection/people",
-			{ state: known.state, cursor: after, limit: 50 },
-		);
+		const page = await api
+			.get<{ data: ApiCrmPerson[]; nextCursor: string | null }>("/crm-connection/people", {
+				state: known.state,
+				cursor: after,
+				limit: 50,
+			})
+			.catch((failure) => {
+				// Disconnected since the link was made: the CRM page says so.
+				if (failure instanceof AdminRequestFailed && failure.status === 404) return null;
+				throw failure;
+			});
+		if (!page) return context.redirect(CRM_PATH);
 		const here = (cursor?: string) =>
 			`${CRM_PATH}/people?state=${known.state}${cursor ? `&after=${encodeURIComponent(cursor)}` : ""}`;
 		return {
