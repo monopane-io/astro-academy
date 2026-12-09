@@ -81,6 +81,10 @@ async function learner(
 
 /** The whole page, header included, in light and in dark. */
 async function passesAxe(page: Page) {
+	// Colours as they settle: a transition caught halfway reads as low contrast (#734).
+	await page.addStyleTag({
+		content: "*, *::before, *::after { transition: none !important; animation: none !important; }",
+	});
 	for (const colorScheme of ["light", "dark"] as const) {
 		await page.emulateMedia({ colorScheme });
 		const { violations } = await new AxeBuilder({ page }).withTags(WCAG_22_AA).analyze();
