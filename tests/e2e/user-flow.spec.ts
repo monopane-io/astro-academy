@@ -1,3 +1,4 @@
+import AxeBuilder from "@axe-core/playwright";
 import { type Page, expect, test } from "@playwright/test";
 
 /**
@@ -502,7 +503,16 @@ test("the user flow, from sign-in to a verified credential", async ({ page, brow
 
 	// --- Sign out ------------------------------------------------------------
 	// Signing out is in the account menu, behind the avatar.
-	await page.getByLabel(/^Account: /).click();
+	// The header holds the visible name in its accessible name (WCAG 2.5.3).
+	expect(
+		(
+			await new AxeBuilder({ page })
+				.include("header")
+				.withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22a", "wcag22aa"])
+				.analyze()
+		).violations,
+	).toEqual([]);
+	await page.locator("summary:has([data-signed-in-as])").click();
 	await page.getByRole("button", { name: "Sign out" }).click();
 	// It says so, on the same block as "not found", and offers a way back in.
 	await expect(page).toHaveURL(/\/signed-out$/);
