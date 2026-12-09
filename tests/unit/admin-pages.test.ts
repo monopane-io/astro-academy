@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { isRole } from "../../src/lib/admin/admins";
 import type { AdminApi } from "../../src/lib/admin/api";
 import { activityPage, courseOutlinePage } from "../../src/lib/admin/content";
+import { crmPeoplePage } from "../../src/lib/admin/crm";
 import { dispatchLtiPage } from "../../src/lib/admin/dispatches";
 import { importPage, newPersonPage } from "../../src/lib/admin/people";
 import { platformPage } from "../../src/lib/admin/platforms";
@@ -852,6 +853,16 @@ describe("a file of people whose enrolling was refused", () => {
 			enrolled: 0,
 			notEnrolled: [{ line: null, text: "That course is not there any more." }],
 		});
+	});
+});
+
+describe("the CRM people page", () => {
+	it("goes back to the CRM page when HubSpot was disconnected after the link was made", async () => {
+		monopane({ "GET /crm-connection/people": refusal(404, "CRM connection not found") }, [
+			"project.crm.read",
+		]);
+		const result = await crmPeoplePage(adminPage("/admin/crm/people?state=failed"));
+		expect(location(result)).toBe("/admin/crm");
 	});
 });
 
