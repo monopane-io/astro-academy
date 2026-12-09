@@ -15,6 +15,7 @@ import Field from "../../../components/ui/Field.astro";
 import Menu from "../../../components/ui/Menu.astro";
 import MenuItem from "../../../components/ui/MenuItem.astro";
 import Progress from "../../../components/ui/Progress.astro";
+import TextLink from "../../../components/ui/TextLink.astro";
 import Admin from "../../../layouts/Admin.astro";
 import { mayChange } from "../../../lib/admin/pages";
 import { ENROLLMENT_STATES, userPage } from "../../../lib/admin/users";
@@ -86,6 +87,16 @@ const facts = [
 	<Split>
 		<div slot="aside" class="flex flex-col gap-6">
 			<Facts title="About" stacked items={facts} data-admin-user-facts />
+			{
+				user.crmRecordUrl && (
+					<p class="text-sm" data-admin-user-crm>
+						In your CRM:{" "}
+						<TextLink href={user.crmRecordUrl} target="_blank" rel="noreferrer">
+							their contact in HubSpot
+						</TextLink>
+					</p>
+				)
+			}
 			<div id="work" class="flex flex-col gap-3" data-admin-user-work>
 				{
 					data.work.facts.length > 0 ? (

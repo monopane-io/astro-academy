@@ -1,0 +1,207 @@
+---
+import Facts from "../../../components/blocks/Facts.astro";
+import FormCard from "../../../components/blocks/FormCard.astro";
+import Notice from "../../../components/blocks/Notice.astro";
+import PageHeader from "../../../components/blocks/PageHeader.astro";
+import Section from "../../../components/blocks/Section.astro";
+import Alert from "../../../components/ui/Alert.astro";
+import Badge from "../../../components/ui/Badge.astro";
+import Button from "../../../components/ui/Button.astro";
+import Card from "../../../components/ui/Card.astro";
+import Checkbox from "../../../components/ui/Checkbox.astro";
+import TextLink from "../../../components/ui/TextLink.astro";
+import Admin from "../../../layouts/Admin.astro";
+import { CRM_PATH, crmPage } from "../../../lib/admin/crm";
+
+const { response, data } = await crmPage(Astro);
+if (response) return response;
+const { connection, canChange } = data;
+---
+
+<Admin title="CRM" minutesLeft={data.minutesLeft}>
+	<Notice done={data.done} error={data.error} />
+	<PageHeader
+		title="CRM"
+		description="Keep each person's courses and completions on their contact in your HubSpot account, and a summary on their company, so sales and customer success see who has been trained."
+	/>
+
+	{
+		data.cameBack && (
+			<Alert class="mb-6 max-w-form" variant={data.cameBack.ok ? "success" : "info"} data-crm-came-back>
+				{data.cameBack.text}
+			</Alert>
+		)
+	}
+
+	{
+		data.unavailable && (
+			<Alert class="mb-6 max-w-form" data-crm-unavailable>
+				CRM connections are not available yet. Monopane has not finished setting HubSpot up.
+			</Alert>
+		)
+	}
+
+	{
+		data.disconnecting && (
+			<Card title="Disconnect HubSpot?" class="mb-8 max-w-form" id="disconnect" data-crm-disconnect>
+				<p class="text-muted-foreground text-sm">
+					Nothing more is sent to HubSpot. What was sent stays there, as your record: to remove it,
+					delete the properties in the group "Academy" under Settings, Properties in HubSpot.
+				</p>
+				<form method="post" slot="footer" class="flex w-full flex-wrap justify-end gap-2">
+					<input type="hidden" name="do" value="disconnect" />
+					<input type="hidden" name="confirm" value="yes" />
+					<Button href={CRM_PATH}>Cancel</Button>
+					<Button variant="destructive" type="submit">Disconnect HubSpot</Button>
+				</form>
+			</Card>
+		)
+	}
+
+	{
+		!connection ? (
+			<Card title="HubSpot" class="max-w-form" data-crm-status="none">
+				<Badge slot="actions" variant="neutral" dot data-state="none">
+					Not connected
+				</Badge>
+				<p class="text-muted-foreground text-sm">
+					{canChange
+						? "Connecting takes you to HubSpot to approve. Monopane then matches people to their contacts by email address and keeps their learning there within minutes of each change."
+						: "No CRM is connected. An owner or admin of the academy can connect HubSpot."}
+				</p>
+				{canChange && (
+					// The browser sends it, so it can follow on to HubSpot's page.
+					<form method="post" data-astro-reload slot="footer" class="flex w-full justify-end">
+						<input type="hidden" name="do" value="connect" />
+						<Button variant="primary" type="submit">
+							Connect HubSpot
+						</Button>
+					</form>
+				)}
+			</Card>
+		) : (
+			<>
+				{connection.problem && (
+					<Alert class="mb-6 max-w-form" variant="info" data-crm-problem>
+						{connection.problem}
+					</Alert>
+				)}
+				<Card title="HubSpot" class="max-w-form" data-crm-status={connection.state}>
+					<Badge
+						slot="actions"
+						variant={connection.state === "active" ? "success" : "neutral"}
+						dot
+						data-state={connection.state}
+					>
+						{connection.stateLabel}
+					</Badge>
+					<div class="flex flex-col gap-1 text-sm">
+						<p data-crm-account>{connection.account}</p>
+						<p class="text-muted-foreground">Connected: {connection.connected}</p>
+						<p class="text-muted-foreground" data-crm-last-sent>Last sent: {connection.lastSent}</p>
+					</div>
+					{canChange && (
+						<div slot="footer" class="flex w-full flex-wrap justify-end gap-2">
+							{!data.disconnecting && (
+								<Button href={`${CRM_PATH}?disconnect`} data-crm-disconnect-link>
+									Disconnect
+								</Button>
+							)}
+							{connection.state === "needs_reconnect" ? (
+								<form method="post" data-astro-reload>
+									<input type="hidden" name="do" value="connect" />
+									<Button variant="primary" type="submit">
+										Reconnect HubSpot
+									</Button>
+								</form>
+							) : (
+								<form method="post">
+									<input type="hidden" name="do" value="resync" />
+									<Button type="submit">Send everyone again</Button>
+								</form>
+							)}
+						</div>
+					)}
+				</Card>
+
+				<Section title="People" id="people">
+					<ul class="grid max-w-form grid-cols-1 gap-2 text-sm sm:grid-cols-2" data-crm-counts>
+						{connection.counts.map((count) => (
+							<li>
+								<TextLink href={count.href} data-crm-count={count.href.split("=")[1]}>
+									{count.label}: {count.value}
+								</TextLink>
+							</li>
+						))}
+					</ul>
+				</Section>
+
+				<Section title="Settings" id="settings">
+					{canChange ? (
+						<FormCard do="settings" data-crm-settings>
+							<Checkbox
+								label="Add people who are not in your CRM"
+								name="createContacts"
+								value="yes"
+								checked={connection.createContacts}
+							/>
+							<p class="-mt-2 text-muted-foreground text-sm">
+								Off, someone with no contact is counted and skipped. On, they are added as a contact
+								with their email address and name.
+							</p>
+							<Checkbox
+								label="Link people to a company by their email domain"
+								name="linkCompaniesByDomain"
+								value="yes"
+								checked={connection.linkCompaniesByDomain}
+							/>
+							<p class="-mt-2 text-muted-foreground text-sm">
+								For a contact with no company: the company with their client company's or email
+								address's domain, never a free email service's. Monopane never adds a company.
+							</p>
+							<Button slot="actions" variant="primary" type="submit">
+								Save
+							</Button>
+						</FormCard>
+					) : (
+						<Facts
+							class="max-w-form"
+							items={[
+								{
+									name: "People not in your CRM",
+									value: connection.createContacts ? "Added as contacts" : "Skipped",
+								},
+								{
+									name: "Companies by email domain",
+									value: connection.linkCompaniesByDomain ? "Linked" : "Not linked",
+								},
+							]}
+						/>
+					)}
+				</Section>
+
+				<Section title="What is written" id="properties">
+					<p class="mb-3 max-w-prose text-muted-foreground text-sm">
+						In the group "Academy" in HubSpot. Monopane never changes or deletes anything it did not
+						write, and never a contact or a company.
+					</p>
+					<Facts
+						class="max-w-form"
+						items={[
+							{ name: "On each contact", value: connection.properties.contact.join(", ") },
+							{ name: "On each company", value: connection.properties.company.join(", ") },
+						]}
+					/>
+				</Section>
+			</>
+		)
+	}
+
+	{
+		!canChange && (
+			<Alert class="mt-6 max-w-form" data-admin-read-only>
+				Only the academy's owners and admins can connect or change the CRM.
+			</Alert>
+		)
+	}
+</Admin>

@@ -390,7 +390,7 @@ new admin page joins the group it belongs to, never the end of the list, and
 no group grows past five. Each part is named as other learning systems and
 the standards name it, so someone who has run one finds it: Learning paths,
 Content library, Required training, Live sessions, LTI platforms (LTI 1.3
-calls the other LMS the platform), Dispatches. A page's title is its menu
+calls the other LMS the platform), Dispatches, CRM. A page's title is its menu
 name. Learners is People, Required training, Live sessions, Discussions and
 Reports: live training's day-to-day work is people (who registered, who is
 waiting, who came), while what a session teaches is a lesson's activity,

@@ -405,6 +405,8 @@ export interface OverviewData {
 		version: string | null;
 		changes: { text: string; when: string; at: string }[];
 	} | null;
+	/** Nothing is sent to HubSpot until someone acts: a line linking to CRM. */
+	crmStopped: boolean;
 	minutesLeft: number;
 }
 
@@ -413,10 +415,14 @@ const RECENT_USERS = 5;
 
 export function overviewPage(context: PageContext): Promise<PageResult<OverviewData>> {
 	return signedIn(context, async (api, session) => {
-		const [courses, users, totals] = await Promise.all([
+		const [courses, users, totals, crm] = await Promise.all([
 			api.all<ApiCourse>("/courses"),
 			api.get<Listed<ApiUser>>("/users", { limit: RECENT_USERS }),
 			api.get<ApiProjectStats>("/stats"),
+			// Not found while the academy has no CRM connected.
+			api
+				.get<{ state: string }>("/crm-connection")
+				.catch(() => null),
 		]);
 		// Each course's counts come with the totals: one request, however many courses.
 		const numbers = new Map((totals.courses ?? []).map((row) => [row.courseId, row]));
@@ -496,6 +502,7 @@ export function overviewPage(context: PageContext): Promise<PageResult<OverviewD
 						})),
 					}
 				: null,
+			crmStopped: crm !== null && crm.state !== "active",
 			minutesLeft: minutesLeft(session.expires),
 		};
 	});

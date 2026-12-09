@@ -370,6 +370,14 @@ async function walk(
 	return { seen, findings };
 }
 
+/** Connects HubSpot from the CRM page: the stand-in's consent page approves at a click. */
+async function connectHubSpot(page: Page) {
+	await page.goto("/admin/crm");
+	await page.getByRole("button", { name: "Connect HubSpot" }).click();
+	await page.getByRole("link", { name: "Connect app" }).click();
+	await expect(page).toHaveURL(/\/admin\/crm\?crm=connected$/);
+}
+
 const report = (findings: Finding[]) =>
 	findings.map((f) => `${f.page} (${f.look}): ${f.problem}`).join("\n");
 
@@ -572,12 +580,16 @@ test.describe("the admin area, to WCAG 2.2 AA and in plain words", () => {
 	test("as an owner: every page", async ({ browser }) => {
 		test.setTimeout(900_000);
 		const page = await signIn(browser, OWNER);
+		// CRM before HubSpot is connected; the walk sees it connected, with its lists.
+		const notConnected = await check(page, "/admin/crm");
+		await connectHubSpot(page);
 		// With a search of the courses that finds one in a lesson (#604).
 		const { seen, findings } = await walk(page, [
 			"/admin",
 			"/admin/courses?q=leaves",
 			...(quiz ? [quiz] : []),
 		]);
+		findings.push(...notConnected);
 		for (const [kind, path] of seen) ADDRESSES.set(kind, path);
 		for (const path of RESULTS) findings.push(...(await check(page, path)));
 		for (const path of narrowedReports) findings.push(...(await check(page, path)));
@@ -596,12 +608,19 @@ test.describe("the admin area, to WCAG 2.2 AA and in plain words", () => {
 	test("as a viewer: every page they can open", async ({ browser }) => {
 		test.setTimeout(900_000);
 		const page = await signIn(browser, VIEWER);
+		// CRM as the owner left it, connected; then not connected.
 		const { findings } = await walk(page, [
 			"/admin",
 			"/admin/users/new",
 			"/admin/courses/new",
 			"/admin/courses?q=leaves",
 		]);
+		const owner = await signIn(browser, OWNER);
+		await owner.goto("/admin/crm?disconnect");
+		await owner.getByRole("button", { name: "Disconnect HubSpot" }).click();
+		await expect(owner.locator("[data-crm-status]")).toHaveAttribute("data-crm-status", "none");
+		await owner.context().close();
+		findings.push(...(await check(page, "/admin/crm", LOOKS, false)));
 		for (const path of RESULTS) findings.push(...(await check(page, path, LOOKS, false)));
 		for (const path of narrowedReports) findings.push(...(await check(page, path)));
 		expect(findings, report(findings)).toEqual([]);

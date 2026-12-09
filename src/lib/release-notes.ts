@@ -22,6 +22,7 @@ export const RELEASE_NOTES: readonly ReleaseNote[] = [
 	{
 		date: "2026-12-09",
 		changes: [
+			"Setup has a CRM page: connect your HubSpot account, and each person's courses and completions are kept on their contact there, with a summary on their company, within minutes of each change.",
 			"The academy's pages now come in English, French, German, Spanish and Brazilian Portuguese. Choose its language and the ones it offers in Settings, Languages; the admin area stays in English.",
 			"Each person sees the language they choose at the foot of a page, else their browser's. Your academy's name and home page text, and each course, are shown as you wrote them.",
 			"Reports has a Quizzes and packages tab: each quiz's results by question, with the options people pick, the wrong answers given most and a note on a question most people get wrong.",

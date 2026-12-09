@@ -1,0 +1,50 @@
+---
+import Empty from "../../../components/blocks/Empty.astro";
+import PageHeader from "../../../components/blocks/PageHeader.astro";
+import Pager from "../../../components/blocks/Pager.astro";
+import Table from "../../../components/blocks/Table.astro";
+import TextLink from "../../../components/ui/TextLink.astro";
+import Admin from "../../../layouts/Admin.astro";
+import { CRM_PATH, crmPeoplePage } from "../../../lib/admin/crm";
+
+const { response, data } = await crmPeoplePage(Astro);
+if (response) return response;
+const failed = data.state === "failed";
+---
+
+<Admin title={data.title} minutesLeft={data.minutesLeft}>
+	<PageHeader title={data.title} trail={[{ href: CRM_PATH, label: "CRM" }]} />
+	<Table
+		label={data.title}
+		columns={[
+			{ label: "Person" },
+			{ label: "Email", hide: true },
+			{ label: failed ? "Why" : "In HubSpot" },
+		]}
+		data-crm-people={data.state}
+	>
+		{
+			data.people.map((person) => (
+				<tr>
+					<td>
+						<TextLink href={person.href}>{person.name}</TextLink>
+					</td>
+					<td class="hidden text-muted-foreground md:table-cell">{person.email}</td>
+					<td class="text-muted-foreground">
+						{failed ? (
+							person.reason
+						) : person.recordUrl ? (
+							<TextLink href={person.recordUrl} target="_blank" rel="noreferrer">
+								Their contact
+							</TextLink>
+						) : (
+							"No contact"
+						)}
+					</td>
+				</tr>
+			))
+		}
+		{data.people.length === 0 && <Empty slot="empty" icon="users" bare title="Nobody here" />}
+		<Pager slot="footer" summary={data.summary} firstHref={data.firstHref} nextHref={data.nextHref} />
+	</Table>
+</Admin>

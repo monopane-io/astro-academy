@@ -1271,6 +1271,8 @@ test("an admin reads the trends, and narrows the reports to a department and a t
 
 	// --- Trends: both weeks in the chart's numbers, narrowed to the department --
 	await page.getByRole("link", { name: "Trends", exact: true }).click();
+	// Both tabs are headed "Reports": wait for Trends itself before filling its filter.
+	await expect(page).toHaveURL(/\/admin\/reports\/trends/);
 	await expect(heading).toHaveText("Reports");
 	await page.getByLabel("Department").fill(department);
 	await page.getByRole("button", { name: "Apply" }).click();

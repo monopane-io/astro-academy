@@ -6,10 +6,12 @@ import PageHeader from "../../components/blocks/PageHeader.astro";
 import Section from "../../components/blocks/Section.astro";
 import Stats from "../../components/blocks/Stats.astro";
 import Table from "../../components/blocks/Table.astro";
+import Alert from "../../components/ui/Alert.astro";
 import Avatar from "../../components/ui/Avatar.astro";
 import Badge from "../../components/ui/Badge.astro";
 import Button from "../../components/ui/Button.astro";
 import Card from "../../components/ui/Card.astro";
+import TextLink from "../../components/ui/TextLink.astro";
 import Admin from "../../layouts/Admin.astro";
 import { mayChange, overviewPage } from "../../lib/admin/pages";
 
@@ -22,6 +24,14 @@ const canChange = await mayChange(Astro, "project.content.write");
 	<PageHeader title="Overview" description="How the academy is doing.">
 		{canChange && <Button slot="actions" variant="primary" href="/admin/courses/new">Create course</Button>}
 	</PageHeader>
+
+	{
+		data.crmStopped && (
+			<Alert class="mb-6" variant="info" data-admin-crm-notice>
+				Nothing is being sent to HubSpot. <TextLink href="/admin/crm">See why under CRM</TextLink>.
+			</Alert>
+		)
+	}
 
 	<Stats items={data.stats} data-admin-stats />
 

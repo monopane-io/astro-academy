@@ -357,6 +357,8 @@ export interface UserData {
 		deactivated: string | null;
 		/** "240 points, 3 days in a row", while the academy has points on; else null. */
 		points: string | null;
+		/** Their contact in the academy's CRM, when they are matched to one. */
+		crmRecordUrl: string | null;
 	};
 	/** Their department, job title, manager, ... and who reports to them. */
 	work: WorkFacts;
@@ -493,6 +495,7 @@ export function userPage(context: PageContext): Promise<PageResult<UserData>> {
 			submissions,
 			points,
 			sessions,
+			crmRecordUrl,
 		] = await Promise.all([
 			api.all<ApiEnrollment>(`/users/${userId}/enrollments`, { include: "progress" }),
 			api.all<ApiCourse>("/courses"),
@@ -507,6 +510,11 @@ export function userPage(context: PageContext): Promise<PageResult<UserData>> {
 				.get<MyPoints>(`/users/${userId}/points`)
 				.catch(() => null),
 			personSessions(api, userId),
+			// Nothing while the academy has no CRM connected.
+			api
+				.get<{ data: { recordUrl: string | null }[] }>("/crm-connection/people", { userId })
+				.then((page) => page.data[0]?.recordUrl ?? null)
+				.catch(() => null),
 		]);
 		// The quizzes, only when there is a submission to explain.
 		const quizzes = new Map(
@@ -615,6 +623,7 @@ export function userPage(context: PageContext): Promise<PageResult<UserData>> {
 				joinedOn: longDate(user.createdAt),
 				deactivated: user.deactivatedAt ? `Deactivated on ${longDate(user.deactivatedAt)}` : null,
 				points: points ? pointsLine(points, context.locals.t) : null,
+				crmRecordUrl,
 			},
 			work,
 			canChange,
