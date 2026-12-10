@@ -107,7 +107,7 @@ export const priceRow = (offer: Offer, here: string): PriceRow => ({
 	maxSeats: offer.maxSeats ?? null,
 	lms: offer.delivery === "lms",
 	durationDays: offer.durationDays ?? null,
-	oneTime: offer.interval === "one_time" && !offer.pathId && offer.delivery !== "lms",
+	oneTime: offer.interval === "one_time" && offer.delivery !== "lms",
 });
 
 /** "Seats for a team, up to" as typed: a whole number, or empty for none (null). */

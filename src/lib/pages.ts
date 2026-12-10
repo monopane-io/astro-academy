@@ -991,6 +991,10 @@ export interface PathPage {
 	refused: boolean;
 	/** Where someone with an access code for it goes: a paid path they do not hold, with access codes on. */
 	redeemHref: string | null;
+	/** Seats for a team, when a price on sale is also sold by the seat (and access codes are on). */
+	team: TeamSale | null;
+	/** Buying seats could not be started. */
+	teamRefused: boolean;
 }
 
 const STEP_STATE: Record<string, PathStepState> = {
@@ -1087,8 +1091,10 @@ export async function pathPage(context: PageContext): Promise<PageResult<PathPag
 	if (context.request.method === "POST") {
 		const offers = await offersRead;
 		if (!user) return respond(context.redirect(signInUrl(here)));
+		const form = await context.request.formData();
+		if (form.get("do") === "seats") return buySeats(context, user.userId, here, offers, form);
 		if (paidFor && !holding(await findPathEnrollment(user.userId, path.id))) {
-			return buy(context, user.userId, here, offers, await context.request.formData());
+			return buy(context, user.userId, here, offers, form);
 		}
 		await enrolInPath(user.userId, path.id);
 		return respond(context.redirect(here, 303));
@@ -1152,7 +1158,44 @@ export async function pathPage(context: PageContext): Promise<PageResult<PathPag
 					: null,
 		refused: context.url.searchParams.get(REFUSED_PARAM) === "refused" && !holding(enrollment),
 		redeemHref: paidFor && !holding(enrollment) && features.accessCodes ? REDEEM_PAGE : null,
+		team: features.accessCodes ? teamSaleOf(pathOffers, context.locals) : null,
+		teamRefused: context.url.searchParams.get(REFUSED_PARAM) === "seats",
 	});
+}
+
+/**
+ * Seats of a course or path for a team (`do=seats`): the buyer is enrolled
+ * in nothing, so neither what comes before it nor having it themselves
+ * matter. Paid, they land on their Seats page.
+ */
+async function buySeats<T>(
+	context: PageContext,
+	userId: string,
+	here: string,
+	offers: Offer[],
+	form: FormData,
+): Promise<PageResult<T>> {
+	const refused = respond<T>(context.redirect(`${here}?${REFUSED_PARAM}=seats#team`, 303));
+	const team = context.locals.settings.features.accessCodes
+		? teamSaleOf(offers, context.locals)
+		: null;
+	const seats = Number(form.get("seats"));
+	if (!team || !Number.isInteger(seats) || seats < 1 || seats > team.maxSeats) return refused;
+	const seatsFor = String(form.get("seatsFor") ?? "")
+		.trim()
+		.slice(0, 120);
+	const checkout = await startCheckout(
+		userId,
+		team.offerId,
+		{
+			successUrl: `${context.url.origin}${SEATS_PAGE}?${ORDER_PARAM}={ORDER_ID}`,
+			cancelUrl: `${context.url.origin}${here}`,
+		},
+		{ seats, ...(seatsFor ? { seatsFor } : {}) },
+	);
+	if ("url" in checkout) return respond(context.redirect(checkout.url, 303));
+	console.error(`Seats of ${here} could not be bought: ${JSON.stringify(checkout)}`);
+	return refused;
 }
 
 /** An order as the API gives it, with the path it is for (newer than some versions of the SDK's types). */
@@ -1400,35 +1443,7 @@ export async function coursePage(context: PageContext): Promise<PageResult<Cours
 		const offers = await offersRead;
 		if (!user) return respond(context.redirect(signInUrl(here)));
 		const form = await context.request.formData();
-		// Seats for a team: the buyer is enrolled in nothing, so neither the
-		// courses before this one nor having it themselves matter.
-		if (form.get("do") === "seats") {
-			const seatsRefused = respond<CoursePage>(
-				context.redirect(`${here}?${REFUSED_PARAM}=seats#team`, 303),
-			);
-			const team = context.locals.settings.features.accessCodes
-				? teamSaleOf(offers, context.locals)
-				: null;
-			const seats = Number(form.get("seats"));
-			if (!team || !Number.isInteger(seats) || seats < 1 || seats > team.maxSeats) {
-				return seatsRefused;
-			}
-			const seatsFor = String(form.get("seatsFor") ?? "")
-				.trim()
-				.slice(0, 120);
-			const checkout = await startCheckout(
-				user.userId,
-				team.offerId,
-				{
-					successUrl: `${context.url.origin}${SEATS_PAGE}?${ORDER_PARAM}={ORDER_ID}`,
-					cancelUrl: `${context.url.origin}${here}`,
-				},
-				{ seats, ...(seatsFor ? { seatsFor } : {}) },
-			);
-			if ("url" in checkout) return respond(context.redirect(checkout.url, 303));
-			console.error(`Seats of ${course.slug} could not be bought: ${JSON.stringify(checkout)}`);
-			return seatsRefused;
-		}
+		if (form.get("do") === "seats") return buySeats(context, user.userId, here, offers, form);
 		// Seats for the buyer's own LMS: a dispatch, set up from their Seats page.
 		if (form.get("do") === "lms") {
 			const lmsRefused = respond<CoursePage>(
@@ -1678,6 +1693,10 @@ const SEATS_REFUSALS: Record<string, MessageKey> = {
 	DISPATCH_OFF: "seatsPage.off",
 };
 
+/** The prices of a bought code's course or path. */
+const offersOfCode = (code: BoughtCode) =>
+	code.pathId ? listOffers(code.pathId, "path") : code.courseId ? listOffers(code.courseId) : [];
+
 /** Where a seat is used: this site's redeem page with its code. */
 const seatLink = (origin: string, code: string) =>
 	`${origin}${REDEEM_PAGE}?code=${encodeURIComponent(code)}`;
@@ -1697,7 +1716,7 @@ async function purchaseOf(
 	const { t } = words;
 	const [{ seats, users }, offers] = await Promise.all([
 		seatsOf(code.id),
-		selling && code.courseId ? listOffers(code.courseId) : Promise.resolve([]),
+		selling ? offersOfCode(code) : Promise.resolve([]),
 	]);
 	const views = seatViews(
 		seats,
@@ -1843,7 +1862,11 @@ export async function seatsPage(context: PageContext): Promise<PageResult<SeatsP
 				if ("refused" in used) return say("error", used.refused);
 				forgetContent();
 				const course = (await listPublishedCourses()).find((item) => item.id === used.courseId);
-				return respond(context.redirect(course ? `/courses/${course.slug}` : "/my-learning", 303));
+				const path = used.pathId
+					? (await listPublishedPaths()).find((item) => item.id === used.pathId)
+					: undefined;
+				const href = course ? `/courses/${course.slug}` : path ? pathHref(path) : "/my-learning";
+				return respond(context.redirect(href, 303));
 			}
 			if (action === "replace") {
 				const refused = await handOutSeat(user.userId, code.id, seat, { replace: true });
@@ -1862,8 +1885,8 @@ export async function seatsPage(context: PageContext): Promise<PageResult<SeatsP
 				return refused ? say("error", refused) : say("done", "sent");
 			}
 			const inUse = code.state === "active" || code.state === "full";
-			if (action === "more" && features.selling && inUse && code.courseId) {
-				const team = teamSaleOf(await listOffers(code.courseId), context.locals);
+			if (action === "more" && features.selling && inUse) {
+				const team = teamSaleOf(await offersOfCode(code), context.locals);
 				const seats = Number(form.get("seats"));
 				if (!team || !Number.isInteger(seats) || seats < 1 || seats > team.maxSeats) {
 					return say("error", "UNKNOWN");

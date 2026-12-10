@@ -10,7 +10,9 @@ import { type APIRequestContext, type Page, expect, test } from "@playwright/tes
  * bought from there. A team lead buys seats of the course for others, hands
  * one out, follows the person who used it, and an admin refunds an unused
  * seat. Someone buys seats of it for their organization's own LMS, makes a
- * set-up link, and whoever runs that LMS downloads the package from it.
+ * set-up link, and whoever runs that LMS downloads the package from it. A
+ * learning path sold as one is bought on its page, and by the seat for a
+ * team, whose seat enrols in the path.
  *
  * It needs a project that can take payments, and a key that can set a price:
  * MONOPANE_SETUP_API_KEY (an unrestricted key) and a Stripe account connected
@@ -533,7 +535,7 @@ test("a course with a price in a learning path is shown as to buy, and bought fr
 	await theirs.close();
 });
 
-test("a learning path sold as one is bought on its page, and opens each of its paid courses", async ({
+test("a learning path sold as one is bought on its page, opens each of its paid courses, and sells seats for a team", async ({
 	browser,
 	request,
 }) => {
@@ -584,6 +586,7 @@ test("a learning path sold as one is bought on its page, and opens each of its p
 		name: "The whole path",
 		amount: 7900,
 		currency: "usd",
+		maxSeats: 10,
 	});
 	expect(offer.status, JSON.stringify(offer.body)).toBe(201);
 
@@ -626,6 +629,39 @@ test("a learning path sold as one is bought on its page, and opens each of its p
 		);
 	}
 	await theirs.close();
+
+	// A team lead buys two seats of the path on its page.
+	const leadContext = await browser.newContext();
+	const lead = await leadContext.newPage();
+	await signIn(lead, PATH, { name: "Pat Lead", email: `pat-${stamp}@example.com` });
+	const team = lead.locator("[data-team-sale]");
+	await expect(async () => {
+		await lead.goto(PATH);
+		await expect(team).toBeVisible({ timeout: 1_000 });
+	}).toPass({ timeout: 90_000 });
+	await team.getByLabel("Seats").fill("2");
+	await team.getByRole("button", { name: "Buy seats" }).click();
+	await expect(lead.locator("[data-quantity]")).toHaveText("2");
+	await expect(lead.locator("[data-amount]")).toHaveText("$158.00");
+	await lead.getByRole("button", { name: "Pay" }).click();
+	await expect(lead).toHaveURL(/\/my-learning\/seats/);
+	const seats = lead.locator(`[data-seats="${title}"] [data-seat]`);
+	await expect(async () => {
+		await lead.goto("/my-learning/seats");
+		await expect(seats).toHaveCount(2, { timeout: 1_000 });
+	}).toPass({ timeout: 30_000 });
+	const code = (await seats.first().getAttribute("data-seat-code")) as string;
+	await leadContext.close();
+
+	// Someone uses a seat: they are in the path and its courses.
+	const seatContext = await browser.newContext();
+	const colleague = await seatContext.newPage();
+	await signIn(colleague, "/my-learning", { name: "Kim Seat", email: `kim-${stamp}@example.com` });
+	await colleague.goto(`/redeem?code=${encodeURIComponent(code)}`);
+	await colleague.getByRole("button", { name: "Redeem" }).click();
+	await expect(colleague).toHaveURL(new RegExp(`${PATH}$`));
+	await expect(colleague.locator("[data-path-progress]")).toContainText("0 of 2 courses completed");
+	await seatContext.close();
 
 	// To anyone else, its tile in the catalogue says what it costs and what it
 	// includes (the payment cleared what the site remembered, new courses too).

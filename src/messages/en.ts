@@ -260,7 +260,7 @@ export default {
 	"seats.checkAgain": "Check again",
 	"seats.empty": "No seats yet",
 	"seats.emptyText":
-		"Seats you buy for a team, or for your own LMS, on a course's page appear here.",
+		"Seats you buy for a team, or for your own LMS, on a course's or path's page appear here.",
 	"seats.purchase": "For {company}. {summary}.",
 	"seats.csv": "Download as CSV",
 	"seats.unused": "Not used",

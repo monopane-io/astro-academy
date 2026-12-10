@@ -261,7 +261,7 @@ export default {
 	"seats.checkAgain": "Verificar novamente",
 	"seats.empty": "Nenhuma vaga ainda",
 	"seats.emptyText":
-		"As vagas que você compra na página de um curso, para uma equipe ou para o seu próprio LMS, aparecem aqui.",
+		"As vagas que você compra na página de um curso ou de uma trilha, para uma equipe ou para o seu próprio LMS, aparecem aqui.",
 	"seats.purchase": "Para {company}. {summary}.",
 	"seats.csv": "Baixar como CSV",
 	"seats.unused": "Não usada",

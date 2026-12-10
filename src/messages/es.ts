@@ -264,7 +264,7 @@ export default {
 	"seats.checkAgain": "Volver a comprobar",
 	"seats.empty": "Todavía no hay plazas",
 	"seats.emptyText":
-		"Las plazas que compres en la página de un curso, para un equipo o para tu propio LMS, aparecen aquí.",
+		"Las plazas que compres en la página de un curso o de una ruta de aprendizaje, para un equipo o para tu propio LMS, aparecen aquí.",
 	"seats.purchase": "Para {company}. {summary}.",
 	"seats.csv": "Descargar como CSV",
 	"seats.unused": "Sin usar",

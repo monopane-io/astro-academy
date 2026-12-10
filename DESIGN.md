@@ -439,7 +439,7 @@ enrolling", with no lock),
 more than one language: each named in the page's language, a link that makes
 it the visitor's with `?lang=`, the one shown marked; never fetched ahead),
 `Objectives` (what a course or lesson teaches: a quiet
-heading and a plain list, nothing when there are none), `PathAction`, `PathOutline`, `LearningList`, `LearningRow` (`state` for a word beside
+heading and a plain list, nothing when there are none), `PathAction`, `PathOutline`, `TeamSale` (seats of a course or path for a team: how many, who for, and Buy seats, under the course's action or the path's courses), `LearningList`, `LearningRow` (`state` for a word beside
 the name: "Purchased"; `tone="destructive"` when it needs doing now:
 "Overdue"), `LessonOutline` (with
 `LessonOutlineList`; a lesson not open yet shows as `CourseOutline`'s does,

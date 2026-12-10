@@ -1,0 +1,50 @@
+---
+import type { TeamSale } from "../../lib/selling";
+import Alert from "../ui/Alert.astro";
+import Button from "../ui/Button.astro";
+import Card from "../ui/Card.astro";
+import Field from "../ui/Field.astro";
+import FieldGroup from "../ui/FieldGroup.astro";
+import Section from "./Section.astro";
+
+/**
+ * Seats of a course or path for a team: how many and who they are for, and
+ * the button that sends the buyer to pay. The page posts it with `do=seats`.
+ */
+interface Props {
+	team: TeamSale;
+	/** The payment could not be started. */
+	refused: boolean;
+}
+
+const { team, refused } = Astro.props;
+const { t } = Astro.locals;
+---
+
+<Section
+	class="mt-8"
+	title={t("course.team")}
+	description={t("course.teamText", { price: team.price, count: team.maxSeats })}
+	id="team"
+>
+	{
+		refused && (
+			<Alert variant="error" class="mb-4" role="alert" data-team-refused>
+				{t("course.teamRefused")}
+			</Alert>
+		)
+	}
+	<Card data-team-sale>
+		{/* A full page load: paying happens on another site, which the page router cannot follow to. */}
+		<form method="post" data-astro-reload>
+			<input type="hidden" name="do" value="seats" />
+			<FieldGroup>
+				<Field label={t("course.seats")} name="seats" type="number" min="1" max={team.maxSeats} value={Math.min(5, team.maxSeats)} required narrow />
+				<Field label={t("course.seatsFor")} name="seatsFor" maxlength="120" optional hint={t("course.seatsForHint")} />
+				<div>
+					<Button variant="secondary" type="submit">{t("course.buySeats")}</Button>
+				</div>
+			</FieldGroup>
+		</form>
+	</Card>
+</Section>
