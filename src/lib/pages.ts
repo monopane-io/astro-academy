@@ -36,6 +36,7 @@ import {
 	connectionIdOf,
 	readSsoPending,
 } from "./auth/single-sign-on";
+import { verifyUserToken } from "./auth/token";
 import { type AuthAdapter, type Identity, normaliseEmail } from "./auth/types";
 import { buildCatalog, catalogText, searchResults } from "./catalog";
 import type { Config } from "./config";
@@ -203,6 +204,7 @@ import {
 	submitQuiz,
 	syncProviderProgress,
 	userSessions,
+	userWithToken,
 	verify,
 } from "./monopane";
 import type { BoughtCode, HandIn } from "./monopane";
@@ -4380,6 +4382,47 @@ export async function jwtHandoffPage(context: PageContext): Promise<PageResult<S
 		retry: loginRedirect(config.ssoLoginUrl, context.url.origin, next),
 		unavailable: false,
 	});
+}
+
+/**
+ * POST /auth/token (TOKEN_SIGN_IN=on; see auth/token.ts): signs in the user
+ * a Monopane user token is for, whatever AUTH_MODE is, and goes on to `next`.
+ * Off, it is not there. Every refusal is the same 400; why goes to the logs.
+ */
+export async function tokenSignIn(context: PageContext): Promise<Response> {
+	const { config } = context.locals;
+	if (!config.tokenSignIn || !env.MAGIC_LINKS) return context.rewrite("/404");
+	const refuse = (reason: string) => {
+		console.warn(`A user token sign-in was refused (${reason}).`);
+		return Response.json(
+			{ error: "TOKEN_SIGN_IN_FAILED" },
+			{ status: 400, headers: { "Cache-Control": "no-store" } },
+		);
+	};
+	// Login CSRF: a browser says where a form came from; curl and test runners send no Origin.
+	const origin = context.request.headers.get("Origin");
+	if (origin !== null && origin !== context.url.origin) {
+		console.warn("A user token sign-in was refused (wrong-origin).");
+		return new Response(null, { status: 403, headers: { "Cache-Control": "no-store" } });
+	}
+	let fields: Record<string, unknown>;
+	try {
+		fields = (context.request.headers.get("Content-Type") ?? "").includes("application/json")
+			? await context.request.json()
+			: Object.fromEntries(await context.request.formData());
+	} catch {
+		return refuse("malformed");
+	}
+	if (typeof fields?.token !== "string") return refuse("malformed");
+	const result = await verifyUserToken(fields.token, {
+		store: env.MAGIC_LINKS,
+		readUser: userWithToken,
+	});
+	if (!result.ok) return refuse(result.reason);
+	const next = safeNext(typeof fields.next === "string" ? fields.next : null);
+	const adapter = getAuthAdapter(config, env.MAGIC_LINKS);
+	const { response } = await signInAndGo<never>(context, result.identity, adapter, next);
+	return response as Response;
 }
 
 /**

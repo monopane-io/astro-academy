@@ -601,6 +601,21 @@ export async function setUserLanguage(userId: string, language: string): Promise
 }
 
 /**
+ * A user read with their own user token instead of the site's key
+ * (TOKEN_SIGN_IN, auth/token.ts): Monopane answers only for a good token of
+ * a user of this project and environment. Null when it refuses.
+ */
+export async function userWithToken(userId: string, token: string): Promise<User | null> {
+	const { data } = await client.get({
+		security: bearer,
+		auth: token,
+		url: "/projects/{projectId}/users/{userId}",
+		path: { projectId: project(), userId },
+	});
+	return (data as User | undefined) ?? null;
+}
+
+/**
  * Whether a signed-in user may stay signed in: `active`, `deactivated` (by
  * whoever runs the academy), or `gone` (deleted). Read through the SDK's own
  * client, since `deactivatedAt` is newer than the SDK this site is on.

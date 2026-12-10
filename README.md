@@ -236,6 +236,17 @@ npx wrangler secret put OIDC_CLIENT_SECRET
 - If Monopane hosts the site, set these in the project's environment variables. `SSO_JWT_SECRET` and `OIDC_CLIENT_SECRET` can only be stored as secrets, and a deployment that needs one and lacks it fails, naming it. Previews keep demo sign-in unless you set `AUTH_MODE` for previews too.
 - SAML is not built into these two modes, which are your own product's single provider. A broker that speaks OpenID Connect (WorkOS, Auth0, Okta) covers it; for each client company's own provider, see [People of a client company](#people-of-a-client-company-through-its-identity-provider), which Monopane runs over SAML or OpenID Connect.
 
+### Signing in from tests and monitoring (`TOKEN_SIGN_IN`)
+
+A script cannot open an emailed link. With `TOKEN_SIGN_IN=on` (off unless set to exactly `on`), whatever `AUTH_MODE` is, the academy signs a user in from a Monopane [user token](#clients-without-a-server-user-tokens): make one with a key that has `users:write`, then
+
+```sh
+curl -c cookies.txt -X POST https://<your academy>/auth/token \
+  --data-urlencode "token=$USER_TOKEN" --data-urlencode "next=/my-learning"
+```
+
+The answer is a redirect to `next` (a path on the academy, else `/`) with the same session cookie any other sign-in sets. The academy reads the user from Monopane with the token itself, so a token of another project or environment is refused, and signs in as that user (their `externalId`, email address and name). A token works once, within 5 minutes of being made, and only in the body of a `POST`: a request from another site's page (its `Origin`) is refused. Every other refusal is the same `400` `{ "error": "TOKEN_SIGN_IN_FAILED" }`; the reason is in the site's logs. Without the setting, `/auth/token` does not exist.
+
 ## Settings
 
 Secrets are set with `npx wrangler secret put NAME` (or `secret bulk`), and locally in `.dev.vars`. The others can go in `vars` in `wrangler.jsonc`.
@@ -266,6 +277,7 @@ Secrets are set with `npx wrangler secret put NAME` (or `secret bulk`), and loca
 | `OIDC_CLIENT_SECRET` | for `oidc`, secret | Its client secret. |
 | `OIDC_SCOPES` | no | Default `openid email profile`. |
 | `SSO_METADATA_CLAIMS` | no | For `jwt` and `oidc`: claims to keep on the user's metadata, comma-separated. |
+| `TOKEN_SIGN_IN` | no | `on` lets tests and monitoring sign a user in with a user token at `/auth/token` (see above). Off unless set. |
 | `EMAIL_VIA` | no | Who sends the sign-in email: `resend` (default; your own account, with the two settings above) or `monopane`. Monopane sends it only for sites it hosts, and sets this for you there. |
 | `MONOPANE_API_URL` | no | Default `https://api.monopane.io`. |
 | `MONOPANE_TEMPLATE` | no | Set by Monopane when it runs this academy for a project from a template (see below). Leave it unset in your own copy. |
@@ -623,7 +635,7 @@ The app sends that token as its bearer token. With it, the app can read publishe
 
 Two things still go through your backend, with the API key: enrolling a user and issuing a credential. A token cannot do either.
 
-This starter does not use user tokens; it has a server, so it does not need them.
+This starter does not use user tokens; it has a server, so it does not need them. The one exception is [signing in from tests and monitoring](#signing-in-from-tests-and-monitoring-token_sign_in), off unless you turn it on.
 
 ## Tests
 

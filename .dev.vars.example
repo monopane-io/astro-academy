@@ -28,3 +28,7 @@ MONOPANE_SETUP_API_KEY=
 # OIDC_CLIENT_ID=
 # OIDC_CLIENT_SECRET=
 # SSO_METADATA_CLAIMS=      # e.g. plan,company
+
+# TOKEN_SIGN_IN=on          # POST /auth/token signs a user in with a Monopane
+#                           # user token, for tests and monitoring (see the
+#                           # README). Off unless set to exactly "on".

@@ -42,6 +42,7 @@ const config: Config = {
 	oidcClientSecret: null,
 	oidcScopes: "openid email profile",
 	ssoMetadataClaims: [],
+	tokenSignIn: false,
 	template: null,
 	templateVersion: null,
 	preview: false,

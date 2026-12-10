@@ -39,6 +39,8 @@ export interface Config {
 	oidcScopes: string;
 	/** Claims from the token kept on the user's metadata, by name (jwt and oidc). */
 	ssoMetadataClaims: string[];
+	/** TOKEN_SIGN_IN=on: POST /auth/token signs in with a Monopane user token (auth/token.ts). */
+	tokenSignIn: boolean;
 	/**
 	 * Set when Monopane runs the academy from a template (MONOPANE_TEMPLATE):
 	 * its settings are read from Monopane (src/lib/settings.ts). Null for
@@ -189,6 +191,7 @@ export function readConfig(env: RawEnv): Config {
 		oidcClientSecret,
 		oidcScopes,
 		ssoMetadataClaims,
+		tokenSignIn: text(env, "TOKEN_SIGN_IN") === "on",
 		template: text(env, "MONOPANE_TEMPLATE") || null,
 		templateVersion: text(env, "MONOPANE_TEMPLATE_VERSION") || null,
 		preview: text(env, "MONOPANE_DEPLOYMENT_TARGET") === "preview",

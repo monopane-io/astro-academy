@@ -43,6 +43,7 @@ describe("readConfig", () => {
 			oidcClientSecret: null,
 			oidcScopes: "openid email profile",
 			ssoMetadataClaims: [],
+			tokenSignIn: false,
 			template: null,
 			templateVersion: null,
 			preview: false,
@@ -154,6 +155,13 @@ describe("readConfig", () => {
 		expect(problems({ ...base, SSO_METADATA_CLAIMS: "plan,a b{" })).toEqual([
 			'SSO_METADATA_CLAIMS names "b{", which is not a claim name.',
 		]);
+	});
+
+	it("turns token sign-in on only with exactly on", () => {
+		expect(readConfig({ ...base, TOKEN_SIGN_IN: "on" }).tokenSignIn).toBe(true);
+		for (const value of ["", "true", "1", "ON"]) {
+			expect(readConfig({ ...base, TOKEN_SIGN_IN: value }).tokenSignIn).toBe(false);
+		}
 	});
 
 	it("needs an issuer, a client and its secret for OpenID Connect", () => {
