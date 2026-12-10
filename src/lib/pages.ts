@@ -2573,7 +2573,12 @@ export function activityView(
 	if ((activity.type as string) === "hand_in") {
 		const list = handIns.lists.get(activity.id);
 		const maxScore = maxScoreOf(config);
-		const [latest, ...earlier] = (list ?? []).map((item) =>
+		// Two hand-ins made in one second list in either order: the one handed in
+		// last is the one not replaced, so it leads.
+		const current = (list ?? []).findIndex((item) => item.status !== "replaced");
+		const ordered = list ? [...list] : [];
+		if (current > 0) ordered.unshift(...ordered.splice(current, 1));
+		const [latest, ...earlier] = ordered.map((item) =>
 			handInEntry(item, maxScore, live.here, words),
 		);
 		const passed = latest?.status === "passed";
