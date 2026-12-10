@@ -97,11 +97,16 @@ export function asNobody<T>(load: () => T): T {
 	return storage.exit(load);
 }
 
-/** The bookmark to send with a request to Monopane, if any: only a read carries one. */
+/**
+ * The bookmark to send with a request to Monopane, if any: only a read carries
+ * one. It is the later of the visitor's and the greatest an answer carried
+ * so far, so a read after a write in the same request (a form that posts to
+ * its page and shows it again) is never answered by a copy behind the write.
+ */
 export function bookmarkFor(method: string): string | null {
 	const store = storage.getStore();
 	if (!store?.sent) return null;
-	return method === "GET" || method === "HEAD" ? store.sent : null;
+	return method === "GET" || method === "HEAD" ? later(store.sent, store.latest) : null;
 }
 
 /** Note the bookmark an answer of Monopane's carried, for the request it was made for. */

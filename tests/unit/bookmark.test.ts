@@ -185,6 +185,19 @@ describe("a signed-in user's page", () => {
 		expect(keptBookmark(reply)).toBe(bm(8));
 	});
 
+	it("sends the bookmark of a write with a read later in the same request", async () => {
+		answer = (request) =>
+			request.method === "GET"
+				? { bookmark: bm(5) }
+				: { bookmark: bm(8), body: { id: "prg_1", activityId: "act_1", status: "in_progress" } };
+		await userPage({ [SESSION]: "s", [COOKIE]: bm(5) }, true, async () => {
+			await completeActivity("enr_1", "act_1");
+			return progressByActivity("enr_1");
+		}).response;
+		expect(sent.at(-1)?.method).toBe("GET");
+		expect(sent.at(-1)?.bookmark).toBe(bm(8));
+	});
+
 	it("shows a change made on one copy of the site on the next page, served by another", async () => {
 		// The change: Monopane answers the write with a bookmark that covers it.
 		answer = (request) =>
@@ -231,9 +244,11 @@ describe("a signed-in user's page", () => {
 				for (let i = 0; i < 3; i++) await listEnrollments("usr_1");
 			}).response;
 		const [ada, ben] = await Promise.all([pages(bm(1)), pages(bm(10))]);
-		const sentBy = (bookmark: string) => sent.filter((request) => request.bookmark === bookmark);
-		expect(sentBy(bm(1))).toHaveLength(3);
-		expect(sentBy(bm(10))).toHaveLength(3);
+		// Later reads carry what an earlier answer of the same request said (bm(2), bm(11)).
+		const sentBy = (...marks: string[]) =>
+			sent.filter((request) => marks.includes(request.bookmark ?? ""));
+		expect(sentBy(bm(1), bm(2))).toHaveLength(3);
+		expect(sentBy(bm(10), bm(11))).toHaveLength(3);
 		expect(sent).toHaveLength(6);
 		expect(keptBookmark(ada)).toBe(bm(2));
 		expect(keptBookmark(ben)).toBe(bm(11));
@@ -335,7 +350,7 @@ describe("the admin area", () => {
 		expect(sent.map((request) => [request.method, request.bookmark])).toEqual([
 			["GET", bm(5)],
 			["PATCH", null],
-			["GET", bm(5)],
+			["GET", bm(7)],
 		]);
 		expect(keptBookmark(reply, ADMIN_COOKIE)).toBe(bm(7));
 		expect(keptBookmark(reply, COOKIE)).toBeNull();
