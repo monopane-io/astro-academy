@@ -70,6 +70,7 @@ export const onRequest = defineMiddleware(async (context, next) => {
 	const signedInNow = currentUser(context.cookies, context.url, config);
 	// If the key check fails, the others are not waited for.
 	signedInNow.catch(() => {});
+	look.catch(() => {});
 	try {
 		await keyChecked;
 	} catch (error) {
