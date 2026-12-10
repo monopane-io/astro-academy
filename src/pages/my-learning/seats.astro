@@ -120,7 +120,7 @@ const tone = { unused: "neutral", sent: "primary", used: "success" } as const;
 								<input type="hidden" name="accessCode" value={purchase.id} />
 								<input type="hidden" name="do" value="send" />
 								<FieldGroup>
-									<Field label={t("seats.emailAddress")} name="email" type="email" required autocomplete="off" />
+									<Field label={t("seats.emailAddress")} name="email" scope={purchase.id} type="email" required autocomplete="off" />
 									<div>
 										<Button variant="secondary" type="submit">{t("seats.email")}</Button>
 									</div>
