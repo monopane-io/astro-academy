@@ -11,6 +11,7 @@ import { forgetContent } from "../monopane";
 import type { PageContext, PageResult } from "../pages";
 import { recentChanges } from "../release-notes";
 import { type AdminApi, AdminRequestFailed, AdminSignedOut, adminApi } from "./api";
+import { waitingCount } from "./grading";
 import { plainReference } from "./plain-words";
 import type { AdminSession } from "./session";
 import { ADMIN_HOME } from "./sign-in";
@@ -41,6 +42,11 @@ export async function signedIn<T>(
 	// Should it fail, they are offered nothing (`mayChange`); the page's own
 	// reads say why.
 	context.locals.adminMay = permissionsOf(api).catch(() => new Set<string>());
+	// The menu's count of work waiting to be graded, asked for alongside too
+	// when a page is drawn (a form is answered with a redirect).
+	if (context.request.method === "GET") {
+		context.locals.adminWaiting = waitingCount(api).catch(() => null);
+	}
 	try {
 		const result = await load(api, session);
 		if (!(result instanceof Response)) return page(result);
@@ -407,6 +413,8 @@ export interface OverviewData {
 	} | null;
 	/** Nothing is sent to the CRM until someone acts: a line linking to CRM. */
 	crmStopped: boolean;
+	/** How much work waits to be graded ("3", "100+"); null when none. */
+	waiting: string | null;
 	minutesLeft: number;
 }
 
@@ -503,6 +511,7 @@ export function overviewPage(context: PageContext): Promise<PageResult<OverviewD
 					}
 				: null,
 			crmStopped: crm !== null && crm.state !== "active",
+			waiting: (await context.locals.adminWaiting) ?? null,
 			minutesLeft: minutesLeft(session.expires),
 		};
 	});

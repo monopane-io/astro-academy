@@ -33,6 +33,15 @@ const canChange = await mayChange(Astro, "project.content.write");
 		)
 	}
 
+	{
+		data.waiting && (
+			<Alert class="mb-6" variant="info" data-admin-waiting>
+				{data.waiting === "1" ? "1 hand-in waits" : `${data.waiting} hand-ins wait`} to be graded.{" "}
+				<TextLink href="/admin/grading">Grade them under Grading</TextLink>.
+			</Alert>
+		)
+	}
+
 	<Stats items={data.stats} data-admin-stats />
 
 	{

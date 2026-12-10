@@ -1,0 +1,93 @@
+---
+import Empty from "../../../components/blocks/Empty.astro";
+import Notice from "../../../components/blocks/Notice.astro";
+import PageHeader from "../../../components/blocks/PageHeader.astro";
+import Pager from "../../../components/blocks/Pager.astro";
+import Table from "../../../components/blocks/Table.astro";
+import TableFilters from "../../../components/blocks/TableFilters.astro";
+import Badge from "../../../components/ui/Badge.astro";
+import Admin from "../../../layouts/Admin.astro";
+import { STATUS_TONES, gradingPage } from "../../../lib/admin/grading";
+
+const { response, data } = await gradingPage(Astro);
+if (response) return response;
+const { filters } = data;
+const waiting = filters.status === "";
+---
+
+<Admin title="Grading" minutesLeft={data.minutesLeft}>
+	<Notice done={data.done} />
+	<PageHeader
+		title="Grading"
+		description="Work people handed in for someone at the academy to grade, the oldest first. Open one to read it and write the grade and feedback."
+	/>
+
+	<Table
+		label="Work to grade"
+		columns={[
+			{ label: "Person" },
+			{ label: "Course", hide: true },
+			{ label: "Activity" },
+			{ label: "Handed in", align: "right" },
+			{ label: "Status", hide: true },
+		]}
+	>
+		<TableFilters
+			slot="toolbar"
+			filters={[
+				{
+					name: "for",
+					label: "Whose",
+					value: filters.mine,
+					anyLabel: "Everyone's",
+					options: [{ value: "me", label: "For you" }],
+				},
+				{ name: "course", label: "Course", value: filters.course, anyLabel: "All courses", options: filters.courses },
+				{
+					name: "status",
+					label: "Status",
+					value: filters.status,
+					anyLabel: "Waiting",
+					options: [
+						{ value: "passed", label: "Passed" },
+						{ value: "not_passed", label: "Not passed" },
+						{ value: "replaced", label: "Replaced" },
+					],
+				},
+			]}
+			clearHref={data.clearHref}
+		/>
+		{
+			data.rows.map((row) => (
+				<tr data-grading-row={row.status}>
+					<td class="font-medium">
+						<a class="hover:text-primary" href={row.href}>{row.person}</a>
+					</td>
+					<td class="hidden text-muted-foreground md:table-cell">{row.course}</td>
+					<td>
+						{row.activity}
+						<span class="block text-muted-foreground text-sm">{row.attempt}</span>
+					</td>
+					<td class="whitespace-nowrap text-end text-muted-foreground">{row.handedIn}</td>
+					<td class="hidden md:table-cell">
+						<Badge variant={STATUS_TONES[row.status]}>{row.statusLabel}</Badge>
+					</td>
+				</tr>
+			))
+		}
+		{
+			data.rows.length === 0 && (
+				<Empty
+					slot="empty"
+					icon="inbox"
+					bare
+					title={waiting ? "Nothing waits to be graded" : "Nothing here"}
+					description={waiting
+						? "Work shows here when someone hands it in at a hand-in activity. Add one to a lesson from the course editor."
+						: "No work matches these filters."}
+				/>
+			)
+		}
+		<Pager slot="footer" summary={`${data.rows.length} shown`} firstHref={data.firstHref} nextHref={data.moreHref} nextLabel="More" />
+	</Table>
+</Admin>

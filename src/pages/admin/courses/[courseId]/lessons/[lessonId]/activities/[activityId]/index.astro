@@ -16,8 +16,13 @@ import Checkbox from "../../../../../../../../components/ui/Checkbox.astro";
 import Field from "../../../../../../../../components/ui/Field.astro";
 import Menu from "../../../../../../../../components/ui/Menu.astro";
 import MenuItem from "../../../../../../../../components/ui/MenuItem.astro";
+import RadioGroup from "../../../../../../../../components/ui/RadioGroup.astro";
 import Admin from "../../../../../../../../layouts/Admin.astro";
-import { activityPage, inSentence } from "../../../../../../../../lib/admin/content";
+import {
+	HAND_IN_ALLOWS,
+	activityPage,
+	inSentence,
+} from "../../../../../../../../lib/admin/content";
 import { mayChange } from "../../../../../../../../lib/admin/pages";
 import { FILE_ACCEPT } from "../../../../../../../../lib/admin/upload";
 
@@ -226,6 +231,56 @@ const [canChange, canSchedule] = await Promise.all([
 			)
 		}
 		{
+			type === "hand_in" && (
+				<>
+					<Field
+						label="Instructions"
+						name="instructions"
+						as="textarea"
+						rows={10}
+						rich
+						value={values.instructions}
+						required
+						maxlength="20000"
+						hint="What to do and what to hand in. Someone at the academy grades it with written feedback; until it passes, the person can hand in again."
+					/>
+					<RadioGroup label="What may be handed in" name="allows" value={values.allows} options={HAND_IN_ALLOWS} />
+					<Field
+						label="Graded out of"
+						name="maxScore"
+						type="number"
+						value={values.maxScore}
+						optional
+						min="1"
+						max="1000"
+						narrow
+						hint="The most points. Leave this and the pass mark empty to grade it passed or not passed."
+					/>
+					<Field label="Pass mark" name="passMark" type="number" value={values.passMark} optional min="0" max="1000" step="any" narrow />
+					<fieldset class="flex flex-col gap-3" data-hand-in-reviewers>
+						<legend class="mb-2 font-medium text-sm">Reviewers</legend>
+						<p class="-mt-1 text-muted-foreground text-sm">
+							Whose list the work waits on, under Grading, For you. Each gets an email a day while some waits, when emails about grading are on. Anyone who may grade can grade it.
+						</p>
+						{data.reviewers.length === 0 && (
+							<p class="text-muted-foreground text-sm">
+								Nobody can be named yet: give someone the Admin or Editor role under People, Admins.
+							</p>
+						)}
+						{data.reviewers.map((choice) => (
+							<Checkbox
+								label={choice.hint ? `${choice.label} (${choice.hint})` : choice.label}
+								name="reviewers"
+								value={choice.value}
+								checked={choice.checked}
+								id={`reviewer-${choice.value}`}
+							/>
+						))}
+					</fieldset>
+				</>
+			)
+		}
+		{
 			type === "lab" && (
 				<p class="text-muted-foreground text-sm" data-admin-lab>
 					A lab's steps, and the addresses that check them, are set through Monopane's API or its
@@ -284,6 +339,10 @@ const [canChange, canSchedule] = await Promise.all([
 			<Button variant="primary" type="submit">{making ? `Add ${kind}` : `Save ${kind}`}</Button>
 		</Fragment>
 	</FormCard>}
+
+	{
+		!canChange && data.handInFacts && <Facts class="max-w-form" items={data.handInFacts} data-admin-hand-in-facts />
+	}
 
 	{
 		type === "scorm" && !making && (

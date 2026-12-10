@@ -68,7 +68,8 @@ export function chosenFile(form: FormData, name: string): File | null {
  * it would refuse, with a plain reason.
  */
 export function declaredType(file: { name: string; type: string }): string {
-	if (ACCEPTED.has(file.type)) return file.type;
+	const type = keptType(file);
+	if (type) return type;
 	const extension = file.name.split(".").pop()?.toLowerCase() ?? "";
 	if (file.type === "image/svg+xml" || extension === "svg") {
 		throw new AdminRequestFailed(
@@ -76,12 +77,19 @@ export function declaredType(file: { name: string; type: string }): string {
 			"An SVG cannot be uploaded: it can carry script. Save it as a PNG or WebP image and upload that.",
 		);
 	}
-	const type = TYPES_BY_EXTENSION[extension];
-	if (!type) {
-		throw new AdminRequestFailed(400, "Choose a PNG, JPEG, GIF, WebP or AVIF image, or a PDF.");
-	}
-	return type;
+	throw new AdminRequestFailed(400, "Choose a PNG, JPEG, GIF, WebP or AVIF image, or a PDF.");
 }
+
+/** A file's type, from what the browser said or its extension, when it is one Monopane keeps; null otherwise. */
+export function keptType(file: { name: string; type: string }): string | null {
+	if (ACCEPTED.has(file.type)) return file.type;
+	if (file.type === "image/svg+xml") return null;
+	const extension = file.name.split(".").pop()?.toLowerCase() ?? "";
+	return TYPES_BY_EXTENSION[extension] ?? null;
+}
+
+/** The largest file Monopane keeps of a type: a PDF 50 MB, a picture 10 MB. */
+export const largestOf = (type: string) => (type === "application/pdf" ? 50 : 10) * 1024 * 1024;
 
 /** What a file is for: a course's cover, or a lesson's reading. */
 export type FileUse =

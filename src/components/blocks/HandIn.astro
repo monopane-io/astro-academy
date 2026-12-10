@@ -1,0 +1,166 @@
+---
+import type { HandInEntry } from "../../lib/hand-in";
+import { HAND_IN_FILES, HAND_IN_TOTAL_MB } from "../../lib/hand-in";
+import type { HandInView } from "../../lib/pages";
+import Alert from "../ui/Alert.astro";
+import Badge from "../ui/Badge.astro";
+import Button from "../ui/Button.astro";
+import Field from "../ui/Field.astro";
+import Icon from "../ui/Icon.astro";
+import TextLink from "../ui/TextLink.astro";
+import ActivityHeader from "./ActivityHeader.astro";
+
+/**
+ * Work a person at the academy grades: the instructions, then the latest
+ * hand-in (when it was handed in, the text, each file as a link) and, once
+ * graded, passed or not, the points and the feedback, drawn as a practice
+ * task's result is. The form to hand in shows until the work passes; handing
+ * in while work waits replaces it. Earlier hand-ins fold under "Earlier".
+ * The form posts to the lesson and works without script. Everything the
+ * person wrote and the feedback is plain text.
+ */
+interface Props {
+	handIn: HandInView;
+	/** Where the form is sent. */
+	action: string;
+	/** A preview in the admin area: the form is shown, and sends nothing. */
+	preview?: boolean;
+	/** The language the course is written in, for the instructions. */
+	lang?: string | null;
+}
+
+const { handIn, action, preview = false, lang } = Astro.props;
+const { t } = Astro.locals;
+const latest = handIn.latest;
+const summary =
+	"flex cursor-pointer list-none items-center gap-2 py-3 font-medium text-sm outline-none hover:text-primary focus-visible:ring-[3px] focus-visible:ring-ring/50 rounded-md [&::-webkit-details-marker]:hidden";
+const tone = (entry: HandInEntry) =>
+	entry.status === "passed" ? "success" : entry.status === "not_passed" ? "destructive" : "neutral";
+---
+
+<ActivityHeader
+	title={handIn.title}
+	state={handIn.state}
+	tone={handIn.done ? "success" : "neutral"}
+	lang={lang}
+/>
+<div class="reading" lang={lang} set:html={handIn.html} />
+
+{
+	latest && (
+		<div class="flex flex-col gap-4" data-hand-in-latest={latest.status}>
+			{latest.grade ? (
+				<Alert variant={latest.grade.passed ? "success" : "error"} role="status">
+					<span data-hand-in-headline>{latest.grade.headline}</span>
+					{latest.grade.points && <span class="font-medium"> {latest.grade.points}</span>}
+				</Alert>
+			) : (
+				<Alert variant="info" role="status" data-hand-in-waiting>
+					{latest.handedIn}. {t("handIn.waiting")}.
+				</Alert>
+			)}
+			{latest.grade && (
+				<div class="flex flex-col gap-2" data-hand-in-feedback>
+					<h3 class="text-subheading">{t("handIn.feedback")}</h3>
+					<p class="whitespace-pre-line">{latest.grade.note}</p>
+				</div>
+			)}
+			<Fragment>
+				<h3 class="text-subheading">{t("handIn.yourWork")}</h3>
+				{latest.grade && <p class="text-muted-foreground text-sm">{latest.handedIn}</p>}
+				{latest.text && <p class="whitespace-pre-line rounded-lg bg-muted px-5 py-4" data-hand-in-text>{latest.text}</p>}
+				{latest.files.length > 0 && (
+					<ul class="flex flex-col gap-1">
+						{latest.files.map((file) => (
+							<li class="flex items-center gap-2">
+								<Icon name="file" class="text-muted-foreground" />
+								<TextLink href={file.href} data-hand-in-file>{file.name}</TextLink>
+							</li>
+						))}
+					</ul>
+				)}
+			</Fragment>
+		</div>
+	)
+}
+
+{handIn.problem && <Alert variant={preview ? "info" : "error"} data-hand-in-problem>{handIn.problem}</Alert>}
+
+{
+	handIn.open && (
+		<form method="post" action={`${action}?hand-in=${handIn.id}`} enctype="multipart/form-data" class="flex flex-col gap-5" data-hand-in-form>
+			<input type="hidden" name="activityId" value={handIn.id} />
+			{handIn.allows.text && (
+				<Field
+					label={t("handIn.answer")}
+					name="text"
+					scope={handIn.id}
+					as="textarea"
+					rows={8}
+					value={handIn.typed}
+					maxlength="20000"
+					optional={handIn.allows.files}
+				/>
+			)}
+			{handIn.allows.files && (
+				<Field
+					label={t("handIn.files")}
+					name="files"
+					scope={handIn.id}
+					type="file"
+					accept={handIn.accept}
+					multiple
+					optional={handIn.allows.text}
+					hint={t("handIn.filesHint", { most: HAND_IN_FILES, total: HAND_IN_TOTAL_MB })}
+				/>
+			)}
+			{latest?.status === "waiting" && <p class="text-muted-foreground text-sm">{t("handIn.replaces")}</p>}
+			<div>
+				<Button variant="secondary" size="lg" type="submit" disabled={preview} data-hand-in-submit>
+					{latest ? t("handIn.submitAgain") : t("handIn.submit")}
+				</Button>
+			</div>
+		</form>
+	)
+}
+
+{
+	handIn.earlier.length > 0 && (
+		<details class="group/disclosure border-border border-y" data-hand-in-earlier>
+			<summary class={summary}>
+				<Icon name="chevron-right" size="sm" class="transition group-open/disclosure:rotate-90 rtl:group-open/disclosure:-rotate-90" />
+				{t("handIn.earlier")}
+				<span class="font-normal text-muted-foreground">{handIn.earlier.length}</span>
+			</summary>
+			<ol class="flex flex-col divide-y divide-border pb-4">
+				{handIn.earlier.map((entry) => (
+					<li class="flex flex-col gap-2 py-4" data-hand-in-entry={entry.status}>
+						<div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
+							<p class="text-muted-foreground text-sm">{entry.handedIn}</p>
+							<Badge variant={tone(entry)}>{entry.state}</Badge>
+						</div>
+						{entry.text && <p class="whitespace-pre-line text-sm">{entry.text}</p>}
+						{entry.files.length > 0 && (
+							<ul class="flex flex-col gap-1 text-sm">
+								{entry.files.map((file) => (
+									<li>
+										<TextLink href={file.href}>{file.name}</TextLink>
+									</li>
+								))}
+							</ul>
+						)}
+						{entry.grade && (
+							<div class="flex flex-col gap-1 text-sm">
+								<p class="font-medium">
+									{entry.grade.headline}
+									{entry.grade.points && <span class="font-normal text-muted-foreground"> {entry.grade.points}</span>}
+								</p>
+								<p class="whitespace-pre-line">{entry.grade.note}</p>
+							</div>
+						)}
+					</li>
+				))}
+			</ol>
+		</details>
+	)
+}

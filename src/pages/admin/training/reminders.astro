@@ -36,6 +36,12 @@ const { values, limit } = data;
 					checked={values.remindersEnabled}
 					hint="Off: no reminder email goes. Your other tools are still told, if you connected them."
 				/>
+				<Toggle
+					label="Email about grading"
+					name="gradingEmailsEnabled"
+					checked={values.gradingEmailsEnabled}
+					hint="On: a person gets an email when their hand-in is graded, and each reviewer one a day while work waits for them. These share the day's limit with reminders, and use the name and address below."
+				/>
 				<Field
 					label="Days before the due date"
 					name="daysBefore"

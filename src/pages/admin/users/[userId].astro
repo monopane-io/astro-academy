@@ -17,6 +17,7 @@ import MenuItem from "../../../components/ui/MenuItem.astro";
 import Progress from "../../../components/ui/Progress.astro";
 import TextLink from "../../../components/ui/TextLink.astro";
 import Admin from "../../../layouts/Admin.astro";
+import { STATUS_TONES } from "../../../lib/admin/grading";
 import { mayChange } from "../../../lib/admin/pages";
 import { ENROLLMENT_STATES, userPage } from "../../../lib/admin/users";
 
@@ -284,6 +285,27 @@ const facts = [
 								<Badge variant={item.state === "Attended" ? "success" : item.state === "Absent" || item.state === "Cancelled" ? "destructive" : "neutral"} data-state>
 									{item.state}
 								</Badge>
+							</td>
+						</tr>
+					))}
+				</Table>
+			</Section>
+		)
+	}
+
+	{
+		data.handIns.length > 0 && (
+			<Section title="Hand-ins" id="hand-ins">
+				<Table label="Hand-ins" columns={[{ label: "Activity" }, { label: "Handed in", hide: true }, { label: "Status" }]}>
+					{data.handIns.map((item) => (
+						<tr data-admin-person-hand-in={item.status}>
+							<td>
+								<a class="font-medium hover:text-primary" href={item.href}>{item.title}</a>
+								<span class="block text-muted-foreground text-sm md:hidden">{item.handedIn}</span>
+							</td>
+							<td class="hidden text-muted-foreground text-sm md:table-cell">{item.handedIn}</td>
+							<td>
+								<Badge variant={STATUS_TONES[item.status]}>{item.statusLabel}</Badge>
 							</td>
 						</tr>
 					))}

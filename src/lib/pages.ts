@@ -49,6 +49,17 @@ import {
 } from "./discussion";
 import { type EmbedFrame, type LinkCard, embedFrame, linkCard } from "./embeds";
 import { andList, dateLocale, formatMinutes, formatSeconds, longDate } from "./format";
+import {
+	HAND_IN_ACCEPT,
+	HAND_IN_TOTAL_MB,
+	type HandInEntry,
+	type HandInProblem,
+	handInAllows,
+	handInEntry,
+	handInFormTooLarge,
+	handInFromForm,
+	maxScoreOf,
+} from "./hand-in";
 import type { MessageKey, Translate, Words } from "./i18n";
 import {
 	type LabEmbed,
@@ -139,6 +150,7 @@ import {
 	getOutline,
 	getPublishedCourse,
 	getPublishedPath,
+	handInFileUrl,
 	handOutSeat,
 	isPaid,
 	isSequential,
@@ -155,6 +167,7 @@ import {
 	listBoughtDispatches,
 	listConnectedAgents,
 	listEnrollments,
+	listHandIns,
 	listLessonActivities,
 	listMyAssignments,
 	listMyTeam,
@@ -192,7 +205,7 @@ import {
 	userSessions,
 	verify,
 } from "./monopane";
-import type { BoughtCode } from "./monopane";
+import type { BoughtCode, HandIn } from "./monopane";
 import { type ResultView, practiceStartHref, resultView } from "./practice";
 import { type LessonState, isDone, lessonStates, totals } from "./progress";
 import {
@@ -1971,6 +1984,29 @@ export async function sessionCalendarFile(context: PageContext): Promise<Respons
 	});
 }
 
+/**
+ * A file the signed-in person handed in: a redirect to the five-minute
+ * address Monopane gives for it, asked for their own enrollment, so another
+ * person's file is not found. Nothing is kept on this site.
+ */
+export async function handInFile(context: PageContext): Promise<Response> {
+	const { user } = context.locals;
+	const course = await getPublishedCourse(context.params.slug ?? "");
+	const enrollment = user && course ? await findEnrollment(user.userId, course.id) : null;
+	const url = enrollment
+		? await handInFileUrl(
+				enrollment.id,
+				context.params.handInId ?? "",
+				context.params.fileId ?? "",
+			).catch(() => null)
+		: null;
+	if (!url) return new Response("Not found", { status: 404 });
+	return new Response(null, {
+		status: 302,
+		headers: { Location: url, "Cache-Control": "no-store" },
+	});
+}
+
 // --- A lesson ---------------------------------------------------------------
 
 interface ActivityBase {
@@ -2105,6 +2141,26 @@ export interface PracticeView extends ActivityBase {
 	problem: string | null;
 }
 
+export interface HandInView extends ActivityBase {
+	type: "hand_in";
+	/** The instructions, as safe HTML. */
+	html: string;
+	/** What may be handed in. */
+	allows: { text: boolean; files: boolean };
+	accept: string;
+	/** The state in words for the header: "Not handed in", "Waiting to be graded" ... */
+	state: string;
+	/** The newest hand-in, and the ones before it, newest first. */
+	latest: HandInEntry | null;
+	earlier: HandInEntry[];
+	/** The form is shown: nothing handed in yet, work waiting (handing in replaces it), or not passed. */
+	open: boolean;
+	/** Why handing in just now did not go through, or why the work cannot be read. Plain text. */
+	problem: string | null;
+	/** What was typed before a refusal, to fill the box again. */
+	typed: string;
+}
+
 export interface AcknowledgementView extends ActivityBase {
 	type: "acknowledgement";
 	/** What to read before confirming, as safe HTML; null when there is none. */
@@ -2144,6 +2200,7 @@ export type ActivityView =
 	| ScormView
 	| LabView
 	| PracticeView
+	| HandInView
 	| AcknowledgementView
 	| LiveSessionView;
 
@@ -2255,6 +2312,11 @@ export function activityView(
 		here: string;
 		refused: { activityId: string; text: string } | null;
 	} = { states: new Map(), here: "", refused: null },
+	/** Each hand-in activity's hand-ins, newest first (undefined: unread); a refusal just now. */
+	handIns: { lists: Map<string, HandIn[] | undefined>; problem: HandInProblem | null } = {
+		lists: new Map(),
+		problem: null,
+	},
 ): ActivityView | null {
 	const config = activity.config ?? {};
 	const base = {
@@ -2483,6 +2545,33 @@ export function activityView(
 						: null,
 		};
 	}
+	// `hand_in` is newer than the SDK's types: work a person at the academy grades.
+	if ((activity.type as string) === "hand_in") {
+		const list = handIns.lists.get(activity.id);
+		const maxScore = maxScoreOf(config);
+		const [latest, ...earlier] = (list ?? []).map((item) =>
+			handInEntry(item, maxScore, live.here, words),
+		);
+		const passed = latest?.status === "passed";
+		const refused = handIns.problem?.activityId === activity.id ? handIns.problem : null;
+		return {
+			...base,
+			done: base.done || passed,
+			type: "hand_in",
+			html: renderText(text(config.instructions) ?? ""),
+			allows: handInAllows(config),
+			accept: HAND_IN_ACCEPT,
+			state: latest ? latest.state : t("handIn.notHandedIn"),
+			latest: latest ?? null,
+			earlier,
+			// In a preview the form is drawn and sends nothing, as a quiz's.
+			open: !passed && (preview || list !== undefined),
+			problem:
+				refused?.text ??
+				(preview ? t("handIn.preview") : list === undefined ? t("handIn.unread") : null),
+			typed: refused?.typed ?? "",
+		};
+	}
 	// `acknowledgement` is newer than the SDK's types (required training).
 	if ((activity.type as string) === "acknowledgement") {
 		const description = text(config.description);
@@ -2591,8 +2680,19 @@ export async function lessonPage(context: PageContext): Promise<PageResult<Lesso
 	let discussionProblem: { error: string; typed: DiscussionView["typed"] } | null = null;
 	let tutorProblem: TutorProblem | null = null;
 	let liveRefused: { activityId: string; text: string } | null = null;
+	// Files over the hand-in's limit are refused before the form is read, so
+	// this server never holds them: the form names its activity in its address.
+	const oversize = context.request.method === "POST" && handInFormTooLarge(context.request);
+	let handInProblem: HandInProblem | null = oversize
+		? {
+				activityId: context.url.searchParams.get("hand-in") ?? "",
+				text: context.locals.t("handIn.tooLargeTogether", { total: HAND_IN_TOTAL_MB }),
+				typed: "",
+			}
+		: null;
 
-	const form = context.request.method === "POST" ? await context.request.formData() : null;
+	const form =
+		context.request.method === "POST" && !oversize ? await context.request.formData() : null;
 	if (form && isDiscussionForm(form)) {
 		if (!discussionOn(course)) return notFound(context);
 		const done = await discussionAction(
@@ -2659,6 +2759,10 @@ export async function lessonPage(context: PageContext): Promise<PageResult<Lesso
 			if (launched.message) console.warn("The provider refused a launch:", launched.message);
 			const query = new URLSearchParams({ problem: launched.problem, activity: activity.id });
 			return respond(context.redirect(`${here}?${query}#${activity.id}`, 303));
+		} else if ((activity.type as string) === "hand_in") {
+			// Each file is sent to Monopane from here, then the work is handed in.
+			handInProblem = await handInFromForm(enrollment.id, activity, form, context.locals);
+			if (!handInProblem) return respond(context.redirect(`${here}#${activity.id}`, 303));
 		} else if ((activity.type as string) === "acknowledgement") {
 			// The statement as the page showed it: Monopane records it if it is
 			// still the activity's, and says so if it changed meanwhile.
@@ -2689,7 +2793,7 @@ export async function lessonPage(context: PageContext): Promise<PageResult<Lesso
 	const enrollmentId = enrollment.id;
 	const ofType = (type: string) =>
 		activities.filter((activity) => (activity.type as string) === type);
-	const [launchList, labList, resultList, , liveStates] = await Promise.all([
+	const [launchList, labList, resultList, , liveStates, handInList] = await Promise.all([
 		Promise.all(
 			ofType("scorm").map(
 				async (activity) => [activity.id, await launchActivity(enrollmentId, activity.id)] as const,
@@ -2722,6 +2826,15 @@ export async function lessonPage(context: PageContext): Promise<PageResult<Lesso
 			lesson.id,
 			ofType("live_session").map((activity) => activity.id),
 			enrollmentId,
+		),
+		Promise.all(
+			ofType("hand_in").map(
+				async (activity) =>
+					[
+						activity.id,
+						await listHandIns(enrollmentId, activity.id).catch(() => undefined),
+					] as const,
+			),
 		),
 	]);
 	// The page may frame the address each SCORM player is on, and nothing
@@ -2850,6 +2963,7 @@ export async function lessonPage(context: PageContext): Promise<PageResult<Lesso
 					false,
 					providerProblems,
 					{ states: liveStates, here, refused: liveRefused },
+					{ lists: new Map(handInList), problem: handInProblem },
 				),
 			)
 			.filter((view) => view !== null),

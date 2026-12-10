@@ -1106,6 +1106,133 @@ export async function latestPracticeResult(
 	return result.data.data[0] ?? null;
 }
 
+// --- Hand-ins -----------------------------------------------------------------
+//
+// Work graded by a person: the user hands in text, files or both, someone at
+// the academy grades it in the admin area, and the lesson shows the grade.
+// The SDK this site was written against has no functions for them yet, so
+// these call the API by address, with the site's key acting for the user's
+// own enrollment. The site's key never grades.
+
+/** A file handed in. Read through `handInFileUrl`, never kept. */
+export interface HandInFile {
+	id: string;
+	name: string;
+	contentType: string;
+	size: number;
+}
+
+/** One hand-in. Its text and its grade's words are plain text. */
+export interface HandIn {
+	id: string;
+	enrollmentId: string;
+	activityId: string;
+	userId: string;
+	number: number;
+	status: "waiting" | "passed" | "not_passed" | "replaced";
+	text: string | null;
+	files: HandInFile[];
+	/** The grade, once graded: `score` is the points over the most, the feedback is `note`. */
+	result: {
+		passed: boolean;
+		score: number | null;
+		headline: string | null;
+		note: string | null;
+	} | null;
+	gradedAt: string | null;
+	handedInAt: string;
+}
+
+/** This enrollment's hand-ins for an activity, newest first; undefined when they cannot be read now. */
+export async function listHandIns(
+	enrollmentId: string,
+	activityId: string,
+): Promise<HandIn[] | undefined> {
+	const result = await client.get<{ 200: { data: HandIn[] } }, unknown, false>({
+		security: bearer,
+		url: "/projects/{projectId}/enrollments/{enrollmentId}/activities/{activityId}/hand-ins",
+		path: { projectId: project(), enrollmentId, activityId },
+		query: { limit: 100 },
+	});
+	return result.data?.data;
+}
+
+/**
+ * Handing in did not go through: Monopane's error code (`FILE_NOT_ACCEPTED`,
+ * `ALREADY_PASSED`, `TOO_MANY_FILES` ...), or "unavailable".
+ */
+export class HandInRefused extends Error {
+	constructor(readonly code: string) {
+		super(`The hand-in was refused: ${code}`);
+		this.name = "HandInRefused";
+	}
+}
+
+const handInRefusal = (result: { error?: unknown }) => {
+	const code = (result.error as { error?: { code?: unknown } } | undefined)?.error?.code;
+	return new HandInRefused(typeof code === "string" ? code : "unavailable");
+};
+
+/**
+ * Hands in for this enrollment: each file sent to Monopane first (an address,
+ * then the bytes, from this server), then the text and the files. `type` is
+ * each file's type as the page worked it out; Monopane checks the bytes.
+ */
+export async function handIn(
+	enrollmentId: string,
+	activityId: string,
+	text: string,
+	files: { file: File; type: string }[],
+): Promise<HandIn> {
+	const path = { projectId: project(), enrollmentId, activityId };
+	const fileIds: string[] = [];
+	for (const { file, type } of files) {
+		const started = await client.post<
+			{ 201: { id: string; uploadUrl: string; headers?: Record<string, string> } },
+			unknown,
+			false
+		>({
+			security: bearer,
+			url: "/projects/{projectId}/enrollments/{enrollmentId}/activities/{activityId}/hand-in-files",
+			path,
+			body: { name: file.name, contentType: type, size: file.size },
+			headers: { "Content-Type": "application/json" },
+		});
+		if (!started.data) throw handInRefusal(started);
+		// The address is the authority: only the headers Monopane named go with it.
+		const sent = await fetch(started.data.uploadUrl, {
+			method: "PUT",
+			body: file,
+			headers: started.data.headers ?? {},
+		});
+		if (!sent.ok) throw new HandInRefused("unavailable");
+		fileIds.push(started.data.id);
+	}
+	const made = await client.post<{ 201: HandIn }, unknown, false>({
+		security: bearer,
+		url: "/projects/{projectId}/enrollments/{enrollmentId}/activities/{activityId}/hand-ins",
+		path,
+		body: { ...(text.trim() ? { text } : {}), ...(fileIds.length > 0 ? { fileIds } : {}) },
+		headers: { "Content-Type": "application/json" },
+	});
+	if (!made.data) throw handInRefusal(made);
+	return made.data;
+}
+
+/** A five-minute address that serves a file of this enrollment's hand-in; null when there is none. */
+export async function handInFileUrl(
+	enrollmentId: string,
+	handInId: string,
+	fileId: string,
+): Promise<string | null> {
+	const result = await client.get<{ 200: { url: string } }, unknown, false>({
+		security: bearer,
+		url: "/projects/{projectId}/enrollments/{enrollmentId}/hand-ins/{handInId}/files/{fileId}",
+		path: { projectId: project(), enrollmentId, handInId, fileId },
+	});
+	return result.data?.url ?? null;
+}
+
 // --- Learning paths -----------------------------------------------------------
 //
 // A path is courses in order that end in a credential. The SDK this site was

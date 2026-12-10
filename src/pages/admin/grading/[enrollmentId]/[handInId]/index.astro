@@ -1,0 +1,188 @@
+---
+import FormCard from "../../../../../components/blocks/FormCard.astro";
+import Notice from "../../../../../components/blocks/Notice.astro";
+import PageHeader from "../../../../../components/blocks/PageHeader.astro";
+import Section from "../../../../../components/blocks/Section.astro";
+import Alert from "../../../../../components/ui/Alert.astro";
+import Badge from "../../../../../components/ui/Badge.astro";
+import Button from "../../../../../components/ui/Button.astro";
+import Card from "../../../../../components/ui/Card.astro";
+import Field from "../../../../../components/ui/Field.astro";
+import RadioGroup from "../../../../../components/ui/RadioGroup.astro";
+import TextLink from "../../../../../components/ui/TextLink.astro";
+import Admin from "../../../../../layouts/Admin.astro";
+import {
+	FEEDBACK_MAX,
+	GRADING_PATH,
+	STATUS_TONES,
+	handInPage,
+} from "../../../../../lib/admin/grading";
+import { mayChange } from "../../../../../lib/admin/pages";
+
+const { response, data } = await handInPage(Astro);
+if (response) return response;
+const canGrade = await mayChange(Astro, "project.hand_ins.grade");
+const { handIn, values } = data;
+const title = `${data.person.name}: ${data.activity.title}`;
+const left = FEEDBACK_MAX - (values.note ?? "").length;
+---
+
+<Admin title={title} minutesLeft={data.minutesLeft}>
+	<Notice done={data.done} error={data.error} />
+	<PageHeader title={data.activity.title} trail={[{ href: GRADING_PATH, label: "Grading" }]}>
+		<Fragment slot="status">
+			<TextLink href={data.person.href}>{data.person.name}</TextLink>
+			<span>{data.course}</span>
+			<span>{handIn.attempt}</span>
+			<Badge variant={STATUS_TONES[handIn.status]}>{handIn.statusLabel}</Badge>
+		</Fragment>
+	</PageHeader>
+
+	{
+		data.newerHref && (
+			<Alert class="mb-6" data-newer-hand-in>
+				The person handed in newer work, which replaced this. <TextLink href={data.newerHref}>Grade the newer work</TextLink>.
+			</Alert>
+		)
+	}
+
+	<div class="flex max-w-form flex-col gap-10">
+		<Section title="Instructions" id="instructions">
+			<Card>
+				<div class="reading" set:html={data.activity.html} />
+			</Card>
+		</Section>
+
+		<Section title="The work" id="work" description={`Handed in on ${handIn.handedIn}.`}>
+			<Card>
+				<div class="flex flex-col gap-4">
+					{handIn.text && <p class="whitespace-pre-line" data-grading-text>{handIn.text}</p>}
+					{
+						handIn.files.length > 0 && (
+							<ul class="flex flex-col gap-1" aria-label="Files">
+								{handIn.files.map((file) => (
+									<li>
+										<TextLink href={file.href} data-grading-file>{file.name}</TextLink>
+									</li>
+								))}
+							</ul>
+						)
+					}
+				</div>
+			</Card>
+		</Section>
+
+		{
+			handIn.grade && (
+				<Section title="Grade" id="grade" description={`Graded by ${handIn.grade.by} on ${handIn.grade.on}.`}>
+					<Card>
+						<div class="flex flex-col gap-2" data-grading-grade>
+							<p class="font-medium">
+								{handIn.grade.headline ?? handIn.statusLabel}
+								{handIn.grade.points && <span class="font-normal text-muted-foreground"> {handIn.grade.points}</span>}
+							</p>
+							<p class="whitespace-pre-line">{handIn.grade.note}</p>
+						</div>
+					</Card>
+				</Section>
+			)
+		}
+
+		{
+			data.gradable && !canGrade && (
+				<Alert data-admin-read-only>Your role in this project lets you read this work, not grade it.</Alert>
+			)
+		}
+		{
+			data.gradable && canGrade && (
+				<FormCard do="grade" data-grading-form>
+					<p class="text-sm">
+						A grade is final: it cannot be changed once sent, and the person sees the feedback at once.
+					</p>
+					{data.maxScore !== null ? (
+						<Field
+							label={`Points, out of ${data.maxScore}`}
+							name="points"
+							type="number"
+							value={values.points}
+							required
+							min="0"
+							max={String(data.maxScore)}
+							step="any"
+							narrow
+							hint={data.passMark !== null ? `${data.passMark} or more passes.` : undefined}
+						/>
+					) : (
+						<RadioGroup
+							label="Grade"
+							name="passed"
+							value={values.passed}
+							required
+							options={[
+								{ value: "yes", label: "Passed" },
+								{ value: "no", label: "Not passed", hint: "They can hand in again." },
+							]}
+						/>
+					)}
+					<Field
+						label="Feedback"
+						name="note"
+						as="textarea"
+						rows={8}
+						value={values.note}
+						required
+						maxlength={String(FEEDBACK_MAX)}
+						hint={`What was good, and what to do differently. ${left.toLocaleString("en")} characters left.`}
+						data-count-left
+					/>
+					<Field label="Headline" name="headline" value={values.headline} optional maxlength="200" hint="One line that sums it up, shown above the feedback." />
+					<Fragment slot="actions">
+						<Button href={GRADING_PATH} variant="ghost">Cancel</Button>
+						<Button variant="primary" type="submit">Grade and send feedback</Button>
+					</Fragment>
+				</FormCard>
+			)
+		}
+
+		{
+			data.others.length > 0 && (
+				<Section title="Their other hand-ins" id="others">
+					<div class="flex flex-col gap-4">
+						{data.others.map((other) => (
+							<Card>
+								<div class="flex flex-col gap-2 text-sm" data-grading-other={other.status}>
+									<div class="flex flex-wrap items-center justify-between gap-2">
+										<a class="font-medium hover:text-primary" href={other.href}>
+											{other.attempt}, handed in on {other.handedIn}
+										</a>
+										<Badge variant={STATUS_TONES[other.status]}>{other.statusLabel}</Badge>
+									</div>
+									{other.grade && (
+										<p class="whitespace-pre-line text-muted-foreground">
+											{other.grade.points && `${other.grade.points}. `}
+											{other.grade.note}
+										</p>
+									)}
+								</div>
+							</Card>
+						))}
+					</div>
+				</Section>
+			)
+		}
+	</div>
+</Admin>
+
+<script>
+	// How many characters of feedback are left, as it is written. The box
+	// itself stops at the most; this only says how close it is.
+	document.addEventListener("input", (event) => {
+		const box = event.target;
+		if (!(box instanceof HTMLTextAreaElement) || !box.hasAttribute("data-count-left")) return;
+		const hint = box.getAttribute("aria-describedby")?.split(" ")[0];
+		const line = hint ? document.getElementById(hint) : null;
+		if (!line) return;
+		const left = box.maxLength - box.value.length;
+		line.textContent = line.textContent?.replace(/[\d,]+ characters? left/, `${left.toLocaleString("en")} ${left === 1 ? "character" : "characters"} left`) ?? null;
+	});
+</script>

@@ -6,6 +6,7 @@ import TextLink from "../ui/TextLink.astro";
 import Acknowledgement from "./Acknowledgement.astro";
 import ActivityHeader from "./ActivityHeader.astro";
 import EmbeddedPage from "./EmbeddedPage.astro";
+import HandIn from "./HandIn.astro";
 import Lab from "./Lab.astro";
 import LinkCard from "./LinkCard.astro";
 import LiveSession from "./LiveSession.astro";
@@ -18,7 +19,8 @@ import VideoTranscript from "./VideoTranscript.astro";
 /**
  * One activity in a lesson, whatever its kind: a reading, a video, a link
  * (bare, or as a card with a button), an embedded page, a quiz, a SCORM
- * package, a lab, a practice task, an acknowledgement, a live session (done
+ * package, a lab, a practice task, work handed in for a person to grade, an
+ * acknowledgement, a live session (done
  * when the academy marks the person attended) or a course the academy
  * licenses from a content provider (played in the provider's player, in a new
  * window), with the button that
@@ -160,6 +162,8 @@ const doneState = activity.done ? t("activity.done") : t("activity.notDone");
 	{activity.type === "lab" && <Lab lab={activity} action={action} preview={preview} lang={lang} />}
 
 	{activity.type === "practice" && <Practice practice={activity} lang={lang} />}
+
+	{activity.type === "hand_in" && <HandIn handIn={activity} action={action} preview={preview} lang={lang} />}
 
 	{activity.type === "acknowledgement" && <Acknowledgement ack={activity} action={action} preview={preview} lang={lang} />}
 

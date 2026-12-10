@@ -583,6 +583,32 @@ test.beforeAll(async ({ request }) => {
 			await api(request, "PUT", `/enrollments/${enrolled.id}/live-sessions/${session.id}`, {});
 		}
 	}
+	// Work handed in at the demo course's hand-in: Grading lists it, and its page has the form.
+	const handInCourse = courses.data.find((c) => c.slug === "hand-in-work");
+	if (handInCourse) {
+		const enrolled =
+			(
+				await api<{ data: { id: string; courseId: string }[] }>(
+					request,
+					"GET",
+					`/users/${userId}/enrollments`,
+				)
+			).data.find((e) => e.courseId === handInCourse.id) ??
+			(await api<{ id: string }>(request, "POST", `/courses/${handInCourse.id}/enrollments`, {
+				userId,
+			}));
+		const activities = await api<{ data: { id: string }[] }>(
+			request,
+			"GET",
+			`/activities?type=hand_in&courseId=${handInCourse.id}`,
+		);
+		const activity = activities.data[0];
+		if (activity) {
+			await api(request, "POST", `/enrollments/${enrolled.id}/activities/${activity.id}/hand-ins`, {
+				text: "Each week, one short course and a note on what I tried.",
+			});
+		}
+	}
 });
 // The two groups below may run side by side, given two workers
 // (`--workers=2`): each worker makes its own of the above. Each group's

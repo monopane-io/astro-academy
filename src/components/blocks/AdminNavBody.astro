@@ -15,6 +15,8 @@ interface Props {
 
 const { minutesLeft } = Astro.props;
 const { config, admin } = Astro.locals;
+/** How much work waits to be graded, beside Grading. */
+const waiting = await Astro.locals.adminWaiting;
 const path = Astro.url.pathname;
 const at = (href: string) => path === href || path.startsWith(`${href}/`);
 /**
@@ -43,6 +45,7 @@ const groups = [
 		items: [
 			{ href: "/admin/users", label: "People", icon: "users" as const },
 			{ href: "/admin/training", label: "Required training", icon: "clipboard" as const },
+			{ href: "/admin/grading", label: "Grading", icon: "check" as const, count: waiting },
 			{ href: "/admin/live-sessions", label: "Live sessions", icon: "video" as const },
 			{ href: "/admin/discussions", label: "Discussions", icon: "message" as const },
 			{ href: "/admin/reports", label: "Reports", icon: "chart" as const },
@@ -65,7 +68,10 @@ const groups = [
 			{ href: "/admin/settings", label: "Settings", icon: "settings" as const },
 		],
 	},
-].map((group) => ({ ...group, items: group.items.map((i) => ({ ...i, current: at(i.href) })) }));
+].map((group) => ({
+	...group,
+	items: group.items.map((i) => ({ count: null, ...i, current: at(i.href) })),
+}));
 const item =
 	"group/item flex max-h-9 w-full items-center rounded-md p-2 font-semibold text-muted-foreground text-sm transition-colors hover:bg-muted hover:text-foreground aria-[current=page]:bg-muted aria-[current=page]:text-foreground";
 const left = `Signed in for ${minutesLeft} more ${minutesLeft === 1 ? "minute" : "minutes"}`;
@@ -97,6 +103,12 @@ const left = `Signed in for ${minutesLeft} more ${minutesLeft === 1 ? "minute" :
 								<a class={item} href={section.href} aria-current={section.current ? "page" : undefined}>
 									<Icon name={section.icon} size="lg" class="me-2 opacity-70" />
 									<span class="flex-1 truncate">{section.label}</span>
+									{section.count && (
+										<span class="ms-2 rounded-full bg-primary-soft px-2 text-primary text-xs tabular-nums" data-admin-nav-count>
+											<span class="sr-only">, waiting: </span>
+											{section.count}
+										</span>
+									)}
 								</a>
 							</li>
 						))}

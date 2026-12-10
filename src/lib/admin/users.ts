@@ -9,6 +9,7 @@
 import type { MyPoints } from "../monopane";
 import { type PageContext, type PageResult, pointsLine } from "../pages";
 import { AdminRequestFailed, type Page } from "./api";
+import { personHandIns } from "./grading";
 import { personSessions } from "./live-sessions";
 import {
 	doneMessage,
@@ -386,6 +387,8 @@ export interface UserData {
 	quizzes: QuizAttemptsRow[];
 	/** Their live sessions: registered, waiting, attended or absent. */
 	sessions: Awaited<ReturnType<typeof personSessions>>;
+	/** Their hand-ins, newest first, each linked to its grading page. */
+	handIns: Awaited<ReturnType<typeof personHandIns>>;
 	done?: string;
 	error?: string;
 	/** What the user has done, newest first. */
@@ -662,6 +665,7 @@ export function userPage(context: PageContext): Promise<PageResult<UserData>> {
 						a.courseTitle.localeCompare(b.courseTitle) || a.quizTitle.localeCompare(b.quizTitle),
 				),
 			sessions,
+			handIns: await personHandIns(api, user.id).catch(() => []),
 			done: result.error ? undefined : doneMessage(context),
 			error: result.error,
 			activity: events

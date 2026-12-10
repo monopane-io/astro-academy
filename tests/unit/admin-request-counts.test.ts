@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { courseOutlinePage } from "../../src/lib/admin/content";
+import { gradingPage } from "../../src/lib/admin/grading";
 import { ordersPage } from "../../src/lib/admin/orders";
 import { overviewPage } from "../../src/lib/admin/pages";
 import { importPage } from "../../src/lib/admin/people";
@@ -12,6 +13,9 @@ import { type Call, adminPage, list, location, monopane } from "./admin-harness"
  * A page with many rows makes as many requests to Monopane as a page with
  * few. A Worker may make only so many requests while it answers one (50 on
  * Cloudflare's free plan), so a request per row fails a long page.
+ *
+ * Every admin page also asks once how much work waits to be graded, for the
+ * menu; a person's page asks for their hand-ins.
  */
 
 vi.mock("cloudflare:workers", () => ({ env: {} }));
@@ -83,7 +87,7 @@ describe("a page of many rows", () => {
 		);
 		expect(result.data?.sections[0]?.lessons).toHaveLength(MANY);
 		expect(result.data?.hasDrafts).toBe(true);
-		expect(calls.length).toBeLessThan(8);
+		expect(calls.length).toBeLessThan(9);
 	});
 
 	it("a course's preview does not read lesson by lesson", async () => {
@@ -106,7 +110,7 @@ describe("a page of many rows", () => {
 			}),
 		);
 		expect(result.data?.following?.href).toMatch(/lsn_8$/);
-		expect(calls.length).toBeLessThan(6);
+		expect(calls.length).toBeLessThan(7);
 	});
 
 	it("Orders reads every buyer in one request", async () => {
@@ -132,6 +136,44 @@ describe("a page of many rows", () => {
 		const result = await ordersPage(adminPage("/admin/orders"));
 		expect(result.data?.orders).toHaveLength(MANY);
 		expect(result.data?.orders.at(-1)?.buyer).toBe(`Person usr_b${MANY - 1}`);
+		expect(calls.length).toBeLessThan(8);
+	});
+
+	it("Grading names each course and person without reading course by course", async () => {
+		const learners = numbered("usr_g").map(person);
+		const courses = numbered("crs_").map((id) => ({ id, title: `Course ${id}` }));
+		const calls = monopane({
+			"GET /hand-ins": list(
+				learners.map((learner, i) => ({
+					id: `hin_${i}`,
+					enrollmentId: `enr_${i}`,
+					activityId: `act_${i}`,
+					courseId: `crs_${i}`,
+					userId: learner.id,
+					number: 1,
+					status: "waiting",
+					text: "My plan",
+					files: [],
+					result: null,
+					gradedAt: null,
+					handedInAt: "2026-12-01T00:00:00Z",
+				})),
+			),
+			"GET /courses": list(courses),
+			"GET /activities": list(
+				courses.map((_, i) => ({
+					id: `act_${i}`,
+					lessonId: `lsn_${i}`,
+					title: "Plan",
+					config: {},
+				})),
+			),
+			"GET /users": userList(learners),
+		});
+		const result = await gradingPage(adminPage("/admin/grading"));
+		expect(result.data?.rows).toHaveLength(MANY);
+		expect(result.data?.rows.at(-1)?.course).toBe(`Course crs_${MANY - 1}`);
+		expect(result.data?.rows.at(-1)?.person).toBe(`Person usr_g${MANY - 1}`);
 		expect(calls.length).toBeLessThan(8);
 	});
 
@@ -210,7 +252,7 @@ describe("a page of many rows", () => {
 		expect(result.data?.quizzes).toHaveLength(MANY);
 		expect(result.data?.quizzes[0]?.usedLabel).toBe("1 of 3 used");
 		expect(calls.find((call) => call.path === "/activities")?.query.get("type")).toBe("quiz");
-		expect(calls.length).toBeLessThan(14);
+		expect(calls.length).toBeLessThan(16);
 	});
 
 	it("Assignments reads every person on the page in one request", async () => {

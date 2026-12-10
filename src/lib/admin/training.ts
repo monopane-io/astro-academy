@@ -848,6 +848,8 @@ export function newRulePage(context: PageContext): Promise<PageResult<NewRuleDat
 
 interface ApiReminderSettings {
 	remindersEnabled: boolean;
+	/** Newer than some Monopanes: read with a default. */
+	gradingEmailsEnabled?: boolean;
 	daysBefore: number;
 	overdueEveryDays: number;
 	senderName: string | null;
@@ -859,6 +861,7 @@ export interface RemindersData extends AdminPage {
 	/** What the form shows: what is stored, or what was typed in a refused form. */
 	values: {
 		remindersEnabled: boolean;
+		gradingEmailsEnabled: boolean;
 		daysBefore: string;
 		overdueEveryDays: string;
 		senderName: string;
@@ -898,6 +901,7 @@ export function remindersPage(context: PageContext): Promise<PageResult<Reminder
 			}
 			await api.send("PUT", "/assignment-settings", {
 				remindersEnabled: text(form, "remindersEnabled") === "on",
+				gradingEmailsEnabled: text(form, "gradingEmailsEnabled") === "on",
 				daysBefore: reminderDays(form, "daysBefore", "Days before the due date"),
 				overdueEveryDays: reminderDays(form, "overdueEveryDays", "Again while overdue"),
 				senderName: text(form, "senderName") || null,
@@ -911,6 +915,7 @@ export function remindersPage(context: PageContext): Promise<PageResult<Reminder
 		const values = typed
 			? {
 					remindersEnabled: typed.remindersEnabled === "on",
+					gradingEmailsEnabled: typed.gradingEmailsEnabled === "on",
 					daysBefore: typed.daysBefore ?? "",
 					overdueEveryDays: typed.overdueEveryDays ?? "",
 					senderName: typed.senderName ?? "",
@@ -918,6 +923,7 @@ export function remindersPage(context: PageContext): Promise<PageResult<Reminder
 				}
 			: {
 					remindersEnabled: stored.remindersEnabled,
+					gradingEmailsEnabled: stored.gradingEmailsEnabled !== false,
 					daysBefore: String(stored.daysBefore),
 					overdueEveryDays: String(stored.overdueEveryDays),
 					senderName: stored.senderName ?? "",
@@ -927,6 +933,10 @@ export function remindersPage(context: PageContext): Promise<PageResult<Reminder
 			values,
 			summary: [
 				{ name: "Email reminders", value: stored.remindersEnabled ? "On" : "Off" },
+				{
+					name: "Email about grading",
+					value: stored.gradingEmailsEnabled === false ? "Off" : "On",
+				},
 				{
 					name: "Before the due date",
 					value: plural(stored.daysBefore, "day before", "days before"),

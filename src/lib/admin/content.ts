@@ -16,6 +16,7 @@ import type { LiveSession } from "../monopane";
  */
 import type { PageContext, PageResult } from "../pages";
 import { type AdminApi, AdminRequestFailed } from "./api";
+import { type ReviewerChoice, reviewerChoices } from "./grading";
 import { adminWhen, placesText, sessionHref } from "./live-sessions";
 import {
 	type AdminPage,
@@ -91,6 +92,7 @@ interface ApiActivity {
 		| "scorm"
 		| "lab"
 		| "practice"
+		| "hand_in"
 		| "acknowledgement"
 		| "provider"
 		| "live_session";
@@ -834,6 +836,7 @@ export const ACTIVITY_TYPES: { value: ActivityType; label: string }[] = [
 	{ value: "external_link", label: "Link" },
 	{ value: "embed", label: "Embedded page" },
 	{ value: "quiz", label: "Quiz" },
+	{ value: "hand_in", label: "Hand-in" },
 	{ value: "scorm", label: "SCORM package" },
 	{ value: "live_session", label: "Live session" },
 ];
@@ -913,6 +916,7 @@ function activitySummary(activity: ApiActivity): string {
 		const words = stringOf(config.content).split(/\s+/).filter(Boolean).length;
 		return `${words} ${words === 1 ? "word" : "words"}`;
 	}
+	if (activity.type === "hand_in") return gradedText(config);
 	return stringOf(config.url);
 }
 
@@ -1107,6 +1111,10 @@ export interface ActivityData extends AdminPage {
 	sessions: { when: string; places: string; href: string }[];
 	/** Where a time is scheduled for a live session; null for the other kinds. */
 	scheduleHref: string | null;
+	/** A hand-in's possible reviewers, the ones named ticked; empty for the other kinds. */
+	reviewers: ReviewerChoice[];
+	/** A hand-in's settings as facts, for someone who may not change them; null for the other kinds. */
+	handInFacts: { name: string; value: string }[] | null;
 }
 
 /** What Monopane says of a SCORM package (getScormPackage). */
@@ -1386,7 +1394,51 @@ function configFromForm(form: FormData, type: string): Record<string, unknown> {
 	if (type === "live_session") {
 		return { description: optional(form, "description"), emails: form.get("emails") === "on" };
 	}
+	if (type === "hand_in") return handInSettings(form);
 	throw new AdminRequestFailed(400, "Choose what kind of activity this is.");
+}
+
+/** What may be handed in, as the form's choice says it. */
+export const HAND_IN_ALLOWS = [
+	{ value: "both", label: "Text and files" },
+	{ value: "text", label: "Text only" },
+	{ value: "files", label: "Files only" },
+];
+
+/** How a hand-in is graded, in a line: "Out of 10, 7 to pass", or "Passed or not passed". */
+export function gradedText(config: Record<string, unknown>): string {
+	return typeof config.maxScore === "number"
+		? `Out of ${config.maxScore}, ${config.passMark ?? config.maxScore} to pass`
+		: "Passed or not passed";
+}
+
+/** A hand-in's settings from its form. Points and a pass mark go together, or neither. */
+export function handInSettings(form: FormData): Record<string, unknown> {
+	const allows = text(form, "allows");
+	const maxScore = whole(form, "maxScore");
+	const passMark = text(form, "passMark") === "" ? undefined : Number(text(form, "passMark"));
+	if ((maxScore === undefined) !== (passMark === undefined)) {
+		throw new AdminRequestFailed(
+			400,
+			"Give both what it is graded out of and the pass mark, or leave both empty to grade it passed or not passed.",
+		);
+	}
+	if (
+		maxScore !== undefined &&
+		passMark !== undefined &&
+		!(passMark >= 0 && passMark <= maxScore)
+	) {
+		throw new AdminRequestFailed(400, `The pass mark has to be from 0 to ${maxScore}.`);
+	}
+	return {
+		instructions: text(form, "instructions"),
+		text: allows !== "files",
+		files: allows !== "text",
+		...(maxScore !== undefined ? { maxScore, passMark } : {}),
+		reviewers: form
+			.getAll("reviewers")
+			.filter((id): id is string => typeof id === "string" && id !== ""),
+	};
 }
 
 export const percentToFraction = (form: FormData): number => {
@@ -1436,6 +1488,10 @@ function activityValues(activity: ApiActivity): Record<string, string> {
 		chapters: chapterLines(config.chapters),
 		newTab: config.openInNewTab === false ? "" : "on",
 		emails: config.emails === false ? "" : "on",
+		instructions: stringOf(config.instructions),
+		allows: config.text === false ? "files" : config.files === false ? "text" : "both",
+		maxScore: typeof config.maxScore === "number" ? String(config.maxScore) : "",
+		passMark: typeof config.passMark === "number" ? String(config.passMark) : "",
 		buttonLabel: stringOf(config.buttonLabel),
 		imageUrl: stringOf(config.imageUrl),
 		height: typeof config.height === "number" ? String(config.height) : "",
@@ -1604,6 +1660,7 @@ export function activityPage(context: PageContext): Promise<PageResult<ActivityD
 					passPercent: "70",
 					kind: "multiple_choice",
 					emails: "on",
+					allows: "both",
 				},
 				questions: [],
 				addQuestionHref: null,
@@ -1611,6 +1668,8 @@ export function activityPage(context: PageContext): Promise<PageResult<ActivityD
 				packageProblem: null,
 				sessions: [],
 				scheduleHref: null,
+				reviewers: asked === "hand_in" ? await reviewerChoices(api, []) : [],
+				handInFacts: null,
 			};
 		}
 
@@ -1627,6 +1686,10 @@ export function activityPage(context: PageContext): Promise<PageResult<ActivityD
 				if (failure.status !== 404) packageProblem = failure.message;
 			}
 		}
+		const reviewers =
+			activity.type === "hand_in"
+				? await reviewerChoices(api, stringList(activity.config?.reviewers))
+				: [];
 		const sessions =
 			activity.type === "live_session"
 				? await api
@@ -1661,6 +1724,29 @@ export function activityPage(context: PageContext): Promise<PageResult<ActivityD
 			scheduleHref:
 				activity.type === "live_session"
 					? `/admin/live-sessions/new?course=${courseId}&activity=${activity.id}`
+					: null,
+			reviewers,
+			handInFacts:
+				activity.type === "hand_in"
+					? [
+							{
+								name: "What is handed in",
+								value:
+									HAND_IN_ALLOWS.find((choice) => choice.value === activityValues(activity).allows)
+										?.label ?? "Text and files",
+							},
+							{ name: "Graded", value: gradedText(activity.config ?? {}) },
+							{
+								name: "Reviewers",
+								value:
+									reviewers
+										.filter((choice) => choice.checked)
+										.map((choice) =>
+											choice.hint ? `${choice.label} (${choice.hint})` : choice.label,
+										)
+										.join(", ") || "Nobody named",
+							},
+						]
 					: null,
 		};
 	});

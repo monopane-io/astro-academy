@@ -600,6 +600,38 @@ export default {
 	"practice.yourSkills": "Ihre Fähigkeiten",
 	"practice.tryAgain": "Erneut versuchen",
 	"practice.start": "Aufgabe starten",
+	"handIn.notHandedIn": "Nicht abgegeben",
+	"handIn.waiting": "Wartet auf Bewertung",
+	"handIn.passed": "Bestanden",
+	"handIn.notPassed": "Noch nicht bestanden",
+	"handIn.replaced": "Durch eine spätere Abgabe ersetzt",
+	"handIn.handedInOn": "Abgegeben am {date}",
+	"handIn.points": "{points} von {max} Punkten",
+	"handIn.feedback": "Rückmeldung",
+	"handIn.yourWork": "Deine Arbeit",
+	"handIn.answer": "Deine Antwort",
+	"handIn.files": "Dateien",
+	"handIn.filesHint":
+		"Bis zu {most} Dateien, zusammen {total} MB: Bilder als PNG, JPEG, GIF, WebP oder AVIF bis je 10 MB oder PDFs.",
+	"handIn.replaces": "Eine neue Abgabe ersetzt die Arbeit, die noch auf Bewertung wartet.",
+	"handIn.submit": "Abgeben",
+	"handIn.submitAgain": "Erneut abgeben",
+	"handIn.earlier": "Frühere Abgaben",
+	"handIn.empty": "Schreib deine Antwort oder füge eine Datei hinzu, bevor du abgibst.",
+	"handIn.fileType":
+		"{name} kann nicht abgegeben werden. Gib Bilder als PNG, JPEG, GIF, WebP oder AVIF oder PDFs ab.",
+	"handIn.fileTooLarge":
+		"{name} ist zu groß. Ein Bild darf bis zu 10 MB groß sein, ein PDF bis zu 50 MB.",
+	"handIn.tooLargeTogether":
+		"Deine Dateien sind zusammen größer als {total} MB. Es wurde nichts abgegeben. Gib weniger oder kleinere Dateien ab.",
+	"handIn.tooManyFiles": "Gib höchstens 5 Dateien auf einmal ab.",
+	"handIn.notAccepted":
+		"Eine Datei ist weder ein Bild noch ein PDF, egal wie sie heißt. Es wurde nichts abgegeben. Gib Bilder als PNG, JPEG, GIF, WebP oder AVIF oder PDFs ab.",
+	"handIn.alreadyPassed": "Diese Arbeit ist bereits bestanden.",
+	"handIn.unavailable":
+		"Deine Arbeit konnte gerade nicht abgegeben werden. Versuch es noch einmal.",
+	"handIn.unread": "Deine Arbeit dazu kann gerade nicht gelesen werden.",
+	"handIn.preview": "Arbeiten gibt nur ab, wer im Kurs eingeschrieben ist.",
 	"liveSession.zone": "Ortszeit {zone}",
 	"liveSession.when": "{day}, {start} bis {end}, {zone}",
 	"liveSession.dayAndTime": "{day}, {time}",

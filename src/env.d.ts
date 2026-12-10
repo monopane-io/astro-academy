@@ -43,6 +43,8 @@ declare namespace App {
 		admin: import("./lib/admin/session").AdminSession | null;
 		/** What the signed-in admin may do in the project (src/lib/admin/pages.ts, `mayChange`). */
 		adminMay?: Promise<ReadonlySet<string>>;
+		/** How much work waits to be graded, for the menu (src/lib/admin/grading.ts, `waitingCount`). */
+		adminWaiting?: Promise<string | null>;
 		config: import("./lib/config").Config;
 		/** The academy's brand: its settings, then the project's branding in Monopane. */
 		brand: import("./lib/brand").Brand;

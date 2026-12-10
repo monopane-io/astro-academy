@@ -17,6 +17,7 @@ import Empty from "../components/blocks/Empty.astro";
 import Facts from "../components/blocks/Facts.astro";
 import FeaturedCourse from "../components/blocks/FeaturedCourse.astro";
 import Feed from "../components/blocks/Feed.astro";
+import HandIn from "../components/blocks/HandIn.astro";
 import LearningRow from "../components/blocks/LearningRow.astro";
 import LessonOutlineList from "../components/blocks/LessonOutlineList.astro";
 import LinkCard from "../components/blocks/LinkCard.astro";
@@ -71,7 +72,7 @@ import Tooltip from "../components/ui/Tooltip.astro";
 import Document from "../layouts/Document.astro";
 import { NO_BRAND } from "../lib/brand";
 import { discussionView } from "../lib/discussion";
-import type { CourseCard, CoursePage, PathPage } from "../lib/pages";
+import type { CourseCard, CoursePage, HandInView, PathPage } from "../lib/pages";
 import type { QuestionType } from "../lib/quiz";
 import { ADMIN_SKELETONS, USER_SKELETONS } from "../lib/skeleton";
 
@@ -296,6 +297,46 @@ const sampleDiscussion = discussionView(
 	{},
 	Astro.locals,
 );
+
+/** A hand-in as the lesson shows it: waiting, then graded not passed, then passed. */
+const handInWork = {
+	id: "hin_design",
+	number: 1,
+	handedIn: "Handed in on 6 December 2026",
+	text: "Five customers from last month's sign-ups. I will ask what they tried first.",
+	files: [{ name: "plan.pdf", href: "#" }],
+};
+const handInSample = (status: "waiting" | "not_passed" | "passed"): HandInView => ({
+	id: `act_hand_in_${status}`,
+	lang: null,
+	type: "hand_in",
+	title: "Your interview plan",
+	done: status === "passed",
+	html: "<p>Write who you will interview this week, and the three questions you will ask.</p>",
+	allows: { text: true, files: true },
+	accept: "application/pdf",
+	state: { waiting: "Waiting to be graded", not_passed: "Not passed yet", passed: "Passed" }[
+		status
+	],
+	latest: {
+		...handInWork,
+		status,
+		state: "",
+		grade:
+			status === "waiting"
+				? null
+				: {
+						passed: status === "passed",
+						headline: status === "passed" ? "Ready to run" : "Not passed yet",
+						points: status === "passed" ? "9 of 10 points" : "5 of 10 points",
+						note: "Two people is a start. Who else could you ask, and when?",
+					},
+	},
+	earlier: [],
+	open: status !== "passed",
+	problem: null,
+	typed: "",
+});
 ---
 
 <Document title="Design" class="mx-auto max-w-4xl px-4 py-10 sm:px-8">
@@ -739,6 +780,16 @@ const sampleDiscussion = discussionView(
 					<Button slot="action" variant="primary">Continue</Button>
 				</LearningRow>
 			</ul>
+		</div>
+	</Section>
+
+	<Section title="A hand-in" description="Ours: HandIn, work a person at the academy grades. Waiting, then graded not passed with the form again, then passed. The work and the feedback are plain text.">
+		<div class="flex max-w-prose flex-col gap-10">
+			{(["waiting", "not_passed", "passed"] as const).map((status) => (
+				<div class="flex flex-col gap-4" data-design-hand-in={status}>
+					<HandIn action="#" preview handIn={handInSample(status)} />
+				</div>
+			))}
 		</div>
 	</Section>
 

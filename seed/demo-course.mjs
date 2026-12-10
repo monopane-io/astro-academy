@@ -409,6 +409,35 @@ export const courses = [
 		modules: [],
 	},
 	{
+		slug: "hand-in-work",
+		title: "Handing in work",
+		description:
+			"Work someone at the academy reads and grades: hand in a short plan, read the feedback, and hand in again until it passes.",
+		tags: ["Hand-ins"],
+		estimatedMinutes: 15,
+		lessons: [
+			{
+				title: "Your learning plan",
+				description: "A few lines, and a file if you like, graded with written feedback.",
+				activities: [
+					{
+						title: "Your learning plan",
+						type: "hand_in",
+						config: {
+							instructions: [
+								"Write what you want to learn here in the next month, and **one thing** you will do each week to get there.",
+								"Add a file if it helps: a picture of a sketch, or a PDF. Someone at the academy reads it and writes back. Seven points out of ten passes; until then, change it and hand it in again.",
+							].join("\n\n"),
+							maxScore: 10,
+							passMark: 7,
+						},
+					},
+				],
+			},
+		],
+		modules: [],
+	},
+	{
 		slug: "unpublished-course",
 		title: "Unpublished course (you should never see this)",
 		description: "A draft. It is not in the catalogue and its address returns Not found.",

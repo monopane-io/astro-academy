@@ -399,18 +399,18 @@ passes the file on to Monopane, which checks it and keeps it.
 The admin menu (`AdminNavBody`) is Overview, then four groups, each under a
 quiet `text-label` name in sentence case: Content, Learners, Sales, Setup. A
 new admin page joins the group it belongs to, never the end of the list, and
-no group grows past five. Each part is named as other learning systems and
+no group grows past six. Each part is named as other learning systems and
 the standards name it, so someone who has run one finds it: Learning paths,
-Content library, Required training, Live sessions, LTI platforms (LTI 1.3
+Content library, Required training, Grading, Live sessions, LTI platforms (LTI 1.3
 calls the other LMS the platform), Dispatches, CRM. A page's title is its menu
-name. Learners is People, Required training, Live sessions, Discussions and
-Reports: live training's day-to-day work is people (who registered, who is
+name. Learners is People, Required training, Grading, Live sessions,
+Discussions and Reports: live training's day-to-day work is people (who registered, who is
 waiting, who came), while what a session teaches is a lesson's activity,
 edited under Content.
 
 A preview as a learner (`/admin/courses/<id>/preview`) is drawn with the user
 pages' own layouts and blocks, so it looks exactly as a learner's page does;
-`Activity`, `Quiz`, `Lab`, `Acknowledgement` and `LiveSession` take
+`Activity`, `Quiz`, `Lab`, `HandIn`, `Acknowledgement` and `LiveSession` take
 `preview`, which shows the buttons a learner would press, turned off.
 
 ### Blocks for the user pages
@@ -473,7 +473,13 @@ result (an Alert with its headline and score, a verdict per answer as a
 Badge with a tick or a cross beside it, "What you did well", "Consider for
 next time", a level per skill as words, who wrote the feedback, and "Written
 by AI and can be wrong" when a model did) and "Try again"; every piece of it
-is plain text and stays so; `Acknowledgement`: a statement the user
+is plain text and stays so; `HandIn`: work a person at the academy grades:
+the instructions, the latest hand-in ("Handed in on 6 December", its text in
+a quiet box, each file as a link through the site), then once graded an Alert
+with the headline and the points and the feedback as plain text, never who
+graded; the form (a text box and a file field, posted to the lesson and sent
+on by the site's server, so it works without script) until the work passes,
+and earlier hand-ins folded under "Earlier"; `Acknowledgement`: a statement the user
 confirms, set apart in a quiet box under what to read first, with one
 secondary button in the activity's own words ("I confirm"); the statement is
 sent back exactly as shown, and once confirmed the header says when),
