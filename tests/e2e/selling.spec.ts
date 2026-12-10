@@ -395,11 +395,16 @@ test("a team lead buys seats, hands one out and follows its user; an admin refun
 	test.skip(!canSell, "MONOPANE_SETUP_API_KEY is not set, or the project cannot take payments");
 	test.skip(!EMAIL || !PASSWORD, "MONOPANE_ADMIN_EMAIL and MONOPANE_ADMIN_PASSWORD are not set");
 	test.setTimeout(180_000);
-	// The course's price is also sold by the seat, up to ten at once.
+	// An admin also sells the course's price by the seat, up to ten at once, from its Prices.
+	await adminSignIn(page, `/admin/courses/${courseId}`);
+	const row = page.locator("[data-course-prices-admin] [data-admin-price='Lifetime access']");
+	await row.getByLabel("Seats for a team, up to").fill("10");
+	await row.getByRole("button", { name: "Save seats" }).click();
+	await expect(page.locator("[data-admin-done]")).toContainText("Seats saved");
+	await expect(row).toContainText("seats for a team up to 10");
+
 	const offers = await api(request, "GET", `/offers?courseId=${courseId}&status=active`);
 	const offer = offers.body.data.find((item: { interval: string }) => item.interval === "one_time");
-	const seated = await api(request, "PATCH", `/offers/${offer.id}`, { maxSeats: 10 });
-	expect(seated.status, JSON.stringify(seated.body)).toBe(200);
 
 	// The lead, in their own browser: "Buy for a team" on the course's page.
 	// The site remembers a course's prices for a while, so the offer may take that long to show.
@@ -467,7 +472,7 @@ test("a team lead buys seats, hands one out and follows its user; an admin refun
 	await leadContext.close();
 
 	// An admin refunds one unused seat from Orders, asked how many first.
-	await adminSignIn(page, "/admin/orders");
+	await page.goto("/admin/orders");
 	const order = page.locator(`tr[data-order-course="${TITLE}"]`).filter({ hasText: LEAD.name });
 	await expect(order.locator("[data-order-seats]")).toHaveText("3 seats: 1 used, 0 refunded");
 	await order.locator("summary").click();

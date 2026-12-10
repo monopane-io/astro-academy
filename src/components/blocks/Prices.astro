@@ -68,12 +68,21 @@ const free =
 						{prices.prices.map((price) => (
 							<ItemRow
 								title={price.name}
-								meta={`${price.price}, ${price.often.toLowerCase()}`}
+								meta={`${price.price}, ${price.often.toLowerCase()}${price.maxSeats ? `, seats for a team up to ${price.maxSeats}` : ""}`}
 								data-admin-price={price.name}
 							>
 								<Badge slot="status" variant={price.onSale ? "success" : "neutral"} data-state>
 									{price.onSale ? "On sale" : "Not on sale yet"}
 								</Badge>
+								{canPrice && price.oneTime && (
+									<form method="post" slot="actions" class="flex items-center gap-2" data-price-seats>
+										<input type="hidden" name="do" value="set-seats" />
+										<input type="hidden" name="id" value={price.id} />
+										<label class="sr-only" for={`seats-${price.id}`}>Seats for a team, up to, for {price.name}</label>
+										<input id={`seats-${price.id}`} name="maxSeats" type="number" min="1" max="1000" step="1" inputmode="numeric" value={price.maxSeats ?? ""} placeholder="No seats" class="h-8 w-24 rounded-md border border-input bg-background px-2 text-sm" />
+										<Button size="sm" type="submit">Save seats</Button>
+									</form>
+								)}
 								{canPrice && (
 									<Button slot="actions" size="sm" href={price.archiveHref}>
 										Archive
@@ -109,6 +118,7 @@ const free =
 							<option value={often.value} selected={typed("interval", "one_time") === often.value}>{often.label}</option>
 						))}
 					</Field>
+					{what === "course" && <Field label="Seats for a team, up to" name="maxSeats" type="number" min="1" max="1000" step="1" inputmode="numeric" value={typed("maxSeats")} hint="Paid once only. Also sell it by the seat, 1 to this many in one order. Empty: not sold by the seat." />}
 					<Button slot="actions" variant="primary" type="submit">Add price</Button>
 				</FormCard>
 			)}

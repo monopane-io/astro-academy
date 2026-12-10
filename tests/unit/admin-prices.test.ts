@@ -102,6 +102,39 @@ describe("a course's prices in the admin area", () => {
 		expect(await priceAction(api, { courseId: "crs_1" }, form({ do: "add-lesson" }))).toBeNull();
 	});
 
+	it("sets the seats for a team on a new price and on an existing one", async () => {
+		const { api, sent } = fakeApi();
+		const course = { courseId: "crs_1" };
+		await priceAction(
+			api,
+			course,
+			form({ do: "add-price", name: "A", amount: "5", currency: "usd", maxSeats: "20" }),
+		);
+		expect(sent[0].body).toMatchObject({ maxSeats: 20 });
+		await priceAction(api, course, form({ do: "set-seats", id: "ofr_1", maxSeats: "" }));
+		expect(sent[1]).toEqual({ method: "PATCH", path: "/offers/ofr_1", body: { maxSeats: null } });
+		for (const typed of ["0", "1001", "x"]) {
+			await expect(
+				priceAction(api, course, form({ do: "set-seats", id: "ofr_1", maxSeats: typed })),
+			).rejects.toThrow();
+		}
+		await expect(
+			priceAction(
+				api,
+				course,
+				form({
+					do: "add-price",
+					name: "M",
+					amount: "5",
+					currency: "usd",
+					interval: "month",
+					maxSeats: "3",
+				}),
+			),
+		).rejects.toThrow("paid once");
+		expect(sent).toHaveLength(2);
+	});
+
 	it("adds a price on a learning path, sold with its courses", async () => {
 		const { api, sent } = fakeApi();
 		await priceAction(

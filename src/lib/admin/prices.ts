@@ -58,6 +58,10 @@ export interface PriceRow {
 	onSale: boolean;
 	/** The page that asks before archiving it. */
 	archiveHref: string;
+	/** Sold by the seat for a team, up to this many; null: not. */
+	maxSeats: number | null;
+	/** Only a price paid once can be sold by the seat. */
+	oneTime: boolean;
 }
 
 /** What a price is on: a course, or a learning path. */
@@ -96,7 +100,21 @@ export const priceRow = (offer: Offer, here: string): PriceRow => ({
 	often: OFTEN[offer.interval] ?? "Once",
 	onSale: offer.purchasable,
 	archiveHref: `${here}?archive=${encodeURIComponent(offer.id)}#prices`,
+	maxSeats: offer.maxSeats ?? null,
+	oneTime: offer.interval === "one_time" && !offer.pathId && offer.delivery !== "lms",
 });
+
+/** "Seats for a team, up to" as typed: a whole number, or empty for none (null). */
+function seatsFrom(typed: string): number | null {
+	if (!typed) return null;
+	if (!/^\d{1,6}$/.test(typed) || Number(typed) < 1 || Number(typed) > 1000) {
+		throw new AdminRequestFailed(
+			400,
+			"Type the seats as a whole number from 1 to 1000, such as 20, or leave it empty.",
+		);
+	}
+	return Number(typed);
+}
 
 /**
  * Deal with a price form (`do=add-price`, or `do=archive-price` with
@@ -124,6 +142,10 @@ export async function priceAction(
 			);
 		}
 		const interval = text(form, "interval");
+		const maxSeats = seatsFrom(text(form, "maxSeats"));
+		if (maxSeats && (interval === "month" || interval === "year")) {
+			throw new AdminRequestFailed(400, "Only a price paid once can be sold by the seat.");
+		}
 		try {
 			await api.send("POST", "/offers", {
 				...on,
@@ -131,6 +153,7 @@ export async function priceAction(
 				amount,
 				currency,
 				interval: HOW_OFTEN.some((item) => item.value === interval) ? interval : "one_time",
+				...(maxSeats ? { maxSeats } : {}),
 			});
 		} catch (failure) {
 			// Monopane says why it will not take an amount (under Stripe's smallest charge).
@@ -141,6 +164,12 @@ export async function priceAction(
 			throw failure;
 		}
 		return "Price added";
+	}
+	if (action === "set-seats") {
+		await api.send("PATCH", `/offers/${encodeURIComponent(text(form, "id"))}`, {
+			maxSeats: seatsFrom(text(form, "maxSeats")),
+		});
+		return "Seats saved";
 	}
 	if (action === "archive-price" && text(form, "confirm") === "yes") {
 		await api.send("PATCH", `/offers/${encodeURIComponent(text(form, "id"))}`, {
