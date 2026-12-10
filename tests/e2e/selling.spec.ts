@@ -658,6 +658,36 @@ test("Stripe is not disconnected while a subscription is still being paid throug
 	);
 });
 
+test("an admin makes a price for an organization's own LMS from the course's Prices", async ({
+	page,
+	request,
+}) => {
+	test.skip(!canSell, "MONOPANE_SETUP_API_KEY is not set, or the project cannot take payments");
+	test.skip(!EMAIL || !PASSWORD, "MONOPANE_ADMIN_EMAIL and MONOPANE_ADMIN_PASSWORD are not set");
+	await adminSignIn(page, `/admin/courses/${courseId}`);
+	const form = page.locator("[data-price-add]");
+	await form.getByLabel("Name").fill("Form LMS seats");
+	await form.getByLabel("Amount").fill("30");
+	await form.getByLabel("Sold").selectOption("lms");
+	await form.getByLabel("Seats for a team, up to").fill("15");
+	await form.getByLabel("Days the seats last").fill("90");
+	await form.getByRole("button", { name: "Add price" }).click();
+	await expect(page.locator("[data-admin-done]")).toContainText("Price added");
+	const row = page.locator("[data-course-prices-admin] [data-admin-price='Form LMS seats']");
+	await expect(row).toContainText("for an organization's own LMS, 15 seats, 90 days");
+
+	// As made, then taken off sale again so the other tests find only their own.
+	const offers = await api(request, "GET", `/offers?courseId=${courseId}&status=active`);
+	const made = offers.body.data.find((item: { name: string }) => item.name === "Form LMS seats");
+	expect(made).toMatchObject({
+		delivery: "lms",
+		durationDays: 90,
+		maxSeats: 15,
+		interval: "one_time",
+	});
+	await api(request, "PATCH", `/offers/${made.id}`, { status: "archived" });
+});
+
 test("seats for an organization's own LMS are bought, set up from a link, and the package downloaded", async ({
 	page,
 	browser,

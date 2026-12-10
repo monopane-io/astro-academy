@@ -62,6 +62,10 @@ export interface PriceRow {
 	maxSeats: number | null;
 	/** Only a price paid once can be sold by the seat. */
 	oneTime: boolean;
+	/** Sold to an organization that plays the course in its own LMS (fixed once made). */
+	lms: boolean;
+	/** An LMS price's seats last this many days; null: no end. */
+	durationDays: number | null;
 }
 
 /** What a price is on: a course, or a learning path. */
@@ -101,6 +105,8 @@ export const priceRow = (offer: Offer, here: string): PriceRow => ({
 	onSale: offer.purchasable,
 	archiveHref: `${here}?archive=${encodeURIComponent(offer.id)}#prices`,
 	maxSeats: offer.maxSeats ?? null,
+	lms: offer.delivery === "lms",
+	durationDays: offer.durationDays ?? null,
 	oneTime: offer.interval === "one_time" && !offer.pathId && offer.delivery !== "lms",
 });
 
@@ -111,6 +117,18 @@ function seatsFrom(typed: string): number | null {
 		throw new AdminRequestFailed(
 			400,
 			"Type the seats as a whole number from 1 to 1000, such as 20, or leave it empty.",
+		);
+	}
+	return Number(typed);
+}
+
+/** "Days the seats last" as typed: a whole number of days, or empty for no end (null). */
+function daysFrom(typed: string): number | null {
+	if (!typed) return null;
+	if (!/^\d{1,4}$/.test(typed) || Number(typed) < 1 || Number(typed) > 3660) {
+		throw new AdminRequestFailed(
+			400,
+			"Type the days as a whole number from 1 to 3660, such as 365, or leave it empty.",
 		);
 	}
 	return Number(typed);
@@ -141,8 +159,13 @@ export async function priceAction(
 					: "Type the amount as a number, such as 49 or 49.00.",
 			);
 		}
-		const interval = text(form, "interval");
+		const lms = text(form, "delivery") === "lms";
+		const interval = lms ? "one_time" : text(form, "interval");
 		const maxSeats = seatsFrom(text(form, "maxSeats"));
+		if (lms && !maxSeats) {
+			throw new AdminRequestFailed(400, "A price for an organization's own LMS needs its seats.");
+		}
+		const durationDays = lms ? daysFrom(text(form, "durationDays")) : null;
 		if (maxSeats && (interval === "month" || interval === "year")) {
 			throw new AdminRequestFailed(400, "Only a price paid once can be sold by the seat.");
 		}
@@ -154,6 +177,7 @@ export async function priceAction(
 				currency,
 				interval: HOW_OFTEN.some((item) => item.value === interval) ? interval : "one_time",
 				...(maxSeats ? { maxSeats } : {}),
+				...(lms ? { delivery: "lms", ...(durationDays ? { durationDays } : {}) } : {}),
 			});
 		} catch (failure) {
 			// Monopane says why it will not take an amount (under Stripe's smallest charge).

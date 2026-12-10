@@ -135,6 +135,28 @@ describe("a course's prices in the admin area", () => {
 		expect(sent).toHaveLength(2);
 	});
 
+	it("adds a price for an organization's own LMS: seats required, once, days optional", async () => {
+		const { api, sent } = fakeApi();
+		const course = { courseId: "crs_1" };
+		const base = { do: "add-price", name: "L", amount: "5", currency: "usd", delivery: "lms" };
+		await priceAction(
+			api,
+			course,
+			form({ ...base, interval: "month", maxSeats: "20", durationDays: "365" }),
+		);
+		expect(sent[0].body).toMatchObject({
+			interval: "one_time",
+			maxSeats: 20,
+			delivery: "lms",
+			durationDays: 365,
+		});
+		await expect(priceAction(api, course, form(base))).rejects.toThrow("needs its seats");
+		await expect(
+			priceAction(api, course, form({ ...base, maxSeats: "5", durationDays: "0" })),
+		).rejects.toThrow("days");
+		expect(sent).toHaveLength(1);
+	});
+
 	it("adds a price on a learning path, sold with its courses", async () => {
 		const { api, sent } = fakeApi();
 		await priceAction(

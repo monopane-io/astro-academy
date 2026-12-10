@@ -68,7 +68,7 @@ const free =
 						{prices.prices.map((price) => (
 							<ItemRow
 								title={price.name}
-								meta={`${price.price}, ${price.often.toLowerCase()}${price.maxSeats ? `, seats for a team up to ${price.maxSeats}` : ""}`}
+								meta={`${price.price}, ${price.often.toLowerCase()}${price.lms ? `, for an organization's own LMS, ${price.maxSeats} seats${price.durationDays ? `, ${price.durationDays} days` : ", no end"}` : price.maxSeats ? `, seats for a team up to ${price.maxSeats}` : ""}`}
 								data-admin-price={price.name}
 							>
 								<Badge slot="status" variant={price.onSale ? "success" : "neutral"} data-state>
@@ -118,7 +118,14 @@ const free =
 							<option value={often.value} selected={typed("interval", "one_time") === often.value}>{often.label}</option>
 						))}
 					</Field>
-					{what === "course" && <Field label="Seats for a team, up to" name="maxSeats" type="number" min="1" max="1000" step="1" inputmode="numeric" value={typed("maxSeats")} hint="Paid once only. Also sell it by the seat, 1 to this many in one order. Empty: not sold by the seat." />}
+					{what === "course" && (
+						<Field label="Sold" name="delivery" as="select" hint="Never changes once added. For an organization's own LMS: paid once, sold by the seat, and the course stays free on this site.">
+							<option value="academy" selected={typed("delivery", "academy") === "academy"}>For people to take on this site</option>
+							<option value="lms" selected={typed("delivery") === "lms"}>For an organization's own LMS</option>
+						</Field>
+					)}
+					{what === "course" && <Field label="Seats for a team, up to" name="maxSeats" type="number" min="1" max="1000" step="1" inputmode="numeric" value={typed("maxSeats")} hint="Paid once only. Also sell it by the seat, 1 to this many in one order. Empty: not sold by the seat. Required for an organization's own LMS." />}
+					{what === "course" && <Field label="Days the seats last" name="durationDays" type="number" min="1" max="3660" step="1" inputmode="numeric" value={typed("durationDays")} hint="Only for an organization's own LMS. Empty: no end." />}
 					<Button slot="actions" variant="primary" type="submit">Add price</Button>
 				</FormCard>
 			)}
