@@ -2182,7 +2182,7 @@ export interface LiveSessionRegistration {
 	status: "registered" | "waitlisted" | "cancelled";
 	/** On the waiting list: 1 is next. */
 	waitlistPosition: number | null;
-	cancelledBy: "user" | "academy" | null;
+	cancelledBy: "user" | "academy" | "session" | null;
 	attendance: "attended" | "absent" | null;
 	registeredAt: string;
 	updatedAt: string;

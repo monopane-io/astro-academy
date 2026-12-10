@@ -151,14 +151,14 @@ describe("liveSessionView", () => {
 		});
 		const withIt = registration({
 			status: "cancelled",
-			cancelledBy: "academy",
+			cancelledBy: "session",
 			updatedAt: "2027-03-02T09:00:00Z",
 			session: cancelled,
 		});
 		expect(view([cancelled], [withIt]).mine?.session.cancelled).toBe(
 			"This session is cancelled. The host is ill.",
 		);
-		const gaveUp = { ...withIt, updatedAt: "2027-03-01T11:00:00Z" };
+		const gaveUp = { ...withIt, cancelledBy: "user" as const };
 		expect(view([cancelled], [gaveUp]).mine).toBeNull();
 	});
 

@@ -207,16 +207,9 @@ function ownOf(registrations: LiveSessionRegistration[], now: Date) {
 	return registrations.find((item) => cancelledWithSession(item) && ahead(item));
 }
 
-/**
- * The registration was cancelled by its session's cancellation: it changed
- * at the moment the session was cancelled. `cancelledBy` cannot say so: a
- * person's own cancellation through this site's key is recorded as the
- * academy's too.
- */
+/** The registration was ended by its session's cancellation. */
 export const cancelledWithSession = (item: LiveSessionRegistration) =>
-	item.status === "cancelled" &&
-	item.session?.status === "cancelled" &&
-	item.updatedAt === item.session.cancelledAt;
+	item.status === "cancelled" && item.cancelledBy === "session";
 
 const LABELS = {
 	registered: "liveSession.haveAPlace",
