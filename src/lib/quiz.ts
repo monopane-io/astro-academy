@@ -60,29 +60,6 @@ export function placeValue(place: number, item: string): string {
 	return `${place}:${item}`;
 }
 
-/**
- * An attempt's questions in the words of the quiz as read: Monopane serves
- * an attempt in the course's own words, and the quiz itself in the visitor's
- * language. A question takes the read's text, unit and picture, and a choice
- * its options, which an attempt serves in the quiz's own order (a matching
- * question's and an ordering question's are shuffled, and not translated).
- */
-export function inWordsOf(questions: Question[], read: Question[]): Question[] {
-	const byId = new Map(read.map((question) => [question.id, question]));
-	return questions.map((question) => {
-		const words = byId.get(question.id);
-		if (!words) return question;
-		const choice = question.type === "multiple_choice" || question.type === "multi_select";
-		return {
-			...question,
-			text: words.text,
-			unit: words.unit,
-			image: words.image,
-			...(choice ? { options: words.options } : {}),
-		};
-	});
-}
-
 /** The questions of a quiz activity's config. Anything unrecognised is skipped. */
 export function readQuestions(config: Record<string, unknown>): Question[] {
 	const raw = config.questions;

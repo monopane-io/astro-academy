@@ -215,7 +215,6 @@ import {
 	drawsQuestions,
 	exhaustedText,
 	fieldName,
-	inWordsOf,
 	passingThreshold,
 	quizGiven,
 	readQuestions,
@@ -2411,7 +2410,7 @@ export function activityView(
 		const shown = submission
 			? all.filter((question) => results.has(question.id))
 			: attempt
-				? inWordsOf(readQuestions({ questions: attempt.questions }), all)
+				? readQuestions({ questions: attempt.questions })
 				: pooled
 					? []
 					: all;
@@ -2916,7 +2915,7 @@ export async function lessonPage(context: PageContext): Promise<PageResult<Lesso
 					async (activity) =>
 						[
 							activity.id,
-							await startQuizAttempt(enrollmentId, activity.id).catch(
+							await startQuizAttempt(enrollmentId, activity.id, itemLang(activity, null)).catch(
 								(): QuizRefusal => ({ problem: "unavailable" }),
 							),
 						] as const,

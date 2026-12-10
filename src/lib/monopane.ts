@@ -862,15 +862,20 @@ function quizRefusal(error: unknown): QuizRefusal {
 	return { problem: "unavailable" };
 }
 
-/** Starts an attempt at a quiz for an enrollment, or hands back the open one. */
+/**
+ * Starts an attempt at a quiz for an enrollment, or hands back the open one:
+ * its questions in the words of the quiz read in `language`.
+ */
 export async function startQuizAttempt(
 	enrollmentId: string,
 	activityId: string,
+	language: string | null,
 ): Promise<{ attempt: QuizAttempt } | QuizRefusal> {
 	const result = await client.post<{ 201: QuizAttempt }, unknown, false>({
 		security: bearer,
 		url: "/projects/{projectId}/enrollments/{enrollmentId}/activities/{activityId}/attempts",
 		path: { projectId: project(), enrollmentId, activityId },
+		...(language ? { query: { language } } : {}),
 	});
 	if (result.data?.id) return { attempt: result.data };
 	return quizRefusal(result.error);
