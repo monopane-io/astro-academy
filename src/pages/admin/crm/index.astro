@@ -152,7 +152,7 @@ const { connection, canChange } = data;
 										<RadioGroup
 										label="Which Salesforce org"
 										name="environment"
-										value="production"
+										value={connection.sandbox ? "sandbox" : "production"}
 										options={[
 											{ value: "production", label: "Production", hint: "login.salesforce.com" },
 											{ value: "sandbox", label: "Sandbox", hint: "test.salesforce.com" },

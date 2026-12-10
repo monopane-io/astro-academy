@@ -40,6 +40,7 @@ export interface ApiCrmConnection {
 	stoppedReason: string | null;
 	account: { id: string; name: string | null };
 	connectedBy: { id: string; name: string | null } | null;
+	sandbox: boolean;
 	createdAt: string;
 	lastSentAt: string | null;
 	settings: { createContacts: boolean; linkCompaniesByDomain: boolean };
@@ -73,6 +74,8 @@ export interface CrmData extends AdminPage {
 		state: ConnectionState;
 		/** "Sending", "Needs reconnecting", "Stopped". */
 		stateLabel: string;
+		/** A Salesforce sandbox: reconnecting asks for the same kind of org. */
+		sandbox: boolean;
 		/** What went wrong, in plain words, when it is not sending. */
 		problem: string | null;
 		account: string;
@@ -213,6 +216,7 @@ export function crmPage(context: PageContext): Promise<PageResult<CrmData>> {
 				name: CRM_NAME[connection.provider],
 				state: connection.state,
 				stateLabel: STATE_LABEL[connection.state],
+				sandbox: connection.sandbox,
 				// An active connection with a reason waits for the next day (Salesforce's daily allowance).
 				problem:
 					connection.state === "active"
