@@ -913,6 +913,8 @@ export default {
 	"credentialPage.summary": "{name} completó «{course}». Emitido por {issuer} el {date}.",
 	"signInPage.unavailable":
 		"Ahora mismo no se puede iniciar sesión. Inténtalo de nuevo en unos minutos.",
+	"signInPage.unknownConnection":
+		"Esta academia no reconoce este enlace de inicio de sesión. Inicia sesión abajo.",
 	"signInPage.companyOnly":
 		"Esta academia da acceso a través de la empresa de cada persona. Usa tu correo del trabajo o pregunta a quienes gestionan la academia.",
 	// Seats bought for an organization's own LMS (lib/pages.ts, lib/selling.ts, the seats page)

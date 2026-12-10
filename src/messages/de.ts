@@ -936,6 +936,8 @@ export default {
 		"{name} hat „{course}“ abgeschlossen. Ausgestellt von {issuer} am {date}.",
 	"signInPage.unavailable":
 		"Die Anmeldung ist gerade nicht möglich. Versuchen Sie es in ein paar Minuten erneut.",
+	"signInPage.unknownConnection":
+		"Diesen Anmeldelink kennt diese Akademie nicht. Melden Sie sich unten an.",
 	"signInPage.companyOnly":
 		"Diese Akademie meldet Personen über ihr Unternehmen an. Verwenden Sie Ihre geschäftliche E-Mail-Adresse oder fragen Sie die Verantwortlichen der Akademie.",
 	// Seats bought for an organization's own LMS (lib/pages.ts, lib/selling.ts, the seats page)

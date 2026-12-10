@@ -930,6 +930,8 @@ export default {
 	"credentialPage.summary": "{name} a terminé « {course} ». Délivré par {issuer} le {date}.",
 	"signInPage.unavailable":
 		"La connexion n’est pas disponible pour le moment. Réessayez dans quelques minutes.",
+	"signInPage.unknownConnection":
+		"Cette académie ne connaît pas ce lien de connexion. Connectez-vous ci-dessous.",
 	"signInPage.companyOnly":
 		"Cette académie connecte les personnes via leur entreprise. Utilisez votre adresse e-mail professionnelle, ou adressez-vous aux responsables de l’académie.",
 	// Seats bought for an organization's own LMS (lib/pages.ts, lib/selling.ts, the seats page)

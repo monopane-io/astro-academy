@@ -623,14 +623,20 @@ export async function userStanding(userId: string): Promise<"active" | "deactiva
 
 /** Where to send the person to sign in through their company, or null when none serves them. */
 export async function startSingleSignOn(input: SsoStartInput): Promise<string | null> {
-	const { data } = await client.post({
+	const { data, error, response } = await client.post({
 		security: bearer,
 		url: "/projects/{projectId}/sso/start",
 		path: { projectId: project() },
 		headers: { "Content-Type": "application/json" },
 		body: input,
-		throwOnError: true,
 	});
+	// A connection that does not exist or is off: no sign-in, as for an address none serves.
+	const code = (error as { error?: { code?: string } } | undefined)?.error?.code;
+	if (response?.status === 400 && code === "SSO_CONNECTION_UNAVAILABLE") return null;
+	if (!data)
+		throw new Error(
+			`Monopane answered ${response?.status} for a single sign-on: ${JSON.stringify(error)}`,
+		);
 	return (data as { url: string | null }).url;
 }
 

@@ -4075,7 +4075,7 @@ export async function signInPage(context: PageContext): Promise<PageResult<SignI
 		if (isPrefetch(context.request)) return respond(noSignInForPrefetch());
 		const going = await toCompanySignIn<SignInPage>(context, { connectionId }, next);
 		if (going && going !== "none") return going;
-		data.error = t("signInPage.unavailable");
+		data.error = t(going ? "signInPage.unknownConnection" : "signInPage.unavailable");
 		return page(data);
 	}
 

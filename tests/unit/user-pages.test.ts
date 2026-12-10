@@ -1,7 +1,7 @@
 import { client } from "@monopane/sdk";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-vi.mock("cloudflare:workers", () => ({ env: {} }));
+vi.mock("cloudflare:workers", () => ({ env: { MAGIC_LINKS: {} } }));
 
 import type { User } from "../../src/lib/auth/types";
 import type { Config } from "../../src/lib/config";
@@ -12,6 +12,7 @@ import {
 	homePage,
 	lessonPage,
 	redeemPage,
+	signInPage,
 	ssoCallbackPage,
 } from "../../src/lib/pages";
 import { openSession, sealValue } from "../../src/lib/session";
@@ -357,5 +358,36 @@ describe("the tutor", () => {
 				"The tutor has used this month's allowance. Ask again next month, or ask the academy's team.",
 			typed: "What is a join?",
 		});
+	});
+});
+
+describe("a sign-in link to a connection", () => {
+	const link = "/sign-in?connection=ssc_gone12345";
+	// The email-link adapter, which is the one that offers company sign-in.
+	const signedOut = () => {
+		const { context } = userPage(link, { user: null });
+		context.locals.config = { ...config, emailVia: "monopane" } as Config;
+		return context;
+	};
+
+	it("says the link is not known when no connection serves it", async () => {
+		monopane({
+			"POST /sso/start": new Response(
+				JSON.stringify({
+					error: { code: "SSO_CONNECTION_UNAVAILABLE", message: "No such connection" },
+				}),
+				{ status: 400, headers: { "Content-Type": "application/json" } },
+			),
+		});
+		const result = await signInPage(signedOut());
+		expect(result.data?.error).toBe(
+			"This sign-in link is not one this academy knows. Sign in below.",
+		);
+	});
+
+	it("still says to try again when Monopane answers an error", async () => {
+		monopane({});
+		const result = await signInPage(signedOut());
+		expect(result.data?.error).toContain("Try again in a few minutes");
 	});
 });
