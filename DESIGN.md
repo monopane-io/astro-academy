@@ -536,7 +536,9 @@ To wear the company's header instead:
 
 1. Add Astro's integration for the website's framework: `npx astro add vue`
    (Nuxt), `react` (Next.js, Gatsby) or `svelte` (SvelteKit). An Astro site's
-   header needs none. A site builder's (Webflow, WordPress) is no component:
+   header needs none. On an academy Monopane runs from its template that
+   command is refused (422 `TEMPLATE_FILE`): rebuild the header as an Astro
+   component instead. A site builder's (Webflow, WordPress) is no component:
    rebuild it as an Astro component from the live site's markup and styles.
 2. Bring the component in, best from a package the website shares, so the two
    never drift; otherwise copy it from the website's repository.
