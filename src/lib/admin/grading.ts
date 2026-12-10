@@ -250,16 +250,38 @@ export interface HandInData extends AdminPage {
 /** The most characters of feedback. */
 export const FEEDBACK_MAX = 5000;
 
-/** Who graded, in words: a local admin by name, anyone else as a Monopane account. */
-function graderName(id: string | null | undefined, admins: Map<string, string>): string {
-	if (!id) return "Someone";
-	return admins.get(id) ?? (id.startsWith("acc_") ? "A Monopane account" : "Someone");
+interface ApiGrader {
+	id: string;
+	kind: "account" | "local_admin";
+	name: string | null;
+	email: string | null;
+}
+
+/** Who may grade now, a Monopane account or a local admin, or null when it cannot be read. */
+const graders = (api: AdminApi) =>
+	api
+		.get<{ data: ApiGrader[] }>("/hand-ins/graders")
+		.then((list) => list.data)
+		.catch(() => null);
+
+const graderLabel = (grader: ApiGrader) =>
+	grader.name ||
+	grader.email ||
+	(grader.kind === "account" ? "A Monopane account" : "A local admin");
+
+/** Who graded, in words: by name while they may grade, else said plainly. */
+function graderName(id: string | null | undefined, admins: Map<string, string> | null): string {
+	if (!id || !admins) return "Someone";
+	const known = admins.get(id);
+	if (known) return known;
+	// A person (an account or a local admin) no longer among those who grade; a key is just "Someone".
+	return /^(acc|usr)_/.test(id) ? "Someone who can no longer grade" : "Someone";
 }
 
 function handInRow(
 	item: ApiHandIn,
 	maxScore: number | null,
-	admins: Map<string, string>,
+	admins: Map<string, string> | null,
 ): HandInRow {
 	const href = handInHref(item);
 	return {
@@ -341,20 +363,9 @@ export function handInPage(context: PageContext): Promise<PageResult<HandInData>
 			api.all<ApiActivity>("/activities", { type: "hand_in" }),
 			api.get<{ title: string }>(`/courses/${encodeURIComponent(read.courseId)}`).catch(() => null),
 			usersById<ApiPerson>(api, [read.userId]).then((found) => found.get(read.userId)),
-			api
-				.get<{ data: { userId: string; displayName: string | null; email: string | null }[] }>(
-					"/admin-roles",
-				)
-				.then(
-					(list) =>
-						new Map(
-							list.data.map((entry) => [
-								entry.userId,
-								entry.displayName || entry.email || "A local admin",
-							]),
-						),
-				)
-				.catch(() => new Map<string, string>()),
+			graders(api).then(
+				(list) => list && new Map(list.map((grader) => [grader.id, graderLabel(grader)])),
+			),
 		]);
 		const activity = activities.find((item) => item.id === read.activityId);
 		const config = activity?.config ?? {};
@@ -412,44 +423,24 @@ export interface ReviewerChoice {
 }
 
 /**
- * Who may be named a hand-in's reviewer: the academy's local admins who can
- * grade (Admin or Editor), and anyone named already, ticked. Someone named
- * who can no longer grade is shown as such; a Monopane account named through
- * the API is kept as it is.
+ * Who may be named a hand-in's reviewer: everyone who can grade, Monopane
+ * accounts and local admins alike, and anyone named already, ticked. Someone
+ * named who can no longer grade is shown as such.
  */
 export async function reviewerChoices(api: AdminApi, named: string[]): Promise<ReviewerChoice[]> {
-	const roles = await api
-		.get<{
-			data: {
-				userId: string;
-				role: string;
-				displayName: string | null;
-				email: string | null;
-				deactivated: boolean;
-			}[];
-		}>("/admin-roles")
-		.then((list) => list.data)
-		.catch(() => []);
-	const label = (entry: (typeof roles)[number]) =>
-		entry.displayName || entry.email || "A local admin";
-	const graders = roles.filter(
-		(entry) => (entry.role === "admin" || entry.role === "editor") && !entry.deactivated,
-	);
-	const choices: ReviewerChoice[] = graders.map((entry) => ({
-		value: entry.userId,
-		label: label(entry),
-		checked: named.includes(entry.userId),
+	const list = await graders(api);
+	const choices: ReviewerChoice[] = (list ?? []).map((grader) => ({
+		value: grader.id,
+		label: graderLabel(grader),
+		checked: named.includes(grader.id),
 	}));
 	for (const id of named) {
 		if (choices.some((choice) => choice.value === id)) continue;
-		const entry = roles.find((item) => item.userId === id);
-		// Not a local admin who can grade: one who no longer can, or a Monopane
-		// account named through Monopane (whose ID may start either way).
 		choices.push({
 			value: id,
-			label: entry ? label(entry) : "A Monopane account",
+			label: "Someone",
 			checked: true,
-			hint: entry ? "can no longer grade" : "named through Monopane",
+			...(list ? { hint: "can no longer grade" } : {}),
 		});
 	}
 	return choices;
