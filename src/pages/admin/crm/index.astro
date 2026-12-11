@@ -91,8 +91,11 @@ const { connection, canChange } = data;
 						<p class="text-muted-foreground text-sm">
 							A Salesforce administrator connects: Monopane adds its fields to Contacts, Leads and
 							Accounts, an object with a record per enrolment and a permission set, which needs
-							Customize Application, and the app is approved for your org there. Monopane then
-							matches people to their Contact, else their Lead, by email address.
+							Customize Application, and the app is approved for your org there. It puts the fields
+							on your page layouts in a section named Academy, with a list of each person's
+							enrolments on Contacts and Leads; a Lightning page that places its own fields needs the
+							section added in the Lightning App Builder. Monopane then matches people to their
+							Contact, else their Lead, by email address.
 						</p>
 						{/* The browser sends it, so it can follow on to Salesforce's page. */}
 						<form method="post" data-astro-reload slot="footer" class="flex w-full flex-col gap-4">
