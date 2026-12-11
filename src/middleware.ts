@@ -62,12 +62,15 @@ export const onRequest = defineMiddleware(async (context, next) => {
 	// request that happens to be running at the time.
 	keepAlive(waitUntil);
 
-	// The key check, the look and who is signed in do not depend on one
-	// another, so they are asked for at the same time: a page waits for the
-	// slowest of them, not for all of them in a row.
+	// The key check, the look, who is signed in and the courses (for the
+	// languages they are in, the same whatever language they are read in) do
+	// not depend on one another, so they are asked for at the same time: a page
+	// waits for the slowest of them, not for all of them in a row.
 	const keyChecked = checkApiKey();
 	const look = config.template ? readTemplateSettings(config.preview) : readBranding();
 	const signedInNow = currentUser(context.cookies, context.url, config);
+	const admin = isAdminPath(context.url.pathname);
+	const coursesNow = admin ? [] : listPublishedCourses(ENGLISH).catch(() => []);
 	// If the key check fails, the others are not waited for.
 	signedInNow.catch(() => {});
 	look.catch(() => {});
@@ -118,12 +121,10 @@ export const onRequest = defineMiddleware(async (context, next) => {
 	// address without it. The admin area is in English, and reads each course
 	// in its own words.
 	const { own, offers } = offeredLanguages(context.locals.settings);
-	const admin = isAdminPath(context.url.pathname);
 	const chosen = context.cookies.get(languageCookieName(context.url))?.value;
 	const browser = context.request.headers.get("Accept-Language");
 	const lang = admin ? ENGLISH : chooseLanguage(offers, own, chosen, browser);
-	// Read in the page's language, as the pages will most often read it again.
-	const courses = admin ? [] : await listPublishedCourses(lang).catch(() => []);
+	const courses = await coursesNow;
 	const languages = [
 		...new Set([
 			...offers,
