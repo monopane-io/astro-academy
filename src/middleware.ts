@@ -20,9 +20,11 @@ import { courseLanguages } from "./lib/metadata";
 import {
 	checkApiKey,
 	configure,
+	courseRatings,
 	getPointsSettings,
 	keepAlive,
 	listPublishedCourses,
+	listPublishedPaths,
 	readBranding,
 	readIn,
 	readTemplateSettings,
@@ -71,6 +73,14 @@ export const onRequest = defineMiddleware(async (context, next) => {
 	const signedInNow = currentUser(context.cookies, context.url, config);
 	const admin = isAdminPath(context.url.pathname);
 	const coursesNow = admin ? [] : listPublishedCourses(ENGLISH).catch(() => []);
+	// What else the home page reads is asked for now too, for the page to find
+	// kept: on a copy of the site that has just started, a second round of
+	// reads is as long a wait as the first. One that fails is the page's to ask
+	// for again.
+	const homeNow =
+		context.url.pathname === "/"
+			? Promise.allSettled([courseRatings(), readIn(ENGLISH, () => listPublishedPaths())])
+			: null;
 	// If the key check fails, the others are not waited for.
 	signedInNow.catch(() => {});
 	look.catch(() => {});
@@ -158,6 +168,7 @@ export const onRequest = defineMiddleware(async (context, next) => {
 		reading: admin ? lang : chooseLanguage(languages, lang, chosen, browser),
 		languages: languages.length > 1 ? languages : [],
 	});
+	await homeNow;
 	const signedIn = await signedInNow;
 	context.locals.user = signedIn.user;
 	// Points and the leaderboard are only ever shown to someone signed in.

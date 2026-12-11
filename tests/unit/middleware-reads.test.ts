@@ -1,4 +1,3 @@
-import { client } from "@monopane/sdk";
 import { expect, it, vi } from "vitest";
 
 vi.mock("astro:middleware", () => ({ defineMiddleware: (handle: unknown) => handle }));
@@ -15,10 +14,17 @@ vi.mock("cloudflare:workers", () => ({
 /**
  * A copy of the site that has just started has nothing kept, and each round
  * of reads is a wait for the visitor: what every page needs is asked for in
- * one round, before any of it is answered.
+ * one round, before any of it is answered, and so is what the home page needs.
  */
-it("asks for everything the middleware needs at the same time", async () => {
+it.each([
+	["/sign-in", ["api-keys/current", "branding", "courses"]],
+	["/", ["api-keys/current", "branding", "course-ratings", "courses", "paths"]],
+])("asks for everything %s needs at the same time", async (path, reads) => {
+	// A copy of the site that has just started.
+	vi.resetModules();
+	const { client } = await import("@monopane/sdk");
 	const { onRequest } = await import("../../src/middleware");
+	const { homePage } = await import("../../src/lib/pages");
 	const asked: string[] = [];
 	let answer = () => {};
 	const answered = new Promise<void>((resolve) => {
@@ -36,21 +42,23 @@ it("asks for everything the middleware needs at the same time", async () => {
 			);
 		},
 	});
-	const url = new URL("https://academy.example.test/sign-in");
-	const reply = onRequest(
-		{
-			url,
-			request: new Request(url),
-			cookies: { get: () => undefined, headers: () => [].values() },
-			locals: {},
-		} as never,
-		async () => new Response("the page"),
-	);
+	const url = new URL("https://academy.example.test");
+	url.pathname = path;
+	const context = {
+		url,
+		request: new Request(url),
+		cookies: { get: () => undefined, headers: () => [].values() },
+		locals: {},
+	} as never;
+	const reply = onRequest(context, async () => {
+		if (path === "/") await homePage(context);
+		return new Response("the page");
+	});
 	await vi.waitFor(() => expect(asked.length).toBeGreaterThan(0));
 	await new Promise((resolve) => setTimeout(resolve, 20));
 	const firstRound = [...asked].sort();
 	answer();
 	expect(await (await (reply as Promise<Response>)).text()).toBe("the page");
-	expect(firstRound).toEqual(["api-keys/current", "branding", "courses"]);
-	expect(asked).toHaveLength(3);
+	expect(firstRound).toEqual(reads);
+	expect(asked).toHaveLength(reads.length);
 });
