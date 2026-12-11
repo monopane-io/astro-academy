@@ -42,6 +42,8 @@ export interface ApiCrmConnection {
 	connectedBy: { id: string; name: string | null } | null;
 	sandbox: boolean;
 	createdAt: string;
+	/** Null until the first run. */
+	lastRunAt: string | null;
 	lastSentAt: string | null;
 	settings: { createContacts: boolean; linkCompaniesByDomain: boolean };
 	counts: {
@@ -50,6 +52,8 @@ export interface ApiCrmConnection {
 		notFound: number;
 		noEmail: number;
 		failed: number;
+		/** People waiting to be sent or sent again. Older Monopanes leave it out. */
+		due?: number;
 		several: number;
 	};
 	properties: { contact: string[]; company: string[] };
@@ -72,8 +76,10 @@ export interface CrmData extends AdminPage {
 		/** "HubSpot", "Salesforce". */
 		name: string;
 		state: ConnectionState;
-		/** "Sending", "Needs reconnecting", "Stopped". */
+		/** "Sending", "Up to date", "Nobody to send", "Needs reconnecting". */
 		stateLabel: string;
+		/** What an active connection's label means and what happens next, when it needs saying. */
+		note: string | null;
 		/** A Salesforce sandbox: reconnecting asks for the same kind of org. */
 		sandbox: boolean;
 		/** What went wrong, in plain words, when it is not sending. */
@@ -97,11 +103,53 @@ export interface CrmData extends AdminPage {
 	cameBack: { text: string; ok: boolean } | null;
 }
 
-const STATE_LABEL: Record<ConnectionState, string> = {
-	active: "Sending",
-	needs_reconnect: "Needs reconnecting",
-	stopped: "Stopped",
-};
+/** Where the connection stands, in plain words: an active one by what it has to do. */
+function standing(
+	{ state, stoppedReason, lastRunAt, lastSentAt, counts, settings }: ApiCrmConnection,
+	name: string,
+): { stateLabel: string; note: string | null; lastSent: string } {
+	const sentOn = (never: string) => (lastSentAt ? longDate(lastSentAt) : never);
+	const lastSent = sentOn("Not yet");
+	if (state === "needs_reconnect")
+		return { stateLabel: "Needs reconnecting", note: null, lastSent };
+	if (state === "stopped") return { stateLabel: "Stopped", note: null, lastSent };
+	// Salesforce's daily allowance is used up: the page shows the reason above.
+	if (stoppedReason) return { stateLabel: "Waiting", note: null, lastSent };
+	if (!lastRunAt) {
+		return {
+			stateLabel: "Starting",
+			note: "The first send starts within a few minutes.",
+			lastSent,
+		};
+	}
+	if ((counts.due ?? counts.pending) > 0) return { stateLabel: "Sending", note: null, lastSent };
+	if (counts.sent + counts.notFound + counts.noEmail + counts.failed === 0) {
+		return {
+			stateLabel: "Nobody to send",
+			note: `The connection to ${name} works, but the academy has no people yet. They are sent by themselves, within minutes of joining.`,
+			lastSent: sentOn("Nobody so far"),
+		};
+	}
+	if (counts.failed > 0) {
+		return {
+			stateLabel: "Some not updated",
+			note: `${name} did not take everyone's learning. "Not updated" below lists who, and why.`,
+			lastSent,
+		};
+	}
+	if (counts.sent === 0) {
+		return {
+			stateLabel: "Nobody matched",
+			note: `Nobody was matched to a contact in ${name}. The counts below say why.${
+				counts.notFound > 0 && !settings.createContacts
+					? ' To have them added, an owner or admin turns on "Add people who are not in your CRM" in the settings below.'
+					: ""
+			}`,
+			lastSent: sentOn("Nobody so far"),
+		};
+	}
+	return { stateLabel: "Up to date", note: null, lastSent };
+}
 
 /** The people on the list of each count, by their state. */
 export const PEOPLE_STATES: { state: PersonState; label: string }[] = [
@@ -215,7 +263,7 @@ export function crmPage(context: PageContext): Promise<PageResult<CrmData>> {
 				provider: connection.provider,
 				name: CRM_NAME[connection.provider],
 				state: connection.state,
-				stateLabel: STATE_LABEL[connection.state],
+				...standing(connection, CRM_NAME[connection.provider]),
 				sandbox: connection.sandbox,
 				// An active connection with a reason waits for the next day (Salesforce's daily allowance).
 				problem:
@@ -224,7 +272,6 @@ export function crmPage(context: PageContext): Promise<PageResult<CrmData>> {
 						: (connection.stoppedReason ?? `Monopane stopped sending to ${name}.`),
 				account: connection.account.name ?? `${name} account ${connection.account.id}`,
 				connected: `${longDate(connection.createdAt)}${connection.connectedBy?.name ? `, by ${connection.connectedBy.name}` : ""}`,
-				lastSent: connection.lastSentAt ? longDate(connection.lastSentAt) : "Not yet",
 				counts: PEOPLE_STATES.map(({ state, label }) => ({
 					label,
 					value: {

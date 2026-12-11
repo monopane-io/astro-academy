@@ -126,7 +126,7 @@ const { connection, canChange } = data;
 				<Card title={connection.name} class="max-w-form" data-crm-status={connection.state}>
 					<Badge
 						slot="actions"
-						variant={connection.state === "active" ? "success" : "neutral"}
+						variant={["Sending", "Up to date"].includes(connection.stateLabel) ? "success" : "neutral"}
 						dot
 						data-state={connection.state}
 					>
@@ -136,6 +136,7 @@ const { connection, canChange } = data;
 						<p data-crm-account>{connection.account}</p>
 						<p class="text-muted-foreground">Connected: {connection.connected}</p>
 						<p class="text-muted-foreground" data-crm-last-sent>Last sent: {connection.lastSent}</p>
+						{connection.note && <p class="mt-2" data-crm-note>{connection.note}</p>}
 					</div>
 					{canChange && (
 						<div slot="footer" class="flex w-full flex-wrap justify-end gap-2">

@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { isRole } from "../../src/lib/admin/admins";
 import type { AdminApi } from "../../src/lib/admin/api";
 import { activityPage, courseOutlinePage } from "../../src/lib/admin/content";
-import { crmPeoplePage } from "../../src/lib/admin/crm";
+import { crmPage, crmPeoplePage } from "../../src/lib/admin/crm";
 import { dispatchLtiPage } from "../../src/lib/admin/dispatches";
 import { importPage, newPersonPage } from "../../src/lib/admin/people";
 import { platformPage } from "../../src/lib/admin/platforms";
@@ -868,6 +868,96 @@ describe("a file of people whose enrolling was refused", () => {
 			enrolled: 0,
 			notEnrolled: [{ line: null, text: "That course is not there any more." }],
 		});
+	});
+});
+
+describe.each([
+	["hubspot", "HubSpot"],
+	["salesforce", "Salesforce"],
+])("the CRM page with %s connected", (provider, name) => {
+	const none = { sent: 0, pending: 0, notFound: 0, noEmail: 0, failed: 0, due: 0, several: 0 };
+	const RAN = "2026-12-11T17:20:00.000Z";
+	async function shown(changes: Record<string, unknown>, counts = {}) {
+		monopane(
+			{
+				"GET /crm-connection": {
+					provider,
+					state: "active",
+					stoppedReason: null,
+					account: { id: "1", name: "Acme" },
+					connectedBy: null,
+					sandbox: false,
+					createdAt: "2026-12-11T16:00:00.000Z",
+					lastRunAt: RAN,
+					lastSentAt: null,
+					settings: { createContacts: false, linkCompaniesByDomain: true },
+					counts: { ...none, ...counts },
+					properties: { contact: [], company: [] },
+					...changes,
+				},
+			},
+			["project.crm.read"],
+		);
+		return (await crmPage(adminPage("/admin/crm"))).data?.connection;
+	}
+
+	it("says the first send is to come before the first run", async () => {
+		const page = await shown({ lastRunAt: null });
+		expect(page).toMatchObject({ stateLabel: "Starting", lastSent: "Not yet" });
+		expect(page?.note).toContain("within a few minutes");
+	});
+
+	it("says there is nobody to send, and what happens next, after a run with no people", async () => {
+		const page = await shown({});
+		expect(page).toMatchObject({ stateLabel: "Nobody to send", lastSent: "Nobody so far" });
+		expect(page?.note).toContain(`The connection to ${name} works`);
+		expect(page?.note).toContain("sent by themselves");
+	});
+
+	it("says Sending while people wait, also those sent before, and from a Monopane without `due`", async () => {
+		expect(await shown({}, { pending: 2, due: 2 })).toMatchObject({ stateLabel: "Sending" });
+		expect(await shown({ lastSentAt: RAN }, { sent: 2, due: 2 })).toMatchObject({
+			stateLabel: "Sending",
+		});
+		expect(await shown({}, { pending: 2, due: undefined })).toMatchObject({
+			stateLabel: "Sending",
+		});
+	});
+
+	it("says Up to date when everyone was dealt with", async () => {
+		expect(await shown({ lastSentAt: RAN }, { sent: 2, notFound: 1 })).toMatchObject({
+			stateLabel: "Up to date",
+			note: null,
+		});
+	});
+
+	it("says nobody was matched, and points at the setting only when it would help", async () => {
+		const page = await shown({}, { notFound: 2, noEmail: 1 });
+		expect(page).toMatchObject({ stateLabel: "Nobody matched", lastSent: "Nobody so far" });
+		expect(page?.note).toContain("The counts below say why");
+		expect(page?.note).toContain("Add people who are not in your CRM");
+		expect((await shown({}, { noEmail: 1 }))?.note).not.toContain("Add people");
+	});
+
+	it("says some were not updated when the CRM refused them", async () => {
+		expect(await shown({ lastSentAt: RAN }, { sent: 2, failed: 1 })).toMatchObject({
+			stateLabel: "Some not updated",
+		});
+	});
+
+	it("says Waiting while the CRM's daily allowance holds the sync", async () => {
+		expect(await shown({ stoppedReason: "Until tomorrow" }, { due: 2 })).toMatchObject({
+			stateLabel: "Waiting",
+			problem: "Until tomorrow",
+		});
+	});
+
+	it("keeps a connection that is not sending as it was", async () => {
+		expect(await shown({ state: "needs_reconnect" })).toMatchObject({
+			stateLabel: "Needs reconnecting",
+			note: null,
+		});
+		expect(await shown({ state: "stopped" })).toMatchObject({ stateLabel: "Stopped", note: null });
 	});
 });
 
