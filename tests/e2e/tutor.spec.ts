@@ -7,7 +7,9 @@ import { type Page, expect, test } from "@playwright/test";
  * turns it on in Settings, AI tutor, and gives the academy an AI budget
  * (through Monopane, as the console would); a signed-in person then finds it
  * on both pages. A question no lesson covers is answered so, and a question
- * of the quiz they have open is refused, neither of which needs a model. The
+ * of the quiz they have open is refused, neither of which needs a model.
+ * With JavaScript the answer comes through the stream Monopane writes it in;
+ * without, the form is sent as a page. The
  * pages pass axe-core's WCAG 2.2 AA rules. The tutor and the budget are
  * turned off again at the end, so the tests after this one see the academy
  * as before.
@@ -155,16 +157,49 @@ test("the tutor shows only while on, says what the courses do not cover, and lea
 	await setTutor(admin, true);
 	await setBudget(1);
 	try {
-		// The catalogue: a question no lesson covers is answered so.
+		// The catalogue: a question no lesson covers is answered so, through
+		// the stream Monopane writes the answer in.
 		await page.goto("/");
 		const tutor = page.locator("[data-tutor]");
+		const streamed = page.waitForResponse(
+			(reply) =>
+				reply.request().method() === "POST" &&
+				(reply.headers()["content-type"] ?? "").startsWith("text/event-stream"),
+		);
 		await tutor.getByLabel("Ask about the courses").fill("zebra quokka");
 		await tutor.getByRole("button", { name: "Ask", exact: true }).click();
+		await streamed;
 		await expect(tutor.locator("[data-tutor-answer]").last()).toHaveText(
 			"I found nothing about that in this academy's courses, so I can't answer it here.",
 		);
 		await expect(tutor.locator("[data-tutor-new]")).toBeVisible();
 		await passesAxe(page);
+
+		// The answer is drawn from the stream's text as it comes, before the
+		// stream ends: one cut short by an error shows what was written, and
+		// says the tutor could not answer, with the question kept in the box.
+		const events = [
+			'event: text\ndata: {"text":"Written "}\n\n',
+			'event: text\ndata: {"text":"so far"}\n\n',
+			'event: error\ndata: {"error":{"code":"MODEL_UNAVAILABLE"}}\n\n',
+		];
+		const home = (url: URL) => url.pathname === "/";
+		await page.route(home, (route) =>
+			route.request().method() === "POST"
+				? route.fulfill({
+						headers: { "Content-Type": "text/event-stream", "X-Tutor-Next": "/#tutor" },
+						body: events.join(""),
+					})
+				: route.fallback(),
+		);
+		await tutor.getByLabel("Ask about the courses").fill("cut short");
+		await tutor.getByRole("button", { name: "Ask", exact: true }).click();
+		await expect(tutor.locator("[data-tutor-pending-answer]")).toHaveText("Written so far");
+		await expect(tutor.locator("[data-tutor-error]")).toHaveText(
+			"The tutor could not answer just now. Try again in a moment.",
+		);
+		await expect(tutor.getByLabel("Ask about the courses")).toHaveValue("cut short");
+		await page.unroute(home);
 
 		// The lesson, whose quiz is open: its question is not answered.
 		await page.goto(lessonHref);
@@ -175,6 +210,23 @@ test("the tutor shows only while on, says what the courses do not cover, and lea
 			"That is a question of a quiz you have open",
 		);
 		await passesAxe(page);
+
+		// Without JavaScript the form is sent as a page, and the answer is on the
+		// next. (On the catalogue: a lesson's question needs the model, which
+		// this API has not.)
+		const plain = await browser.newContext({
+			storageState: await context.storageState(),
+			javaScriptEnabled: false,
+		});
+		const noScript = await plain.newPage();
+		await noScript.goto("/");
+		const box = noScript.locator("[data-tutor]");
+		await box.getByLabel("Ask about the courses").fill("quokka zebra");
+		await box.getByRole("button", { name: "Ask", exact: true }).click();
+		await expect(box.locator("[data-tutor-answer]").last()).toHaveText(
+			"I found nothing about that in this academy's courses, so I can't answer it here.",
+		);
+		await plain.close();
 	} finally {
 		await setTutor(admin, false);
 		await setBudget(0);

@@ -748,8 +748,10 @@ export async function homePage(context: PageContext): Promise<PageResult<HomePag
 		tutorHere && context.request.method === "POST" ? await context.request.formData() : null;
 	let tutorProblem: TutorProblem | null = null;
 	if (user && form && isTutorForm(form)) {
-		const done = await tutorAction(user.userId, form, context.url, {}, context.locals.t);
+		const { url, locals, request } = context;
+		const done = await tutorAction(user.userId, form, url, {}, locals.t, request);
 		if ("redirect" in done) return respond(context.redirect(done.redirect, 303));
+		if ("response" in done) return respond(done.response);
 		tutorProblem = done;
 	}
 	const wanted = context.url.searchParams.get("tag") || null;
@@ -2840,8 +2842,10 @@ export async function lessonPage(context: PageContext): Promise<PageResult<Lesso
 		liveRefused = { activityId, text: refused };
 	} else if (form && isTutorForm(form)) {
 		const place = { courseId: course.id, lessonId: lesson.id };
-		const done = await tutorAction(user.userId, form, context.url, place, context.locals.t);
+		const { url, locals, request } = context;
+		const done = await tutorAction(user.userId, form, url, place, locals.t, request);
 		if ("redirect" in done) return respond(context.redirect(done.redirect, 303));
+		if ("response" in done) return respond(done.response);
 		tutorProblem = done;
 	} else if (form) {
 		const activity = activities.find((item) => item.id === form.get("activityId"));

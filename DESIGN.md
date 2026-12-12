@@ -510,7 +510,8 @@ answers are written by AI from the academy's courses, the latest
 conversation, each question and its answer as plain text on a surface with
 the lessons it came from as a numbered list of links, then a `PostForm`; a
 refusal stays as an Alert with the words kept; "Start a new conversation"
-beside the heading),
+beside the heading; with JavaScript, the answer appears on a surface below
+the conversation as it is written),
 `Survey` (the short survey under the certificate once a course is completed:
 the Quiz's layout, a row of five choices for a rating, a line saying whether
 the answers keep the person's name, then a thank-you; "Change your answers"

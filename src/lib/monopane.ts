@@ -2894,11 +2894,16 @@ export function tutorConversations(userId: string): Promise<TutorConversation[] 
 	});
 }
 
-/** Asks the tutor as the user: null once answered, else the refusal's code. */
+/**
+ * Asks the tutor as the user: null once answered, else the refusal's code.
+ * With `stream`, Monopane's answer as it is written in place of null: its
+ * `text/event-stream` of `text` pieces, then `message` (or `error`).
+ */
 export async function askTutor(
 	userId: string,
 	question: { message: string; conversationId?: string; courseId?: string; lessonId?: string },
-): Promise<string | null> {
+	stream = false,
+): Promise<string | ReadableStream<Uint8Array> | null> {
 	const result = await client.post<
 		{ 200: unknown },
 		Record<number, { error?: { code?: string } }>,
@@ -2908,8 +2913,12 @@ export async function askTutor(
 		url: "/projects/{projectId}/users/{userId}/tutor/messages",
 		path: { projectId: project(), userId },
 		body: question,
-		headers: { "Content-Type": "application/json" },
+		headers: {
+			"Content-Type": "application/json",
+			...(stream ? { Accept: "text/event-stream" } : {}),
+		},
+		parseAs: stream ? "stream" : "json",
 	});
-	if (result.response?.ok) return null;
+	if (result.response?.ok) return stream ? (result.data as ReadableStream<Uint8Array>) : null;
 	return result.error?.error?.code ?? String(result.response?.status ?? 0);
 }

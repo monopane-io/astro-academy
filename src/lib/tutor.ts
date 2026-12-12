@@ -40,7 +40,9 @@ const REFUSALS: Record<string, MessageKey> = {
  * Asks the tutor the question in the form, as the user, from where they are
  * (`courseId` and `lessonId` on a lesson; none on the catalogue). Returns where
  * to go once it is answered, or why it was not (in the page's words, `t`),
- * with what they typed.
+ * with what they typed. Sent by the tutor box's script (`Accept:
+ * text/event-stream`), the answer as Monopane writes it instead, with where
+ * to go once it is answered in `X-Tutor-Next`.
  */
 export async function tutorAction(
 	userId: string,
@@ -48,12 +50,22 @@ export async function tutorAction(
 	here: URL,
 	place: { courseId?: string; lessonId?: string },
 	t: Translate,
-): Promise<{ redirect: string } | TutorProblem> {
+	request: Request,
+): Promise<{ redirect: string } | { response: Response } | TutorProblem> {
 	const message = String(form.get("body") ?? "").trim();
 	const conversationId = String(form.get("conversationId") ?? "") || undefined;
 	if (!message) return { error: t("tutor.writeFirst"), typed: "" };
-	const code = await askTutor(userId, { message, conversationId, ...place });
+	const stream = request.headers.get("Accept") === "text/event-stream";
+	const code = await askTutor(userId, { message, conversationId, ...place }, stream);
 	if (code === null) return { redirect: tutorHref(here) };
+	if (typeof code !== "string") {
+		const headers = {
+			"Content-Type": "text/event-stream; charset=utf-8",
+			"Cache-Control": "no-store",
+			"X-Tutor-Next": tutorHref(here),
+		};
+		return { response: new Response(code, { headers }) };
+	}
 	return {
 		error: t(Object.hasOwn(REFUSALS, code) ? (REFUSALS[code] as MessageKey) : "tutor.notNow"),
 		typed: message,

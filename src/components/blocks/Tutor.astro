@@ -9,7 +9,8 @@ import PostForm from "./PostForm.astro";
  * The AI tutor: the person's latest conversation, each question with its
  * answer as plain text and the lessons it came from, numbered as the answer
  * cites them, then a box to ask in. A refusal stays as an alert above the
- * box, with the words that were not answered kept in it.
+ * box, with the words that were not answered kept in it. With JavaScript,
+ * the answer appears as it is written (the script below).
  */
 interface Props {
 	tutor: TutorView;
@@ -50,6 +51,11 @@ const { t } = Astro.locals;
 			</ol>
 		)
 	}
+	<div class={`${surface} grid gap-3 px-6 py-5`} hidden data-tutor-pending>
+		<p class="font-medium whitespace-pre-line wrap-anywhere" data-tutor-pending-question></p>
+		<p class="whitespace-pre-line wrap-anywhere" data-tutor-pending-answer></p>
+	</div>
+	<template data-tutor-failed><Alert variant="error" role="alert" data-tutor-error>{t("tutor.notNow")}</Alert></template>
 	{tutor.error && <Alert variant="error" role="alert" data-tutor-error>{tutor.error}</Alert>}
 	<PostForm
 		do="tutor-ask"
@@ -62,3 +68,84 @@ const { t } = Astro.locals;
 		data-tutor-form
 	/>
 </section>
+
+<script>
+	/**
+	 * A question sent from here: the page answers it with Monopane's events
+	 * (`text` pieces as the tutor writes, then `message`, or `error`), drawn
+	 * below the conversation as they come; once answered, the tutor is drawn
+	 * again from the page it sends on to. Anything else the page answers (a
+	 * refusal, with the words kept) takes the tutor's place as it is.
+	 */
+	function show(tutor: HTMLElement, html: string, url: string) {
+		const fresh = new DOMParser().parseFromString(html, "text/html").querySelector("[data-tutor]");
+		if (fresh) tutor.replaceWith(fresh);
+		else location.assign(url);
+	}
+
+	async function ask(form: HTMLFormElement, tutor: HTMLElement, button: HTMLElement | null) {
+		const pending = tutor.querySelector<HTMLElement>("[data-tutor-pending]");
+		const answer = tutor.querySelector("[data-tutor-pending-answer]");
+		const question = tutor.querySelector("[data-tutor-pending-question]");
+		const failed = tutor.querySelector<HTMLTemplateElement>("[data-tutor-failed]");
+		if (!pending || !answer || !question || !failed) return form.submit();
+		const body = new FormData(form);
+		tutor.querySelector("[data-tutor-error]")?.remove();
+		question.textContent = String(body.get("body") ?? "");
+		answer.textContent = "";
+		pending.hidden = false;
+		button?.setAttribute("aria-busy", "true");
+		let next: string | null = null;
+		let answered = false;
+		try {
+			const reply = await fetch(form.action, {
+				method: "POST",
+				body,
+				headers: { Accept: "text/event-stream" },
+			});
+			next = reply.headers.get("X-Tutor-Next");
+			if (!next || !reply.body) return show(tutor, await reply.text(), reply.url);
+			const reader = reply.body.pipeThrough(new TextDecoderStream()).getReader();
+			let buffer = "";
+			for (;;) {
+				const { value, done } = await reader.read();
+				if (done) break;
+				buffer += value;
+				let end = buffer.indexOf("\n\n");
+				while (end >= 0) {
+					const event = buffer.slice(0, end);
+					buffer = buffer.slice(end + 2);
+					end = buffer.indexOf("\n\n");
+					const name = /^event: (.*)$/m.exec(event)?.[1];
+					const data = JSON.parse(/^data: (.*)$/m.exec(event)?.[1] ?? "null");
+					if (name === "text") answer.textContent += data.text;
+					if (name === "message") answered = true;
+				}
+			}
+			if (answered) {
+				history.replaceState(history.state, "", next);
+				return show(tutor, await (await fetch(next)).text(), next);
+			}
+		} catch {
+			// Not answered, or answered and the page could not be read again.
+			if (answered && next) return location.assign(next);
+		}
+		button?.removeAttribute("aria-busy");
+		form.before(failed.content.cloneNode(true));
+	}
+
+	// Before the page's router, which would send the form as a page.
+	document.addEventListener(
+		"submit",
+		(event) => {
+			const form = event.target instanceof HTMLFormElement ? event.target : null;
+			const tutor = form?.closest<HTMLElement>("[data-tutor]");
+			if (!form || !tutor || event.defaultPrevented) return;
+			event.preventDefault();
+			// One question at a time: a second press while one is answered sends nothing.
+			if (event.submitter?.getAttribute("aria-busy") === "true") return;
+			void ask(form, tutor, event.submitter);
+		},
+		true,
+	);
+</script>
