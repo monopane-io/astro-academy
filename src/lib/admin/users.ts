@@ -183,9 +183,7 @@ export function usersPage(context: PageContext): Promise<PageResult<UsersData>> 
 		const cursor = asked.get("after") ?? undefined;
 		const search = (asked.get("q") ?? "").trim().slice(0, 200);
 		const sort = SORTS.find((known) => known === asked.get("sort")) ?? "-createdAt";
-		const courses = await api.all<ApiCourse>("/courses");
 		const askedCourse = asked.get("course") ?? "";
-		const course = courses.some((known) => known.id === askedCourse) ? askedCourse : "";
 		const askedStatus = asked.get("status") ?? "";
 		const status = ENROLLMENT_STATES.some((known) => known.value === askedStatus)
 			? askedStatus
@@ -194,7 +192,29 @@ export function usersPage(context: PageContext): Promise<PageResult<UsersData>> 
 		const location = (asked.get("location") ?? "").trim().slice(0, 200);
 		const askedManager = (asked.get("manager") ?? "").trim().slice(0, 100);
 		const askedCompany = (asked.get("company") ?? "").trim().slice(0, 100);
-		const [may, managerName, companyName] = await Promise.all([
+		const read = (narrowing: Narrowing) =>
+			api.get<Page<ApiUser>>("/users", {
+				limit: PAGE_SIZE,
+				cursor,
+				q: narrowing.search || undefined,
+				courseId: narrowing.course || undefined,
+				enrollmentStatus: narrowing.status || undefined,
+				department: narrowing.department || undefined,
+				location: narrowing.location || undefined,
+				managerId: narrowing.manager || undefined,
+				connectionId: narrowing.company || undefined,
+				sort: sort === "-createdAt" ? undefined : sort,
+			});
+		// With no course, team or company in the address there is nothing to
+		// check first, so the list starts with the rest; a filter that may be
+		// gone waits for its check, so Monopane is never sent one it refuses.
+		const early =
+			askedCourse || askedManager || askedCompany
+				? null
+				: read({ search, course: "", status, department, location, manager: "", company: "" });
+		early?.catch(() => {});
+		const [courses, may, managerName, companyName] = await Promise.all([
+			api.all<ApiCourse>("/courses"),
 			permissionsOf(api),
 			managerNamed(api, askedManager),
 			askedCompany
@@ -210,6 +230,7 @@ export function usersPage(context: PageContext): Promise<PageResult<UsersData>> 
 						})
 				: Promise.resolve(null),
 		]);
+		const course = courses.some((known) => known.id === askedCourse) ? askedCourse : "";
 		// A team whose manager, or a company, is no longer here is no filter: Monopane refuses it.
 		const manager = managerName ? askedManager : "";
 		const company = companyName ? askedCompany : "";
@@ -217,18 +238,7 @@ export function usersPage(context: PageContext): Promise<PageResult<UsersData>> 
 		const narrowed = Boolean(
 			search || course || status || department || location || manager || company,
 		);
-		const page = await api.get<Page<ApiUser>>("/users", {
-			limit: PAGE_SIZE,
-			cursor,
-			q: search || undefined,
-			courseId: course || undefined,
-			enrollmentStatus: status || undefined,
-			department: department || undefined,
-			location: location || undefined,
-			managerId: manager || undefined,
-			connectionId: company || undefined,
-			sort: sort === "-createdAt" ? undefined : sort,
-		});
+		const page = await (early ?? read(narrowing));
 		const shown = page.data.length;
 		return {
 			users: page.data.map((user) => ({

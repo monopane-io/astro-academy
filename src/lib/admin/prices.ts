@@ -221,9 +221,12 @@ export async function itemPrices(
 	};
 	let offers: Offer[];
 	try {
+		// Both at once: offers are shown only when payments are connected.
+		const offered = api.all<Offer>("/offers", { ...on, status: "active" });
+		offered.catch(() => {});
 		const payments = await api.get<{ connected: boolean }>("/payments");
 		if (!payments.connected) return none;
-		offers = await api.all<Offer>("/offers", { ...on, status: "active" });
+		offers = await offered;
 	} catch (failure) {
 		// Payments not set up on Monopane's side, or not readable: the page still opens.
 		if (failure instanceof AdminRequestFailed) return none;

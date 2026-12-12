@@ -88,13 +88,14 @@ async function whoOf(
 ): Promise<{ who: Who; filters: WhoFilters }> {
 	const asked = context.url.searchParams;
 	const text = (name: string, max: number) => (asked.get(name) ?? "").trim().slice(0, max);
-	const seesCompanies = await mayChange(context, "project.sso.read");
 	const [connections, teamName] = await Promise.all([
-		seesCompanies
-			? api
-					.get<{ data: { id: string; name: string }[] }>("/sso/connections")
-					.then((list) => list.data)
-			: Promise.resolve([]),
+		mayChange(context, "project.sso.read").then((seesCompanies) =>
+			seesCompanies
+				? api
+						.get<{ data: { id: string; name: string }[] }>("/sso/connections")
+						.then((list) => list.data)
+				: [],
+		),
 		managerNamed(api, text("manager", 100)),
 	]);
 	const askedCompany = text("company", 100);
@@ -161,9 +162,24 @@ function row(counts: Counts, href: string, peopleHref: string | null): ReportRow
 
 export function reportsPage(context: PageContext): Promise<PageResult<ReportsData>> {
 	return signedIn(context, async (api, session) => {
+		const asked = context.url.searchParams;
+		const text = (name: string, max: number) => (asked.get(name) ?? "").trim().slice(0, max);
+		// The counts alone: no enrolment is read row by row. With no team or
+		// company in the address there is nothing to check first, so they start
+		// with the filters' reads.
+		const counts = (who: Who) => api.get<ApiReport>("/completions", { limit: 0, ...whoQuery(who) });
+		const early =
+			text("company", 100) || text("manager", 100)
+				? null
+				: counts({
+						company: "",
+						department: text("department", 200),
+						location: text("location", 200),
+						manager: "",
+					});
+		early?.catch(() => {});
 		const { who, filters } = await whoOf(context, api, "/admin/reports");
-		// The counts alone: no enrolment is read row by row.
-		const report = await api.get<ApiReport>("/completions", { limit: 0, ...whoQuery(who) });
+		const report = await (early ?? counts(who));
 		const sum = (key: keyof Counts) =>
 			report.courses.reduce((total, course) => total + Number(course[key]), 0);
 		const kept = sum("totalEnrollments") - sum("droppedEnrollments");

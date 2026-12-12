@@ -533,12 +533,12 @@ export function courseOutlinePage(context: PageContext): Promise<PageResult<Cour
 		const result = await handle(context, (form) => outlineAction(context, api, courseId, form));
 		if (result instanceof Response) return result;
 
-		const course = await found(context, api.get<ApiCourse>(`/courses/${courseId}`));
-		if (course instanceof Response) return course;
-		const [{ modules, lessons }, stats, prices, drafts] = await Promise.all([
+		// The course's reads start with it; for a course that is not there they
+		// fail too, and the 404 is the course read's.
+		const rest = Promise.all([
 			readOutline(api, courseId),
 			api.get<ApiStats>(`/courses/${courseId}/stats`),
-			itemPrices(api, { courseId }, course.status === "published", context.url),
+			itemPrices(api, { courseId }, false, context.url),
 			// What is still a draft, activities included, in one request, for
 			// whoever is offered "Publish everything": someone who may not
 			// publish is offered neither button.
@@ -546,6 +546,11 @@ export function courseOutlinePage(context: PageContext): Promise<PageResult<Cour
 				may ? api.get<ApiDrafts>(`/courses/${courseId}/drafts`) : null,
 			),
 		]);
+		rest.catch(() => {});
+		const course = await found(context, api.get<ApiCourse>(`/courses/${courseId}`));
+		if (course instanceof Response) return course;
+		const [{ modules, lessons }, stats, prices, drafts] = await rest;
+		prices.published = course.status === "published";
 
 		const rows = (group: ApiLesson[]): EditorLesson[] =>
 			group.map((lesson, index) => ({

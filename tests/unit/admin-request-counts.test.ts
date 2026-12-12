@@ -5,8 +5,9 @@ import { ordersPage } from "../../src/lib/admin/orders";
 import { overviewPage } from "../../src/lib/admin/pages";
 import { importPage } from "../../src/lib/admin/people";
 import { coursePreviewPage, lessonPreviewPage } from "../../src/lib/admin/preview";
+import { reportsPage } from "../../src/lib/admin/reports";
 import { assignPage, assignmentsPage } from "../../src/lib/admin/training";
-import { userPage } from "../../src/lib/admin/users";
+import { userPage, usersPage } from "../../src/lib/admin/users";
 import { type Call, adminPage, list, location, monopane } from "./admin-harness";
 
 /**
@@ -87,7 +88,7 @@ describe("a page of many rows", () => {
 		);
 		expect(result.data?.sections[0]?.lessons).toHaveLength(MANY);
 		expect(result.data?.hasDrafts).toBe(true);
-		expect(calls.length).toBeLessThan(9);
+		expect(calls.length).toBeLessThan(10);
 	});
 
 	it("a course's preview does not read lesson by lesson", async () => {
@@ -348,5 +349,73 @@ describe("a page of many rows", () => {
 		expect(result.data?.outcome).toMatchObject({ already: MANY, enrolled: MANY });
 		expect(calls.filter((call) => call.method === "GET" && call.path === "/users")).toHaveLength(0);
 		expect(calls.length).toBeLessThan(8);
+	});
+});
+
+/**
+ * How many reads in a row a page waits for: each read is in the round after
+ * the last one that had finished when it started.
+ */
+function rounds(): () => number {
+	const answer = fetch;
+	let finished = 0;
+	let most = 0;
+	vi.stubGlobal("fetch", async (...args: Parameters<typeof fetch>) => {
+		const round = finished + 1;
+		most = Math.max(most, round);
+		await new Promise((resolve) => setTimeout(resolve, 0));
+		const reply = await answer(...args);
+		finished = Math.max(finished, round);
+		return reply;
+	});
+	return () => most;
+}
+
+describe("reads that need not wait", () => {
+	it("People reads the list with the courses", async () => {
+		monopane({ "GET /courses": list([]), "GET /users": list([person("usr_1")]) });
+		const count = rounds();
+		const result = await usersPage(adminPage("/admin/users?department=Sales"));
+		expect(result.data?.users).toHaveLength(1);
+		expect(count()).toBe(1);
+	});
+
+	it("People checks a course before narrowing to it", async () => {
+		const calls = monopane({ "GET /courses": list([]), "GET /users": list([]) });
+		await usersPage(adminPage("/admin/users?course=crs_gone"));
+		const asked = calls.find((call) => call.path === "/users");
+		expect(asked?.query.get("courseId")).toBeNull();
+	});
+
+	it("Reports reads the counts with the companies", async () => {
+		monopane({ "GET /sso/connections": list([]), "GET /completions": { courses: [], paths: [] } }, [
+			"project.sso.read",
+		]);
+		const count = rounds();
+		await reportsPage(adminPage("/admin/reports"));
+		expect(count()).toBe(2);
+	});
+
+	it("a course's editor reads the rest with the course", async () => {
+		monopane({
+			...longCourse(),
+			"GET /courses/crs_1/stats": { totalEnrollments: 0, completedEnrollments: 0 },
+			"GET /payments": { connected: true },
+			"GET /offers": list([]),
+		});
+		const count = rounds();
+		const result = await courseOutlinePage(
+			adminPage("/admin/courses/crs_1", { params: { courseId: "crs_1" } }),
+		);
+		expect(result.data?.sections[0]?.lessons).toHaveLength(MANY);
+		expect(count()).toBe(1);
+	});
+
+	it("a course that is not there is still a 404", async () => {
+		monopane({});
+		const result = await courseOutlinePage(
+			adminPage("/admin/courses/crs_gone", { params: { courseId: "crs_gone" } }),
+		);
+		expect(result.response?.headers.get("X-Rewrite")).toBe("/404");
 	});
 });
