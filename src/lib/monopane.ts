@@ -468,7 +468,7 @@ export function isSequential(course: Course): boolean {
  * order, or one of its lessons or modules has a rule. Read from what the
  * site has already, so most courses ask Monopane nothing more.
  */
-function holdsLessonsBack(course: Course, sections: OutlineSection[]): boolean {
+export function holdsLessonsBack(course: Course, sections: OutlineSection[]): boolean {
 	return (
 		isSequential(course) ||
 		sections.some(

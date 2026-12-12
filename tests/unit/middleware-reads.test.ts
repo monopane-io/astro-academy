@@ -13,23 +13,63 @@ vi.mock("cloudflare:workers", () => ({
 	waitUntil: () => {},
 }));
 
-/** What Monopane answers: one course with one lesson of one reading, and a person enrolled in it. */
+/**
+ * What Monopane answers. A course with a lesson of one reading and a lesson
+ * of a package and a practice task, completed by the person; and a course taken in
+ * order, with a discussion, whose lesson is a quiz, which they are taking.
+ */
+const ACTIVITIES = [
+	{ id: "act_1", lessonId: "lsn_1", type: "reading", position: 0, config: { body: "Read." } },
+	{ id: "act_2", lessonId: "lsn_2", type: "scorm", position: 0, config: {} },
+	{ id: "act_3", lessonId: "lsn_2", type: "practice", position: 1, config: {} },
+	{ id: "act_4", lessonId: "lsn_3", type: "quiz", position: 0, config: { questions: [] } },
+];
 const ANSWERS: Record<string, unknown[]> = {
-	courses: [{ id: "crs_1", slug: "safety", title: "Safety", tags: [] }],
-	"courses/crs_1/lessons": [{ id: "lsn_1", title: "Start", position: 0, moduleId: null }],
-	"courses/crs_1/lessons/lsn_1/activities": [
-		{ id: "act_1", lessonId: "lsn_1", type: "reading", position: 0, config: { body: "Read." } },
+	courses: [
+		{ id: "crs_1", slug: "safety", title: "Safety", tags: [] },
+		{
+			id: "crs_2",
+			slug: "ordered",
+			title: "Ordered",
+			tags: [],
+			sequential: true,
+			discussion: "open",
+		},
 	],
-	activities: [{ id: "act_1", lessonId: "lsn_1", type: "reading", position: 0 }],
-	"users/usr_1/enrollments": [{ id: "enr_1", courseId: "crs_1", status: "active" }],
+	"courses/crs_1/lessons": [
+		{ id: "lsn_1", title: "Start", position: 0, moduleId: null },
+		{ id: "lsn_2", title: "Practice", position: 1, moduleId: null },
+	],
+	"courses/crs_2/lessons": [{ id: "lsn_3", title: "Check", position: 0, moduleId: null }],
+	"courses/crs_1/lessons/lsn_1/activities": ACTIVITIES.slice(0, 1),
+	"courses/crs_1/lessons/lsn_2/activities": ACTIVITIES.slice(1, 3),
+	"courses/crs_2/lessons/lsn_3/activities": ACTIVITIES.slice(3),
+	activities: ACTIVITIES,
+	"users/usr_1/enrollments": [
+		{ id: "enr_1", courseId: "crs_1", status: "completed", updatedAt: "2026-01-01T00:00:00Z" },
+		{ id: "enr_2", courseId: "crs_2", status: "active", updatedAt: "2026-01-02T00:00:00Z" },
+	],
 };
+/** What every signed-in page asks for first, and a lesson's page next. */
+const FIRST = ["api-keys/current", "branding", "courses", "points-settings"];
+const lessonReads = (course: string, lesson: string) => [
+	"activities",
+	`courses/${course}/lessons`,
+	`courses/${course}/lessons/${lesson}/activities`,
+	`courses/${course}/modules`,
+	"users/usr_1/enrollments",
+	"users/usr_1/tutor/conversations",
+];
 
 /**
  * A copy of the site that has just started has nothing kept, and each round
  * of reads is a wait for the visitor: what every page needs is asked for in
  * one round, before any of it is answered, and so is what the home page
  * needs. A course's page finds its course in that round's list; a lesson's
- * waits again only for what depends on an answer.
+ * waits again only for what depends on an answer: once for what needs the
+ * enrollment, and once more for a quiz's attempt, which needs the progress.
+ * My learning and the course to continue on the home page wait once for
+ * what needs the enrollments.
  */
 it.each([
 	["/sign-in", false, [["api-keys/current", "branding", "courses"]]],
@@ -45,17 +85,76 @@ it.each([
 	[
 		"/courses/safety/lsn_1",
 		true,
+		[FIRST, lessonReads("crs_1", "lsn_1"), ["enrollments/enr_1/progress"]],
+	],
+	[
+		"/courses/safety/lsn_2",
+		true,
 		[
-			["api-keys/current", "branding", "courses", "points-settings"],
+			FIRST,
+			lessonReads("crs_1", "lsn_2"),
+			[
+				"enrollments/enr_1/activities/act_2/launch",
+				"enrollments/enr_1/activities/act_3/assessments",
+				"enrollments/enr_1/progress",
+			],
+		],
+	],
+	[
+		"/courses/ordered/lsn_3",
+		true,
+		[
+			FIRST,
+			lessonReads("crs_2", "lsn_3"),
+			[
+				"enrollments/enr_2/discussion-posts",
+				"enrollments/enr_2/lessons",
+				"enrollments/enr_2/progress",
+			],
+			["enrollments/enr_2/activities/act_4/attempts"],
+		],
+	],
+	[
+		"/my-learning",
+		true,
+		[
+			FIRST,
+			[
+				"access-codes",
+				"dispatches",
+				"paths",
+				"users/usr_1/assignments",
+				"users/usr_1/enrollments",
+				"users/usr_1/live-sessions",
+				"users/usr_1/path-enrollments",
+				"users/usr_1/reports",
+			],
+			[
+				"enrollments/enr_1/survey",
+				"users/usr_1/discussion-replies",
+				"users/usr_1/discussion-settings",
+			],
+		],
+	],
+	// The home page of someone part-way through the course taken in order: its
+	// outline is new to this copy, so when its lessons open waits for that alone.
+	[
+		"/",
+		true,
+		[
+			["api-keys/current", "branding", "course-ratings", "courses", "paths", "points-settings"],
+			[
+				"users/usr_1/enrollments",
+				"users/usr_1/path-enrollments",
+				"users/usr_1/tutor/conversations",
+			],
 			[
 				"activities",
-				"courses/crs_1/lessons",
-				"courses/crs_1/lessons/lsn_1/activities",
-				"courses/crs_1/modules",
-				"users/usr_1/enrollments",
+				"courses/crs_2/lessons",
+				"courses/crs_2/modules",
+				"enrollments/enr_2/progress",
 			],
-			["enrollments/enr_1/progress"],
-			["users/usr_1/tutor/conversations"],
+			["enrollments/enr_2/lessons"],
 		],
 	],
 ])("asks for what %s needs in as few rounds as it can", async (path, signedIn, rounds) => {
@@ -63,7 +162,7 @@ it.each([
 	vi.resetModules();
 	const { client } = await import("@monopane/sdk");
 	const { onRequest } = await import("../../src/middleware");
-	const { homePage, coursePage, lessonPage } = await import("../../src/lib/pages");
+	const { homePage, coursePage, lessonPage, myLearningPage } = await import("../../src/lib/pages");
 	const { sealSession, sessionCookieName } = await import("../../src/lib/session");
 	const waiting: { read: string; answer: () => void }[] = [];
 	client.setConfig({
@@ -98,6 +197,7 @@ it.each([
 	const reply = Promise.resolve(
 		onRequest(context, async () => {
 			if (path === "/") await homePage(context);
+			if (path === "/my-learning") await myLearningPage(context);
 			// A page that answers itself (not found, a redirect) is not the page.
 			const shown = lessonId ? await lessonPage(context) : slug ? await coursePage(context) : null;
 			return shown?.response ?? new Response("the page");

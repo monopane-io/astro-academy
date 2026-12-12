@@ -153,6 +153,7 @@ import {
 	getPublishedPath,
 	handInFileUrl,
 	handOutSeat,
+	holdsLessonsBack,
 	isPaid,
 	isSequential,
 	issueCredential,
@@ -597,14 +598,16 @@ async function standing(
 	enrollmentId: string,
 	words: Words,
 ): Promise<{ progress: LessonState; nextHref: string | null; opensNext: string | null }> {
-	const [sections, done] = await Promise.all([
-		getOutline(course.id),
+	// The openings need only the outline, so they are asked for beside the
+	// progress, and the course's activities for `lessonStates` to find kept.
+	const [[sections, openings], done] = await Promise.all([
+		getOutline(course.id).then(
+			async (sections) => [sections, await lessonOpenings(course, sections, enrollmentId)] as const,
+		),
 		progressByActivity(enrollmentId),
+		listCourseActivities(course.id),
 	]);
-	const [states, openings] = await Promise.all([
-		lessonStates(course.id, sections, done),
-		lessonOpenings(course, sections, enrollmentId),
-	]);
+	const states = await lessonStates(course.id, sections, done);
 	const lessons = sections.flatMap((section) => section.lessons);
 	const next = nextLesson(lessons, states, openings);
 	return {
@@ -2650,11 +2653,16 @@ export async function lessonPage(context: PageContext): Promise<PageResult<Lesso
 	// The outline and the user's enrollment are read at once, and with them
 	// the lesson's and the course's activities, for the page to find kept
 	// below. For an address that is no lesson's that read fails and is caught;
-	// the page answers not found from the outline.
+	// the page answers not found from the outline. The tutor's read needs
+	// only the user, so it goes with them, unless a form may change it.
 	const lessonId = context.params.lessonId ?? "";
-	const [sections, enrolled] = await Promise.all([
+	const get = context.request.method !== "POST";
+	const [sections, enrolled, tutorShown] = await Promise.all([
 		getOutline(course.id),
 		user ? findEnrollment(user.userId, course.id) : Promise.resolve(null),
+		user && get
+			? tutorView(user.userId, context.url, null, { lessonId }, context.locals.t).catch(() => null)
+			: null,
 		user && /^\w+$/.test(lessonId)
 			? listLessonActivities(course.id, lessonId).catch(() => null)
 			: null,
@@ -2671,13 +2679,94 @@ export async function lessonPage(context: PageContext): Promise<PageResult<Lesso
 	let enrollment = enrolled;
 	if (!enrollment) return respond(context.redirect(coursePath));
 
+	// What the page needs for each activity of its own kind, read at once:
+	// each SCORM activity's player, where each lab checked step by step stands,
+	// each practice task's latest result, live sessions and work handed in.
+	const enrollmentId = enrollment.id;
+	const activities = await listLessonActivities(course.id, lesson.id);
+	const ofType = (type: string) =>
+		activities.filter((activity) => (activity.type as string) === type);
+	const ofKinds = () =>
+		Promise.all([
+			Promise.all(
+				ofType("scorm").map(
+					async (activity) =>
+						[activity.id, await launchActivity(enrollmentId, activity.id)] as const,
+				),
+			),
+			Promise.all(
+				ofType("lab")
+					.filter((activity) => !isEmbeddedLab(activity.config))
+					.map(
+						async (activity) =>
+							[
+								activity.id,
+								await labStanding(enrollmentId, activity.id).catch(() => null),
+							] as const,
+					),
+			),
+			Promise.all(
+				ofType("practice").map(
+					async (activity) =>
+						[
+							activity,
+							await latestPracticeResult(enrollmentId, activity.id).catch(() => undefined),
+						] as const,
+				),
+			),
+			liveSessionStates(
+				course.id,
+				lesson.id,
+				ofType("live_session").map((activity) => activity.id),
+				enrollmentId,
+			),
+			Promise.all(
+				ofType("hand_in").map(
+					async (activity) =>
+						[
+							activity.id,
+							await listHandIns(enrollmentId, activity.id).catch(() => undefined),
+						] as const,
+				),
+			),
+		]);
+	// Progress, after what the user did in a provider's course is read back
+	// (they come back to this page from its player).
+	const syncedProgress = () =>
+		Promise.all(
+			ofType("provider").map((activity) =>
+				syncProviderProgress(enrollmentId, activity.id).catch(() => undefined),
+			),
+		).then(() => progressByActivity(enrollmentId));
+	// The lesson's part of the course's discussion, when the course has one.
+	const discussion = async () =>
+		discussionOn(course)
+			? readDiscussion(enrollmentId, { lessonId: lesson.id }).catch(() => null)
+			: null;
+
 	// A lesson not open yet for the user shows when it opens, and no
 	// activities. A form sent to it does nothing; Monopane refuses the work too.
-	const openings = await lessonOpenings(course, sections, enrollment.id);
+	// On a GET the reads that wait for nothing else go with the openings:
+	// progress, the discussion and, in a course that holds nothing back (so
+	// the lesson is open), the reads per kind. A form's reads follow its write.
+	// A provider's course in a lesson that may not be open is synced, and
+	// progress read, only once it is known to be.
+	const held = holdsLessonsBack(course, sections);
+	const syncLater = held && ofType("provider").length > 0;
+	const [openings, together] = await Promise.all([
+		lessonOpenings(course, sections, enrollmentId),
+		get
+			? Promise.all([
+					held ? (syncLater ? null : progressByActivity(enrollmentId)) : syncedProgress(),
+					held ? null : ofKinds(),
+					discussion(),
+				])
+			: null,
+	]);
 	const opens = opensText(openings.get(lesson.id), lessons, context.locals);
 	if (opens) {
 		if (context.request.method === "POST") return respond(context.redirect(here, 303));
-		const progress = await progressByActivity(enrollment.id);
+		const progress = together?.[0] ?? (await progressByActivity(enrollmentId));
 		const states = await lessonStates(course.id, sections, progress);
 		// The way on: the first open lesson with something left to do.
 		const next = nextLesson(lessons, states, openings);
@@ -2709,7 +2798,6 @@ export async function lessonPage(context: PageContext): Promise<PageResult<Lesso
 		});
 	}
 
-	const activities = await listLessonActivities(course.id, lesson.id);
 	let graded: { activityId: string; submission: GradedSubmission } | null = null;
 	let stale: string | null = null;
 	let refused: CheckRefused | null = null;
@@ -2823,57 +2911,9 @@ export async function lessonPage(context: PageContext): Promise<PageResult<Lesso
 		}
 	}
 
-	// What the page needs for each activity of its own kind is read at once:
-	// each SCORM activity's player, where each lab checked step by step stands,
-	// each practice task's latest result, and what the user did in a
-	// provider's course (they come back to this page from its player), which
-	// comes before progress is read.
-	const enrollmentId = enrollment.id;
-	const ofType = (type: string) =>
-		activities.filter((activity) => (activity.type as string) === type);
-	const [launchList, labList, resultList, , liveStates, handInList] = await Promise.all([
-		Promise.all(
-			ofType("scorm").map(
-				async (activity) => [activity.id, await launchActivity(enrollmentId, activity.id)] as const,
-			),
-		),
-		Promise.all(
-			ofType("lab")
-				.filter((activity) => !isEmbeddedLab(activity.config))
-				.map(
-					async (activity) =>
-						[activity.id, await labStanding(enrollmentId, activity.id).catch(() => null)] as const,
-				),
-		),
-		Promise.all(
-			ofType("practice").map(
-				async (activity) =>
-					[
-						activity,
-						await latestPracticeResult(enrollmentId, activity.id).catch(() => undefined),
-					] as const,
-			),
-		),
-		Promise.all(
-			ofType("provider").map((activity) =>
-				syncProviderProgress(enrollmentId, activity.id).catch(() => undefined),
-			),
-		),
-		liveSessionStates(
-			course.id,
-			lesson.id,
-			ofType("live_session").map((activity) => activity.id),
-			enrollmentId,
-		),
-		Promise.all(
-			ofType("hand_in").map(
-				async (activity) =>
-					[
-						activity.id,
-						await listHandIns(enrollmentId, activity.id).catch(() => undefined),
-					] as const,
-			),
-		),
+	const [[launchList, labList, resultList, liveStates, handInList], progress] = await Promise.all([
+		together?.[1] ?? ofKinds(),
+		together?.[0] ?? syncedProgress(),
 	]);
 	// The page may frame the address each SCORM player is on, and nothing
 	// else of it (src/lib/frames.ts).
@@ -2917,12 +2957,12 @@ export async function lessonPage(context: PageContext): Promise<PageResult<Lesso
 	const failedActivity = asked.get("activity");
 	if (failed && failedActivity) providerProblems.set(failedActivity, failed);
 
-	const progress = await progressByActivity(enrollment.id);
 	// Then, at once: how far the user is through each lesson; an attempt at
 	// each quiz not passed yet (its questions, or why it cannot be taken now;
 	// asking again hands back the open attempt); when each acknowledgement
-	// confirmed already was confirmed; and the tutor, while the academy has it on.
-	const [states, quizList, confirmedList, openingsNow, tutor] = await Promise.all([
+	// confirmed already was confirmed; and, after a form, the tutor (while the
+	// academy has it on) and the discussion.
+	const [states, quizList, confirmedList, openingsNow, tutor, read] = await Promise.all([
 		lessonStates(course.id, sections, progress),
 		Promise.all(
 			activities
@@ -2950,20 +2990,19 @@ export async function lessonPage(context: PageContext): Promise<PageResult<Lesso
 		),
 		// A quiz graded here may have opened the next lesson of a course taken in order.
 		form ? lessonOpenings(course, sections, enrollmentId) : openings,
-		tutorView(
-			user.userId,
-			context.url,
-			tutorProblem,
-			{ lessonId: lesson.id },
-			context.locals.t,
-		).catch(() => null),
+		get
+			? tutorShown
+			: tutorView(
+					user.userId,
+					context.url,
+					tutorProblem,
+					{ lessonId: lesson.id },
+					context.locals.t,
+				).catch(() => null),
+		together ? together[2] : discussion(),
 	]);
 	const quizzes = new Map(quizList);
 	const confirmed = new Map(confirmedList);
-	// The lesson's part of the course's discussion, when the course has one.
-	const read = discussionOn(course)
-		? await readDiscussion(enrollmentId, { lessonId: lesson.id }).catch(() => null)
-		: null;
 	const link = (item: Lesson | undefined) =>
 		item ? { title: item.title, href: `${coursePath}/${item.id}` } : null;
 
@@ -3229,20 +3268,25 @@ export async function myLearningPage(context: PageContext): Promise<PageResult<M
 		listBoughtDispatches(user.userId).catch(() => []),
 		userSessions(user.userId).catch(() => []),
 	]);
-	// The completed courses whose survey is still to answer.
-	// shortcut: one read per completed course; a list of the user's own surveys if people complete dozens.
-	const toRate = new Set(
-		(
-			await Promise.all(
-				enrollments
-					.filter((enrollment) => enrollment.status === "completed")
-					.map(async (enrollment) => {
-						const survey = await enrollmentSurvey(enrollment.id).catch(() => null);
-						return survey?.asked && !survey.answered ? enrollment.id : null;
-					}),
-			)
-		).filter((id): id is string => id !== null),
+	// The discussions of their courses: new replies, and the email of them.
+	const discussing = courses.filter(
+		(course) => discussionOn(course) && enrollments.some((e) => e.courseId === course.id),
 	);
+	// With them, the completed courses whose survey is still to answer.
+	// shortcut: one read per completed course; a list of the user's own surveys if people complete dozens.
+	const [surveyed, replies, settings] = await Promise.all([
+		Promise.all(
+			enrollments
+				.filter((enrollment) => enrollment.status === "completed")
+				.map(async (enrollment) => {
+					const survey = await enrollmentSurvey(enrollment.id).catch(() => null);
+					return survey?.asked && !survey.answered ? enrollment.id : null;
+				}),
+		),
+		discussing.length > 0 ? newReplies(user.userId) : [],
+		discussing.length > 0 ? discussionSettings(user.userId) : null,
+	]);
+	const toRate = new Set(surveyed);
 	// A course that has since been unpublished drops off the list; its progress is kept in Monopane.
 	// The numbers come with the enrollments; the next lesson is worked out only when followed.
 	const items = enrollments.flatMap((enrollment): LearningItem[] => {
@@ -3284,14 +3328,6 @@ export async function myLearningPage(context: PageContext): Promise<PageResult<M
 	const training = trainingItems(assignments, courses, paths, items, context.locals);
 	// A required course is listed once, under required training.
 	const required = new Set(training.map((item) => item.href));
-	// The discussions of their courses: new replies, and the email of them.
-	const discussing = courses.filter(
-		(course) => discussionOn(course) && enrollments.some((e) => e.courseId === course.id),
-	);
-	const [replies, settings] =
-		discussing.length > 0
-			? await Promise.all([newReplies(user.userId), discussionSettings(user.userId)])
-			: [[], null];
 	const courseOf = new Map(courses.map((course) => [course.id, course]));
 	const comingUp = sessions.flatMap((registration): ComingSession[] => {
 		const session = registration.session;
