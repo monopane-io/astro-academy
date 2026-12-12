@@ -167,6 +167,7 @@ import {
 	listBoughtCodes,
 	listBoughtDispatches,
 	listConnectedAgents,
+	listCourseActivities,
 	listEnrollments,
 	listHandIns,
 	listLessonActivities,
@@ -2646,13 +2647,21 @@ export async function lessonPage(context: PageContext): Promise<PageResult<Lesso
 	if (!course) return notFound(context);
 	const coursePath = `/courses/${course.slug}`;
 
-	// The outline and the user's enrollment are read at once.
+	// The outline and the user's enrollment are read at once, and with them
+	// the lesson's and the course's activities, for the page to find kept
+	// below. For an address that is no lesson's that read fails and is caught;
+	// the page answers not found from the outline.
+	const lessonId = context.params.lessonId ?? "";
 	const [sections, enrolled] = await Promise.all([
 		getOutline(course.id),
 		user ? findEnrollment(user.userId, course.id) : Promise.resolve(null),
+		user && /^\w+$/.test(lessonId)
+			? listLessonActivities(course.id, lessonId).catch(() => null)
+			: null,
+		user ? listCourseActivities(course.id).catch(() => null) : null,
 	]);
 	const lessons = sections.flatMap((section) => section.lessons);
-	const index = lessons.findIndex((item) => item.id === context.params.lessonId);
+	const index = lessons.findIndex((item) => item.id === lessonId);
 	const lesson = lessons[index];
 	if (!lesson) return notFound(context);
 	const here = `${coursePath}/${lesson.id}`;

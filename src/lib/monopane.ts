@@ -360,11 +360,15 @@ export async function publishedTags(): Promise<string[]> {
 	return [...tags].sort((a, b) => a.localeCompare(b));
 }
 
-/** The published course with this slug, or null. */
-export function getPublishedCourse(slug: string): Promise<Course | null> {
-	if (!/^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?$/.test(slug) || slug.length > 255) {
-		return Promise.resolve(null);
-	}
+/**
+ * The published course with this slug, or null: from the list of courses,
+ * which most pages find kept, and asked for by its slug only when it is not
+ * there, so a course published a moment ago is found at once.
+ */
+export async function getPublishedCourse(slug: string): Promise<Course | null> {
+	if (!/^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?$/.test(slug) || slug.length > 255) return null;
+	const listed = (await listPublishedCourses().catch(() => [])).find((c) => c.slug === slug);
+	if (listed) return listed;
 	const language = inLanguage();
 	return cached(`course:${slug}@${language.language ?? ""}`, async () => {
 		const { data } = await listCourses({
@@ -1320,11 +1324,14 @@ export function listPublishedPaths(): Promise<Path[]> {
 }
 
 /**
- * The published path with this slug, or null. Asked for by its slug, as a
- * course is, so a path published a moment ago is found at once.
+ * The published path with this slug, or null. From the list of paths, then
+ * asked for by its slug, as a course is, so a path published a moment ago is
+ * found at once.
  */
 export async function getPublishedPath(slug: string): Promise<Path | null> {
 	if (!/^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?$/.test(slug) || slug.length > 255) return null;
+	const listed = (await listPublishedPaths().catch(() => [])).find((p) => p.slug === slug);
+	if (listed) return listed;
 	const language = inLanguage();
 	return cached(`path:${slug}@${language.language ?? ""}`, async () => {
 		const { data } = await client.get<{ 200: Page<Path> }, unknown, true>({

@@ -64,7 +64,8 @@ const everyRead = () =>
 describe("content read in a language", () => {
 	it("asks each read in the visitor's language, and never for drafts", async () => {
 		await readIn("fr", everyRead);
-		expect(asked).toHaveLength(8);
+		// The course is in the list; the path is not, so it is asked for by its slug.
+		expect(asked).toHaveLength(9);
 		for (const url of asked) {
 			expect(url.searchParams.get("language")).toBe("fr");
 			expect(url.searchParams.has("drafts")).toBe(false);

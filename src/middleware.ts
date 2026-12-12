@@ -77,10 +77,17 @@ export const onRequest = defineMiddleware(async (context, next) => {
 	// kept: on a copy of the site that has just started, a second round of
 	// reads is as long a wait as the first. One that fails is the page's to ask
 	// for again.
+	const pathsNow = () => readIn(ENGLISH, () => listPublishedPaths());
 	const homeNow =
 		context.url.pathname === "/"
-			? Promise.allSettled([courseRatings(), readIn(ENGLISH, () => listPublishedPaths())])
-			: null;
+			? Promise.allSettled([courseRatings(), pathsNow()])
+			: context.url.pathname.startsWith("/paths/")
+				? pathsNow().catch(() => {})
+				: null;
+	// Points and the leaderboard are only ever shown to someone signed in.
+	const pointsNow = context.cookies.get(sessionCookieName(context.url))
+		? getPointsSettings()
+		: null;
 	// If the key check fails, the others are not waited for.
 	signedInNow.catch(() => {});
 	look.catch(() => {});
@@ -171,8 +178,7 @@ export const onRequest = defineMiddleware(async (context, next) => {
 	await homeNow;
 	const signedIn = await signedInNow;
 	context.locals.user = signedIn.user;
-	// Points and the leaderboard are only ever shown to someone signed in.
-	context.locals.points = signedIn.user ? await getPointsSettings() : null;
+	context.locals.points = signedIn.user ? await pointsNow : null;
 	// Deactivated while signed in: the next page says their access has ended.
 	if (
 		signedIn.ended &&
