@@ -12,7 +12,10 @@ it("counts the reads a request waited for, not the kept answers", async () => {
 		environment: "production",
 	} as Config);
 	forgetContent();
-	client.setConfig({ fetch: async () => Response.json({ name: "A" }) });
+	client.setConfig({
+		fetch: async () =>
+			Response.json({ name: "A" }, { headers: { "Server-Timing": "api;dur=42, age;dur=300" } }),
+	});
 	const read = () => cached("timing", async () => (await client.get({ url: "/content" })).data);
 	const page = async () => {
 		await Promise.all([read(), cached("other", async () => 1)]);
@@ -20,10 +23,12 @@ it("counts the reads a request waited for, not the kept answers", async () => {
 	};
 	const first = await withServerTiming(page);
 	expect(first.headers.get("Server-Timing")).toMatch(
-		/^mw;dur=\d+, reads;desc=2, shared;desc=0, missed;desc=0, refused;desc=0, age;dur=\d+$/,
+		/^mw;dur=\d+, reads;desc=2, shared;desc=0, missed;desc=0, refused;desc=0, age;dur=\d+, api;dur=42, apiNew;desc=1$/,
 	);
 	const second = await withServerTiming(page);
-	expect(second.headers.get("Server-Timing")).toMatch(/, reads;desc=0, /);
+	expect(second.headers.get("Server-Timing")).toMatch(
+		/, reads;desc=0, .*, api;dur=0, apiNew;desc=0$/,
+	);
 });
 
 it("says how long the key check and the look took", async () => {

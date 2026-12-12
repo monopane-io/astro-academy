@@ -80,6 +80,7 @@ client.interceptors.request.use((request) => {
 });
 client.interceptors.response.use((response, request) => {
 	noteBookmark(response, request.headers.get(BOOKMARK_HEADER));
+	noteApiTiming(response);
 	return response;
 });
 
@@ -396,7 +397,20 @@ const waited = new AsyncLocalStorage<{
 	/** How long the key check and the look took, when this request waited for them. */
 	key?: number;
 	look?: number;
+	/** The longest time the API said it took, and its answers from a copy under a second old. */
+	api: number;
+	apiNew: number;
 }>();
+
+/** Note the API's own `Server-Timing` (#897): its time, and the age of the copy that answered. */
+function noteApiTiming(response: Response): void {
+	const store = waited.getStore();
+	const timing = response.headers.get("Server-Timing");
+	if (!store || !timing) return;
+	const dur = (name: string) => Number(new RegExp(`\\b${name};dur=(\\d+)`).exec(timing)?.[1]);
+	store.api = Math.max(store.api, dur("api") || 0);
+	if (dur("age") < 1000) store.apiNew++;
+}
 
 function countRead(): void {
 	const store = waited.getStore();
@@ -424,8 +438,10 @@ export function timed<T>(what: "key" | "look", read: Promise<T>): Promise<T> {
  * the middleware, how many API reads it waited for, how long the key check
  * and the look took (`timed`), how many answers it took from the shared
  * cache, found no entry for (or the cache failed) and found but did not use
- * (older than a forgetContent() or past their time), and the age of this
- * copy of the site. Durations and counts only: a signed-out page is public, and a
+ * (older than a forgetContent() or past their time), the age of this
+ * copy of the site, and the longest time the API said it took for an answer
+ * and how many answers came from a copy of it under a second old (#897).
+ * Durations and counts only: a signed-out page is public, and a
  * kept page repeats the header of the request that made it (#839).
  */
 export async function withServerTiming(handle: () => Promise<Response>): Promise<Response> {
@@ -435,6 +451,8 @@ export async function withServerTiming(handle: () => Promise<Response>): Promise
 		shared: 0,
 		missed: 0,
 		refused: 0,
+		api: 0,
+		apiNew: 0,
 	};
 	const start = Date.now();
 	started ||= start;
@@ -445,7 +463,7 @@ export async function withServerTiming(handle: () => Promise<Response>): Promise
 	].join("");
 	response.headers.set(
 		"Server-Timing",
-		`mw;dur=${Date.now() - start}, reads;desc=${store.reads}${waits}, shared;desc=${store.shared}, missed;desc=${store.missed}, refused;desc=${store.refused}, age;dur=${start - started}`,
+		`mw;dur=${Date.now() - start}, reads;desc=${store.reads}${waits}, shared;desc=${store.shared}, missed;desc=${store.missed}, refused;desc=${store.refused}, age;dur=${start - started}, api;dur=${store.api}, apiNew;desc=${store.apiNew}`,
 	);
 	return response;
 }
