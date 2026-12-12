@@ -21,7 +21,8 @@ const { response, data } = await courseDispatchesPage(Astro);
 if (response) return response;
 const { course, dispatches, values } = data;
 const canChange = await mayChange(Astro, "project.content.write");
-// Making, changing and downloading a dispatch is an owner's or an admin's.
+// Making, changing and downloading a dispatch is an owner's or an admin's
+// here; a Recipient downloads from /admin/dispatches.
 const canManage = await mayChange(Astro, "project.dispatches.manage");
 ---
 

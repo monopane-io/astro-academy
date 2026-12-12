@@ -57,6 +57,9 @@ const groups = [
 			{ href: "/admin/orders", label: "Orders", icon: "receipt" as const },
 			{ href: "/admin/payments", label: "Payments", icon: "credit-card" as const },
 			{ href: "/admin/access-codes", label: "Access codes", icon: "key" as const },
+			...(Astro.locals.settings.features.dispatches
+				? [{ href: "/admin/dispatches", label: "Dispatches", icon: "send" as const }]
+				: []),
 		],
 	},
 	{

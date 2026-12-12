@@ -687,6 +687,12 @@ test.describe("the admin area, as local admins who have no Monopane account", ()
 			given: "Omar",
 			role: "Viewer",
 		},
+		recipient: {
+			email: `rosa@${domain}`,
+			subject: `local-recipient-${run}`,
+			given: "Rosa",
+			role: "Recipient",
+		},
 	};
 	test.beforeAll(async ({ request, browser }) => {
 		if (!PROVIDER) throw new Error("SSO_TEST=required, but SSO_PROVIDER_URL is not set");
@@ -756,5 +762,26 @@ test.describe("the admin area, as local admins who have no Monopane account", ()
 			false,
 		);
 		expect(findings, report(findings)).toEqual([]);
+		// A viewer sees where courses are sent, never a package (#843).
+		await page.goto("/admin/dispatches");
+		await expect(page.locator('[data-admin-dispatch="Head office"]').first()).toBeVisible();
+		await expect(page.getByRole("link", { name: /^Download SCORM/ })).toHaveCount(0);
+	});
+
+	test("as a recipient: downloads a package from Dispatches, changes nothing (#843)", async ({
+		browser,
+	}) => {
+		const page = await signInLocally(browser, people.recipient);
+		await page.goto("/admin/dispatches");
+		const row = page.locator('[data-admin-dispatch="Head office"]').first();
+		const [file] = await Promise.all([
+			page.waitForEvent("download"),
+			row.getByRole("link", { name: "Download SCORM 1.2" }).click(),
+		]);
+		expect(file.suggestedFilename()).toMatch(/-scorm12\.zip$/);
+		// The page changes nothing, and passes as every admin page does.
+		const findings = await check(page, "/admin/dispatches", [LOOKS[0]], false);
+		expect(findings, report(findings)).toEqual([]);
+		await expect(page.locator("main form")).toHaveCount(0);
 	});
 });

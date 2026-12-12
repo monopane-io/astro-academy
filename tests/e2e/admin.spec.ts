@@ -618,7 +618,7 @@ test("an admin sends a course to another LMS, downloads its package and turns it
 	await signInAsAdmin(page);
 	await page.goto("/admin/courses");
 	await page.locator("[data-admin-course=academy-tour]").getByRole("link").first().click();
-	await page.getByRole("link", { name: "Dispatches", exact: true }).click();
+	await page.locator("main").getByRole("link", { name: "Dispatches", exact: true }).click();
 	await expect(page).toHaveURL(/\/admin\/courses\/crs_[^/]+\/dispatches$/, { timeout: 20_000 });
 
 	await page.getByLabel("Sent to", { exact: true }).fill(name);
@@ -675,7 +675,7 @@ test("an admin sets a dispatch up for LTI 1.3, makes a registration link, and re
 	await signInAsAdmin(page);
 	await page.goto("/admin/courses");
 	await page.locator("[data-admin-course=academy-tour]").getByRole("link").first().click();
-	await page.getByRole("link", { name: "Dispatches", exact: true }).click();
+	await page.locator("main").getByRole("link", { name: "Dispatches", exact: true }).click();
 	await expect(page).toHaveURL(/\/admin\/courses\/crs_[^/]+\/dispatches$/, { timeout: 20_000 });
 	await page.getByLabel("Sent to", { exact: true }).fill(name);
 	await page.getByRole("button", { name: "Make dispatch" }).click();
@@ -807,7 +807,7 @@ test("an admin adds an LTI platform, offers a course on it, and sees who has not
 		// A dispatch offered on it: no package to download.
 		await page.goto("/admin/courses");
 		await page.locator("[data-admin-course=academy-tour]").getByRole("link").first().click();
-		await page.getByRole("link", { name: "Dispatches", exact: true }).click();
+		await page.locator("main").getByRole("link", { name: "Dispatches", exact: true }).click();
 		await expect(page).toHaveURL(/\/admin\/courses\/crs_[^/]+\/dispatches$/, { timeout: 20_000 });
 		await page.getByLabel("Sent to", { exact: true }).fill(name);
 		await page

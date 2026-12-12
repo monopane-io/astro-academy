@@ -1,7 +1,7 @@
 /**
  * People, Admins (/admin/users/admins): the people who may run this academy
  * without a Monopane account. Each is a person of the academy given a role
- * here: Admin, Editor or Viewer. They sign in at /admin with their work
+ * here: Admin, Editor, Viewer or Recipient. They sign in at /admin with their work
  * email: Monopane emails them a code, or sends them through their
  * company's sign-in when it has one. The site never signs them in itself.
  *
@@ -33,6 +33,11 @@ export const ROLES = [
 	},
 	{ value: "editor", label: "Editor", hint: "Changes courses and people." },
 	{ value: "viewer", label: "Viewer", hint: "Sees everything, changes nothing." },
+	{
+		value: "recipient",
+		label: "Recipient",
+		hint: "A viewer who may also download the packages of courses sent to other learning systems: for a client collecting their own. Only an admin gives it.",
+	},
 ] as const;
 type Role = (typeof ROLES)[number]["value"];
 const ROLE_LABEL = Object.fromEntries(ROLES.map((role) => [role.value, role.label])) as Record<

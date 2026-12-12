@@ -14,7 +14,9 @@
  * Making, turning off and deleting one, replacing its package's key,
  * downloading its package, setting up LTI and reading who is in an LMS
  * course are for the project's owners and admins; Monopane refuses anyone
- * else and the page says so.
+ * else and the page says so. A local admin with the role Recipient (a
+ * client's person) may also download packages: /admin/dispatches lists
+ * every dispatch of the project, with its packages for whoever may.
  */
 import type { PageContext, PageResult } from "../pages";
 import { type AdminApi, AdminRequestFailed, usersById } from "./api";
@@ -128,6 +130,9 @@ function summary(
 
 const dispatchesPath = (courseId: string) => `/admin/courses/${courseId}/dispatches`;
 
+/** Every dispatch of the project, in one list. */
+export const PROJECT_DISPATCHES_PATH = "/admin/dispatches";
+
 /** Where a dispatch's package is downloaded through this site. */
 export const packagePath = (courseId: string, dispatchId: string, format: Format) =>
 	`${dispatchesPath(courseId)}/${dispatchId}/package?format=${format}`;
@@ -174,6 +179,88 @@ function dispatchesOff(context: PageContext): Response | null {
 		: new Response("Not found", { status: 404, headers: { "Cache-Control": "no-store" } });
 }
 
+/** Dispatches as their rows show them, with who bought each and the platform that offers it. */
+async function dispatchRows(
+	api: AdminApi,
+	dispatches: ApiDispatch[],
+	platforms: { id: string; name: string }[],
+): Promise<DispatchRow[]> {
+	const platformNames = new Map(platforms.map((platform) => [platform.id, platform.name]));
+	const buyerIds = [...new Set(dispatches.flatMap((item) => (item.buyerId ? [item.buyerId] : [])))];
+	// A hundred buyers a request; one that cannot be read says "bought at checkout".
+	const read = await usersById<{ id: string; displayName: string | null; email: string | null }>(
+		api,
+		buyerIds,
+	);
+	const buyers = new Map(
+		[...read].flatMap(([id, user]) => {
+			const name = user?.displayName ?? user?.email;
+			return name ? [[id, name] as const] : [];
+		}),
+	);
+	return dispatches.map((dispatch) => ({
+		id: dispatch.id,
+		name: dispatch.name,
+		enabled: dispatch.enabled,
+		state: dispatch.state,
+		stateLabel: STATE_LABEL[dispatch.state] ?? dispatch.state,
+		summary: summary(dispatch, platformNames, buyers),
+		packages:
+			dispatch.lti || dispatch.ltiPlatformId
+				? []
+				: FORMATS.map(({ format, label }) => ({
+						label,
+						href: packagePath(dispatch.courseId, dispatch.id, format),
+					})),
+		lti: Boolean(dispatch.lti || dispatch.ltiPlatformId),
+		ltiHref: ltiPath(dispatch.courseId, dispatch.id),
+	}));
+}
+
+/** One dispatch on the list of every dispatch, with its course. */
+export interface ProjectDispatchRow extends DispatchRow {
+	course: string;
+}
+
+export interface ProjectDispatchesData extends AdminPage {
+	dispatches: ProjectDispatchRow[];
+}
+
+/**
+ * Every dispatch of the project in one list (/admin/dispatches): where a
+ * client's person with the role Recipient collects their packages, and
+ * where anyone who reads dispatches sees them all at once. It changes
+ * nothing; a package's download is the course tab's.
+ */
+export function projectDispatchesPage(
+	context: PageContext,
+): Promise<PageResult<ProjectDispatchesData>> {
+	const off = dispatchesOff(context);
+	if (off) return Promise.resolve({ response: off });
+	return signedIn(context, async (api, session) => {
+		const [dispatches, platforms, courses] = await Promise.all([
+			api.all<ApiDispatch>("/dispatches"),
+			listPlatforms(api),
+			api.all<{ id: string; title: string }>("/courses"),
+		]);
+		const titles = new Map(courses.map((course) => [course.id, course.title]));
+		const rows = await dispatchRows(api, dispatches, platforms);
+		return {
+			dispatches: rows.map((row, index) => {
+				return {
+					...row,
+					packages: row.packages.map((pkg) => ({ ...pkg, href: `${pkg.href}&from=all` })),
+					course: titles.get(dispatches[index]?.courseId ?? "") ?? "A course",
+				};
+			}),
+			done: doneMessage(context),
+			// A package the download refused comes back here with Monopane's reason.
+			error: errorMessage(context),
+			minutesLeft: minutesLeft(session.expires),
+		};
+	});
+}
+
 export function courseDispatchesPage(context: PageContext): Promise<PageResult<DispatchesData>> {
 	const off = dispatchesOff(context);
 	if (off) return Promise.resolve({ response: off });
@@ -213,40 +300,9 @@ export function courseDispatchesPage(context: PageContext): Promise<PageResult<D
 			api.all<ApiDispatch>("/dispatches", { courseId }),
 			listPlatforms(api),
 		]);
-		const platformNames = new Map(platforms.map((platform) => [platform.id, platform.name]));
-		const buyerIds = [
-			...new Set(dispatches.flatMap((item) => (item.buyerId ? [item.buyerId] : []))),
-		];
-		// A hundred buyers a request; one that cannot be read says "bought at checkout".
-		const read = await usersById<{ id: string; displayName: string | null; email: string | null }>(
-			api,
-			buyerIds,
-		);
-		const buyers = new Map(
-			[...read].flatMap(([id, user]) => {
-				const name = user?.displayName ?? user?.email;
-				return name ? [[id, name] as const] : [];
-			}),
-		);
 		return {
 			course: courseHead(course),
-			dispatches: dispatches.map((dispatch) => ({
-				id: dispatch.id,
-				name: dispatch.name,
-				enabled: dispatch.enabled,
-				state: dispatch.state,
-				stateLabel: STATE_LABEL[dispatch.state] ?? dispatch.state,
-				summary: summary(dispatch, platformNames, buyers),
-				packages:
-					dispatch.lti || dispatch.ltiPlatformId
-						? []
-						: FORMATS.map(({ format, label }) => ({
-								label,
-								href: packagePath(courseId, dispatch.id, format),
-							})),
-				lti: Boolean(dispatch.lti || dispatch.ltiPlatformId),
-				ltiHref: ltiPath(courseId, dispatch.id),
-			})),
+			dispatches: await dispatchRows(api, dispatches, platforms),
 			platforms: platforms.map((platform) => ({ id: platform.id, name: platform.name })),
 			values: result.typed ?? {},
 			done: doneMessage(context),
@@ -269,10 +325,15 @@ export async function dispatchPackage(context: PageContext): Promise<Response> {
 	const dispatchId = context.params.dispatchId ?? "";
 	const format: Format =
 		context.url.searchParams.get("format") === "scorm2004" ? "scorm2004" : "scorm12";
-	// Monopane refuses a member, not an owner or admin: they go back with why.
+	// Monopane refuses a member, not an owner or admin: they go back with why,
+	// to the list of every dispatch when that is where they came from.
+	const back =
+		context.url.searchParams.get("from") === "all"
+			? PROJECT_DISPATCHES_PATH
+			: dispatchesPath(courseId);
 	return download(
 		context,
-		dispatchesPath(courseId),
+		back,
 		(api) => api.download(`/dispatches/${dispatchId}/package`, { format }),
 		"application/zip",
 		`course-${format}.zip`,

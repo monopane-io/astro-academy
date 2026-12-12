@@ -1,0 +1,60 @@
+---
+import Empty from "../../../components/blocks/Empty.astro";
+import ItemList from "../../../components/blocks/ItemList.astro";
+import ItemRow from "../../../components/blocks/ItemRow.astro";
+import Notice from "../../../components/blocks/Notice.astro";
+import PageHeader from "../../../components/blocks/PageHeader.astro";
+import Section from "../../../components/blocks/Section.astro";
+import Badge from "../../../components/ui/Badge.astro";
+import Button from "../../../components/ui/Button.astro";
+import Admin from "../../../layouts/Admin.astro";
+import { projectDispatchesPage } from "../../../lib/admin/dispatches";
+import { mayChange } from "../../../lib/admin/pages";
+
+const { response, data } = await projectDispatchesPage(Astro);
+if (response) return response;
+// Owners, admins and the role Recipient download packages; the rest read.
+const canDownload = await mayChange(Astro, "project.dispatches.download");
+---
+
+<Admin title="Dispatches" minutesLeft={data.minutesLeft}>
+	<Notice done={data.done} error={data.error} />
+	<PageHeader
+		title="Dispatches"
+		description="Every course sent to another learning system, each to one client or partner. Load a package into their LMS: the course still plays from here, so a change reaches them at once."
+	/>
+	<Section id="dispatches">
+		{
+			data.dispatches.length === 0 ? (
+				<Empty icon="send" title="Not sent anywhere yet" />
+			) : (
+				<ItemList>
+					{data.dispatches.map((dispatch) => (
+						<ItemRow
+							title={dispatch.name}
+							meta={`${dispatch.course} · ${dispatch.summary}`}
+							data-admin-dispatch={dispatch.name}
+						>
+							<Badge
+								slot="status"
+								variant={dispatch.state === "active" ? "success" : "neutral"}
+								data-state={dispatch.state}
+							>
+								{dispatch.stateLabel}
+							</Badge>
+							{canDownload && dispatch.packages.length > 0 && (
+								<div slot="actions" class="flex items-center gap-2">
+									{dispatch.packages.map((pkg) => (
+										<Button size="sm" href={pkg.href} data-astro-prefetch="false">
+											Download {pkg.label}
+										</Button>
+									))}
+								</div>
+							)}
+						</ItemRow>
+					))}
+				</ItemList>
+			)
+		}
+	</Section>
+</Admin>
