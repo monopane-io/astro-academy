@@ -33,9 +33,10 @@ export function sessionCookieOptions(
 }
 
 /**
- * True for a request the browser makes ahead of a click: a page prefetched on
- * hover (this site prefetches every link) or by a speculation rule. Chromium
- * marks those with `Sec-Purpose: prefetch`, older browsers with `Purpose`.
+ * True for a request made ahead of a click: this site fetches a link's page
+ * while the pointer rests on it, marked `Purpose: prefetch`
+ * (src/layouts/Document.astro), and a browser's own prefetch or speculation
+ * rule is marked `Sec-Purpose: prefetch`.
  * Starting a sign-in writes a cookie, so a prefetch must never start one: it
  * would run beside the click's own start, and whichever cookie arrived last
  * would hold the other's state, failing the sign-in when the person comes

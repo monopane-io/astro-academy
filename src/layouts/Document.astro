@@ -83,24 +83,107 @@ const theme = themeColors(brand);
 		</div>
 		<slot />
 		<script>
-			import { prefetch } from "astro:prefetch";
 			import { type SkeletonKind, WIDE_SKELETONS, betweenLessons, skeletonFor } from "../lib/skeleton";
 
-			// A link's page is fetched ahead while the pointer rests on it
-			// (astro.config.mjs). A finger never rests, so on a touch screen it is
-			// fetched from the moment the finger comes down, a little before the tap.
+			// A link's page is fetched ahead: while the pointer rests on the link or
+			// it has focus, and on a touch screen, where a finger never rests, from
+			// the moment the finger comes down. The reply is kept here, in the tab's
+			// own memory, for a few seconds and given to the client router once, on
+			// the click, which then waits only for what is left of the fetch. A
+			// signed-in user's pages are kept nowhere else (src/lib/caching.ts).
+			// Sending a form drops the page kept: it may show what the form changes.
+			const AHEAD_MS = 5000;
+			const REST_MS = 80;
+			/** In a page the client router swaps in; a page that loads whole has none. */
+			const ROUTED = '[name="astro-view-transitions-enabled"]';
+			let ahead: { href: string; at: number; page: Promise<string | null> } | null = null;
+			let resting: ReturnType<typeof setTimeout> | undefined;
+
+			/** The page kept for `href`, if it was asked for a moment ago. */
+			function kept(href: string): Promise<string | null> | null {
+				if (ahead?.href !== href.replace(/#.*/, "") || Date.now() - ahead.at >= AHEAD_MS) return null;
+				return ahead.page;
+			}
+
+			/** The link under an event, when its page may be fetched ahead. */
+			function linkAhead(event: Event): HTMLAnchorElement | null {
+				const link = event.target instanceof Element ? event.target.closest("a[href]") : null;
+				if (!(link instanceof HTMLAnchorElement)) return null;
+				if (link.target && link.target !== "_self") return null;
+				if (link.hasAttribute("download") || link.hasAttribute("data-astro-reload")) return null;
+				if (link.dataset.astroPrefetch === "false") return null;
+				return link;
+			}
+
+			function fetchAhead(link: HTMLAnchorElement): void {
+				// Not while a page is on its way: what a form sent changes may not be in yet.
+				if (document.documentElement.hasAttribute("data-navigating")) return;
+				// Nor from a page that loads whole: there is no router to give it to.
+				if (!document.querySelector(ROUTED)) return;
+				const to = new URL(link.href);
+				if (to.origin !== location.origin) return;
+				if (to.pathname === location.pathname && to.search === location.search) return;
+				to.hash = "";
+				if (kept(to.href)) return;
+				ahead = {
+					href: to.href,
+					at: Date.now(),
+					// "Purpose" tells a page that starts a sign-in to start nothing
+					// (isPrefetch in src/lib/sign-in.ts). A reply that was redirected is
+					// not kept: the router follows the redirect itself, to its address.
+					page: fetch(to, { headers: { Purpose: "prefetch" } })
+						.then((reply) => (reply.redirected ? null : reply.text()))
+						.catch(() => null),
+				};
+			}
+
+			/** The browser was asked to save data, or the connection is a slow one. */
+			function sparing(): boolean {
+				const { connection } = navigator as { connection?: { saveData?: boolean; effectiveType?: string } };
+				return Boolean(connection?.saveData) || /2g/.test(connection?.effectiveType ?? "");
+			}
+
+			for (const type of ["mouseover", "focusin"]) {
+				document.addEventListener(
+					type,
+					(event) => {
+						clearTimeout(resting);
+						const link = linkAhead(event);
+						if (link && !sparing()) resting = setTimeout(() => fetchAhead(link), REST_MS);
+					},
+					{ passive: true },
+				);
+			}
 			document.addEventListener(
 				"touchstart",
 				(event) => {
-					const link = event.target instanceof Element ? event.target.closest("a[href]") : null;
-					if (!(link instanceof HTMLAnchorElement)) return;
-					if (link.target && link.target !== "_self") return;
-					if (link.hasAttribute("download") || link.hasAttribute("data-astro-reload")) return;
-					if (link.dataset.astroPrefetch === "false") return;
-					prefetch(link.href, { ignoreSlowConnection: true });
+					const link = linkAhead(event);
+					if (link) fetchAhead(link);
 				},
 				{ passive: true },
 			);
+			document.addEventListener("submit", () => {
+				ahead = null;
+			});
+			document.addEventListener("astro:before-preparation", (event) => {
+				const page = event.formData ? null : kept(event.to.href);
+				ahead = null;
+				if (!page) return;
+				const load = event.loader;
+				event.loader = async () => {
+					const html = await page;
+					const next = html ? new DOMParser().parseFromString(html, "text/html") : null;
+					// Not one of this router's pages (one that loads whole, a file, a fetch
+					// that failed or was redirected): the router's own fetch deals with it.
+					if (!next?.querySelector(ROUTED)) return load();
+					// The parser keeps what is inside <noscript> as markup.
+					for (const el of next.querySelectorAll("noscript")) el.remove();
+					// shortcut: a stylesheet only the next page has is not loaded before the
+					// swap, as the router's own fetch does; every page here shares one
+					// stylesheet. Upgrade when a page gets a stylesheet of its own.
+					event.newDocument = next;
+				};
+			});
 
 			// The client router fetches the next page and swaps it in. While it is
 			// on its way the page answers the press at once (well inside the tenth

@@ -3,13 +3,13 @@
  *
  * The catalogue, a course and a learning path look the same to everyone who
  * is not signed in, and so do the catalogue files for agents, so for them the
- * page is marked as shareable for a short while. That is also what lets a page fetched ahead of time (the client
- * router fetches a link's page when the pointer rests on it) be used when the
- * link is clicked, instead of being fetched again.
+ * page is marked as shareable for a short while.
  *
  * Anything shown to someone signed in (a user or an admin) holds their
  * progress or their tools, and is never kept anywhere: `private, no-store`.
- * So is every other page, and any reply that sets a cookie.
+ * So is every other page, and any reply that sets a cookie. (A page fetched
+ * ahead of a click waits for it in its own tab's memory, for a few seconds:
+ * src/layouts/Document.astro.)
  */
 
 /** Seconds a signed-out page may be reused. */

@@ -60,6 +60,10 @@ async function fromServer(page: Page): Promise<() => string[]> {
 	return () => paths;
 }
 
+/** The page the router swapped in is all in: until then no link's page is fetched ahead. */
+const settled = (page: Page) =>
+	expect(page.locator("html")).not.toHaveAttribute("data-navigating", /.*/);
+
 test.describe.configure({ mode: "serial" });
 
 test("a signed-out page fetched ahead on hover is used on click, not fetched again", async ({
@@ -227,8 +231,11 @@ test("the user flow, from sign-in to a verified credential", async ({ page, brow
 
 	// --- A link --------------------------------------------------------------
 	// The course page is fetched ahead while the pointer rests on its link,
-	// before the activity is done. A signed-in page is never kept, so the
-	// click fetches it again and it shows the progress made in between.
+	// before the activity is done. Sending a form drops the page kept for the
+	// click, so the click fetches it again and it shows the progress made in
+	// between.
+	const served = await fromServer(page);
+	await settled(page);
 	const toCourse = page
 		.getByRole("navigation", { name: "Course contents" })
 		.getByRole("link", { name: "A tour of this academy" });
@@ -245,13 +252,23 @@ test("the user flow, from sign-in to a verified credential", async ({ page, brow
 	await expect(page).toHaveURL(COURSE);
 	await expect(page.locator("[data-course-progress]")).toContainText("3 of 6 activities done");
 	await expect(page.locator("[data-lesson-state=done]")).toHaveCount(1);
+	expect(served().filter((path) => path === COURSE)).toHaveLength(2);
 
 	// --- My learning, part way through ---------------------------------------
-	await page
+	// With no form sent in between, the page fetched ahead is the one shown:
+	// asked for once, though the browser keeps nothing of a signed-in page.
+	const myLearning = page
 		.getByRole("navigation", { name: "Main" })
-		.getByRole("link", { name: "My learning" })
-		.click();
+		.getByRole("link", { name: "My learning" });
+	await settled(page);
+	const fetched = page.waitForResponse(
+		(response) => new URL(response.url()).pathname === "/my-learning",
+	);
+	await myLearning.hover();
+	expect((await fetched).headers()["cache-control"]).toBe("private, no-store");
+	await myLearning.click();
 	await expect(page).toHaveURL("/my-learning");
+	expect(served().filter((path) => path === "/my-learning")).toHaveLength(1);
 	const inProgress = page.locator("[data-in-progress]");
 	await expect(inProgress).toContainText("A tour of this academy");
 	await expect(inProgress).toContainText("3 of 6 activities done");
