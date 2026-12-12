@@ -1,7 +1,7 @@
 import { client } from "@monopane/sdk";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { adminApi } from "../../src/lib/admin/api";
-import { bookmarkCookieName, carryBookmark } from "../../src/lib/bookmark";
+import { bookmarkCookieName, carryBookmark, readAheadWithBookmark } from "../../src/lib/bookmark";
 import { PUBLIC_PAGE, withPageCaching } from "../../src/lib/caching";
 import type { Config } from "../../src/lib/config";
 import {
@@ -10,6 +10,8 @@ import {
 	listEnrollments,
 	listPublishedCourses,
 	progressByActivity,
+	readAhead,
+	withServerTiming,
 } from "../../src/lib/monopane";
 import { sessionCookieName } from "../../src/lib/session";
 
@@ -133,6 +135,26 @@ function keptBookmark(response: Response, name = COOKIE): string | null {
 }
 
 describe("a signed-in user's page", () => {
+	it("has reads started ahead of it sent with the bookmark, asked once, and their answers' kept", async () => {
+		answer = () => ({ bookmark: bm(7) });
+		const { cookies } = jar({ [SESSION]: "sealed", [COOKIE]: bm(5) });
+		const reply = await withServerTiming(async () => {
+			const ahead = readAheadWithBookmark(cookies, HTTPS, () => readAhead("usr_1"));
+			return carryBookmark(
+				{ cookies, url: HTTPS, who: "user", session: SESSION, signedIn: true, ahead },
+				async () => {
+					await listEnrollments("usr_1");
+					return new Response("<html></html>");
+				},
+			);
+		});
+		expect(sent.map(({ path, bookmark }) => [path.split("/usr_1/")[1], bookmark])).toEqual([
+			["enrollments", bm(5)],
+			["tutor/conversations", bm(5)],
+		]);
+		expect(keptBookmark(reply)).toBe(bm(7));
+	});
+
 	it("sends the bookmark from the cookie with every read, and keeps the greatest that came back", async () => {
 		// Answers arrive in any order: the greatest is kept, not the last.
 		answer = (request) =>

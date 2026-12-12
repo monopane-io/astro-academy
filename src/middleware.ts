@@ -3,7 +3,7 @@ import { env, waitUntil } from "cloudflare:workers";
 import type { APIContext, MiddlewareNext } from "astro";
 import { fromThisSite, isAdminPath, protectAdminReply } from "./lib/admin/pages";
 import { adminCookieNames, openAdminSession } from "./lib/admin/session";
-import { carryBookmark } from "./lib/bookmark";
+import { carryBookmark, readAheadWithBookmark } from "./lib/bookmark";
 import { brandFromSettings, mergeBrand, toBrand, withoutLook } from "./lib/brand";
 import { withPageCaching } from "./lib/caching";
 import { type Config, SetupError, readConfig } from "./lib/config";
@@ -26,6 +26,7 @@ import {
 	keepAlive,
 	listPublishedCourses,
 	listPublishedPaths,
+	readAhead,
 	readBranding,
 	readIn,
 	readTemplateSettings,
@@ -94,6 +95,19 @@ async function handle(context: APIContext, next: MiddlewareNext): Promise<Respon
 	const pointsNow = context.cookies.get(sessionCookieName(context.url))
 		? getPointsSettings()
 		: null;
+	// What a lesson's page asks first about its user is asked for now too,
+	// with their bookmark, for the page to find: its reads would otherwise
+	// start only once the look is in, which is waited for whenever it is older
+	// than a few seconds.
+	const lessonNow =
+		context.request.method === "GET" && /^\/courses\/[^/]+\/lsn_\w+$/.test(context.url.pathname)
+			? signedInNow.then(
+					({ user }) =>
+						user &&
+						readAheadWithBookmark(context.cookies, context.url, () => readAhead(user.userId)),
+					() => null,
+				)
+			: null;
 	// If the key check fails, the others are not waited for.
 	signedInNow.catch(() => {});
 	look.catch(() => {});
@@ -212,6 +226,7 @@ async function handle(context: APIContext, next: MiddlewareNext): Promise<Respon
 				who: "user",
 				session: sessionCookieName(context.url),
 				signedIn: context.locals.user !== null,
+				ahead: await lessonNow,
 			},
 			() => readIn(context.locals.reading, next),
 		);

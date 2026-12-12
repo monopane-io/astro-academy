@@ -76,17 +76,21 @@ export function later(a: string | null, b: string | null): string | null {
 	return b > a ? b : a;
 }
 
+/** The storage of one request, with the bookmark from the visitor's cookie, or with none. */
+function storeOf(cookie: string | undefined): Store {
+	return { sent: isBookmark(cookie) ? cookie : null, latest: null, behind: false };
+}
+
 /**
- * Run `handle` (the rest of a request) with the visitor's bookmark from their
- * cookie, or with none. Returns what it returns and the bookmark to keep.
+ * Start a signed-in user's reads before `carryBookmark` handles the rest of
+ * their request: `start` runs with the bookmark from their cookie. Give what
+ * this returns to `carryBookmark` as `ahead`, and the request carries on in
+ * the same storage, so what those answers said is kept too.
  */
-export async function withBookmark<T>(
-	cookie: string | undefined,
-	handle: () => Promise<T>,
-): Promise<{ result: T; keep: () => string | null }> {
-	const store: Store = { sent: isBookmark(cookie) ? cookie : null, latest: null, behind: false };
-	const result = await storage.run(store, handle);
-	return { result, keep: () => bookmarkToKeep(store) };
+export function readAheadWithBookmark(cookies: Cookies, url: URL, start: () => void): Store {
+	const store = storeOf(cookies.get(bookmarkCookieName(url, "user"))?.value);
+	storage.run(store, start);
+	return store;
 }
 
 /**
@@ -192,6 +196,8 @@ export async function carryBookmark(
 		who: "user" | "admin";
 		session: string;
 		signedIn: boolean;
+		/** From `readAheadWithBookmark`, when reads were started for this person already. */
+		ahead?: Store | null;
 	},
 	handle: () => Promise<Response>,
 ): Promise<Response> {
@@ -199,12 +205,13 @@ export async function carryBookmark(
 	const name = bookmarkCookieName(url, request.who);
 	const held = cookies.get(name)?.value;
 	const sessionBefore = cookies.get(request.session)?.value;
-	const { result, keep } = await withBookmark(request.signedIn ? held : undefined, handle);
+	const store = (request.signedIn && request.ahead) || storeOf(request.signedIn ? held : undefined);
+	const result = await storage.run(store, handle);
 	const sessionAfter = cookies.get(request.session)?.value;
 	const signedInAfter =
 		sessionAfter !== undefined &&
 		sessionAfter !== "" &&
 		(request.signedIn || sessionAfter !== sessionBefore);
 	if (!signedInAfter) return result;
-	return keepBookmark(result, name, held, keep(), url);
+	return keepBookmark(result, name, held, bookmarkToKeep(store), url);
 }

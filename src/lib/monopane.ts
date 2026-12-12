@@ -277,8 +277,11 @@ const byPosition = (a: { position: number }, b: { position: number }) => a.posit
 /** When this copy of the site served its first request (a Worker's clock reads 0 before one). */
 let started = 0;
 
-/** How many API reads the request in hand waited for: its own, as the bookmark is. */
-const waited = new AsyncLocalStorage<{ reads: number }>();
+/**
+ * The request in hand's own, as the bookmark is: how many API reads it
+ * waited for, and the reads started ahead for its page (`readAhead`).
+ */
+const waited = new AsyncLocalStorage<{ reads: number; ahead: Map<string, Promise<unknown>> }>();
 
 function countRead(): void {
 	const store = waited.getStore();
@@ -292,7 +295,7 @@ function countRead(): void {
  * kept page repeats the header of the request that made it (#839).
  */
 export async function withServerTiming(handle: () => Promise<Response>): Promise<Response> {
-	const store = { reads: 0 };
+	const store = { reads: 0, ahead: new Map<string, Promise<unknown>>() };
 	const start = Date.now();
 	started ||= start;
 	const response = await waited.run(store, handle);
@@ -301,6 +304,41 @@ export async function withServerTiming(handle: () => Promise<Response>): Promise
 		`mw;dur=${Date.now() - start}, reads;desc=${store.reads}, age;dur=${start - started}`,
 	);
 	return response;
+}
+
+// --- Reads started ahead ----------------------------------------------------
+
+/**
+ * A read the middleware may have started for this request's page
+ * (`readAhead`). The first ask takes that one; a later ask reads again, so a
+ * page that changes something and asks again sees the change. Held by the
+ * request alone, never by this copy of the site (see `cache` above).
+ */
+function startedAhead<T>(key: string, load: () => Promise<T>): Promise<T> {
+	const ahead = waited.getStore()?.ahead;
+	const read = ahead?.get(key) as Promise<T> | undefined;
+	if (!read) return load();
+	ahead?.delete(key);
+	return read;
+}
+
+/**
+ * Start what a lesson's page asks first about its user, the enrollments and
+ * the tutor, for the page to find. The middleware calls it beside its own
+ * reads: the look is waited for whenever it is older than a few seconds, and
+ * the page's reads would otherwise start only after it.
+ */
+export function readAhead(userId: string): void {
+	const ahead = waited.getStore()?.ahead;
+	if (!ahead) return;
+	for (const [key, read] of [
+		[`enrollments:${userId}`, everyEnrollment(userId)],
+		[`tutor:${userId}`, tutorConversations(userId)],
+	] as const) {
+		// One that fails is the page's to hear of, if it asks.
+		read.catch(() => {});
+		ahead.set(key, read);
+	}
 }
 
 // --- Start-up check ---------------------------------------------------------
@@ -735,16 +773,22 @@ export async function listEnrollments(userId: string): Promise<EnrollmentWithPro
 
 /** The user's enrollments, dropped ones included. */
 function everyEnrollment(userId: string): Promise<EnrollmentWithProgress[]> {
-	return all(async (cursor) => {
-		// Passed as a variable: `include` is newer than some versions of the SDK's types.
-		const query = { limit: 100, cursor, include: "progress" };
-		const { data } = await listUserEnrollments({
-			throwOnError: true,
-			path: { projectId: project(), userId },
-			query,
-		});
-		return data as { data: EnrollmentWithProgress[]; nextCursor: string | null; hasMore: boolean };
-	});
+	return startedAhead(`enrollments:${userId}`, () =>
+		all(async (cursor) => {
+			// Passed as a variable: `include` is newer than some versions of the SDK's types.
+			const query = { limit: 100, cursor, include: "progress" };
+			const { data } = await listUserEnrollments({
+				throwOnError: true,
+				path: { projectId: project(), userId },
+				query,
+			});
+			return data as {
+				data: EnrollmentWithProgress[];
+				nextCursor: string | null;
+				hasMore: boolean;
+			};
+		}),
+	);
 }
 
 /** The user's enrollment in a course, or null. Dropped enrollments do not count. */
@@ -2675,14 +2719,16 @@ export interface TutorConversation {
  * the last 30 days); null while the academy has the tutor off (or Monopane
  * cannot say).
  */
-export async function tutorConversations(userId: string): Promise<TutorConversation[] | null> {
-	const result = await client.get<{ 200: { data: TutorConversation[] } }, unknown, false>({
-		security: bearer,
-		url: "/projects/{projectId}/users/{userId}/tutor/conversations",
-		path: { projectId: project(), userId },
-		query: { limit: 1 },
+export function tutorConversations(userId: string): Promise<TutorConversation[] | null> {
+	return startedAhead(`tutor:${userId}`, async () => {
+		const result = await client.get<{ 200: { data: TutorConversation[] } }, unknown, false>({
+			security: bearer,
+			url: "/projects/{projectId}/users/{userId}/tutor/conversations",
+			path: { projectId: project(), userId },
+			query: { limit: 1 },
+		});
+		return result.data?.data ?? null;
 	});
-	return result.data?.data ?? null;
 }
 
 /** Asks the tutor as the user: null once answered, else the refusal's code. */

@@ -50,15 +50,18 @@ const ANSWERS: Record<string, unknown[]> = {
 		{ id: "enr_2", courseId: "crs_2", status: "active", updatedAt: "2026-01-02T00:00:00Z" },
 	],
 };
-/** What every signed-in page asks for first, and a lesson's page next. */
+/**
+ * What every signed-in page asks for first; with it a lesson's page has what
+ * it asks first about its user, and it asks for the rest next.
+ */
 const FIRST = ["api-keys/current", "branding", "courses", "points-settings"];
+const ABOUT_USER = ["users/usr_1/enrollments", "users/usr_1/tutor/conversations"];
+const LESSON_FIRST = [...FIRST, ...ABOUT_USER];
 const lessonReads = (course: string, lesson: string) => [
 	"activities",
 	`courses/${course}/lessons`,
 	`courses/${course}/lessons/${lesson}/activities`,
 	`courses/${course}/modules`,
-	"users/usr_1/enrollments",
-	"users/usr_1/tutor/conversations",
 ];
 
 /**
@@ -66,6 +69,7 @@ const lessonReads = (course: string, lesson: string) => [
  * of reads is a wait for the visitor: what every page needs is asked for in
  * one round, before any of it is answered, and so is what the home page
  * needs. A course's page finds its course in that round's list; a lesson's
+ * has its user's enrollments and tutor asked for in that round too, and
  * waits again only for what depends on an answer: once for what needs the
  * enrollment, and once more for a quiz's attempt, which needs the progress.
  * My learning and the course to continue on the home page wait once for
@@ -85,13 +89,13 @@ it.each([
 	[
 		"/courses/safety/lsn_1",
 		true,
-		[FIRST, lessonReads("crs_1", "lsn_1"), ["enrollments/enr_1/progress"]],
+		[LESSON_FIRST, lessonReads("crs_1", "lsn_1"), ["enrollments/enr_1/progress"]],
 	],
 	[
 		"/courses/safety/lsn_2",
 		true,
 		[
-			FIRST,
+			LESSON_FIRST,
 			lessonReads("crs_1", "lsn_2"),
 			[
 				"enrollments/enr_1/activities/act_2/launch",
@@ -104,7 +108,7 @@ it.each([
 		"/courses/ordered/lsn_3",
 		true,
 		[
-			FIRST,
+			LESSON_FIRST,
 			lessonReads("crs_2", "lsn_3"),
 			[
 				"enrollments/enr_2/discussion-posts",
@@ -160,6 +164,31 @@ it.each([
 ])("asks for what %s needs in as few rounds as it can", async (path, signedIn, rounds) => {
 	// A copy of the site that has just started.
 	vi.resetModules();
+	expect(await roundsOf(path, signedIn)).toEqual(rounds);
+});
+
+/**
+ * A copy that has shown the lesson before keeps its content, but the look
+ * only a few seconds: a click later than that waits for the look, and what
+ * the page asks first about its user is asked for beside it, not after it.
+ */
+it("asks for a lesson's user reads beside the look on a copy that has shown it", async () => {
+	vi.resetModules();
+	await roundsOf("/courses/safety/lsn_1", true);
+	const now = Date.now();
+	const clock = vi.spyOn(Date, "now").mockImplementation(() => now + 6000);
+	try {
+		expect(await roundsOf("/courses/safety/lsn_1", true)).toEqual([
+			["branding", ...ABOUT_USER],
+			["enrollments/enr_1/progress"],
+		]);
+	} finally {
+		clock.mockRestore();
+	}
+});
+
+/** The reads one request for `path` waits for, round by round. */
+async function roundsOf(path: string, signedIn: boolean): Promise<string[][]> {
 	const { client } = await import("@monopane/sdk");
 	const { onRequest } = await import("../../src/middleware");
 	const { homePage, coursePage, lessonPage, myLearningPage } = await import("../../src/lib/pages");
@@ -213,5 +242,5 @@ it.each([
 		for (const { answer } of round) answer();
 	}
 	expect(await ((await reply) as Response).text()).toBe("the page");
-	expect(asked).toEqual(rounds);
-});
+	return asked;
+}
