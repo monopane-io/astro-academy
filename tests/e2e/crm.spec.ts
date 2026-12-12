@@ -121,8 +121,10 @@ test("an admin connects HubSpot, and a person's completion reaches their contact
 	await expect
 		.poll(async () => (await contact(email))?.monopane_courses_enrolled, { timeout: 60_000 })
 		.toBe("1");
-	await page.reload();
-	await expect(page.locator('[data-crm-count="sent"]')).not.toContainText(": 0");
+	// The page follows the run on its own, with no reload (#798).
+	await expect(page.locator('[data-crm-count="sent"]')).not.toContainText(": 0", {
+		timeout: 45_000,
+	});
 
 	// The person completes the course; "Send everyone again" sends it.
 	await api("PATCH", `/enrollments/${enrollment.id}`, { status: "completed" });

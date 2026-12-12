@@ -121,80 +121,82 @@ const { connection, canChange } = data;
 			</div>
 		) : (
 			<>
-				{connection.problem && (
-					<Alert class="mb-6 max-w-form" variant="info" data-crm-problem>
-						{connection.problem}
-					</Alert>
-				)}
-				<Card title={connection.name} class="max-w-form" data-crm-status={connection.state}>
-					<Badge
-						slot="actions"
-						variant={["Sending", "Up to date"].includes(connection.stateLabel) ? "success" : "neutral"}
-						dot
-						data-state={connection.state}
-					>
-						{connection.stateLabel}
-					</Badge>
-					<div class="flex flex-col gap-1 text-sm">
-						<p data-crm-account>{connection.account}</p>
-						<p class="text-muted-foreground">Connected: {connection.connected}</p>
-						<p class="text-muted-foreground" data-crm-last-sent>Last sent: {connection.lastSent}</p>
-						{connection.note && <p class="mt-2" data-crm-note>{connection.note}</p>}
-					</div>
-					{canChange && (
-						<div slot="footer" class="flex w-full flex-wrap justify-end gap-2">
-							{!data.disconnecting && (
-								<Button href={`${CRM_PATH}?disconnect`} data-crm-disconnect-link>
-									Disconnect
-								</Button>
-							)}
-							{connection.state === "needs_reconnect" ? (
-								<form method="post" data-astro-reload class="flex flex-col gap-4">
-									<input type="hidden" name="do" value="connect" />
-									<input type="hidden" name="provider" value={connection.provider} />
-									{connection.provider === "salesforce" && (
-										<RadioGroup
-										label="Which Salesforce org"
-										name="environment"
-										value={connection.sandbox ? "sandbox" : "production"}
-										options={[
-											{ value: "production", label: "Production", hint: "login.salesforce.com" },
-											{ value: "sandbox", label: "Sandbox", hint: "test.salesforce.com" },
-										]}
-									/>
-									)}
-									<Button variant="primary" type="submit">
-										Reconnect {connection.name}
-									</Button>
-								</form>
-							) : (
-								<form method="post">
-									<input type="hidden" name="do" value="resync" />
-									<Button type="submit">Send everyone again</Button>
-								</form>
-							)}
+				<div class="contents" data-crm-live>
+					{connection.problem && (
+						<Alert class="mb-6 max-w-form" variant="info" data-crm-problem>
+							{connection.problem}
+						</Alert>
+					)}
+					<Card title={connection.name} class="max-w-form" data-crm-status={connection.state}>
+						<Badge
+							slot="actions"
+							variant={["Sending", "Up to date"].includes(connection.stateLabel) ? "success" : "neutral"}
+							dot
+							data-state={connection.state}
+						>
+							{connection.stateLabel}
+						</Badge>
+						<div class="flex flex-col gap-1 text-sm">
+							<p data-crm-account>{connection.account}</p>
+							<p class="text-muted-foreground">Connected: {connection.connected}</p>
+							<p class="text-muted-foreground" data-crm-last-sent>Last sent: {connection.lastSent}</p>
+							{connection.note && <p class="mt-2" data-crm-note>{connection.note}</p>}
 						</div>
-					)}
-				</Card>
+						{canChange && (
+							<div slot="footer" class="flex w-full flex-wrap justify-end gap-2">
+								{!data.disconnecting && (
+									<Button href={`${CRM_PATH}?disconnect`} data-crm-disconnect-link>
+										Disconnect
+									</Button>
+								)}
+								{connection.state === "needs_reconnect" ? (
+									<form method="post" data-astro-reload class="flex flex-col gap-4">
+										<input type="hidden" name="do" value="connect" />
+										<input type="hidden" name="provider" value={connection.provider} />
+										{connection.provider === "salesforce" && (
+											<RadioGroup
+											label="Which Salesforce org"
+											name="environment"
+											value={connection.sandbox ? "sandbox" : "production"}
+											options={[
+												{ value: "production", label: "Production", hint: "login.salesforce.com" },
+												{ value: "sandbox", label: "Sandbox", hint: "test.salesforce.com" },
+											]}
+										/>
+										)}
+										<Button variant="primary" type="submit">
+											Reconnect {connection.name}
+										</Button>
+									</form>
+								) : (
+									<form method="post">
+										<input type="hidden" name="do" value="resync" />
+										<Button type="submit">Send everyone again</Button>
+									</form>
+								)}
+							</div>
+						)}
+					</Card>
 
-				<Section title="People" id="people">
-					<ul class="grid max-w-form grid-cols-1 gap-2 text-sm sm:grid-cols-2" data-crm-counts>
-						{connection.counts.map((count) => (
-							<li>
-								<TextLink href={count.href} data-crm-count={count.href.split("=")[1]}>
-									{count.label}: {count.value}
-								</TextLink>
-							</li>
-						))}
-					</ul>
-					{connection.several > 0 && (
-						<p class="mt-3 max-w-prose text-muted-foreground text-sm" data-crm-several>
-							{connection.several} of them have an email address that is on several records in{" "}
-							{connection.name}: Monopane writes on the one it linked first, else the most recently
-							changed.
-						</p>
-					)}
-				</Section>
+					<Section title="People" id="people">
+						<ul class="grid max-w-form grid-cols-1 gap-2 text-sm sm:grid-cols-2" data-crm-counts>
+							{connection.counts.map((count) => (
+								<li>
+									<TextLink href={count.href} data-crm-count={count.href.split("=")[1]}>
+										{count.label}: {count.value}
+									</TextLink>
+								</li>
+							))}
+						</ul>
+						{connection.several > 0 && (
+							<p class="mt-3 max-w-prose text-muted-foreground text-sm" data-crm-several>
+								{connection.several} of them have an email address that is on several records in{" "}
+								{connection.name}: Monopane writes on the one it linked first, else the most recently
+								changed.
+							</p>
+						)}
+					</Section>
+				</div>
 
 				<Section title="Settings" id="settings">
 					{canChange ? (
@@ -282,3 +284,22 @@ const { connection, canChange } = data;
 		)
 	}
 </Admin>
+
+<script>
+	// While the page is open it follows the connection: every 15 seconds, while
+	// the tab is showing, it reads the page again and puts the status, the
+	// counts and any problem in place. Not while a field in them has focus.
+	const EVERY = 15_000;
+	const live = () => document.querySelector("[data-crm-live]");
+	async function follow() {
+		const here = live();
+		if (!here || document.hidden || here.contains(document.activeElement)) return;
+		const page = await fetch(location.pathname + location.search).catch(() => null);
+		if (!page?.ok || page.redirected) return;
+		const next = new DOMParser()
+			.parseFromString(await page.text(), "text/html")
+			.querySelector("[data-crm-live]");
+		if (next && live() === here && next.innerHTML !== here.innerHTML) here.replaceWith(next);
+	}
+	if (live()) setInterval(follow, EVERY);
+</script>
