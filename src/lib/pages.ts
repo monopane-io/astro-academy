@@ -1483,7 +1483,7 @@ export async function coursePage(context: PageContext): Promise<PageResult<Cours
 		}
 		if (paidFor && !enrolled) return buy(context, user.userId, here, offers, form);
 		try {
-			await enrol(user.userId, course.id);
+			await enrol(user.userId, course.id, enrolled);
 		} catch (error) {
 			// Changed meanwhile: Monopane is the one that decides.
 			if (error instanceof PrerequisitesNotMet) return waiting;

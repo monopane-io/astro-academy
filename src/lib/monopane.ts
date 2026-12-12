@@ -789,9 +789,13 @@ export function prerequisitesOf(course: Course): string[] {
  * Enrol the user. Enrolling twice returns the enrollment that already exists;
  * one that was dropped (by an admin, say) is brought back. Throws
  * `PrerequisitesNotMet` when the course needs others completed first.
+ * `existing` is the caller's `findEnrollment` for the course, already read.
  */
-export async function enrol(userId: string, courseId: string): Promise<Enrollment> {
-	const existing = await findEnrollment(userId, courseId);
+export async function enrol(
+	userId: string,
+	courseId: string,
+	existing: Enrollment | null,
+): Promise<Enrollment> {
 	if (existing) return existing;
 	const created = await createEnrollment({
 		path: { projectId: project(), courseId },
@@ -845,16 +849,14 @@ export async function progressByActivity(enrollmentId: string): Promise<Map<stri
 /** Mark a reading or link as done. Monopane completes the course when all are. */
 export async function completeActivity(enrollmentId: string, activityId: string): Promise<void> {
 	const path = { projectId: project(), enrollmentId };
-	let record = (await progressByActivity(enrollmentId)).get(activityId);
-	if (record?.status === "completed") return;
-	if (!record) {
-		const created = await createProgress({ path, body: { activityId } });
-		record = created.data;
-		if (!record && created.response?.status === 409) {
-			record = (await progressByActivity(enrollmentId)).get(activityId);
-		}
-		if (!record) throw new Error(`Could not record progress (${created.response?.status}).`);
+	// Created first: the list is read only when a record exists already (409).
+	const created = await createProgress({ path, body: { activityId } });
+	let record = created.data;
+	if (!record && created.response?.status === 409) {
+		record = (await progressByActivity(enrollmentId)).get(activityId);
+		if (record?.status === "completed") return;
 	}
+	if (!record) throw new Error(`Could not record progress (${created.response?.status}).`);
 	await updateProgress({
 		throwOnError: true,
 		path: { ...path, progressId: record.id },

@@ -67,14 +67,14 @@ beforeEach(() => {
 
 describe("enrolling again after being dropped", () => {
 	it("brings the dropped enrollment back", async () => {
-		const enrollment = await enrol("usr_1", "crs_1");
+		const enrollment = await enrol("usr_1", "crs_1", null);
 		expect(enrollment).toMatchObject({ id: "enr_1", status: "active" });
 		expect(calls).toContain("PATCH /projects/prj_1/enrollments/enr_1");
 	});
 
 	it("is refused, and nothing brought back, when a learning path's order holds the course", async () => {
 		refusal = "PATH_ORDER";
-		await expect(enrol("usr_1", "crs_1")).rejects.toThrow("Could not enrol (409).");
+		await expect(enrol("usr_1", "crs_1", null)).rejects.toThrow("Could not enrol (409).");
 		expect(calls.some((call) => call.startsWith("PATCH"))).toBe(false);
 	});
 });

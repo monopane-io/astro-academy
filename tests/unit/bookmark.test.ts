@@ -177,8 +177,8 @@ describe("a signed-in user's page", () => {
 		const reply = await userPage({ [SESSION]: "s", [COOKIE]: bm(5) }, true, () =>
 			completeActivity("enr_1", "act_1"),
 		).response;
+		// Two rounds: the record is created first, the list read only on a 409.
 		expect(sent.map((request) => [request.method, request.bookmark])).toEqual([
-			["GET", bm(5)],
 			["POST", null],
 			["PATCH", null],
 		]);
