@@ -1,7 +1,7 @@
 import { client } from "@monopane/sdk";
 import { expect, it } from "vitest";
 import type { Config } from "../../src/lib/config";
-import { cached, configure, forgetContent, withServerTiming } from "../../src/lib/monopane";
+import { cached, configure, forgetContent, timed, withServerTiming } from "../../src/lib/monopane";
 
 /** The header says what a request waited for, in durations and counts only (#839). */
 it("counts the reads a request waited for, not the kept answers", async () => {
@@ -19,7 +19,20 @@ it("counts the reads a request waited for, not the kept answers", async () => {
 		return new Response("ok");
 	};
 	const first = await withServerTiming(page);
-	expect(first.headers.get("Server-Timing")).toMatch(/^mw;dur=\d+, reads;desc=2, age;dur=\d+$/);
+	expect(first.headers.get("Server-Timing")).toMatch(
+		/^mw;dur=\d+, reads;desc=2, shared;desc=0, missed;desc=0, refused;desc=0, age;dur=\d+$/,
+	);
 	const second = await withServerTiming(page);
 	expect(second.headers.get("Server-Timing")).toMatch(/, reads;desc=0, /);
+});
+
+it("says how long the key check and the look took", async () => {
+	const response = await withServerTiming(async () => {
+		await timed("key", Promise.resolve());
+		await timed("look", Promise.reject(new Error("no"))).catch(() => {});
+		return new Response("ok");
+	});
+	expect(response.headers.get("Server-Timing")).toMatch(
+		/^mw;dur=\d+, reads;desc=0, key;dur=\d+, look;dur=\d+, shared;desc=0, /,
+	);
 });

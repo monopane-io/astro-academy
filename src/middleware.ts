@@ -30,6 +30,7 @@ import {
 	readBranding,
 	readIn,
 	readTemplateSettings,
+	timed,
 	withServerTiming,
 } from "./lib/monopane";
 import { ACCESS_ENDED, SIGNED_OUT_PATH } from "./lib/pages";
@@ -76,7 +77,10 @@ async function handle(context: APIContext, next: MiddlewareNext): Promise<Respon
 	// not depend on one another, so they are asked for at the same time: a page
 	// waits for the slowest of them, not for all of them in a row.
 	const keyChecked = checkApiKey();
-	const look = config.template ? readTemplateSettings(config.preview) : readBranding();
+	const look = timed(
+		"look",
+		config.template ? readTemplateSettings(config.preview) : readBranding(),
+	);
 	const signedInNow = currentUser(context.cookies, context.url, config);
 	const admin = isAdminPath(context.url.pathname);
 	const coursesNow = admin ? [] : listPublishedCourses(ENGLISH).catch(() => []);

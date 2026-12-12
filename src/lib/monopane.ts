@@ -247,7 +247,11 @@ export function cached<T>(
 	if (staleSeconds === NEVER_STALE || typeof caches === "undefined") return read();
 	return fromShared(scope).then((shared) => {
 		const stale = shared ? shared.at + (seconds + staleSeconds) * 1000 : 0;
-		if (!shared || forgotten !== since || stale <= Date.now()) return read();
+		if (!shared || forgotten !== since || stale <= Date.now()) {
+			if (shared) counted("refused");
+			return read();
+		}
+		counted("shared");
 		// Kept as this copy's own from here: fresh, or read again behind the reply.
 		keep(scope, shared.value, seconds, staleSeconds, shared.at);
 		return cached(key, load, seconds, staleSeconds);
@@ -301,11 +305,18 @@ async function fromShared(scope: string): Promise<{ value: unknown; at: number }
 			shared.match(sharedUrl(scope)),
 			shared.match(sharedUrl(forgottenScope())),
 		]);
-		if (!answer) return null;
+		if (!answer) {
+			counted("missed");
+			return null;
+		}
 		const kept = (await answer.json()) as { value: unknown; at: number };
 		const cleared = note ? ((await note.json()) as { at: number }).at : 0;
-		return kept.at > Math.max(forgottenAt, cleared) ? kept : null;
+		if (kept.at > Math.max(forgottenAt, cleared)) return kept;
+		counted("refused");
+		return null;
 	} catch {
+		// A cache that failed is counted with no entry.
+		counted("missed");
 		return null;
 	}
 }
@@ -375,27 +386,66 @@ let started = 0;
  * The request in hand's own, as the bookmark is: how many API reads it
  * waited for, and the reads started ahead for its page (`readAhead`).
  */
-const waited = new AsyncLocalStorage<{ reads: number; ahead: Map<string, Promise<unknown>> }>();
+const waited = new AsyncLocalStorage<{
+	reads: number;
+	ahead: Map<string, Promise<unknown>>;
+	/** Answers taken from the shared cache, found no entry for, or found and not used. */
+	shared: number;
+	missed: number;
+	refused: number;
+	/** How long the key check and the look took, when this request waited for them. */
+	key?: number;
+	look?: number;
+}>();
 
 function countRead(): void {
 	const store = waited.getStore();
 	if (store) store.reads++;
 }
 
+function counted(what: "shared" | "missed" | "refused"): void {
+	const store = waited.getStore();
+	if (store) store[what]++;
+}
+
+/** Note how long `read` took as this request's key check or look. */
+export function timed<T>(what: "key" | "look", read: Promise<T>): Promise<T> {
+	const store = waited.getStore();
+	const start = Date.now();
+	const done = () => {
+		if (store) store[what] = Date.now() - start;
+	};
+	read.then(done, done);
+	return read;
+}
+
 /**
  * Run a request and say in `Server-Timing` what it waited for: the time in
- * the middleware, how many API reads it waited for, and the age of this copy
- * of the site. Durations and counts only: a signed-out page is public, and a
+ * the middleware, how many API reads it waited for, how long the key check
+ * and the look took (`timed`), how many answers it took from the shared
+ * cache, found no entry for (or the cache failed) and found but did not use
+ * (older than a forgetContent() or past their time), and the age of this
+ * copy of the site. Durations and counts only: a signed-out page is public, and a
  * kept page repeats the header of the request that made it (#839).
  */
 export async function withServerTiming(handle: () => Promise<Response>): Promise<Response> {
-	const store = { reads: 0, ahead: new Map<string, Promise<unknown>>() };
+	const store: NonNullable<ReturnType<typeof waited.getStore>> = {
+		reads: 0,
+		ahead: new Map(),
+		shared: 0,
+		missed: 0,
+		refused: 0,
+	};
 	const start = Date.now();
 	started ||= start;
 	const response = await waited.run(store, handle);
+	const waits = [
+		store.key === undefined ? "" : `, key;dur=${store.key}`,
+		store.look === undefined ? "" : `, look;dur=${store.look}`,
+	].join("");
 	response.headers.set(
 		"Server-Timing",
-		`mw;dur=${Date.now() - start}, reads;desc=${store.reads}, age;dur=${start - started}`,
+		`mw;dur=${Date.now() - start}, reads;desc=${store.reads}${waits}, shared;desc=${store.shared}, missed;desc=${store.missed}, refused;desc=${store.refused}, age;dur=${start - started}`,
 	);
 	return response;
 }
@@ -446,7 +496,7 @@ export async function checkApiKey(): Promise<void> {
 	if (keyChecked) return;
 	countRead();
 	// Remembered for every request, so made as nobody in particular.
-	await asNobody(runKeyCheck);
+	await timed("key", asNobody(runKeyCheck));
 	keyChecked = true;
 }
 
