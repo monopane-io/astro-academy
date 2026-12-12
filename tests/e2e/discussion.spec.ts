@@ -130,18 +130,19 @@ test("two people post and reply, one reports, and the team hides the post and bl
 
 	// The discussion, on the lesson and on the course's Discussion page, passes WCAG 2.2 AA.
 	const wcag = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22a", "wcag22aa"];
-	expect(
-		(await new AxeBuilder({ page: bo }).include("[data-discussion]").withTags(wcag).analyze())
-			.violations,
-	).toEqual([]);
+	// Without the toast, which fades as it goes: axe reads its text mid-fade (#893).
+	const axe = () =>
+		new AxeBuilder({ page: bo })
+			.include("[data-discussion]")
+			.exclude("[data-discussion-done]")
+			.withTags(wcag)
+			.analyze();
+	expect((await axe()).violations).toEqual([]);
 	await bo.goto(`/courses/discussion-${stamp}`);
 	await bo.locator("[data-course-discussion]").click();
 	await expect(bo.locator("[data-thread]")).toHaveCount(1);
 	await expect(bo.locator("[data-thread-lesson]")).toContainText("Your first project");
-	expect(
-		(await new AxeBuilder({ page: bo }).include("[data-discussion]").withTags(wcag).analyze())
-			.violations,
-	).toEqual([]);
+	expect((await axe()).violations).toEqual([]);
 
 	// Ada sees the reply under My learning.
 	await ada.goto("/my-learning");
