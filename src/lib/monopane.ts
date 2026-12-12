@@ -200,6 +200,7 @@ export function cached<T>(
 		return Promise.resolve(hit.value as T);
 	}
 	const since = forgotten;
+	countRead();
 	// Kept for every visitor, so read without anyone's bookmark: such a read
 	// may be answered from Monopane's own cache of the site's content. A
 	// failed read is not kept.
@@ -271,6 +272,37 @@ const bearer = [{ scheme: "bearer" as const, type: "http" as const }];
 
 const byPosition = (a: { position: number }, b: { position: number }) => a.position - b.position;
 
+// --- Server-Timing ---------------------------------------------------------
+
+/** When this copy of the site served its first request (a Worker's clock reads 0 before one). */
+let started = 0;
+
+/** How many API reads the request in hand waited for: its own, as the bookmark is. */
+const waited = new AsyncLocalStorage<{ reads: number }>();
+
+function countRead(): void {
+	const store = waited.getStore();
+	if (store) store.reads++;
+}
+
+/**
+ * Run a request and say in `Server-Timing` what it waited for: the time in
+ * the middleware, how many API reads it waited for, and the age of this copy
+ * of the site. Durations and counts only: a signed-out page is public, and a
+ * kept page repeats the header of the request that made it (#839).
+ */
+export async function withServerTiming(handle: () => Promise<Response>): Promise<Response> {
+	const store = { reads: 0 };
+	const start = Date.now();
+	started ||= start;
+	const response = await waited.run(store, handle);
+	response.headers.set(
+		"Server-Timing",
+		`mw;dur=${Date.now() - start}, reads;desc=${store.reads}, age;dur=${start - started}`,
+	);
+	return response;
+}
+
 // --- Start-up check ---------------------------------------------------------
 
 /**
@@ -280,6 +312,7 @@ const byPosition = (a: { position: number }, b: { position: number }) => a.posit
  */
 export async function checkApiKey(): Promise<void> {
 	if (keyChecked) return;
+	countRead();
 	// Remembered for every request, so made as nobody in particular.
 	await asNobody(runKeyCheck);
 	keyChecked = true;

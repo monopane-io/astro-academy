@@ -1,5 +1,6 @@
 import { defineMiddleware } from "astro:middleware";
 import { env, waitUntil } from "cloudflare:workers";
+import type { APIContext, MiddlewareNext } from "astro";
 import { fromThisSite, isAdminPath, protectAdminReply } from "./lib/admin/pages";
 import { adminCookieNames, openAdminSession } from "./lib/admin/session";
 import { carryBookmark } from "./lib/bookmark";
@@ -28,6 +29,7 @@ import {
 	readBranding,
 	readIn,
 	readTemplateSettings,
+	withServerTiming,
 } from "./lib/monopane";
 import { ACCESS_ENDED, SIGNED_OUT_PATH } from "./lib/pages";
 import { sessionCookieName } from "./lib/session";
@@ -49,7 +51,11 @@ const OWN_SETTINGS: unknown =
  * site is not set up correctly, every page says what is wrong instead of
  * failing somewhere later.
  */
-export const onRequest = defineMiddleware(async (context, next) => {
+export const onRequest = defineMiddleware((context, next) =>
+	withServerTiming(() => handle(context, next)),
+);
+
+async function handle(context: APIContext, next: MiddlewareNext): Promise<Response> {
 	let config: Config;
 	try {
 		config = readConfig(env as unknown as Record<string, unknown>);
@@ -251,7 +257,7 @@ export const onRequest = defineMiddleware(async (context, next) => {
 	);
 	protectAdminReply(response.headers);
 	return response;
-});
+}
 
 function setupProblem(problems: string[]): Response {
 	console.error(`Site setup problem: ${problems.join(" ")}`);
