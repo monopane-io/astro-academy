@@ -106,6 +106,31 @@ interface Kept {
 const cache = new Map<string, Kept>();
 /** Counts forgetContent()s: a read started before one is not kept. */
 let forgotten = 0;
+/** When this copy last forgot, for answers other copies shared (see `fromShared`). */
+let forgottenAt = 0;
+
+// What the site's copies share. A site runs as several copies at once, and
+// a page may be answered by one that has just started, with nothing kept:
+// it would wait for every read again. So an answer that may be shown past
+// its time (content, never the look) is also put in the Worker's own cache
+// (the Cache API: this Worker's alone, in this data centre), with the time
+// its read started, and a copy with none kept looks there before it asks
+// Monopane. An answer taken from there keeps the times of its read, so
+// nothing is shown for longer than one copy alone would show it. Where
+// there is no such cache (the tests), every copy reads for itself.
+// shortcut: an answer is shared by project, environment and name only. A
+// new version of the site deployed over the old one under the same Worker
+// name takes the old one's answers until their time is up: give a read a
+// new name when the shape of its answer changes.
+const SHARED = "kept-answers";
+const sharedUrl = (scope: string) => `https://kept.invalid/${encodeURIComponent(scope)}`;
+/**
+ * How long the note of a forgetContent() stays in the shared cache.
+ * shortcut: it must outlast every shared answer (the longest is kept 600 s);
+ * raise it with them.
+ */
+const FORGOTTEN_SECONDS = 3600;
+const forgottenScope = () => `${project()}|${configured?.environment}|forgotten`;
 
 /**
  * The most answers kept at once (an outline per course, activities per
@@ -165,11 +190,15 @@ export function configure(config: Config): void {
 /**
  * Forget what is remembered about courses. Called when an admin changes
  * something, so they see it on the learner pages at once. Other copies of
- * the site running elsewhere catch up within CONTENT_CACHE_SECONDS.
+ * the site catch up within CONTENT_CACHE_SECONDS, and one that starts beside
+ * this one takes nothing shared before now, once the note of it is in.
  */
 export function forgetContent(): void {
 	cache.clear();
 	forgotten++;
+	forgottenAt = Date.now();
+	// For the copies beside this one: what they shared before now is not taken.
+	if (configured) share(forgottenScope(), null, forgottenAt, FORGOTTEN_SECONDS);
 }
 
 function project(): string {
@@ -184,6 +213,7 @@ function project(): string {
  * (stale-while-revalidate): only the first read, or one after a long quiet
  * spell, is waited for. Visitors who ask together before an answer is kept
  * each read it, as a read under way is never shared (see the top of this file).
+ * A copy with no answer kept takes the one a copy beside it shared, if any.
  */
 export function cached<T>(
 	key: string,
@@ -200,28 +230,92 @@ export function cached<T>(
 		return Promise.resolve(hit.value as T);
 	}
 	const since = forgotten;
-	countRead();
-	// Kept for every visitor, so read without anyone's bookmark: such a read
-	// may be answered from Monopane's own cache of the site's content. A
-	// failed read is not kept.
-	return asNobody(load).then((value) => {
-		if (forgotten === since) keep(scope, value, seconds, staleSeconds);
-		return value;
+	const read = () => {
+		const started = Date.now();
+		countRead();
+		// Kept for every visitor, so read without anyone's bookmark: such a read
+		// may be answered from Monopane's own cache of the site's content. A
+		// failed read is not kept.
+		return asNobody(load).then((value) => {
+			if (forgotten === since) {
+				keep(scope, value, seconds, staleSeconds);
+				if (staleSeconds > 0) share(scope, value, started, seconds + staleSeconds);
+			}
+			return value;
+		});
+	};
+	if (staleSeconds === NEVER_STALE || typeof caches === "undefined") return read();
+	return fromShared(scope).then((shared) => {
+		const stale = shared ? shared.at + (seconds + staleSeconds) * 1000 : 0;
+		if (!shared || forgotten !== since || stale <= Date.now()) return read();
+		// Kept as this copy's own from here: fresh, or read again behind the reply.
+		keep(scope, shared.value, seconds, staleSeconds, shared.at);
+		return cached(key, load, seconds, staleSeconds);
 	});
 }
 
-function keep(scope: string, value: unknown, seconds: number, staleSeconds: number): void {
-	const now = Date.now();
+function keep(
+	scope: string,
+	value: unknown,
+	seconds: number,
+	staleSeconds: number,
+	at = Date.now(),
+): void {
 	cache.delete(scope);
 	// Answers to addresses asked for once (a slug that is no course) must
 	// not pile up for the isolate's life: past MAX_KEPT, the oldest goes.
 	if (cache.size >= MAX_KEPT) cache.delete(cache.keys().next().value as string);
 	cache.set(scope, {
-		fresh: now + seconds * 1000,
-		stale: now + (seconds + staleSeconds) * 1000,
+		fresh: at + seconds * 1000,
+		stale: at + (seconds + staleSeconds) * 1000,
 		value,
 		refreshing: 0,
 	});
+}
+
+/**
+ * Put an answer whose read started at `at` in the shared cache for `seconds`,
+ * behind the reply. Never worth a page failing: an answer not shared is read again.
+ */
+function share(scope: string, value: unknown, at: number, seconds: number): void {
+	if (typeof caches === "undefined") return;
+	const put = async () => {
+		// Opened at each use: nothing made under one request is kept for another.
+		const shared = await caches.open(SHARED);
+		await shared.put(
+			sharedUrl(scope),
+			Response.json({ value, at }, { headers: { "Cache-Control": `max-age=${seconds}` } }),
+		);
+	};
+	behindReply(put().catch(() => {}));
+}
+
+/**
+ * An answer another copy shared, with when its read started; null when there
+ * is none, or content was forgotten (by this copy or one beside it) since.
+ */
+async function fromShared(scope: string): Promise<{ value: unknown; at: number } | null> {
+	try {
+		const shared = await caches.open(SHARED);
+		const [answer, note] = await Promise.all([
+			shared.match(sharedUrl(scope)),
+			shared.match(sharedUrl(forgottenScope())),
+		]);
+		if (!answer) return null;
+		const kept = (await answer.json()) as { value: unknown; at: number };
+		const cleared = note ? ((await note.json()) as { at: number }).at : 0;
+		return kept.at > Math.max(forgottenAt, cleared) ? kept : null;
+	} catch {
+		return null;
+	}
+}
+
+function behindReply(done: Promise<unknown>): void {
+	try {
+		waitUntil(done);
+	} catch {
+		// The request that set it has finished; the work carries on regardless.
+	}
 }
 
 /** Read a kept answer again behind the reply; the old one stays if this fails. */
@@ -232,21 +326,21 @@ function refresh<T>(
 	seconds: number,
 	staleSeconds: number,
 ): void {
-	old.refreshing = Date.now();
-	const done = asNobody(load).then(
-		(value) => {
-			// Not if forgetContent() cleared it meanwhile, or another read replaced it.
-			if (cache.get(scope) === old) keep(scope, value, seconds, staleSeconds);
-		},
-		() => {
-			old.refreshing = 0;
-		},
+	const started = Date.now();
+	old.refreshing = started;
+	behindReply(
+		asNobody(load).then(
+			(value) => {
+				// Not if forgetContent() cleared it meanwhile, or another read replaced it.
+				if (cache.get(scope) !== old) return;
+				keep(scope, value, seconds, staleSeconds);
+				share(scope, value, started, seconds + staleSeconds);
+			},
+			() => {
+				old.refreshing = 0;
+			},
+		),
 	);
-	try {
-		waitUntil(done);
-	} catch {
-		// The request that set it has finished; the read carries on regardless.
-	}
 }
 
 interface Page<T> {
@@ -2606,10 +2700,11 @@ export function courseRatings(): Promise<Map<string, CourseRating>> {
 				url: "/projects/{projectId}/course-ratings",
 				path: { projectId: project() },
 			});
-			return new Map((result.data?.data ?? []).map((row) => [row.courseId, row]));
+			// Kept as the rows Monopane gave: what the site's copies share is JSON.
+			return result.data?.data ?? [];
 		},
 		300,
-	);
+	).then((rows) => new Map(rows.map((row) => [row.courseId, row])));
 }
 
 // --- Points and the leaderboard ---------------------------------------------

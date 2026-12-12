@@ -208,3 +208,122 @@ describe("kept answers", () => {
 		expect(held).toHaveLength(0);
 	});
 });
+
+/**
+ * A site runs as several copies at once, and a page may be answered by one
+ * that has just started. It takes content from what the copies beside it put
+ * in the Worker's own cache, with the times of its read, rather than waiting
+ * for Monopane again.
+ */
+describe("what the site's copies share", () => {
+	/** The Worker's cache, as every copy in one place sees it. */
+	const shared = new Map<string, string>();
+	/** While set, a copy's note that it forgot content never arrives. */
+	let noteLost = false;
+
+	beforeEach(() => {
+		shared.clear();
+		noteLost = false;
+		vi.stubGlobal("caches", {
+			open: async () => ({
+				match: async (url: string) => {
+					const body = shared.get(url);
+					return body === undefined ? undefined : new Response(body);
+				},
+				put: async (url: string, response: Response) => {
+					if (noteLost && url.includes("forgotten")) return;
+					shared.set(url, await response.text());
+				},
+			}),
+		});
+	});
+
+	afterEach(() => {
+		vi.unstubAllGlobals();
+	});
+
+	/** A copy of the site that has just started: the same code, with nothing kept. */
+	async function startCopy() {
+		vi.resetModules();
+		const site = await import("../../src/lib/monopane");
+		site.configure(config);
+		site.keepAlive((promise) => held.push(promise));
+		const load = async () => {
+			reads++;
+			return { name };
+		};
+		return {
+			forgetContent: site.forgetContent,
+			read: () => site.cached("test-content", load),
+			readLook: () => site.cached("test-look", load, 5, 0),
+		};
+	}
+
+	it("is content: a copy that has just started does not read it again", async () => {
+		const first = await startCopy();
+		await first.read();
+		await Promise.all(held);
+		name = "Second";
+		const second = await startCopy();
+		expect((await second.read()).name).toBe("First");
+		expect(reads).toBe(1);
+	});
+
+	it("keeps the times of its read", async () => {
+		const first = await startCopy();
+		await first.read();
+		await Promise.all(held);
+		name = "Second";
+		later(40);
+		// Past its time: answered at once, and read again behind the reply.
+		const second = await startCopy();
+		expect((await second.read()).name).toBe("First");
+		await Promise.all(held);
+		expect(reads).toBe(2);
+		// After a long quiet spell it is not taken at all.
+		name = "Third";
+		later(400);
+		const third = await startCopy();
+		expect((await third.read()).name).toBe("Third");
+	});
+
+	it("is not taken once any copy has forgotten content", async () => {
+		const first = await startCopy();
+		await first.read();
+		const second = await startCopy();
+		second.forgetContent();
+		await Promise.all(held);
+		name = "Second";
+		expect((await (await startCopy()).read()).name).toBe("Second");
+	});
+
+	it("is not taken by the copy that forgot, before its note of it is in", async () => {
+		const first = await startCopy();
+		await first.read();
+		await Promise.all(held);
+		const second = await startCopy();
+		noteLost = true;
+		second.forgetContent();
+		name = "Second";
+		expect((await second.read()).name).toBe("Second");
+	});
+
+	it("is never the look", async () => {
+		const first = await startCopy();
+		await first.readLook();
+		await Promise.all(held);
+		expect(shared.size).toBe(0);
+		name = "Second";
+		later(6);
+		expect((await (await startCopy()).readLook()).name).toBe("Second");
+	});
+
+	it("is done without when the cache fails", async () => {
+		vi.stubGlobal("caches", { open: () => Promise.reject(new Error("no cache")) });
+		const copy = await startCopy();
+		expect((await copy.read()).name).toBe("First");
+		await Promise.all(held);
+		expect((await copy.read()).name).toBe("First");
+		expect(reads).toBe(1);
+	});
+});
