@@ -18,6 +18,15 @@ export const PUBLIC_PAGE_SECONDS = 10;
 export const PUBLIC_PAGE = `public, max-age=${PUBLIC_PAGE_SECONDS}, s-maxage=${PUBLIC_PAGE_SECONDS}`;
 export const PRIVATE_PAGE = "private, no-store";
 
+/**
+ * For Monopane's page cache only (it takes the header off; #824): past its 10
+ * seconds, a signed-out page is answered from the kept copy for up to five
+ * minutes while a new one is made behind it, so a visitor may once see a page
+ * up to five minutes old.
+ */
+export const OWN_CACHE_CONTROL = "Monopane-CDN-Cache-Control";
+export const PUBLIC_PAGE_FOR_MONOPANE = `s-maxage=${PUBLIC_PAGE_SECONDS}, stale-while-revalidate=300`;
+
 /** The catalogue for agents (lib/catalog.ts): in English whatever the browser asks for. */
 const FOR_AGENTS = [/^\/catalog\.json$/, /^\/llms\.txt$/, /^\/search\.json$/];
 
@@ -74,6 +83,7 @@ export function withPageCaching(response: Response, reply: PageReply): Response 
 		out.headers.set("Cache-Control", cacheControl);
 	}
 	if (cacheControl === PUBLIC_PAGE) {
+		out.headers.set(OWN_CACHE_CONTROL, PUBLIC_PAGE_FOR_MONOPANE);
 		out.headers.append(
 			"Vary",
 			reply.languages && !FOR_AGENTS.some((pattern) => pattern.test(reply.pathname))

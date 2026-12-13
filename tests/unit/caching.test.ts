@@ -52,6 +52,9 @@ describe("page caching", () => {
 	it("varies a shareable reply on Cookie, so signing in or out, or choosing a language, asks again", () => {
 		const reply = withPageCaching(new Response("<p>hi</p>"), signedOut);
 		expect(reply.headers.get("Cache-Control")).toBe(PUBLIC_PAGE);
+		expect(reply.headers.get("Monopane-CDN-Cache-Control")).toBe(
+			"s-maxage=10, stale-while-revalidate=300",
+		);
 		// One language: Monopane's cache in front of the site keeps it.
 		expect(reply.headers.get("Vary")).toBe("Cookie");
 	});
