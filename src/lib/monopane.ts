@@ -2769,10 +2769,17 @@ export function courseRatings(): Promise<Map<string, CourseRating>> {
 				path: { projectId: project() },
 			});
 			// Kept as the rows Monopane gave: what the site's copies share is JSON.
-			return result.data?.data ?? [];
+			if (result.data) return result.data.data;
+			// A key that may not read them, or an API without them: none, kept.
+			if (result.response?.status === 403 || result.response?.status === 404) return [];
+			// Any other failure is not kept: none for this page, read again for the next.
+			throw new Error(`Could not read the course ratings (${result.response?.status}).`);
 		},
 		300,
-	).then((rows) => new Map(rows.map((row) => [row.courseId, row])));
+	).then(
+		(rows) => new Map(rows.map((row) => [row.courseId, row])),
+		() => new Map(),
+	);
 }
 
 // --- Points and the leaderboard ---------------------------------------------
@@ -2798,7 +2805,10 @@ export function getPointsSettings(): Promise<PointsSettings | null> {
 			url: "/projects/{projectId}/points-settings",
 			path: { projectId: project() },
 		});
-		return result.data ?? null;
+		if (result.data) return result.data;
+		if (result.response?.status === 403 || result.response?.status === 404) return null;
+		// Not kept: one failed read would take the points off for everyone a while.
+		throw new Error(`Could not read the points settings (${result.response?.status}).`);
 	}).catch(() => null);
 }
 

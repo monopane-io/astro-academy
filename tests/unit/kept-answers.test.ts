@@ -4,7 +4,9 @@ import type { Config } from "../../src/lib/config";
 import {
 	cached,
 	configure,
+	courseRatings,
 	forgetContent,
+	getPointsSettings,
 	keepAlive,
 	readBranding,
 	readTemplateSettings,
@@ -325,5 +327,37 @@ describe("what the site's copies share", () => {
 		await Promise.all(held);
 		expect((await copy.read()).name).toBe("First");
 		expect(reads).toBe(1);
+	});
+});
+
+describe("a read Monopane fails", () => {
+	it("is not kept: the points and the ratings are read again on the next page", async () => {
+		let status = 503;
+		const asked: string[] = [];
+		client.setConfig({
+			fetch: async (input: RequestInfo | URL) => {
+				const url = input instanceof Request ? input.url : String(input);
+				asked.push(new URL(url).pathname.split("/").pop() ?? "");
+				if (status !== 200) return new Response("{}", { status });
+				const body = url.includes("course-ratings")
+					? { data: [{ courseId: "crs_1", average: 4.5, count: 6 }] }
+					: { enabled: true, leaderboard: true };
+				return new Response(JSON.stringify(body), {
+					status: 200,
+					headers: { "Content-Type": "application/json" },
+				});
+			},
+		});
+		expect(await getPointsSettings()).toBeNull();
+		expect((await courseRatings()).size).toBe(0);
+		status = 200;
+		expect(await getPointsSettings()).toMatchObject({ enabled: true });
+		expect((await courseRatings()).get("crs_1")?.average).toBe(4.5);
+		expect(asked).toEqual([
+			"points-settings",
+			"course-ratings",
+			"points-settings",
+			"course-ratings",
+		]);
 	});
 });

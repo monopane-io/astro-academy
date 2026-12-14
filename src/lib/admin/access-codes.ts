@@ -399,6 +399,14 @@ export function accessCodePage(context: PageContext): Promise<PageResult<AccessC
 				? "Someone no longer a user"
 				: (row.userName ?? row.userEmail ?? "A person");
 		const emails = new Map(redemptions.data.map((row) => [row.userId, person(row)]));
+		// The people page shows 50 at a time: a used code's person off it is read by their ID.
+		const unnamed = values.data.flatMap((value) =>
+			value.used && value.userId && !emails.has(value.userId) ? [value.userId] : [],
+		);
+		// One not found (gone, or the read failed) stays "Someone".
+		for (const [userId, user] of await usersById<ApiUser>(api, unnamed)) {
+			if (user) emails.set(userId, user.displayName ?? user.email ?? "A person");
+		}
 
 		const shared = code.kind === "shared";
 		return {
