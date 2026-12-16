@@ -108,6 +108,8 @@ export interface UsersData {
 	team: { name: string; clearHref: string } | null;
 	/** Narrowed to a client company's people: its name and how to see everyone again. */
 	company: { name: string; clearHref: string } | null;
+	/** Narrowed to the people a dispatch made: its name and how to see everyone again. */
+	dispatch: { name: string; clearHref: string } | null;
 	/** The courses to narrow the list to. */
 	courses: { value: string; label: string }[];
 	/** The order, carried through the filter form. */
@@ -146,6 +148,8 @@ interface Narrowing {
 	manager?: string;
 	/** A client company: one of the academy's single sign-on connections (Reports, "See who"). */
 	company?: string;
+	/** A dispatch: the people its LMS sent. */
+	dispatch?: string;
 }
 
 /** The enrolment states a list can be narrowed to, as the API names them. */
@@ -171,6 +175,7 @@ function usersHref(narrowing: Narrowing, sort: Sort, after?: string): string {
 	if (narrowing.location) params.set("location", narrowing.location);
 	if (narrowing.manager) params.set("manager", narrowing.manager);
 	if (narrowing.company) params.set("company", narrowing.company);
+	if (narrowing.dispatch) params.set("dispatch", narrowing.dispatch);
 	if (sort !== "-createdAt") params.set("sort", sort);
 	if (after) params.set("after", after);
 	const query = params.toString();
@@ -192,6 +197,7 @@ export function usersPage(context: PageContext): Promise<PageResult<UsersData>> 
 		const location = (asked.get("location") ?? "").trim().slice(0, 200);
 		const askedManager = (asked.get("manager") ?? "").trim().slice(0, 100);
 		const askedCompany = (asked.get("company") ?? "").trim().slice(0, 100);
+		const askedDispatch = (asked.get("dispatch") ?? "").trim().slice(0, 100);
 		const read = (narrowing: Narrowing) =>
 			api.get<Page<ApiUser>>("/users", {
 				limit: PAGE_SIZE,
@@ -203,17 +209,27 @@ export function usersPage(context: PageContext): Promise<PageResult<UsersData>> 
 				location: narrowing.location || undefined,
 				managerId: narrowing.manager || undefined,
 				connectionId: narrowing.company || undefined,
+				dispatchId: narrowing.dispatch || undefined,
 				sort: sort === "-createdAt" ? undefined : sort,
 			});
-		// With no course, team or company in the address there is nothing to
+		// With no course, team, company or dispatch in the address there is nothing to
 		// check first, so the list starts with the rest; a filter that may be
 		// gone waits for its check, so Monopane is never sent one it refuses.
 		const early =
-			askedCourse || askedManager || askedCompany
+			askedCourse || askedManager || askedCompany || askedDispatch
 				? null
-				: read({ search, course: "", status, department, location, manager: "", company: "" });
+				: read({
+						search,
+						course: "",
+						status,
+						department,
+						location,
+						manager: "",
+						company: "",
+						dispatch: "",
+					});
 		early?.catch(() => {});
-		const [courses, may, managerName, companyName] = await Promise.all([
+		const [courses, may, managerName, companyName, dispatchName] = await Promise.all([
 			api.all<ApiCourse>("/courses"),
 			permissionsOf(api),
 			managerNamed(api, askedManager),
@@ -229,14 +245,27 @@ export function usersPage(context: PageContext): Promise<PageResult<UsersData>> 
 							throw failure;
 						})
 				: Promise.resolve(null),
+			askedDispatch
+				? api
+						.get<{ name: string }>(`/dispatches/${encodeURIComponent(askedDispatch)}`)
+						.then((dispatch) => dispatch.name)
+						// A dispatch that is gone, or one this person may not see, is no filter.
+						.catch((failure) => {
+							if (failure instanceof AdminRequestFailed && [403, 404].includes(failure.status)) {
+								return null;
+							}
+							throw failure;
+						})
+				: Promise.resolve(null),
 		]);
 		const course = courses.some((known) => known.id === askedCourse) ? askedCourse : "";
 		// A team whose manager, or a company, is no longer here is no filter: Monopane refuses it.
 		const manager = managerName ? askedManager : "";
 		const company = companyName ? askedCompany : "";
-		const narrowing = { search, course, status, department, location, manager, company };
+		const dispatch = dispatchName ? askedDispatch : "";
+		const narrowing = { search, course, status, department, location, manager, company, dispatch };
 		const narrowed = Boolean(
-			search || course || status || department || location || manager || company,
+			search || course || status || department || location || manager || company || dispatch,
 		);
 		const page = await (early ?? read(narrowing));
 		const shown = page.data.length;
@@ -266,11 +295,15 @@ export function usersPage(context: PageContext): Promise<PageResult<UsersData>> 
 			company: company
 				? { name: companyName ?? "", clearHref: usersHref({ ...narrowing, company: "" }, sort) }
 				: null,
+			dispatch: dispatch
+				? { name: dispatchName ?? "", clearHref: usersHref({ ...narrowing, dispatch: "" }, sort) }
+				: null,
 			courses: courses.map((known) => ({ value: known.id, label: known.title })),
 			keep: {
 				...(sort === "-createdAt" ? {} : { sort }),
 				...(manager ? { manager } : {}),
 				...(company ? { company } : {}),
+				...(dispatch ? { dispatch } : {}),
 			} as Record<string, string>,
 			clearHref: narrowed ? usersHref({ search: "", course: "", status: "" }, sort) : null,
 			narrowed,

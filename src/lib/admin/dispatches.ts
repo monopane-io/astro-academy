@@ -81,6 +81,8 @@ export interface DispatchRow {
 	/** Launched through LTI 1.3 (a registration of its own or a platform), and where that is set up. */
 	lti: boolean;
 	ltiHref: string;
+	/** The People page narrowed to the people this dispatch made. */
+	peopleHref: string;
 }
 
 export interface DispatchesData extends AdminPage {
@@ -214,6 +216,7 @@ async function dispatchRows(
 					})),
 		lti: Boolean(dispatch.lti || dispatch.ltiPlatformId),
 		ltiHref: ltiPath(dispatch.courseId, dispatch.id),
+		peopleHref: `/admin/users?dispatch=${encodeURIComponent(dispatch.id)}`,
 	}));
 }
 

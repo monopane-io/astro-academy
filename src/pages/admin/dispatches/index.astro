@@ -42,15 +42,15 @@ const canDownload = await mayChange(Astro, "project.dispatches.download");
 							>
 								{dispatch.stateLabel}
 							</Badge>
-							{canDownload && dispatch.packages.length > 0 && (
-								<div slot="actions" class="flex items-center gap-2">
-									{dispatch.packages.map((pkg) => (
+							<div slot="actions" class="flex items-center gap-2">
+								<Button size="sm" variant="ghost" href={dispatch.peopleHref}>People</Button>
+								{canDownload &&
+									dispatch.packages.map((pkg) => (
 										<Button size="sm" href={pkg.href} data-astro-prefetch="false">
 											Download {pkg.label}
 										</Button>
 									))}
-								</div>
-							)}
+							</div>
 						</ItemRow>
 					))}
 				</ItemList>

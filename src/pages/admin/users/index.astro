@@ -55,6 +55,15 @@ const seesSso = await mayChange(Astro, "project.sso.read");
 		)
 	}
 
+	{
+		data.dispatch && (
+			<p class="mb-4 text-muted-foreground text-sm" data-dispatch-of={data.dispatch.name}>
+				Showing the people of the dispatch {data.dispatch.name}.{" "}
+				<TextLink href={data.dispatch.clearHref}>Show everyone</TextLink>
+			</p>
+		)
+	}
+
 	<Table
 		label="People"
 		columns={[
