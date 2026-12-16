@@ -32,6 +32,7 @@ import {
 } from "./pages";
 import { type ItemPrices, itemPrices, priceAction } from "./prices";
 import { activityResultsHref } from "./results";
+import { languageName } from "./translations";
 import { chosenFile, declaredType, uploadFile, withFile } from "./upload";
 
 export type Status = "draft" | "published" | "archived";
@@ -106,12 +107,14 @@ interface ApiStats {
 	activeEnrollments: number;
 	completedEnrollments: number;
 }
-/** What in a course is still a draft: the course itself, and how many of each kind. */
-interface ApiDrafts {
-	course: boolean;
-	modules: number;
-	lessons: number;
-	activities: number;
+/** What Monopane finds would stop or weaken publishing a course. */
+interface ApiCheck {
+	code: string;
+	kind: "course" | "module" | "lesson" | "activity";
+	id: string;
+	title: string;
+	lessonId?: string;
+	language?: string;
 }
 
 export const byPosition = (a: { position: number }, b: { position: number }) =>
@@ -453,6 +456,8 @@ export interface CourseOutlineData extends AdminPage {
 	completed: number;
 	/** True when something in the course is still a draft. */
 	hasDrafts: boolean;
+	/** What to look at before publishing: none when the course is ready. */
+	checks: CheckRow[];
 	/** The course is one SCORM package: its facts and Replace package on this page. */
 	package: CoursePackage | null;
 	/** Its prices, while the academy has Stripe connected (prices.ts). */
@@ -555,6 +560,67 @@ async function outlineAction(
 	}
 }
 
+/** One thing to look at before publishing, as the course page lists it. */
+export interface CheckRow {
+	title: string;
+	meta?: string;
+	href?: string;
+}
+
+const CHECK_WORDS: Record<string, string> = {
+	no_description: "The course has no description.",
+	no_cover: "The course has no cover picture.",
+	module_not_published:
+		"This module is not published, so learners do not see the published lessons in it.",
+	empty_reading: "This reading has no text.",
+	no_package: "No package has been uploaded for this activity.",
+};
+
+const plural = (count: number, one: string, many: string) => `${count} ${count === 1 ? one : many}`;
+
+/**
+ * Monopane's findings in plain words: the drafts counted in one row, each
+ * other finding linked to where it is fixed, and one row for each language
+ * with parts not translated or changed since they were.
+ */
+function checkRows(courseId: string, findings: ApiCheck[]): CheckRow[] {
+	const base = coursePath(courseId);
+	const hrefOf = (finding: ApiCheck) =>
+		finding.kind === "course"
+			? `${base}/details`
+			: finding.kind === "module"
+				? `${base}/modules/${finding.id}`
+				: finding.kind === "lesson"
+					? lessonPath(courseId, finding.id)
+					: activityPath(courseId, finding.lessonId ?? "", finding.id);
+	const rows: CheckRow[] = [];
+	const drafts = findings.filter((finding) => finding.code === "draft").length;
+	if (drafts > 0) rows.push({ title: `${plural(drafts, "part is", "parts are")} still a draft` });
+	const languages = new Map<string, { untranslated: number; changed: number }>();
+	for (const finding of findings) {
+		const words = CHECK_WORDS[finding.code];
+		if (words) rows.push({ title: finding.title, meta: words, href: hrefOf(finding) });
+		if (finding.language) {
+			const counts = languages.get(finding.language) ?? { untranslated: 0, changed: 0 };
+			counts[finding.code === "untranslated" ? "untranslated" : "changed"] += 1;
+			languages.set(finding.language, counts);
+		}
+	}
+	for (const [language, { untranslated, changed }] of languages) {
+		rows.push({
+			title: languageName(language),
+			meta: [
+				untranslated > 0 && `${plural(untranslated, "part", "parts")} not translated`,
+				changed > 0 && `${plural(changed, "part", "parts")} changed since translated`,
+			]
+				.filter(Boolean)
+				.join(", "),
+			href: `${base}/translations/${encodeURIComponent(language)}`,
+		});
+	}
+	return rows;
+}
+
 export function courseOutlinePage(context: PageContext): Promise<PageResult<CourseOutlineData>> {
 	return signedIn(context, async (api, session) => {
 		const courseId = context.params.courseId ?? "";
@@ -567,12 +633,9 @@ export function courseOutlinePage(context: PageContext): Promise<PageResult<Cour
 			readOutline(api, courseId),
 			api.get<ApiStats>(`/courses/${courseId}/stats`),
 			itemPrices(api, { courseId }, false, context.url),
-			// What is still a draft, activities included, in one request, for
-			// whoever is offered "Publish everything": someone who may not
-			// publish is offered neither button.
-			mayChange(context, "project.content.write").then((may) =>
-				may ? api.get<ApiDrafts>(`/courses/${courseId}/drafts`) : null,
-			),
+			// What would stop or weaken publishing, drafts and translations
+			// included, in one request.
+			api.get<{ findings: ApiCheck[] }>(`/courses/${courseId}/checks`),
 			api.all<ApiActivity & { lessonId: string }>("/activities", {
 				courseId,
 				status: "published",
@@ -582,7 +645,7 @@ export function courseOutlinePage(context: PageContext): Promise<PageResult<Cour
 		rest.catch(() => {});
 		const course = await found(context, api.get<ApiCourse>(`/courses/${courseId}`));
 		if (course instanceof Response) return course;
-		const [{ modules, lessons }, stats, prices, drafts, activities] = await rest;
+		const [{ modules, lessons }, stats, prices, { findings }, activities] = await rest;
 
 		// What learners see: published lessons, outside a module or in a published one.
 		const shown = lessons.filter(
@@ -656,9 +719,8 @@ export function courseOutlinePage(context: PageContext): Promise<PageResult<Cour
 			sections,
 			enrolled: stats.totalEnrollments,
 			completed: stats.completedEnrollments,
-			hasDrafts:
-				drafts !== null &&
-				(drafts.course || drafts.modules + drafts.lessons + drafts.activities > 0),
+			hasDrafts: findings.some((finding) => finding.code === "draft"),
+			checks: checkRows(courseId, findings),
 			package: whole,
 			prices,
 			typedPrice: result.typed?.do === "add-price" ? result.typed : undefined,

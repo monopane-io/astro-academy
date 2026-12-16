@@ -44,7 +44,7 @@ function course(modules: unknown[], lessons: unknown[], activities: unknown[], m
 			"GET /courses/crs_1/modules": list(modules),
 			"GET /courses/crs_1/lessons": list(lessons),
 			"GET /courses/crs_1/stats": { totalEnrollments: 0, completedEnrollments: 0 },
-			"GET /courses/crs_1/drafts": { course: false, modules: 0, lessons: 0, activities: 0 },
+			"GET /courses/crs_1/checks": { findings: [] },
 			"GET /payments": { connected: false },
 			"GET /activities": list(activities),
 			...more,

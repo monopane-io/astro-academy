@@ -79,7 +79,11 @@ describe("a page of many rows", () => {
 			{
 				...longCourse(),
 				"GET /courses/crs_1/stats": { totalEnrollments: 0, completedEnrollments: 0 },
-				"GET /courses/crs_1/drafts": { course: false, modules: 0, lessons: 0, activities: 1 },
+				"GET /courses/crs_1/checks": {
+					findings: [
+						{ code: "draft", kind: "activity", id: "act_1", title: "A", lessonId: "lsn_1" },
+					],
+				},
 				"GET /payments": { connected: false },
 			},
 			["project.content.write"],
@@ -401,6 +405,7 @@ describe("reads that need not wait", () => {
 		monopane({
 			...longCourse(),
 			"GET /courses/crs_1/stats": { totalEnrollments: 0, completedEnrollments: 0 },
+			"GET /courses/crs_1/checks": { findings: [] },
 			"GET /payments": { connected: true },
 			"GET /offers": list([]),
 		});

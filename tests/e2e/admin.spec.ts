@@ -360,8 +360,12 @@ test("an admin builds a course in the editor, and a user takes it", async ({ pag
 	// --- Publish everything ---------------------------------------------------
 	await page.goto(courseUrl);
 	await expect(page.locator("[data-admin-lesson='Day one'] [data-state]")).toHaveText("Draft");
+	// Monopane's checks before publishing: the drafts counted in one row.
+	const draftsLeft = page.locator("[data-course-check]").filter({ hasText: "still a draft" });
+	await expect(draftsLeft).toHaveCount(1);
 	await page.getByRole("button", { name: "Publish everything" }).click();
 	await expect(done).toHaveText("The course and everything in it is published");
+	await expect(draftsLeft).toHaveCount(0);
 	await expect(page.locator("[data-course-state]")).toHaveText("Published");
 	await expect(page.locator("[data-admin-lesson='Day one'] [data-state]")).toHaveText("Published");
 	await page.getByLabel(/^More actions for /).click();

@@ -80,6 +80,22 @@ const packageFields = (pkg: { lessonId: string; activityId: string }) => ({
 		/>
 
 	{
+		data.checks.length > 0 && (
+			<Section
+				title="Before you publish"
+				description="What would keep this course from being ready for learners."
+				id="checks"
+			>
+				<ItemList data-course-checks>
+					{data.checks.map((check) => (
+						<ItemRow title={check.title} href={check.href} meta={check.meta} wrap data-course-check />
+					))}
+				</ItemList>
+			</Section>
+		)
+	}
+
+	{
 		data.package && (
 			<Section
 				title="This course is one SCORM package"

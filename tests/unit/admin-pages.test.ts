@@ -533,7 +533,7 @@ describe("Publish everything", () => {
 			{ id: "lsn_1", title: "One", status: "published", moduleId: null, position: 0 },
 		]),
 		"GET /courses/crs_1/stats": { totalEnrollments: 0, completedEnrollments: 0 },
-		"GET /courses/crs_1/drafts": { course: false, modules: 0, lessons: 0, activities: 0 },
+		"GET /courses/crs_1/checks": { findings: [] },
 		"POST /courses/crs_1/publish": {},
 	};
 	const EDITOR = ["project.content.write"];
@@ -555,7 +555,11 @@ describe("Publish everything", () => {
 		monopane(
 			{
 				...answers,
-				"GET /courses/crs_1/drafts": { course: false, modules: 0, lessons: 0, activities: 1 },
+				"GET /courses/crs_1/checks": {
+					findings: [
+						{ code: "draft", kind: "activity", id: "act_1", title: "A", lessonId: "lsn_1" },
+					],
+				},
 			},
 			EDITOR,
 		);
@@ -573,13 +577,49 @@ describe("Publish everything", () => {
 		expect(result.data?.hasDrafts).toBe(false);
 	});
 
-	it("does not ask for the drafts of someone who may not publish", async () => {
-		const calls = monopane(answers);
+	it("lists what to look at before publishing, in plain words", async () => {
+		monopane({
+			...answers,
+			"GET /courses/crs_1/checks": {
+				findings: [
+					{ code: "draft", kind: "lesson", id: "lsn_1", title: "One" },
+					{ code: "draft", kind: "activity", id: "act_1", title: "A", lessonId: "lsn_1" },
+					{ code: "no_cover", kind: "course", id: "crs_1", title: "Course" },
+					{ code: "empty_reading", kind: "activity", id: "act_1", title: "A", lessonId: "lsn_1" },
+					{ code: "untranslated", kind: "lesson", id: "lsn_1", title: "One", language: "fr" },
+					{ code: "untranslated", kind: "course", id: "crs_1", title: "Course", language: "fr" },
+					{
+						code: "changed_since_translated",
+						kind: "activity",
+						id: "act_1",
+						title: "A",
+						lessonId: "lsn_1",
+						language: "fr",
+					},
+				],
+			},
+		});
 		const result = await courseOutlinePage(
 			adminPage("/admin/courses/crs_1", { params: { courseId: "crs_1" } }),
 		);
-		expect(result.data?.hasDrafts).toBe(false);
-		expect(calls.some((call) => call.path === "/courses/crs_1/drafts")).toBe(false);
+		expect(result.data?.checks).toEqual([
+			{ title: "2 parts are still a draft" },
+			{
+				title: "Course",
+				meta: "The course has no cover picture.",
+				href: "/admin/courses/crs_1/details",
+			},
+			{
+				title: "A",
+				meta: "This reading has no text.",
+				href: "/admin/courses/crs_1/lessons/lsn_1/activities/act_1",
+			},
+			{
+				title: "French",
+				meta: "2 parts not translated, 1 part changed since translated",
+				href: "/admin/courses/crs_1/translations/fr",
+			},
+		]);
 	});
 });
 
@@ -636,6 +676,7 @@ describe("deleting a module", () => {
 				},
 			]),
 			"GET /courses/crs_1/stats": { totalEnrollments: 0, completedEnrollments: 0 },
+			"GET /courses/crs_1/checks": { findings: [] },
 			"DELETE /courses/crs_1/modules/mod_1": undefined,
 		});
 		const result = await courseOutlinePage(
