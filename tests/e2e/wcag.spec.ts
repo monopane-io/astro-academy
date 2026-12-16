@@ -1,4 +1,5 @@
 import { readdirSync } from "node:fs";
+import { readFile } from "node:fs/promises";
 import { join, relative } from "node:path";
 import AxeBuilder from "@axe-core/playwright";
 import { type APIRequestContext, type Browser, type Page, expect, test } from "@playwright/test";
@@ -76,6 +77,8 @@ function adminPageKinds(): { file: string; pattern: RegExp }[] {
 		files
 			// Signing in comes back here: admin.spec.ts checks it.
 			.filter((file) => file !== "admin/callback.astro")
+			// Only a recipient of one company is shown My company: their own test checks it.
+			.filter((file) => !file.startsWith("admin/company/"))
 			.map((file) => {
 				const route = `/${file.replace(/\.astro$/, "").replace(/\/index$/, "")}`;
 				const source = route
@@ -726,6 +729,8 @@ test.describe("the admin area, as local admins who have no Monopane account", ()
 		role: "Recipient",
 		company: `Acme ${run}`,
 	};
+	// One of that company's people, whom its recipient sees on My company (#969).
+	const colleague = { email: `kai@${domain}`, name: "Kai Example" };
 	test.beforeAll(async ({ request, browser }) => {
 		if (!PROVIDER) throw new Error("SSO_TEST=required, but SSO_PROVIDER_URL is not set");
 		// Their company's sign-in, and each of them as it names them (left in
@@ -751,6 +756,18 @@ test.describe("the admin area, as local admins who have no Monopane account", ()
 				displayName: `${person.given} Example`,
 			});
 		}
+		// One of the company's people, with training to do (#969).
+		const kai = await api<{ id: string }>(request, "POST", "/users", {
+			externalId: `email:${colleague.email}`,
+			email: colleague.email,
+			displayName: colleague.name,
+			company: partner.company,
+		});
+		await api(request, "POST", "/assignments", {
+			courseId: course?.id,
+			userIds: [kai.id],
+			dueDays: 30,
+		});
 		// The owner gives them their roles, on People, Admins.
 		const owner = await signIn(browser, OWNER);
 		const everyone: ((typeof people)["admin"] & { company?: string })[] = [
@@ -835,11 +852,15 @@ test.describe("the admin area, as local admins who have no Monopane account", ()
 	test("as a company's recipient: only its dispatches, and no other part (#968)", async ({
 		browser,
 	}) => {
-		const page = await signInLocally(browser, partner, /\/admin\/dispatches$/);
+		const page = await signInLocally(browser, partner, /\/admin\/company$/);
+		await page.goto("/admin/dispatches");
 		const row = page.locator(`[data-admin-dispatch="${partner.company}"]`);
 		await expect(row).toBeVisible();
 		await expect(page.locator('[data-admin-dispatch="Head office"]')).toHaveCount(0);
-		await expect(page.locator('aside nav[aria-label="Admin"] a')).toHaveText(["Dispatches"]);
+		await expect(page.locator('aside nav[aria-label="Admin"] a')).toHaveText([
+			"My company",
+			"Dispatches",
+		]);
 		await expect(row.getByRole("link", { name: "People" })).toHaveCount(0);
 		const [file] = await Promise.all([
 			page.waitForEvent("download"),
@@ -848,5 +869,33 @@ test.describe("the admin area, as local admins who have no Monopane account", ()
 		expect(file.suggestedFilename()).toMatch(/-scorm12\.zip$/);
 		const findings = await check(page, "/admin/dispatches", [LOOKS[0]], false);
 		expect(findings, report(findings)).toEqual([]);
+	});
+
+	test("as a company's recipient: My company, its people's training and Remind (#969)", async ({
+		browser,
+	}) => {
+		const page = await signInLocally(browser, partner, /\/admin\/company$/);
+		// Their company's people only: Kai, and none of the other local admins.
+		const person = page.locator(`[data-company-person="${colleague.email}"]`);
+		await expect(person).toBeVisible();
+		await expect(page.locator(`[data-company-person="${people.viewer.email}"]`)).toHaveCount(0);
+		await expect(page.locator("[data-company-totals]")).toBeVisible();
+		const [file] = await Promise.all([
+			page.waitForEvent("download"),
+			page.locator("[data-company-csv]").click(),
+		]);
+		const csv = await readFile((await file.path()) ?? "", "utf8");
+		expect(csv).toContain(colleague.email);
+		expect(csv).not.toContain(people.viewer.email);
+		const list = await check(page, "/admin/company", [LOOKS[0]], false);
+		expect(list, report(list)).toEqual([]);
+
+		await person.getByRole("link").click();
+		await expect(page.locator('[data-company-training="assigned"]')).toBeVisible();
+		const here = new URL(page.url()).pathname;
+		const findings = await check(page, here, [LOOKS[0]], false);
+		expect(findings, report(findings)).toEqual([]);
+		await page.locator("[data-remind]").click();
+		await expect(page.locator("[data-admin-done]")).toBeVisible();
 	});
 });

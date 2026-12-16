@@ -31,12 +31,14 @@ import { plainReference } from "./plain-words";
 
 type State = "assigned" | "completed" | "overdue" | "excused" | "expired" | "withdrawn";
 
-interface ApiAssignment {
+export interface ApiAssignment {
 	id: string;
 	userId: string;
 	courseId: string | null;
 	pathId: string | null;
 	title: string | null;
+	/** The enrollment a course's assignment follows, once there is one. */
+	enrollmentId: string | null;
 	ruleId: string | null;
 	kind: "initial" | "renewal" | "recompletion";
 	cycle: number;
@@ -68,7 +70,7 @@ interface ApiRule {
 	dueFrom: "assigned" | "startDate" | null;
 	recurrenceMonths: number | null;
 }
-interface ApiSummary {
+export interface ApiSummary {
 	courseId: string | null;
 	pathId: string | null;
 	title: string | null;
@@ -115,7 +117,7 @@ export const TRAINING_STATES: { value: State; label: string }[] = [
 	{ value: "excused", label: "Excused" },
 	{ value: "expired", label: "Expired" },
 ];
-const STATE_LABEL: Record<string, string> = {
+export const STATE_LABEL: Record<string, string> = {
 	...Object.fromEntries(TRAINING_STATES.map((state) => [state.value, state.label])),
 	withdrawn: "Withdrawn",
 };
@@ -439,8 +441,6 @@ export function reportPage(context: PageContext): Promise<PageResult<ReportData>
 			if (!(failure instanceof AdminRequestFailed)) throw failure;
 			error = failure.message;
 		}
-		const sum = (key: keyof ApiSummary) =>
-			report.summary.reduce((total, row) => total + Number(row[key] ?? 0), 0);
 		const query = new URLSearchParams();
 		if (asOf) query.set("asOf", asOf);
 		if (group) query.set("group", group);
@@ -448,20 +448,7 @@ export function reportPage(context: PageContext): Promise<PageResult<ReportData>
 			asOf: longDate(report.asOf),
 			asOfValue,
 			group,
-			totals: [
-				{ label: "Assigned", value: sum("total") },
-				{
-					label: "Completed",
-					value: sum("completedOnTime") + sum("completedLate"),
-					hint: `${sum("completedLate")} late`,
-				},
-				{
-					label: "Overdue",
-					value: sum("overdue") + sum("expired"),
-					hint: `${sum("expired")} expired`,
-				},
-				{ label: "Excused", value: sum("excused") },
-			],
+			totals: reportTotals(report.summary),
 			rows: report.summary.map((row) => ({
 				title: row.title ?? "A course that was deleted",
 				group: group ? (row.group ?? "Not set") : null,
@@ -485,8 +472,28 @@ export function reportPage(context: PageContext): Promise<PageResult<ReportData>
 	});
 }
 
+/** The report's summary in four numbers: assigned, completed, overdue, excused. */
+export function reportTotals(summary: ApiSummary[]): ReportData["totals"] {
+	const sum = (key: keyof ApiSummary) =>
+		summary.reduce((total, row) => total + Number(row[key] ?? 0), 0);
+	return [
+		{ label: "Assigned", value: sum("total") },
+		{
+			label: "Completed",
+			value: sum("completedOnTime") + sum("completedLate"),
+			hint: `${sum("completedLate")} late`,
+		},
+		{
+			label: "Overdue",
+			value: sum("overdue") + sum("expired"),
+			hint: `${sum("expired")} expired`,
+		},
+		{ label: "Excused", value: sum("excused") },
+	];
+}
+
 /** The report's rows as CSV, from Monopane as it made them, handed on as a download. */
-export function reportCsv(context: PageContext): Promise<Response> {
+export function reportCsv(context: PageContext, back = trainingPath): Promise<Response> {
 	const asked = context.url.searchParams;
 	const query = {
 		asOf: asked.get("asOf") || undefined,
@@ -494,7 +501,7 @@ export function reportCsv(context: PageContext): Promise<Response> {
 	};
 	return download(
 		context,
-		trainingPath,
+		back,
 		(api) => api.download("/compliance", query, "text/csv"),
 		"text/csv; charset=utf-8",
 		"training.csv",

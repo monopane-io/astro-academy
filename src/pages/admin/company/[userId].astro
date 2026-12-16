@@ -1,0 +1,68 @@
+---
+import Empty from "../../../components/blocks/Empty.astro";
+import ItemList from "../../../components/blocks/ItemList.astro";
+import ItemRow from "../../../components/blocks/ItemRow.astro";
+import Notice from "../../../components/blocks/Notice.astro";
+import PageHeader from "../../../components/blocks/PageHeader.astro";
+import Section from "../../../components/blocks/Section.astro";
+import Badge from "../../../components/ui/Badge.astro";
+import Button from "../../../components/ui/Button.astro";
+import ProgressRing from "../../../components/ui/ProgressRing.astro";
+import Admin from "../../../layouts/Admin.astro";
+import { COMPANY_PATH, companyPersonPage } from "../../../lib/admin/company";
+import { mayChange } from "../../../lib/admin/pages";
+
+/** One of a client company's people, for their training lead: their training and certificates. */
+const { response, data } = await companyPersonPage(Astro);
+if (response) return response;
+const canRemind = await mayChange(Astro, "project.team.remind");
+---
+
+<Admin title={data.name} minutesLeft={data.minutesLeft}>
+	<Notice done={data.done} error={data.error} />
+	<PageHeader
+		title={data.name}
+		trail={[{ href: COMPANY_PATH, label: "My company" }]}
+		description={[data.email, data.company].filter(Boolean).join(" · ") || undefined}
+	>
+		{
+			canRemind && data.open && (
+				<form slot="actions" method="post">
+					<input type="hidden" name="do" value="remind" />
+					<Button variant="primary" type="submit" data-remind>Remind them</Button>
+				</form>
+			)
+		}
+	</PageHeader>
+
+	<Section title="Required training" id="training">
+		{
+			data.training.length === 0 ? (
+				<Empty icon="clipboard" title="Nothing assigned" />
+			) : (
+				<ItemList>
+					{data.training.map((row) => (
+						<ItemRow title={row.title} meta={row.when} data-company-training={row.state}>
+							{row.progress && <ProgressRing slot="media" size="xs" value={row.progress.done} max={row.progress.total} />}
+							<Badge slot="status" variant={row.tone}>{row.stateLabel}</Badge>
+						</ItemRow>
+					))}
+				</ItemList>
+			)
+		}
+	</Section>
+
+	<Section title="Certificates" id="certificates">
+		{
+			data.certificates.length === 0 ? (
+				<Empty icon="graduation" title="No certificate yet" />
+			) : (
+				<ItemList>
+					{data.certificates.map((certificate) => (
+						<ItemRow title={certificate.title} meta={certificate.when} data-company-certificate />
+					))}
+				</ItemList>
+			)
+		}
+	</Section>
+</Admin>

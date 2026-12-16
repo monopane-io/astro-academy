@@ -179,10 +179,11 @@ export const permissionsOf = (api: AdminApi): Promise<ReadonlySet<string>> =>
 	projectOf(api).then((project) => new Set(project.permissions ?? []));
 
 /**
- * A recipient of one company (Monopane lets them download packages and read
- * no course): the admin area is their company's dispatches and nothing else.
+ * A recipient of one company, a client's training lead (Monopane lets them
+ * download packages and read no course): the admin area is My company and
+ * their company's dispatches, nothing else.
  */
-export const onlyDispatches = (may: ReadonlySet<string> | undefined): boolean =>
+export const companyOnly = (may: ReadonlySet<string> | undefined): boolean =>
 	Boolean(may?.has("project.dispatches.download") && !may.has("project.content.read"));
 
 /**
@@ -430,7 +431,7 @@ const RECENT_USERS = 5;
 
 export function overviewPage(context: PageContext): Promise<PageResult<OverviewData>> {
 	return signedIn(context, async (api, session) => {
-		if (onlyDispatches(await context.locals.adminMay)) return context.redirect("/admin/dispatches");
+		if (companyOnly(await context.locals.adminMay)) return context.redirect("/admin/company");
 		const [courses, users, totals, crm] = await Promise.all([
 			api.all<ApiCourse>("/courses"),
 			api.get<Listed<ApiUser>>("/users", { limit: RECENT_USERS }),

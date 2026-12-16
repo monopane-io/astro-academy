@@ -1,5 +1,5 @@
 ---
-import { onlyDispatches } from "../../lib/admin/pages";
+import { companyOnly } from "../../lib/admin/pages";
 import AvatarLabel from "../ui/AvatarLabel.astro";
 import Icon from "../ui/Icon.astro";
 import ThemeSwitch from "../ui/ThemeSwitch.astro";
@@ -19,8 +19,8 @@ const { config, admin } = Astro.locals;
 /** How much work waits to be graded, beside Grading. */
 const waiting = await Astro.locals.adminWaiting;
 const path = Astro.url.pathname;
-// A recipient of one company sees their dispatches and no other part.
-const dispatchesOnly = onlyDispatches(await Astro.locals.adminMay);
+// A recipient of one company sees My company and their dispatches, no other part.
+const ofCompany = companyOnly(await Astro.locals.adminMay);
 const at = (href: string) => path === href || path.startsWith(`${href}/`);
 /**
  * The parts of the admin area, in groups named as other learning systems name
@@ -46,6 +46,9 @@ const groups = [
 	{
 		label: "Learners",
 		items: [
+			...(ofCompany
+				? [{ href: "/admin/company", label: "My company", icon: "users" as const }]
+				: []),
 			{ href: "/admin/users", label: "People", icon: "users" as const },
 			{ href: "/admin/training", label: "Required training", icon: "clipboard" as const },
 			{ href: "/admin/grading", label: "Grading", icon: "check" as const, count: waiting },
@@ -78,7 +81,7 @@ const groups = [
 	.map((group) => ({
 		...group,
 		items: group.items
-			.filter((i) => !dispatchesOnly || i.href === "/admin/dispatches")
+			.filter((i) => !ofCompany || ["/admin/company", "/admin/dispatches"].includes(i.href))
 			.map((i) => ({ count: null, ...i, current: at(i.href) })),
 	}))
 	.filter((group) => group.items.length > 0);
@@ -93,7 +96,7 @@ const left = `Signed in for ${minutesLeft} more ${minutesLeft === 1 ? "minute" :
 		<span class="ms-1 font-medium text-muted-foreground text-sm">Admin</span>
 	</p>
 	<nav aria-label="Admin" class="flex flex-col gap-5 px-4 pt-5">
-		{!dispatchesOnly && (
+		{!ofCompany && (
 			<ul class="flex flex-col">
 				<li class="py-px">
 					<a class={item} href={overview.href} aria-current={overview.current ? "page" : undefined}>

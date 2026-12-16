@@ -9,14 +9,14 @@ import Badge from "../../../components/ui/Badge.astro";
 import Button from "../../../components/ui/Button.astro";
 import Admin from "../../../layouts/Admin.astro";
 import { projectDispatchesPage } from "../../../lib/admin/dispatches";
-import { mayChange } from "../../../lib/admin/pages";
+import { companyOnly, mayChange } from "../../../lib/admin/pages";
 
 const { response, data } = await projectDispatchesPage(Astro);
 if (response) return response;
 // Owners, admins and the role Recipient download packages; the rest read.
 const canDownload = await mayChange(Astro, "project.dispatches.download");
-// A recipient of one company reads no people (#968).
-const canSeePeople = await mayChange(Astro, "project.users.read");
+// A recipient of one company reads no dispatch's people (#968); theirs are on My company.
+const canSeePeople = !companyOnly(await Astro.locals.adminMay);
 ---
 
 <Admin title="Dispatches" minutesLeft={data.minutesLeft}>

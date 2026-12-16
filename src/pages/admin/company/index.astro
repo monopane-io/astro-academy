@@ -1,0 +1,65 @@
+---
+import Empty from "../../../components/blocks/Empty.astro";
+import ItemList from "../../../components/blocks/ItemList.astro";
+import ItemRow from "../../../components/blocks/ItemRow.astro";
+import Notice from "../../../components/blocks/Notice.astro";
+import PageHeader from "../../../components/blocks/PageHeader.astro";
+import Pager from "../../../components/blocks/Pager.astro";
+import Section from "../../../components/blocks/Section.astro";
+import Stats from "../../../components/blocks/Stats.astro";
+import Button from "../../../components/ui/Button.astro";
+import Admin from "../../../layouts/Admin.astro";
+import { companyPage } from "../../../lib/admin/company";
+import { mayChange } from "../../../lib/admin/pages";
+
+/** My company: a client company's training lead sees their own people and where they stand. */
+const { response, data } = await companyPage(Astro);
+if (response) return response;
+const canRemind = await mayChange(Astro, "project.team.remind");
+---
+
+<Admin title="My company" minutesLeft={data.minutesLeft}>
+	<Notice done={data.done} error={data.error} />
+	<PageHeader
+		title="My company"
+		description="Your company's people on this academy, and where they stand with the training they must take."
+	>
+		<Button slot="actions" variant="secondary" href="/admin/company/report.csv" data-company-csv>Download CSV</Button>
+		{
+			canRemind && data.overdue && (
+				<form slot="actions" method="post">
+					<input type="hidden" name="do" value="remind" />
+					<Button variant="primary" type="submit" data-remind-overdue>Remind everyone overdue</Button>
+				</form>
+			)
+		}
+	</PageHeader>
+
+	<Stats items={data.totals} data-company-totals />
+
+	<Section title="People" id="people">
+		{
+			data.people.length === 0 ? (
+				<Empty icon="users" title="Nobody from your company yet" description="People show here once the academy knows them as your company's." />
+			) : (
+				<ItemList>
+					{data.people.map((person) => (
+						<ItemRow
+							title={person.name}
+							href={person.href}
+							meta={[person.email, person.company].filter(Boolean).join(" · ")}
+							data-company-person={person.email ?? person.name}
+						/>
+					))}
+				</ItemList>
+			)
+		}
+		{
+			(data.moreHref || data.firstHref) && (
+				<div class="mt-4">
+					<Pager summary={data.summary} firstHref={data.firstHref} nextHref={data.moreHref} nextLabel="More" />
+				</div>
+			)
+		}
+	</Section>
+</Admin>
