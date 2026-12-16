@@ -1137,7 +1137,13 @@ export function useModulePage(context: PageContext): Promise<PageResult<UseModul
 		// A shared copy's modules are its own: they change only with the course it copies.
 		const others = all.filter((item) => item.id !== courseId && !item.sharedFrom);
 		const lists = await Promise.all(
-			others.map((item) => api.all<ApiModule>(`/courses/${item.id}/modules`)),
+			others.map((item) =>
+				api.all<ApiModule>(`/courses/${item.id}/modules`).catch((error: unknown) => {
+					// Deleted meanwhile: left out, as from the list.
+					if (error instanceof AdminRequestFailed && error.status === 404) return [];
+					throw error;
+				}),
+			),
 		);
 		return {
 			course: courseHead(course),

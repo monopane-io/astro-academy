@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { isRole } from "../../src/lib/admin/admins";
 import type { AdminApi } from "../../src/lib/admin/api";
-import { activityPage, courseOutlinePage } from "../../src/lib/admin/content";
+import { activityPage, courseOutlinePage, useModulePage } from "../../src/lib/admin/content";
 import { crmPage, crmPeoplePage } from "../../src/lib/admin/crm";
 import { dispatchLtiPage } from "../../src/lib/admin/dispatches";
 import { importPage, newPersonPage } from "../../src/lib/admin/people";
@@ -1103,5 +1103,22 @@ describe("a file sent back for its changes to be made", () => {
 		// A browser sends a form's line breaks as CRLF.
 		expect(linesIn("email,title\r\nann@acme.com,Lead\r\n")).toBe(1);
 		expect(linesIn("email,title\nann@acme.com,Lead")).toBe(1);
+	});
+});
+
+describe("Use a module from another course (#993)", () => {
+	it("leaves out a course deleted meanwhile instead of answering 500", async () => {
+		const course = (id: string) => ({ id, title: id, status: "published" });
+		monopane({
+			"GET /courses/crs_1": course("crs_1"),
+			"GET /courses": list([course("crs_1"), course("crs_2"), course("crs_3")]),
+			"GET /courses/crs_1/modules": list([]),
+			"GET /courses/crs_1/lessons": list([]),
+			"GET /courses/crs_2/modules": list([{ id: "mod_1", title: "Intro", homeCourseId: "crs_2" }]),
+		});
+		const result = await useModulePage(
+			adminPage("/admin/courses/crs_1/modules/use", { params: { courseId: "crs_1" } }),
+		);
+		expect(result.data?.choices).toEqual([{ id: "mod_1", title: "Intro (crs_2)" }]);
 	});
 });
