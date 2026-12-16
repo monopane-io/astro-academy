@@ -14,6 +14,7 @@
  * page's script sends each zip, and the form then asks Monopane to check
  * them all. Each good one becomes a draft course.
  */
+import { forgetContent } from "../monopane";
 import type { PageContext, PageResult } from "../pages";
 import { type AdminApi, AdminRequestFailed } from "./api";
 import { doneMessage, go, minutesLeft, permissionsOf, signedIn, text } from "./pages";
@@ -63,8 +64,8 @@ export interface ImportLine {
 /** A package sent, and what became of it. */
 export interface PackageOutcome {
 	name: string;
-	/** The course it became; null when it could not be used. */
-	course: { title: string; href: string } | null;
+	/** The course it became, or its module or lesson in a course; null when it could not be used. */
+	course: { id: string; title: string; href: string } | null;
 	/** Whether that course was published or left a draft. */
 	status: "published" | "draft" | null;
 	problem: string | null;
@@ -211,22 +212,13 @@ export function importHistoryPage(context: PageContext): Promise<PageResult<Impo
 			if (action === "package-addresses") {
 				// Asked by the page's script, which then sends each zip to Monopane.
 				if (!canContent) return Response.json({ error: data.whyNot }, { status: 400 });
-				try {
-					const packages = JSON.parse(text(form, "packages")) as { name: string; size: number }[];
-					return Response.json(
-						await api.send("POST", "/imports/scorm", {
-							packages: packages.map((p) => ({ fileName: p.name, size: p.size })),
-							status: text(form, "publish") === "on" ? "published" : "draft",
-						}),
-					);
-				} catch (failure) {
-					if (!(failure instanceof AdminRequestFailed)) throw failure;
-					return Response.json({ error: failure.message }, { status: 400 });
-				}
+				return await packageAddresses(api, form, {});
 			}
 			if (action === "complete-packages") {
 				if (!canContent) throw new AdminRequestFailed(400, data.whyNot);
 				data.packages = await completePackages(api, text(form, "job"));
+				// The page is answered, not redirected to, so signedIn does not clear it.
+				forgetContent();
 				return withCourses();
 			}
 			if (!canRecords) throw new AdminRequestFailed(400, data.whyNot);
@@ -337,8 +329,33 @@ async function saveCodes(
 	return go(context, "/admin/import", "Course codes saved", "codes");
 }
 
+/**
+ * Asks Monopane for an upload address for each zip the page's script names,
+ * with `into` saying what they become (a course each when empty), and answers
+ * the script with them or with why not.
+ */
+export async function packageAddresses(
+	api: AdminApi,
+	form: FormData,
+	into: { as?: "modules" | "lesson"; courseId?: string; moduleId?: string; courseTitle?: string },
+): Promise<Response> {
+	try {
+		const packages = JSON.parse(text(form, "packages")) as { name: string; size: number }[];
+		return Response.json(
+			await api.send("POST", "/imports/scorm", {
+				packages: packages.map((p) => ({ fileName: p.name, size: p.size })),
+				status: text(form, "publish") === "on" ? "published" : "draft",
+				...into,
+			}),
+		);
+	} catch (failure) {
+		if (!(failure instanceof AdminRequestFailed)) throw failure;
+		return Response.json({ error: failure.message }, { status: 400 });
+	}
+}
+
 /** Asks Monopane to check the packages sent, and says what became of each. */
-async function completePackages(api: AdminApi, jobId: string): Promise<PackageOutcome[]> {
+export async function completePackages(api: AdminApi, jobId: string): Promise<PackageOutcome[]> {
 	const job = await api.send<ImportJob>(
 		"POST",
 		`/imports/scorm/${encodeURIComponent(jobId)}/complete`,
@@ -346,6 +363,7 @@ async function completePackages(api: AdminApi, jobId: string): Promise<PackageOu
 	const packages = (job.result?.packages ?? []) as {
 		fileName: string;
 		courseId: string | null;
+		moduleId?: string | null;
 		title: string | null;
 		status: "published" | "draft" | null;
 		error: { code: string; message: string } | null;
@@ -354,8 +372,9 @@ async function completePackages(api: AdminApi, jobId: string): Promise<PackageOu
 		name: item.fileName,
 		course: item.courseId
 			? {
+					id: item.courseId,
 					title: item.title ?? item.fileName.replace(/\.zip$/i, ""),
-					href: `/admin/courses/${item.courseId}`,
+					href: `/admin/courses/${item.courseId}${item.moduleId ? `#${item.moduleId}` : ""}`,
 				}
 			: null,
 		status: item.status ?? null,

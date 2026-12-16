@@ -387,7 +387,7 @@ place and host, inside the FormCard that schedules one and the one that
 changes it), `PackageUpload` (a SCORM
 package's zip, sent from the browser straight to Monopane, then checked
 there; on a course's page, where a course or module is one package, its
-`fields` name the lesson and activity and `scope` keeps each form apart), `ImportProgress` (a job's steps on the track and the seconds since it
+`fields` name the lesson and activity and `scope` keeps each form apart), `PackageOrder` (the zips chosen in a form's file field as a list to put in order, file-name order first, each row with Move up and Move down; the form sends them in that order: a course built from SCORM modules), `ImportProgress` (a job's steps on the track and the seconds since it
 started, while it runs: Import brand, a course drafted from a document; once
 it has ended, the page it sends on to, or the page's import area in its
 place), `BrandPreview` (the look in light and dark

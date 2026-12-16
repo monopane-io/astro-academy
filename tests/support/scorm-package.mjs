@@ -4,10 +4,10 @@
 // its button is pressed.
 import { crc32 } from "node:zlib";
 
-const MANIFEST = `<?xml version="1.0" encoding="UTF-8"?>
+const manifest = (title) => `<?xml version="1.0" encoding="UTF-8"?>
 <manifest identifier="hello" version="1.0" xmlns="http://www.imsproject.org/xsd/imscp_rootv1p1p2" xmlns:adlcp="http://www.adlnet.org/xsd/adlcp_rootv1p2">
   <metadata><schema>ADL SCORM</schema><schemaversion>1.2</schemaversion></metadata>
-  <organizations default="org"><organization identifier="org"><title>Hello, SCORM</title>
+  <organizations default="org"><organization identifier="org"><title>${title}</title>
     <item identifier="item" identifierref="res"><title>Hello</title></item>
   </organization></organizations>
   <resources><resource identifier="res" type="webcontent" adlcp:scormtype="sco" href="index.html"><file href="index.html"/></resource></resources>
@@ -75,9 +75,10 @@ function zip(files) {
 	return Buffer.concat([...parts, ...central, end]);
 }
 
-export function scormPackage() {
+/** The package, titled `title` in its manifest. */
+export function scormPackage(title = "Hello, SCORM") {
 	return zip([
-		["imsmanifest.xml", MANIFEST],
+		["imsmanifest.xml", manifest(title)],
 		["index.html", PAGE],
 	]);
 }

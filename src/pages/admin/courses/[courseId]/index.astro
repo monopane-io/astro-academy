@@ -204,6 +204,12 @@ const packageFields = (pkg: { lessonId: string; activityId: string }) => ({
 							/>
 							<Button type="submit">Add lesson</Button>
 						</form>
+						<TextLink
+							class="mt-2 inline-block text-sm"
+							href={`/admin/courses/scorm?as=lesson&course=${course.id}${section.module ? `&module=${section.module.id}` : ""}`}
+						>
+							{section.module ? `Add a lesson to ${section.module.title} from a SCORM package` : "Add a lesson from a SCORM package"}
+						</TextLink>
 					</li>}
 				</ItemList>
 				{section.package && (
@@ -238,6 +244,9 @@ const packageFields = (pkg: { lessonId: string; activityId: string }) => ({
 			/>
 			<Button type="submit">Add module</Button>
 		</form>
+		<p class="mt-4">
+			<TextLink href={`/admin/courses/scorm?as=modules&course=${course.id}`}>Add modules from SCORM packages</TextLink>
+		</p>
 	</Section>}
 
 	<Prices prices={prices} what="course" href={course.href} canPrice={canPrice} typed={data.typedPrice} />

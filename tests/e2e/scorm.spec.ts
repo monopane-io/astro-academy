@@ -174,3 +174,82 @@ test("an admin imports several packages at once, each a draft course or a reason
 	await outcome.locator("[data-package-outcome=added] a").click();
 	await expect(page).toHaveURL(/\/admin\/courses\/crs_/);
 });
+
+test("an admin makes courses from SCORM zips where courses are made", async ({ page }) => {
+	test.skip(!EMAIL || !PASSWORD, "MONOPANE_ADMIN_EMAIL and MONOPANE_ADMIN_PASSWORD are not set");
+	await page.goto("/admin/courses");
+	await page.getByLabel("Email").fill(EMAIL);
+	await page.getByLabel("Password").fill(PASSWORD);
+	await page.getByRole("button", { name: "Sign in", exact: true }).click();
+	await page.getByRole("button", { name: "Allow" }).click();
+	await expect(page).toHaveURL(/\/admin\/courses$/);
+	const stamp = Date.now();
+	const zip = (name: string, title: string) => ({
+		name,
+		mimeType: "application/zip",
+		buffer: scormPackage(title),
+	});
+	const outcome = page.getByRole("table", { name: "Packages sent" });
+
+	// One zip, one form: a published course titled from its package.
+	await page.getByRole("link", { name: "Add a SCORM course" }).click();
+	await page.getByLabel("Zip files").setInputFiles(zip(`intro-${stamp}.zip`, `Intro ${stamp}`));
+	await page.getByRole("button", { name: "Upload" }).click();
+	const progress = page.locator("[data-package-progress]");
+	if ((await progress.textContent())?.includes("could not start")) {
+		test.skip(process.env.SCORM_TEST !== "required", "This Monopane has no package storage");
+	}
+	const added = outcome.locator("[data-package-outcome=added]");
+	await expect(added).toHaveCount(1);
+	await expect(added.getByRole("link", { name: `Intro ${stamp}` })).toBeVisible();
+	await expect(added.locator("[data-package-status]")).toHaveText("Published");
+	await expect(added.getByRole("link", { name: "Open as a learner" })).toHaveAttribute(
+		"href",
+		/^\/courses\//,
+	);
+
+	// Several zips, one module each, in the order chosen, taken in order.
+	await page.goto("/admin/courses");
+	await page.getByRole("link", { name: "Build a course from SCORM modules" }).click();
+	await page.getByLabel("Course title").fill(`Built ${stamp}`);
+	await page
+		.getByLabel("Zip files")
+		.setInputFiles([
+			zip("02-second.zip", `Second ${stamp}`),
+			zip("03-third.zip", `Third ${stamp}`),
+			zip("01-first.zip", `First ${stamp}`),
+		]);
+	const order = page.locator("[data-package-order] [data-name]");
+	await expect(order).toHaveText(["01-first.zip", "02-second.zip", "03-third.zip"]);
+	// By keyboard: the third comes before the second.
+	await page.getByRole("button", { name: "Move up 03-third.zip" }).focus();
+	await page.keyboard.press("Enter");
+	await expect(order).toHaveText(["01-first.zip", "03-third.zip", "02-second.zip"]);
+	await expect(page.getByRole("button", { name: "Move up 03-third.zip" })).toBeFocused();
+	await page.getByLabel("Learners take the modules in order").check();
+	await page.getByRole("button", { name: "Upload" }).click();
+	await expect(outcome.locator("[data-package-outcome=added]")).toHaveCount(3);
+	await outcome.getByRole("link", { name: `First ${stamp}` }).click();
+	await expect(page.getByRole("heading", { level: 1 })).toHaveText(`Built ${stamp}`);
+	const builtUrl = page.url().split("#")[0] ?? "";
+	expect(
+		await page
+			.locator("[data-admin-module]")
+			.evaluateAll((rows) => rows.map((row) => row.getAttribute("data-admin-module"))),
+	).toEqual([`First ${stamp}`, `Third ${stamp}`, `Second ${stamp}`]);
+	await page.getByRole("link", { name: "Details", exact: true }).click();
+	await expect(page.getByLabel(/^Lessons in order/)).toBeChecked();
+
+	// A lesson from one zip, on the course's page.
+	await page.goto(builtUrl);
+	await page
+		.getByRole("link", { name: `Add a lesson to Second ${stamp} from a SCORM package` })
+		.click();
+	await page
+		.getByLabel("Zip file", { exact: true })
+		.setInputFiles(zip("extra.zip", `Extra ${stamp}`));
+	await page.getByRole("button", { name: "Upload" }).click();
+	await expect(outcome.locator("[data-package-outcome=added]")).toHaveCount(1);
+	await outcome.getByRole("link", { name: `Extra ${stamp}` }).click();
+	await expect(page.locator(`[data-admin-lesson="Extra ${stamp}"]`)).toBeVisible();
+});

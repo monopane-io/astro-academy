@@ -1,0 +1,81 @@
+---
+import Button from "../ui/Button.astro";
+
+/**
+ * The zips chosen in the form's file field, as a list to put in order: in
+ * file-name order at first (01-intro.zip, 02-...), then moved with each
+ * row's Move up and Move down, by keyboard or pointer. The form's script
+ * (`send-packages.ts`) sends them in this order.
+ */
+interface Props {
+	label: string;
+}
+
+const { label } = Astro.props;
+---
+
+<div class="flex flex-col gap-2" hidden data-package-order-area>
+	<p class="font-medium text-sm" id="package-order-label">{label}</p>
+	<ol class="divide-y divide-border rounded-md border border-border" aria-labelledby="package-order-label" data-package-order></ol>
+	<template data-package-row>
+		<li class="flex flex-wrap items-center gap-2 px-3 py-2">
+			<span class="min-w-0 flex-1 break-words text-sm" data-name></span>
+			<Button size="sm" variant="ghost" type="button" data-move="up">Move up<span class="sr-only" data-which></span></Button>
+			<Button size="sm" variant="ghost" type="button" data-move="down">Move down<span class="sr-only" data-which></span></Button>
+		</li>
+	</template>
+</div>
+
+<script>
+	const byName = new Intl.Collator(undefined, { numeric: true, sensitivity: "base" });
+
+	/** Each row's buttons say which file they move, and the ends' cannot. */
+	function label(list: HTMLElement) {
+		const rows = [...list.children] as HTMLElement[];
+		for (const [index, row] of rows.entries()) {
+			const name = row.querySelector("[data-name]")?.textContent ?? "";
+			for (const button of row.querySelectorAll<HTMLButtonElement>("[data-move]")) {
+				const up = button.dataset.move === "up";
+				button.disabled = up ? index === 0 : index === rows.length - 1;
+				const which = button.querySelector("[data-which]");
+				if (which) which.textContent = ` ${name}`;
+			}
+		}
+	}
+
+	document.addEventListener("change", (event) => {
+		const input = event.target as HTMLInputElement;
+		const area = input.form?.querySelector<HTMLElement>("[data-package-order-area]");
+		const list = area?.querySelector<HTMLElement>("[data-package-order]");
+		const template = area?.querySelector<HTMLTemplateElement>("[data-package-row]");
+		if (input.type !== "file" || !area || !list || !template) return;
+		const files = [...(input.files ?? [])].map((file, index) => ({ name: file.name, index }));
+		files.sort((a, b) => byName.compare(a.name, b.name));
+		list.replaceChildren(
+			...files.map((file) => {
+				const row = template.content.firstElementChild?.cloneNode(true) as HTMLElement;
+				row.dataset.file = String(file.index);
+				const name = row.querySelector("[data-name]");
+				if (name) name.textContent = file.name;
+				return row;
+			}),
+		);
+		label(list);
+		area.hidden = files.length < 2;
+	});
+
+	document.addEventListener("click", (event) => {
+		const button = (event.target as HTMLElement).closest<HTMLButtonElement>("[data-move]");
+		const row = button?.closest("li");
+		const list = row?.parentElement;
+		if (!button || !row || !list?.matches("[data-package-order]")) return;
+		if (button.dataset.move === "up") row.previousElementSibling?.before(row);
+		else row.nextElementSibling?.after(row);
+		label(list);
+		// The moved row keeps the focus; at an end, its other button takes it.
+		(button.disabled
+			? row.querySelector<HTMLButtonElement>("[data-move]:not(:disabled)")
+			: button
+		)?.focus();
+	});
+</script>

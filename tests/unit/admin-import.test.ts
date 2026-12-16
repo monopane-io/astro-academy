@@ -167,7 +167,7 @@ describe("the Import page", () => {
 		expect(result.data?.packages).toEqual([
 			{
 				name: "fire.zip",
-				course: { title: "Fire safety 2", href: "/admin/courses/crs_new" },
+				course: { id: "crs_new", title: "Fire safety 2", href: "/admin/courses/crs_new" },
 				status: "published",
 				problem: null,
 			},

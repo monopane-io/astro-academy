@@ -1,0 +1,107 @@
+---
+import Empty from "../../../components/blocks/Empty.astro";
+import FormCard from "../../../components/blocks/FormCard.astro";
+import Notice from "../../../components/blocks/Notice.astro";
+import PackageOrder from "../../../components/blocks/PackageOrder.astro";
+import PageHeader from "../../../components/blocks/PageHeader.astro";
+import Section from "../../../components/blocks/Section.astro";
+import Table from "../../../components/blocks/Table.astro";
+import Button from "../../../components/ui/Button.astro";
+import Checkbox from "../../../components/ui/Checkbox.astro";
+import Field from "../../../components/ui/Field.astro";
+import Admin from "../../../layouts/Admin.astro";
+import { scormCoursePage } from "../../../lib/admin/scorm-course";
+
+/** A course, its modules or a lesson from SCORM zips: the three ways in are in scorm-course.ts. */
+const { response, data } = await scormCoursePage(Astro);
+if (response) return response;
+const { as, course, packages } = data;
+const trail = [
+	{ href: "/admin/courses", label: "Courses" },
+	...(course ? [{ href: course.href, label: course.title }] : []),
+];
+---
+
+<Admin title={data.title} minutesLeft={data.minutesLeft}>
+	<Notice done={data.done} error={data.error} />
+	<PageHeader title={data.title} trail={trail} description={data.description} />
+
+	{
+		packages && (
+			<Section title="Packages" id="packages-outcome">
+				<Table
+					label="Packages sent"
+					columns={[{ label: "File" }, { label: "What became of it" }, { label: "Status" }, { label: "Learners" }]}
+				>
+					{packages.map((item) => (
+						<tr data-package-outcome={item.course ? "added" : "refused"}>
+							<td class="break-words">{item.name}</td>
+							<td>
+								{item.course ? (
+									<a class="underline" href={item.course.href}>{item.course.title}</a>
+								) : (
+									<span class="text-destructive">{item.problem}</span>
+								)}
+							</td>
+							<td data-package-status>{item.status ? (item.status === "published" ? "Published" : "Draft") : ""}</td>
+							<td>{item.learnerHref && <a class="underline" href={item.learnerHref}>Open as a learner</a>}</td>
+						</tr>
+					))}
+				</Table>
+			</Section>
+		)
+	}
+
+	{
+		data.canChange ? (
+			<FormCard do="complete-packages" fields={{ job: "" }} data-package-import>
+				{as === "modules" && !course && (
+					<Field
+						label="Course title"
+						name="courseTitle"
+						optional
+						maxlength="200"
+						hint="Left empty, the course takes the title of the first package."
+					/>
+				)}
+				{as === "lesson" ? (
+					<Field
+						label="Zip file"
+						name="packages"
+						type="file"
+						accept=".zip,application/zip"
+						required
+						hint={data.module ? `The lesson goes in the module ${data.module}.` : undefined}
+					/>
+				) : (
+					<Field label="Zip files" name="packages" type="file" accept=".zip,application/zip" multiple required />
+				)}
+				{as === "modules" && (
+					<>
+						<PackageOrder label="Order of the modules" />
+						<Checkbox label="Learners take the modules in order" name="sequential" checked={course?.sequential ?? false} />
+					</>
+				)}
+				<Checkbox label="Publish when ready" name="publish" checked />
+				<p class="text-muted-foreground text-sm" role="status" aria-live="polite" hidden data-package-progress></p>
+				<noscript><p class="text-muted-foreground text-sm">Uploading packages needs JavaScript in this browser.</p></noscript>
+				<Fragment slot="actions">
+					<Button href={course?.href ?? "/admin/courses"} variant="ghost">Cancel</Button>
+					<Button variant="primary" type="submit">Upload</Button>
+				</Fragment>
+			</FormCard>
+		) : (
+			<Empty
+				icon="book"
+				title="You cannot add courses here"
+				description="Your role in this project lets you see courses, not create or change them."
+			>
+				<Button href="/admin/courses">Back to courses</Button>
+			</Empty>
+		)
+	}
+</Admin>
+
+<script>
+	import "../../../lib/admin/send-packages";
+</script>
