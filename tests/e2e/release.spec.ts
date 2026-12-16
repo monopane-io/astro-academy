@@ -160,6 +160,9 @@ test("an admin sets when lessons open, and previews them as a learner", async ({
 	await expect(page.locator("[data-admin-done]")).toContainText("Lesson saved");
 	await expect(page.getByLabel("A number of days after enrolling")).toBeChecked();
 
+	// A date to publish at is only for a draft (#986): take the lesson back first.
+	await api("PATCH", `/courses/${id}/lessons/${ids[1]}`, { status: "draft" });
+
 	// When the lesson is published and taken back: set, read back as typed, cleared.
 	await page.goto(`/admin/courses/${id}/lessons/${ids[1]}/details`);
 	await page.getByLabel(/^Publish at \(UTC\)/).fill("2099-01-12T09:00");
