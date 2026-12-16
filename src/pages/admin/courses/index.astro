@@ -21,6 +21,7 @@ const canChange = await mayChange(Astro, "project.content.write");
 	<PageHeader title="Courses">
 		<span slot="status" data-admin-summary>{data.published} published, {data.drafts} in draft</span>
 		{canChange && <Button slot="actions" href="/admin/courses/draft">Draft from a document</Button>}
+		{canChange && <Button slot="actions" href="/admin/courses/import">Import a course</Button>}
 		{canChange && <Button slot="actions" href="/admin/courses/scorm">Add a SCORM course</Button>}
 		{canChange && <Button slot="actions" href="/admin/courses/scorm?as=modules">Build a course from SCORM modules</Button>}
 		{canChange && <Button slot="actions" variant="primary" href="/admin/courses/new">Create course</Button>}

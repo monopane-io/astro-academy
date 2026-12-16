@@ -1,0 +1,93 @@
+---
+import Empty from "../../../components/blocks/Empty.astro";
+import FormCard from "../../../components/blocks/FormCard.astro";
+import Notice from "../../../components/blocks/Notice.astro";
+import PageHeader from "../../../components/blocks/PageHeader.astro";
+import Section from "../../../components/blocks/Section.astro";
+import Alert from "../../../components/ui/Alert.astro";
+import Button from "../../../components/ui/Button.astro";
+import Field from "../../../components/ui/Field.astro";
+import Admin from "../../../layouts/Admin.astro";
+import { importCoursePage } from "../../../lib/admin/course-import";
+import { mayChange } from "../../../lib/admin/pages";
+
+const { response, data } = await importCoursePage(Astro);
+if (response) return response;
+const canChange = await mayChange(Astro, "project.content.write");
+const { values, imported } = data;
+---
+
+<Admin title="Import a course" minutesLeft={data.minutesLeft}>
+	<Notice done={data.done} />
+	<PageHeader
+		title="Import a course"
+		trail={[{ href: "/admin/courses", label: "Courses" }]}
+		description="From a course export file, saved from this academy or another project. It comes in as a new draft course: users do not see it until you have read it through and published it."
+	/>
+	{
+		canChange ? (
+			imported ? (
+				<div data-import-done>
+				<Section title={`"${imported.title}" is a draft course now`} id="imported">
+					{imported.leftOut.length > 0 ? (
+						<>
+							<p>Not brought:</p>
+							<ul class="list-disc ps-6" data-import-left-out>
+								{imported.leftOut.map((item) => (
+									<li>
+										{item.reason}
+									</li>
+								))}
+							</ul>
+						</>
+					) : (
+						<p>Everything in the file came in.</p>
+					)}
+					<div class="mt-4">
+						<Button variant="primary" href={`/admin/courses/${encodeURIComponent(imported.courseId)}`}>
+							Open the draft
+						</Button>
+					</div>
+				</Section>
+				</div>
+			) : (
+				<>
+					{data.error && (
+						<Alert variant="error" class="mb-6" data-import-failed>
+							{data.error}
+						</Alert>
+					)}
+					<FormCard do="import-course" upload data-import-course>
+						<Field
+							label="Export file"
+							name="file"
+							type="file"
+							accept=".json,application/json"
+							hint="The file a course's export gives you, up to 1 MB."
+						/>
+						<Field
+							label="Address for the course"
+							name="slug"
+							value={values.slug}
+							optional
+							maxlength="100"
+							hint="Left empty, the course keeps the address it had. Give another when a course here already has it."
+						/>
+						<Fragment slot="actions">
+							<Button href="/admin/courses" variant="ghost">Cancel</Button>
+							<Button variant="primary" type="submit">Import the course</Button>
+						</Fragment>
+					</FormCard>
+				</>
+			)
+		) : (
+			<Empty
+				icon="book"
+				title="You cannot create courses here"
+				description="Your role in this project lets you see courses, not create or change them."
+			>
+				<Button href="/admin/courses">Back to courses</Button>
+			</Empty>
+		)
+	}
+</Admin>
