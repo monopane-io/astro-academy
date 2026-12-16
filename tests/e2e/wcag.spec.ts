@@ -249,11 +249,14 @@ async function check(
 	looks: readonly (typeof LOOKS)[number][] = LOOKS,
 	/** The keyboard pass: the same whoever is signed in, so the owner's walk has it. */
 	keys = true,
+	/** A page of the learners' site (#994): no ID check (those words are the admin area's), and the status it answers with when not a success. */
+	learner?: { status?: number },
 ): Promise<Finding[]> {
 	const findings: Finding[] = [];
 	const response = await page.goto(path);
-	expect(response?.status(), `${path} answered`).toBeLessThan(400);
-	await expect(page.locator("main h1").first()).toBeVisible();
+	if (learner?.status) expect(response?.status(), `${path} answered`).toBe(learner.status);
+	else expect(response?.status(), `${path} answered`).toBeLessThan(400);
+	await expect(page.locator(learner ? "h1" : "main h1").first()).toBeVisible();
 	// Colours as they settle: a transition caught halfway reads as low contrast.
 	await page.addStyleTag({
 		content: "*, *::before, *::after { transition: none !important; animation: none !important; }",
@@ -399,7 +402,8 @@ async function api<T>(request: APIRequestContext, method: string, path: string, 
 // platform, a dispatch, a company's single sign-on (with its directory sync
 // on) and an access code, whose pages only show when there is one. The
 // project may have only what `npm run seed` made.
-const STAMP = `${Date.now().toString(36)}-${process.pid}`;
+// New for each run of the set-up below: a worker that runs it twice (a walk and then the learners' pages) makes the same things again.
+let STAMP = "";
 // A quiz, where the walk starts too: its questions are a kind of page only
 // a quiz links to, and a project with many lessons hides them deep down.
 let quiz = "";
@@ -414,6 +418,7 @@ let tourQuiz: { courseId: string; path: string; id: string } | null = null;
 let narrowedReports: string[] = [];
 test.beforeAll(async ({ request }) => {
 	if (!OWNER[0] || !KEY) return;
+	STAMP = `${Date.now().toString(36)}-${process.pid}`;
 	const courses = await api<{ data: { id: string; slug: string; status: string }[] }>(
 		request,
 		"GET",
@@ -899,5 +904,213 @@ test.describe("the admin area, as local admins who have no Monopane account", ()
 		expect(findings, report(findings)).toEqual([]);
 		await page.locator("[data-remind]").click();
 		await expect(page.locator("[data-admin-done]")).toBeVisible();
+	});
+});
+
+// --- The pages a learner reaches (#994) --------------------------------------
+
+/**
+ * Every file under src/pages outside admin/ that shows a page is either
+ * checked here, at an address that shows it, or left out with the reason.
+ * The test fails on a page in neither list, so a new page is walked without
+ * anyone remembering to.
+ */
+const LEARNER_PAGES: Record<string, string | null> = {
+	// null: checked (the address is in the walks below); a string: left out, and why.
+	"404.astro": null,
+	"500.astro": "shown only when a page fails",
+	"design.astro": "the design guide, served by `npm run dev` only",
+	"index.astro": null,
+	"sign-in.astro": null,
+	"signed-out.astro": null,
+	"my-learning.astro": null,
+	"leaderboard.astro": null,
+	"redeem.astro": null,
+	"connect.astro": null,
+	"auth/jwt.astro": "drawn only for a hand-off token that failed",
+	"auth/verify.astro": "the page an emailed link opens: no mail is read in a test",
+	"auth/oidc/callback.astro": "a callback: only the company's sign-in comes back here",
+	"auth/sso/callback.astro": "a callback: only the company's sign-in comes back here",
+	"my-learning/agent.astro": null,
+	"my-learning/seats.astro": null,
+	"my-learning/team.astro": null,
+	"my-learning/link.astro": null,
+	"credentials/[code].astro": null,
+	"paths/[slug]/index.astro": null,
+	"paths/[slug]/complete.astro": null,
+	"courses/[slug]/index.astro": null,
+	"courses/[slug]/complete.astro": null,
+	"courses/[slug]/continue.astro": "only redirects to the lesson to go on with",
+	"courses/[slug]/[lessonId].astro": null,
+	"courses/[slug]/discussion.astro": null,
+	"review/[token]/index.astro": null,
+	"review/[token]/[lessonId].astro": null,
+};
+
+function learnerPageFiles(): string[] {
+	const root = join(process.cwd(), "src/pages");
+	const files: string[] = [];
+	const walk = (dir: string) => {
+		for (const entry of readdirSync(dir, { withFileTypes: true })) {
+			const path = join(dir, entry.name);
+			if (entry.isDirectory()) {
+				if (path !== join(root, "admin")) walk(path);
+			} else if (entry.name.endsWith(".astro")) files.push(relative(root, path));
+		}
+	};
+	walk(root);
+	return files.sort();
+}
+
+test.describe("the learners' pages, to WCAG 2.2 AA", () => {
+	test.skip(!OWNER[0] || !KEY, "MONOPANE_ADMIN_* or the project's key are not set");
+
+	test("every page a learner reaches, signed in and signed out", async ({ browser, request }) => {
+		test.setTimeout(900_000);
+		expect(learnerPageFiles(), "a page under src/pages that LEARNER_PAGES does not name").toEqual(
+			Object.keys(LEARNER_PAGES).sort(),
+		);
+		const stamp = `${Date.now().toString(36)}-${process.pid}`;
+		const published = async (title: string, discussion = false) => {
+			const course = await api<{ id: string; slug: string }>(request, "POST", "/courses", {
+				title,
+				slug: `learner-walk-${title.toLowerCase().replace(/\W+/g, "-")}-${stamp}`,
+			});
+			const lesson = await api<{ id: string }>(request, "POST", `/courses/${course.id}/lessons`, {
+				title: `${title}: the lesson`,
+				position: 0,
+			});
+			const reading = await api<{ id: string }>(
+				request,
+				"POST",
+				`/courses/${course.id}/lessons/${lesson.id}/activities`,
+				{ title: "Read this", type: "reading", config: { content: "Words to read." } },
+			);
+			await api(
+				request,
+				"PATCH",
+				`/courses/${course.id}/lessons/${lesson.id}/activities/${reading.id}`,
+				{ status: "published" },
+			);
+			await api(request, "PATCH", `/courses/${course.id}/lessons/${lesson.id}`, {
+				status: "published",
+			});
+			// A review link shows a draft: made before the course is published.
+			const link = discussion
+				? await api<{ token: string }>(request, "POST", `/courses/${course.id}/review-links`, {})
+				: null;
+			await api(request, "PATCH", `/courses/${course.id}`, {
+				status: "published",
+				...(discussion ? { discussion: "open" } : {}),
+			});
+			return { course, lesson, reading, token: link?.token };
+		};
+		const done = await published("Finished", true);
+		const going = await published("Going");
+		const user = await api<{ id: string }>(request, "POST", "/users", {
+			externalId: `wcag-learner-${stamp}`,
+			email: `learner-${stamp}@example.dev`,
+			displayName: "Walk Learner",
+		});
+		await api(request, "POST", "/users", {
+			externalId: `wcag-report-${stamp}`,
+			displayName: "Walk Report",
+			managerId: user.id,
+		});
+		const enrol = (courseId: string) =>
+			api<{ id: string }>(request, "POST", `/courses/${courseId}/enrollments`, { userId: user.id });
+		const finished = await enrol(done.course.id);
+		const progress = `/enrollments/${finished.id}/progress`;
+		const record = await api<{ id: string }>(request, "POST", progress, {
+			activityId: done.reading.id,
+		});
+		await api(request, "PATCH", `${progress}/${record.id}`, { status: "completed" });
+		await enrol(going.course.id);
+		await api(request, "POST", `/enrollments/${finished.id}/discussion-posts`, {
+			body: "A question for the course.",
+		});
+		const path = await api<{ id: string; slug: string }>(request, "POST", "/paths", {
+			title: "Walk path",
+			slug: `learner-walk-path-${stamp}`,
+		});
+		await api(request, "PUT", `/paths/${path.id}/courses`, {
+			courses: [{ courseId: done.course.id, required: true }],
+		});
+		await api(request, "PATCH", `/paths/${path.id}`, { status: "published" });
+		const pathEnrollment = await api<{ id: string }>(
+			request,
+			"POST",
+			`/paths/${path.id}/enrollments`,
+			{
+				userId: user.id,
+			},
+		);
+		expect(pathEnrollment.id).toBeTruthy();
+
+		// The leaderboard is off until points are on (Settings, Points), as points.spec.ts turns them on.
+		const owner = await signIn(browser, OWNER);
+		await owner.goto("/admin/settings/points");
+		const points = owner.locator("[data-points-form]");
+		await points.getByLabel("Award points").setChecked(true);
+		await points.getByLabel("Show a leaderboard to signed-in people").setChecked(true);
+		await points.getByRole("button", { name: "Save" }).click();
+		await expect(owner.getByText("Saved: the academy shows it now")).toBeVisible();
+		await owner.context().close();
+
+		const findings: Finding[] = [];
+		const course = `/courses/${done.course.slug}`;
+		// The site keeps its list of published courses a while: wait until it shows the new ones.
+		const shown = async (page: Page, address: string) =>
+			expect(async () => {
+				expect((await page.request.get(address)).status(), `${address} answered`).toBeLessThan(400);
+			}).toPass({ timeout: 90_000, intervals: [3_000] });
+
+		// Signed in, as a person with a finished course, one going, a path and a team.
+		const { token } = await api<{ token: string }>(request, "POST", `/users/${user.id}/token`, {
+			expiresIn: 300,
+		});
+		const context = await browser.newContext();
+		const page = await context.newPage();
+		const signed = await page.request.post("/auth/token", { form: { token }, maxRedirects: 0 });
+		expect(signed.status()).toBe(303);
+		for (const address of [course, `/courses/${going.course.slug}`, `/paths/${path.slug}`])
+			await shown(page, address);
+		const signedInPages = [
+			"/",
+			"/my-learning",
+			"/leaderboard",
+			"/redeem",
+			"/connect?request=walk",
+			"/my-learning/agent",
+			"/my-learning/seats",
+			"/my-learning/team",
+			"/my-learning/link?code=walk",
+			course,
+			`${course}/${done.lesson.id}`,
+			`${course}/discussion`,
+			`${course}/complete`,
+			`/paths/${path.slug}`,
+			`/paths/${path.slug}/complete`,
+		];
+		for (const address of signedInPages)
+			findings.push(...(await check(page, address, LOOKS, true, {})));
+		// The certificate's page is the one anyone with its code sees.
+		await page.goto(`${course}/complete`);
+		const code = (await page.locator("[data-credential-code]").first().innerText()).trim();
+		await context.close();
+
+		// Signed out: the pages anyone sees, and the ones a signed-in person is sent away from.
+		const visitor = await (await browser.newContext()).newPage();
+		const publicPages = [
+			"/sign-in",
+			"/signed-out",
+			`/credentials/${code}`,
+			`/review/${done.token}`,
+			`/review/${done.token}/${done.lesson.id}`,
+		];
+		for (const address of publicPages)
+			findings.push(...(await check(visitor, address, LOOKS, true, {})));
+		findings.push(...(await check(visitor, "/no-such-page", LOOKS, true, { status: 404 })));
+		expect(findings, report(findings)).toEqual([]);
 	});
 });
