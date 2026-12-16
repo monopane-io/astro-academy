@@ -51,7 +51,7 @@ const { admins, canManage, values } = data;
 						<ItemRow
 							title={admin.name}
 							href={admin.href}
-							meta={admin.deactivated ? `${admin.email ?? ""} · deactivated: cannot sign in` : admin.email}
+							meta={[admin.email, admin.company, admin.deactivated ? "deactivated: cannot sign in" : null].filter(Boolean).join(" · ")}
 							data-admin-local-admin={admin.email ?? admin.name}
 						>
 							<Badge slot="status" variant={admin.role === "admin" ? "primary" : "neutral"}>
@@ -99,6 +99,7 @@ const { admins, canManage, values } = data;
 		<FormCard do="add-admin">
 			<Field label="Their email address" name="email" type="email" value={values.email} required autocomplete="off" />
 			<RadioGroup label="Role" name="role" value={values.role} options={[...ROLES]} />
+			<Field label="Company" name="company" value={values.company} hint="Only for Recipient: the company whose dispatches alone they see. Leave it empty for every dispatch." autocomplete="off" />
 			<Button slot="actions" variant="primary" type="submit">Add admin</Button>
 		</FormCard>
 	</Section>}

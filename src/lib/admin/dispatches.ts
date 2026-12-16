@@ -222,8 +222,17 @@ async function dispatchRows(
 
 /** One dispatch on the list of every dispatch, with its course. */
 export interface ProjectDispatchRow extends DispatchRow {
-	course: string;
+	/** Null where the admin may not read the courses. */
+	course: string | null;
 }
+
+/** A refusal read as `empty` (403 from Monopane); any other failure still fails. */
+const refusedAs =
+	<T>(empty: T) =>
+	(failure: unknown): T => {
+		if (failure instanceof AdminRequestFailed && failure.status === 403) return empty;
+		throw failure;
+	};
 
 export interface ProjectDispatchesData extends AdminPage {
 	dispatches: ProjectDispatchRow[];
@@ -241,10 +250,12 @@ export function projectDispatchesPage(
 	const off = dispatchesOff(context);
 	if (off) return Promise.resolve({ response: off });
 	return signedIn(context, async (api, session) => {
+		// A recipient of one company reads neither the courses nor the LMS
+		// platforms: their rows then go without those names.
 		const [dispatches, platforms, courses] = await Promise.all([
 			api.all<ApiDispatch>("/dispatches"),
-			listPlatforms(api),
-			api.all<{ id: string; title: string }>("/courses"),
+			listPlatforms(api).catch(refusedAs([])),
+			api.all<{ id: string; title: string }>("/courses").catch(refusedAs([])),
 		]);
 		const titles = new Map(courses.map((course) => [course.id, course.title]));
 		const rows = await dispatchRows(api, dispatches, platforms);
@@ -253,7 +264,7 @@ export function projectDispatchesPage(
 				return {
 					...row,
 					packages: row.packages.map((pkg) => ({ ...pkg, href: `${pkg.href}&from=all` })),
-					course: titles.get(dispatches[index]?.courseId ?? "") ?? "A course",
+					course: titles.get(dispatches[index]?.courseId ?? "") ?? null,
 				};
 			}),
 			done: doneMessage(context),

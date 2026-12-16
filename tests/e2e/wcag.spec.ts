@@ -694,6 +694,14 @@ test.describe("the admin area, as local admins who have no Monopane account", ()
 			role: "Recipient",
 		},
 	};
+	// A recipient of one customer company in a shared project (#968).
+	const partner = {
+		email: `paz@${domain}`,
+		subject: `local-partner-${run}`,
+		given: "Paz",
+		role: "Recipient",
+		company: `Acme ${run}`,
+	};
 	test.beforeAll(async ({ request, browser }) => {
 		if (!PROVIDER) throw new Error("SSO_TEST=required, but SSO_PROVIDER_URL is not set");
 		// Their company's sign-in, and each of them as it names them (left in
@@ -706,7 +714,13 @@ test.describe("the admin area, as local admins who have no Monopane account", ()
 				oidc: { issuer: `${PROVIDER}/oidc`, clientId: "monopane", clientSecret: "stand-in-secret" },
 			})
 		).id;
-		for (const person of Object.values(people)) {
+		const [course] = (await api<{ data: { id: string }[] }>(request, "GET", "/courses")).data;
+		await api(request, "POST", "/dispatches", {
+			courseId: course?.id,
+			name: partner.company,
+			company: partner.company,
+		});
+		for (const person of [...Object.values(people), partner]) {
 			await api(request, "POST", "/users", {
 				externalId: `sso:${connectionId}:${person.subject}`,
 				email: person.email,
@@ -715,9 +729,14 @@ test.describe("the admin area, as local admins who have no Monopane account", ()
 		}
 		// The owner gives them their roles, on People, Admins.
 		const owner = await signIn(browser, OWNER);
-		for (const person of Object.values(people)) {
+		const everyone: ((typeof people)["admin"] & { company?: string })[] = [
+			...Object.values(people),
+			partner,
+		];
+		for (const person of everyone) {
 			await owner.goto("/admin/users/admins");
 			await owner.getByLabel("Their email address").fill(person.email);
+			if (person.company) await owner.getByLabel("Company", { exact: true }).fill(person.company);
 			await owner.getByRole("radio", { name: new RegExp(`^${person.role}`) }).check();
 			await owner.getByRole("button", { name: "Add admin" }).click();
 			await expect(owner.locator(`[data-admin-local-admin="${person.email}"]`)).toBeVisible();
@@ -726,7 +745,11 @@ test.describe("the admin area, as local admins who have no Monopane account", ()
 	});
 
 	/** Signs in at /admin with a work email, through their company's sign-in. */
-	async function signInLocally(browser: Browser, person: (typeof people)["admin"]) {
+	async function signInLocally(
+		browser: Browser,
+		person: (typeof people)["admin"],
+		landing = /\/admin$/,
+	) {
 		const page = await (await browser.newContext()).newPage();
 		await page.goto("/admin");
 		await page.getByRole("button", { name: "Continue with your work email" }).click();
@@ -737,7 +760,7 @@ test.describe("the admin area, as local admins who have no Monopane account", ()
 		await page.getByLabel("Given name").fill(person.given);
 		await page.getByLabel("Family name").fill("Example");
 		await page.getByRole("button", { name: "Sign in", exact: true }).click();
-		await expect(page).toHaveURL(/\/admin$/);
+		await expect(page).toHaveURL(landing);
 		return page;
 	}
 
@@ -783,5 +806,23 @@ test.describe("the admin area, as local admins who have no Monopane account", ()
 		const findings = await check(page, "/admin/dispatches", [LOOKS[0]], false);
 		expect(findings, report(findings)).toEqual([]);
 		await expect(page.locator("main form")).toHaveCount(0);
+	});
+
+	test("as a company's recipient: only its dispatches, and no other part (#968)", async ({
+		browser,
+	}) => {
+		const page = await signInLocally(browser, partner, /\/admin\/dispatches$/);
+		const row = page.locator(`[data-admin-dispatch="${partner.company}"]`);
+		await expect(row).toBeVisible();
+		await expect(page.locator('[data-admin-dispatch="Head office"]')).toHaveCount(0);
+		await expect(page.locator('aside nav[aria-label="Admin"] a')).toHaveText(["Dispatches"]);
+		await expect(row.getByRole("link", { name: "People" })).toHaveCount(0);
+		const [file] = await Promise.all([
+			page.waitForEvent("download"),
+			row.getByRole("link", { name: "Download SCORM 1.2" }).click(),
+		]);
+		expect(file.suggestedFilename()).toMatch(/-scorm12\.zip$/);
+		const findings = await check(page, "/admin/dispatches", [LOOKS[0]], false);
+		expect(findings, report(findings)).toEqual([]);
 	});
 });

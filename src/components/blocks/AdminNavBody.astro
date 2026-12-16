@@ -1,4 +1,5 @@
 ---
+import { onlyDispatches } from "../../lib/admin/pages";
 import AvatarLabel from "../ui/AvatarLabel.astro";
 import Icon from "../ui/Icon.astro";
 import ThemeSwitch from "../ui/ThemeSwitch.astro";
@@ -18,6 +19,8 @@ const { config, admin } = Astro.locals;
 /** How much work waits to be graded, beside Grading. */
 const waiting = await Astro.locals.adminWaiting;
 const path = Astro.url.pathname;
+// A recipient of one company sees their dispatches and no other part.
+const dispatchesOnly = onlyDispatches(await Astro.locals.adminMay);
 const at = (href: string) => path === href || path.startsWith(`${href}/`);
 /**
  * The parts of the admin area, in groups named as other learning systems name
@@ -71,10 +74,14 @@ const groups = [
 			{ href: "/admin/settings", label: "Settings", icon: "settings" as const },
 		],
 	},
-].map((group) => ({
-	...group,
-	items: group.items.map((i) => ({ count: null, ...i, current: at(i.href) })),
-}));
+]
+	.map((group) => ({
+		...group,
+		items: group.items
+			.filter((i) => !dispatchesOnly || i.href === "/admin/dispatches")
+			.map((i) => ({ count: null, ...i, current: at(i.href) })),
+	}))
+	.filter((group) => group.items.length > 0);
 const item =
 	"group/item flex max-h-9 w-full items-center rounded-md p-2 font-semibold text-muted-foreground text-sm transition-colors hover:bg-muted hover:text-foreground aria-[current=page]:bg-muted aria-[current=page]:text-foreground";
 const left = `Signed in for ${minutesLeft} more ${minutesLeft === 1 ? "minute" : "minutes"}`;
@@ -86,14 +93,16 @@ const left = `Signed in for ${minutesLeft} more ${minutesLeft === 1 ? "minute" :
 		<span class="ms-1 font-medium text-muted-foreground text-sm">Admin</span>
 	</p>
 	<nav aria-label="Admin" class="flex flex-col gap-5 px-4 pt-5">
-		<ul class="flex flex-col">
-			<li class="py-px">
-				<a class={item} href={overview.href} aria-current={overview.current ? "page" : undefined}>
-					<Icon name={overview.icon} size="lg" class="me-2 opacity-70" />
-					<span class="flex-1 truncate">{overview.label}</span>
-				</a>
-			</li>
-		</ul>
+		{!dispatchesOnly && (
+			<ul class="flex flex-col">
+				<li class="py-px">
+					<a class={item} href={overview.href} aria-current={overview.current ? "page" : undefined}>
+						<Icon name={overview.icon} size="lg" class="me-2 opacity-70" />
+						<span class="flex-1 truncate">{overview.label}</span>
+					</a>
+				</li>
+			</ul>
+		)}
 		{
 			groups.map((group) => (
 				<div data-admin-nav-group={group.label}>

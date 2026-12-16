@@ -15,6 +15,8 @@ const { response, data } = await projectDispatchesPage(Astro);
 if (response) return response;
 // Owners, admins and the role Recipient download packages; the rest read.
 const canDownload = await mayChange(Astro, "project.dispatches.download");
+// A recipient of one company reads no people (#968).
+const canSeePeople = await mayChange(Astro, "project.users.read");
 ---
 
 <Admin title="Dispatches" minutesLeft={data.minutesLeft}>
@@ -32,7 +34,7 @@ const canDownload = await mayChange(Astro, "project.dispatches.download");
 					{data.dispatches.map((dispatch) => (
 						<ItemRow
 							title={dispatch.name}
-							meta={`${dispatch.course} · ${dispatch.summary}`}
+							meta={dispatch.course ? `${dispatch.course} · ${dispatch.summary}` : dispatch.summary}
 							data-admin-dispatch={dispatch.name}
 						>
 							<Badge
@@ -43,7 +45,7 @@ const canDownload = await mayChange(Astro, "project.dispatches.download");
 								{dispatch.stateLabel}
 							</Badge>
 							<div slot="actions" class="flex items-center gap-2">
-								<Button size="sm" variant="ghost" href={dispatch.peopleHref}>People</Button>
+								{canSeePeople && <Button size="sm" variant="ghost" href={dispatch.peopleHref}>People</Button>}
 								{canDownload &&
 									dispatch.packages.map((pkg) => (
 										<Button size="sm" href={pkg.href} data-astro-prefetch="false">

@@ -36,7 +36,7 @@ export const ROLES = [
 	{
 		value: "recipient",
 		label: "Recipient",
-		hint: "A viewer who may also download the packages of courses sent to other learning systems: for a client collecting their own. Only an admin gives it.",
+		hint: "A viewer who may also download the packages of courses sent to other learning systems: for a client collecting their own. Only an admin gives it. With a company, they see only that company's packages and nothing else.",
 	},
 ] as const;
 type Role = (typeof ROLES)[number]["value"];
@@ -49,6 +49,8 @@ export const isRole = (value: string): value is Role => ROLES.some((role) => rol
 interface ApiAdminRole {
 	userId: string;
 	role: Role;
+	/** A recipient's company: they see only its dispatches. */
+	company: string | null;
 	email: string | null;
 	displayName: string | null;
 	deactivated: boolean;
@@ -61,6 +63,7 @@ export interface AdminRow {
 	href: string;
 	role: Role;
 	roleLabel: string;
+	company: string | null;
 	deactivated: boolean;
 }
 
@@ -79,6 +82,8 @@ export function adminsPage(context: PageContext): Promise<PageResult<AdminsData>
 				const role = text(form, "role");
 				if (!email) throw new AdminRequestFailed(400, "Enter the person's email address.");
 				if (!isRole(role)) throw new AdminRequestFailed(400, "Choose a role.");
+				// A recipient's company keeps them to its dispatches; no other role has one.
+				const company = role === "recipient" ? text(form, "company") : "";
 				const person = await personByEmail(api, email);
 				if (!person) {
 					throw new AdminRequestFailed(
@@ -86,7 +91,10 @@ export function adminsPage(context: PageContext): Promise<PageResult<AdminsData>
 						"Nobody in the academy has that email address. Add them under People first.",
 					);
 				}
-				await api.send("PUT", `/users/${encodeURIComponent(person.id)}/admin-role`, { role });
+				await api.send("PUT", `/users/${encodeURIComponent(person.id)}/admin-role`, {
+					role,
+					...(company ? { company } : {}),
+				});
 				return go(context, ADMINS_PATH, `${email} is now ${ROLE_LABEL[role].toLowerCase()}`);
 			}
 			const userId = encodeURIComponent(text(form, "user"));
@@ -115,6 +123,7 @@ export function adminsPage(context: PageContext): Promise<PageResult<AdminsData>
 				href: `/admin/users/${entry.userId}`,
 				role: entry.role,
 				roleLabel: ROLE_LABEL[entry.role] ?? "Viewer",
+				company: entry.company ?? null,
 				deactivated: entry.deactivated,
 			})),
 			canManage,
