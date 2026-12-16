@@ -439,6 +439,7 @@ export default {
 	"courseAction.notYetSignIn":
 		"Este curso abre quando você concluir os cursos anteriores. Entre para ver em que ponto você está.",
 	"courseAction.accessCode": "Tem um código de acesso?",
+	"courseAction.withPath": "Incluído na trilha:",
 	"courseAction.notOnSale": "Este curso ainda não está à venda.",
 	"courseAction.enrol": "Inscrever-se neste curso",
 	"courseAction.signInFirst": "Você precisará entrar primeiro.",

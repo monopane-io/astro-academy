@@ -80,6 +80,16 @@ const notYet = !page.enrolled && !page.ready && page.hasLessons;
 				redeemHref={page.redeemHref}
 				data-course-prices
 			/>
+		) : sale && page.hasLessons && page.withPaths.length > 0 ? (
+			<p class="text-muted-foreground" data-course-with-path>
+				{t("courseAction.withPath")}{" "}
+				{page.withPaths.map((path, i) => (
+					<>
+						{i > 0 && ", "}
+						<TextLink href={path.href}>{path.title}</TextLink>
+					</>
+				))}
+			</p>
 		) : sale && page.hasLessons ? (
 			<p class="text-muted-foreground" data-course-not-on-sale>
 				{t("courseAction.notOnSale")}

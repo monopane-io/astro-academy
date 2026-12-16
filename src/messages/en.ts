@@ -431,6 +431,7 @@ export default {
 	"courseAction.notYetSignIn":
 		"This course opens once you have completed the courses before it. Sign in to see where you stand.",
 	"courseAction.accessCode": "Have an access code?",
+	"courseAction.withPath": "Comes with the learning path:",
 	"courseAction.notOnSale": "This course is not on sale yet.",
 	"courseAction.enrol": "Enrol in this course",
 	"courseAction.signInFirst": "You will be asked to sign in first.",

@@ -443,6 +443,7 @@ export default {
 	"courseAction.notYetSignIn":
 		"Este curso se abre cuando completes los cursos anteriores. Inicia sesión para ver cómo vas.",
 	"courseAction.accessCode": "¿Tienes un código de acceso?",
+	"courseAction.withPath": "Se incluye en la ruta:",
 	"courseAction.notOnSale": "Este curso aún no está a la venta.",
 	"courseAction.enrol": "Inscribirse en este curso",
 	"courseAction.signInFirst": "Primero tendrás que iniciar sesión.",

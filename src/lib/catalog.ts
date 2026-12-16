@@ -28,7 +28,10 @@ export interface CatalogCourse {
 	url: string;
 	tags: string[];
 	estimatedMinutes: number | null;
-	/** `open`, or `paid`: bought on the course's page before it can be taken. */
+	/**
+	 * `open`, or `paid`: bought on the course's page, or with a paid path it
+	 * is in, before it can be taken.
+	 */
 	access: "open" | "paid";
 	/**
 	 * The courses to complete before enrolling in this one, in order, by

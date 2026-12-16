@@ -147,7 +147,10 @@ const designOutline = [
 	},
 ];
 // A course's page as a visitor who does not have it yet finds it.
-const forSale = (prices: NonNullable<CoursePage["sale"]>["prices"] | null): CoursePage => ({
+const forSale = (
+	prices: NonNullable<CoursePage["sale"]>["prices"] | null,
+	withPaths: CoursePage["withPaths"] = [],
+): CoursePage => ({
 	editHref: null,
 	course: tile("A course", null, null),
 	languages: [],
@@ -162,6 +165,7 @@ const forSale = (prices: NonNullable<CoursePage["sale"]>["prices"] | null): Cour
 	certificateHref: "#",
 	discussionHref: null,
 	sale: prices ? { prices } : null,
+	withPaths,
 	team: null,
 	teamRefused: false,
 	lms: null,
@@ -765,7 +769,7 @@ const handInSample = (status: "waiting" | "not_passed" | "passed"): HandInView =
 		</div>
 	</Section>
 
-	<Section title="A course's next step" description="Reference: shadcn/ui card (CourseAction). Free to enrol in; for sale at one price; at two (the first is the main action); paid for, but not on sale yet.">
+	<Section title="A course's next step" description="Reference: shadcn/ui card (CourseAction). Free to enrol in; for sale at one price; at two (the first is the main action); paid for, but not on sale yet; sold only with a learning path.">
 		<div class="flex flex-col gap-2">
 			<CourseAction page={forSale(null)} />
 			<CourseAction
@@ -778,6 +782,7 @@ const handInSample = (status: "waiting" | "not_passed" | "passed"): HandInView =
 				])}
 			/>
 			<CourseAction page={forSale([])} />
+			<CourseAction page={forSale([], [{ title: "Certified developer", href: "#" }])} />
 			<ul class="mt-8 max-w-form">
 				<LearningRow title="A course that was paid for" href="#" meta="3 of 8 activities done" state="Purchased">
 					<ProgressRing slot="lead" value={3} max={8} />

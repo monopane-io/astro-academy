@@ -448,6 +448,7 @@ export default {
 	"courseAction.notYetSignIn":
 		"Dieser Kurs öffnet sich, sobald Sie die Kurse davor abgeschlossen haben. Melden Sie sich an, um Ihren Stand zu sehen.",
 	"courseAction.accessCode": "Sie haben einen Zugangscode?",
+	"courseAction.withPath": "Gehört zum Lernpfad:",
 	"courseAction.notOnSale": "Dieser Kurs ist noch nicht im Verkauf.",
 	"courseAction.enrol": "In diesen Kurs einschreiben",
 	"courseAction.signInFirst": "Sie werden zuerst gebeten, sich anzumelden.",

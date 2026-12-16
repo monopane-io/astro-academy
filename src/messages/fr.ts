@@ -452,6 +452,7 @@ export default {
 	"courseAction.notYetSignIn":
 		"Ce cours s’ouvre une fois que vous avez terminé les cours qui le précèdent. Connectez-vous pour voir où vous en êtes.",
 	"courseAction.accessCode": "Vous avez un code d’accès ?",
+	"courseAction.withPath": "Inclus dans le parcours :",
 	"courseAction.notOnSale": "Ce cours n’est pas encore en vente.",
 	"courseAction.enrol": "S’inscrire à ce cours",
 	"courseAction.signInFirst": "Il vous sera d’abord demandé de vous connecter.",

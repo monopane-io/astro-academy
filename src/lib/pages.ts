@@ -1385,6 +1385,12 @@ export interface CoursePage {
 	 * academy has not finished setting up payments).
 	 */
 	sale: { prices: PriceView[] } | null;
+	/**
+	 * The published paid learning paths this course comes with, when it is
+	 * for sale and has no price of its own: it is bought with one of them.
+	 * (Monopane also counts a path still in draft that has a price.)
+	 */
+	withPaths: { title: string; href: string }[];
 	/** Seats for a team, when a price on sale is also sold by the seat (and access codes are on). */
 	team: TeamSale | null;
 	/** Buying seats could not be started (the buyer may hold the course: said beside the seats). */
@@ -1545,15 +1551,17 @@ export async function coursePage(context: PageContext): Promise<PageResult<Cours
 	// Without an order to read, the enrollment is read with everything else.
 	const orderId = context.url.searchParams.get(ORDER_PARAM);
 	const findTheirs = () => (user ? findEnrollment(user.userId, course.id) : Promise.resolve(null));
-	const [offers, sections, order, enrolledBefore, before, ratings, activities] = await Promise.all([
-		offersRead,
-		getOutline(course.id),
-		user && orderId ? readOrder(orderId) : Promise.resolve(null),
-		orderId ? Promise.resolve(null) : findTheirs(),
-		coursesBefore(course, user?.userId ?? null),
-		courseRatings(),
-		listCourseActivities(course.id),
-	]);
+	const [offers, sections, order, enrolledBefore, before, ratings, activities, paths] =
+		await Promise.all([
+			offersRead,
+			getOutline(course.id),
+			user && orderId ? readOrder(orderId) : Promise.resolve(null),
+			orderId ? Promise.resolve(null) : findTheirs(),
+			coursesBefore(course, user?.userId ?? null),
+			courseRatings(),
+			listCourseActivities(course.id),
+			paidFor ? listPublishedPaths().catch(() => []) : Promise.resolve([]),
+		]);
 	const theirs = order && user && order.userId === user.userId && order.courseId === course.id;
 	// Someone who has just paid finds the course everywhere at once, My
 	// learning included, whatever the site remembered a moment ago.
@@ -1590,6 +1598,13 @@ export async function coursePage(context: PageContext): Promise<PageResult<Cours
 		certificateHref: `${here}/complete`,
 		discussionHref: enrollment && discussionOn(course) ? `${here}/discussion` : null,
 		sale: saleFor(paidFor, enrollment !== null, offers, context.locals),
+		withPaths: paths
+			.filter(
+				(path) =>
+					isPaid(path) &&
+					path.courses.some((entry) => entry.courseId === course.id && entry.required),
+			)
+			.map((path) => ({ title: path.title, href: `/paths/${path.slug}` })),
 		team: context.locals.settings.features.accessCodes ? teamSaleOf(offers, context.locals) : null,
 		teamRefused: context.url.searchParams.get(REFUSED_PARAM) === "seats",
 		lms: lmsSaleOf(offers, context.locals),
