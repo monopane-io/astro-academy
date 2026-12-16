@@ -162,13 +162,22 @@ const groupOptions = (groups: DirectoryGroup[]) =>
 	}));
 
 /** The work details a rule can reach people by, and how a page names them. */
-type WorkField = "department" | "location" | "title" | "costCenter" | "managerId";
+type WorkField =
+	| "department"
+	| "location"
+	| "title"
+	| "costCenter"
+	| "managerId"
+	| "company"
+	| "parentCompany";
 const WORK_FIELDS: Record<WorkField, string> = {
 	department: "department",
 	location: "location",
 	title: "job title",
 	costCenter: "cost center",
 	managerId: "manager",
+	company: "company",
+	parentCompany: "parent company",
 };
 
 /** Who a rule reaches, in words. `managers` names the managers it names. */

@@ -10,6 +10,10 @@
  *
  * Each environment has its own connection: the live site's sends to the
  * company's real CRM, a preview's to a test account or sandbox, if any.
+ *
+ * With Salesforce, people can also come in: every Contact whose field (or
+ * whose Account's) has a value becomes a person of the academy, with their
+ * company and the top company of its group.
  */
 import type { PageContext, PageResult } from "../pages";
 import { type AdminApi, AdminRequestFailed } from "./api";
@@ -33,6 +37,14 @@ type Provider = "hubspot" | "salesforce";
 export const CRM_NAME: Record<Provider, string> = { hubspot: "HubSpot", salesforce: "Salesforce" };
 type PersonState = "pending" | "sent" | "not_found" | "no_email" | "failed";
 
+/** Which Salesforce Contacts come in as people: the Contact's or its Account's field, with a value. */
+interface Inbound {
+	enabled: boolean;
+	object: "Contact" | "Account";
+	field: string;
+	value: string;
+}
+
 /** Monopane's answer about the CRM connection, in the environment this site reads. */
 export interface ApiCrmConnection {
 	provider: Provider;
@@ -45,7 +57,12 @@ export interface ApiCrmConnection {
 	/** Null until the first run. */
 	lastRunAt: string | null;
 	lastSentAt: string | null;
-	settings: { createContacts: boolean; linkCompaniesByDomain: boolean };
+	settings: {
+		createContacts: boolean;
+		linkCompaniesByDomain: boolean;
+		/** Salesforce: people in from its Contacts. Older Monopanes leave it out. */
+		inbound?: Inbound | null;
+	};
 	counts: {
 		sent: number;
 		pending: number;
@@ -92,6 +109,7 @@ export interface CrmData extends AdminPage {
 		several: number;
 		createContacts: boolean;
 		linkCompaniesByDomain: boolean;
+		inbound: Inbound | null;
 		properties: { contact: string[]; company: string[] };
 	} | null;
 	canChange: boolean;
@@ -231,12 +249,26 @@ export function crmPage(context: PageContext): Promise<PageResult<CrmData>> {
 					return context.redirect(consent.url, 303);
 				}
 				if (action === "settings") {
+					const salesforce = text(form, "provider") === "salesforce";
+					const enabled = form.get("inboundEnabled") === "yes";
+					const field = text(form, "inboundField");
 					await api.send("PATCH", "/crm-connection", {
 						createContacts: form.get("createContacts") === "yes",
 						// Offered for HubSpot only: Salesforce's Accounts keep no domain.
-						...(text(form, "provider") === "hubspot"
-							? { linkCompaniesByDomain: form.get("linkCompaniesByDomain") === "yes" }
-							: {}),
+						...(salesforce
+							? {
+									// People in from Salesforce: kept while off, so it can be turned on again.
+									inbound:
+										enabled || field
+											? {
+													enabled,
+													object: text(form, "inboundObject") === "Contact" ? "Contact" : "Account",
+													field,
+													value: text(form, "inboundValue"),
+												}
+											: null,
+								}
+							: { linkCompaniesByDomain: form.get("linkCompaniesByDomain") === "yes" }),
 					});
 					return go(context, CRM_PATH, "Settings saved. They apply from the next send.");
 				}
@@ -286,6 +318,7 @@ export function crmPage(context: PageContext): Promise<PageResult<CrmData>> {
 				several: connection.counts.several ?? 0,
 				createContacts: connection.settings.createContacts,
 				linkCompaniesByDomain: connection.settings.linkCompaniesByDomain,
+				inbound: connection.settings.inbound ?? null,
 				properties: connection.properties,
 			},
 			canChange,

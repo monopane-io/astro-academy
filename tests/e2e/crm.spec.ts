@@ -194,4 +194,44 @@ test("an admin connects a Salesforce sandbox, and a person's completion reaches 
 
 	await page.goto(`/admin/users/${user.id}`);
 	await expect(page.locator("[data-admin-user-crm]")).toContainText("their record there");
+
+	// People in: a Contact of an Account of this type becomes a person, with its company.
+	const made = async (type: string, fields: Record<string, unknown>) =>
+		(await (
+			await fetch(`${SALESFORCE}/__fake/records`, {
+				method: "POST",
+				headers: { "Content-Type": "application/json" },
+				body: JSON.stringify({ type, ...fields }),
+			})
+		).json()) as { Id: string };
+	const group = await made("Account", { Name: `Group ${stamp}`, Type: stamp });
+	const company = await made("Account", {
+		Name: `Company ${stamp}`,
+		ParentId: group.Id,
+		Type: stamp,
+	});
+	const newcomer = await made("Contact", {
+		Email: `in-${stamp}@acme-crm.dev`,
+		LastName: "Newcomer",
+		AccountId: company.Id,
+	});
+	await page.getByRole("link", { name: "CRM" }).first().click();
+	const settings = page.locator("[data-crm-settings]");
+	await settings.getByLabel("Add people from Salesforce").check();
+	await settings.getByLabel("Whose field").selectOption("Account");
+	await settings.getByLabel("Field name in Salesforce").fill("Type");
+	await settings.getByLabel("Value it must have").fill(stamp);
+	await settings.getByRole("button", { name: "Save" }).click();
+	await expect(
+		page.locator("[data-crm-settings]").getByLabel("Add people from Salesforce"),
+	).toBeChecked();
+	await page.getByRole("button", { name: "Send everyone again" }).click();
+	await expect
+		.poll(
+			async () =>
+				(await api("GET", `/users?externalId=${encodeURIComponent(`salesforce:${newcomer.Id}`)}`))
+					.data?.[0] as unknown as { company?: string; parentCompany?: string } | undefined,
+			{ timeout: 90_000 },
+		)
+		.toMatchObject({ company: `Company ${stamp}`, parentCompany: `Group ${stamp}` });
 });

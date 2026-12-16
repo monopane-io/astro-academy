@@ -20,6 +20,8 @@ const { values, groups } = Astro.props;
 	<option value="title" selected={values.workField === "title"}>Job title</option>
 	<option value="costCenter" selected={values.workField === "costCenter"}>Cost center</option>
 	<option value="managerId" selected={values.workField === "managerId"}>Manager</option>
+	<option value="company" selected={values.workField === "company"}>Company</option>
+	<option value="parentCompany" selected={values.workField === "parentCompany"}>Parent company (and every company under it)</option>
 </Field>
 <Field label="Work detail value" name="workValue" value={values.workValue} optional narrow hint="Finance, or for a manager their email address." />
 <Field label="Group field" name="groupKey" value={values.groupKey} optional narrow hint="The name of the field in your users' data: department." />

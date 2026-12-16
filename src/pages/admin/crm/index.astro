@@ -9,6 +9,7 @@ import Badge from "../../../components/ui/Badge.astro";
 import Button from "../../../components/ui/Button.astro";
 import Card from "../../../components/ui/Card.astro";
 import Checkbox from "../../../components/ui/Checkbox.astro";
+import Field from "../../../components/ui/Field.astro";
 import RadioGroup from "../../../components/ui/RadioGroup.astro";
 import TextLink from "../../../components/ui/TextLink.astro";
 import Admin from "../../../layouts/Admin.astro";
@@ -213,6 +214,43 @@ const { connection, canChange } = data;
 									? "Off, someone with no Contact or Lead is counted and skipped. On, they are added as a Lead, never a Contact, with their email address and name, and their client company's name (else their email address's domain) as its Company."
 									: "Off, someone with no contact is counted and skipped. On, they are added as a contact with their email address and name."}
 							</p>
+							{connection.provider === "salesforce" && (
+								<>
+									<Checkbox
+										label="Add people from Salesforce"
+										name="inboundEnabled"
+										value="yes"
+										checked={connection.inbound?.enabled ?? false}
+									/>
+									<p class="-mt-2 text-muted-foreground text-sm">
+										Each Contact that matches becomes a person of the academy, with their Account as
+										their company and the top Account above it as their parent company, so a rule can
+										assign a whole group. Someone already here with the same email address is matched.
+										A Contact that stops matching, or is deleted, has its person's access ended; their
+										learning stays. Nothing is written to Salesforce for this.
+									</p>
+									<Field label="Whose field" name="inboundObject" as="select">
+										<option value="Account" selected={connection.inbound?.object !== "Contact"}>
+											The Contact's Account
+										</option>
+										<option value="Contact" selected={connection.inbound?.object === "Contact"}>
+											The Contact
+										</option>
+									</Field>
+									<Field
+										label="Field name in Salesforce"
+										name="inboundField"
+										value={connection.inbound?.field ?? ""}
+										hint="As Salesforce's Object Manager shows it: Type, or Academy_Access__c."
+									/>
+									<Field
+										label="Value it must have"
+										name="inboundValue"
+										value={connection.inbound?.value ?? ""}
+										hint="Letter case is ignored. A checkbox is true or false."
+									/>
+								</>
+							)}
 							{connection.provider === "hubspot" && (
 								<>
 									<Checkbox
@@ -246,7 +284,14 @@ const { connection, canChange } = data;
 												value: connection.linkCompaniesByDomain ? "Linked" : "Not linked",
 											},
 										]
-									: []),
+									: [
+											{
+												name: "People from Salesforce",
+												value: connection.inbound?.enabled
+													? `Added: ${connection.inbound.object === "Account" ? "their Account's" : "the Contact's"} ${connection.inbound.field} is ${connection.inbound.value}`
+													: "Not added",
+											},
+										]),
 							]}
 						/>
 					)}
