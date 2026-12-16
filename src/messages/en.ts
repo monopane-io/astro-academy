@@ -192,6 +192,8 @@ export default {
 	"myLearning.teamText":
 		"See how the people who report to you are doing with their required training and their courses.",
 	"myLearning.seeTeam": "See your team",
+	"myLearning.links": "Counted from other learning systems",
+	"myLearning.unlink": "Stop counting",
 	"myLearning.seats": "Seats you bought",
 	"myLearning.seatsText":
 		"Hand out the seats you bought for others, and see how each person is getting on.",
@@ -323,6 +325,12 @@ export default {
 	"leaderboard.pointsColumn": "Points",
 	"leaderboard.empty": "Nobody yet",
 	"leaderboard.emptyText": "Points come with finishing activities, courses and learning paths.",
+	"link.title": "Count your progress here",
+	"link.intro":
+		"You are taking {course} in your company's learning system, through {company}. Confirm, and what you finish there counts for your account here too.",
+	"link.confirm": "Count my progress here",
+	"link.yours": "Your progress there already counts here.",
+	"link.myLearning": "Go to My learning",
 	"redeem.title": "Have an access code?",
 	"redeem.intro":
 		"Type the code your company gave you to get its course or learning path. Capitals, spaces and dashes do not matter.",
@@ -789,6 +797,11 @@ export default {
 	"path.stepAnd": "{state}. {optional}",
 	// Redeeming an access code and the seats bought for others (lib/pages.ts)
 	"page.failed": "That did not work just now. Try again in a while.",
+	"linkPage.invalid":
+		"This link has expired or is not complete. Open the course in your learning system again and follow its link.",
+	"linkPage.another":
+		"Progress from there already counts for another account here. Ask the academy to remove that link first.",
+	"linkPage.notHere": "This account cannot be linked. Sign in with your own account here.",
 	"redeemPage.noCode": "Type the access code you were given.",
 	"redeemPage.notFound": "There is no such access code. Check it and try again.",
 	"redeemPage.off": "This access code is not in use any more. Ask whoever gave it to you.",
@@ -868,6 +881,7 @@ export default {
 	"myLearningPage.sessionMeta": "{when} · {course}",
 	"myLearningPage.sessionCancelled": "Cancelled",
 	"myLearningPage.waitlisted": "Waiting list: number {position}",
+	"myLearningPage.linkedOn": "Counted here since {date}",
 	"myLearningPage.replied": "{name} replied in {course}",
 	"myLearningPage.someone": "Someone",
 	"myLearningPage.replyMeta": "{excerpt} · {date}",

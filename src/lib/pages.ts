@@ -107,6 +107,7 @@ import {
 	type Course,
 	type CourseRating,
 	type Credential,
+	type DispatchLinkPreview,
 	type Enrollment,
 	type EnrollmentProgress,
 	type GradedSubmission,
@@ -136,6 +137,7 @@ import {
 	answerSurvey,
 	changeDiscussionSettings,
 	completeActivity,
+	confirmDispatchLink,
 	connectRequest,
 	courseRatings,
 	disconnectAgent,
@@ -169,6 +171,7 @@ import {
 	listBoughtDispatches,
 	listConnectedAgents,
 	listCourseActivities,
+	listDispatchLinks,
 	listEnrollments,
 	listHandIns,
 	listLessonActivities,
@@ -185,6 +188,7 @@ import {
 	newReplies,
 	openBadge,
 	prerequisitesOf,
+	previewDispatchLink,
 	progressByActivity,
 	publishedTags,
 	readDiscussion,
@@ -194,6 +198,7 @@ import {
 	redeemAccessCode,
 	releaseRuleOf,
 	remindMyTeam,
+	removeDispatchLink,
 	revokeAgentKey,
 	runLabCheck,
 	searchCatalog,
@@ -3291,6 +3296,8 @@ export interface MyLearningPage {
 	newestReply: string | null;
 	/** Whether the daily email of new replies is on; null when none of their courses has a discussion. */
 	replyEmails: boolean | null;
+	/** Courses taken in another learning system whose progress counts here: each can be removed. */
+	links: { dispatchUserId: string; title: string; href: string; meta: string | null }[];
 }
 
 export async function myLearningPage(context: PageContext): Promise<PageResult<MyLearningPage>> {
@@ -3323,6 +3330,7 @@ export async function myLearningPage(context: PageContext): Promise<PageResult<M
 		bought,
 		forLms,
 		sessions,
+		links,
 	] = await Promise.all([
 		listEnrollments(user.userId),
 		listPublishedCourses(),
@@ -3336,6 +3344,7 @@ export async function myLearningPage(context: PageContext): Promise<PageResult<M
 			: Promise.resolve([]),
 		listBoughtDispatches(user.userId).catch(() => []),
 		userSessions(user.userId).catch(() => []),
+		listDispatchLinks(user.userId).catch(() => []),
 	]);
 	// The discussions of their courses: new replies, and the email of them.
 	const discussing = courses.filter(
@@ -3461,7 +3470,72 @@ export async function myLearningPage(context: PageContext): Promise<PageResult<M
 		replyEmails: settings?.replyEmails ?? null,
 		points,
 		leaderboard: Boolean(points && pointsSettings?.leaderboard),
+		links: links.map((link) => {
+			const course = courseOf.get(link.courseId);
+			return {
+				dispatchUserId: link.userId,
+				title: link.courseTitle,
+				href: course ? `/courses/${course.slug}` : "/my-learning#links",
+				meta: link.linkedAt
+					? t("myLearningPage.linkedOn", { date: longDate(link.linkedAt, lang) })
+					: null,
+			};
+		}),
 	});
+}
+
+// --- A course taken in another learning system, counted here -------------------
+
+/** Where the course's player in another learning system sends the person to link their account. */
+export const LINK_PAGE = "/my-learning/link";
+
+export interface LinkPage {
+	code: string;
+	preview: DispatchLinkPreview | null;
+	error: string | null;
+}
+
+const LINK_REFUSALS: Record<string, MessageKey> = {
+	INVALID_LINK_CODE: "linkPage.invalid",
+	ALREADY_LINKED: "linkPage.another",
+	INVALID_REFERENCE: "linkPage.notHere",
+};
+
+/**
+ * Someone taking a course in their company's own learning system follows the
+ * player's link here, signs in (and comes back), sees the course and confirms:
+ * what they finish there counts for their account here too. The site confirms
+ * with the person's own token. A form from My learning removes a link.
+ */
+export async function linkPage(context: PageContext): Promise<PageResult<LinkPage>> {
+	const { user, t } = context.locals;
+	const code = (context.url.searchParams.get("code") ?? "").trim().slice(0, 2048);
+	if (!user)
+		return respond(context.redirect(signInUrl(`${LINK_PAGE}?code=${encodeURIComponent(code)}`)));
+	if (context.request.method === "POST") {
+		const form = await context.request.formData();
+		if (form.get("do") === "remove") {
+			await removeDispatchLink(user.userId, String(form.get("dispatchUserId") ?? ""));
+			return respond(context.redirect("/my-learning#links", 303));
+		}
+		const posted = String(form.get("code") ?? "").slice(0, 2048);
+		const done = await confirmDispatchLink(user.userId, posted);
+		if (done !== true) {
+			return page({
+				code: posted,
+				preview: null,
+				error: refusalText(LINK_REFUSALS, done.refused, t),
+			});
+		}
+		return respond(context.redirect("/my-learning#links", 303));
+	}
+	const preview = code
+		? await previewDispatchLink(user.userId, code)
+		: { refused: "INVALID_LINK_CODE" };
+	if ("refused" in preview) {
+		return page({ code, preview: null, error: refusalText(LINK_REFUSALS, preview.refused, t) });
+	}
+	return page({ code, preview, error: null });
 }
 
 // --- Points and the leaderboard -------------------------------------------------

@@ -2932,3 +2932,102 @@ export async function askTutor(
 	if (result.response?.ok) return stream ? (result.data as ReadableStream<Uint8Array>) : null;
 	return result.error?.error?.code ?? String(result.response?.status ?? 0);
 }
+
+// --- A course taken in another learning system, linked by the person (#979) ------
+
+/** What a link code from the course's player in another learning system names. */
+export interface DispatchLinkPreview {
+	/** The person as that learning system sent them to Monopane. */
+	userId: string;
+	/** Who the course was sent to: "Acme Corp". */
+	dispatchName: string;
+	courseId: string;
+	courseTitle: string;
+	/** Whether it is linked already: to this user, or to someone else. */
+	linked: "no" | "you" | "another";
+}
+
+/** A course taken in another learning system whose progress counts for this user. */
+export interface DispatchLink {
+	userId: string;
+	courseId: string;
+	courseTitle: string;
+	linkedAt: string | null;
+}
+
+type Refused = { refused: string };
+
+function refusedOf(error: unknown): Refused {
+	const code = (error as { error?: { code?: unknown } } | undefined)?.error?.code;
+	return { refused: typeof code === "string" ? code : "UNKNOWN" };
+}
+
+/**
+ * The user's own token, for a minute: only the person confirms or removes
+ * their link, never the site's key on their behalf.
+ */
+async function ownToken(userId: string): Promise<string> {
+	const { data } = await client.post({
+		security: bearer,
+		url: "/projects/{projectId}/users/{userId}/token",
+		path: { projectId: project(), userId },
+		headers: { "Content-Type": "application/json" },
+		body: { expiresIn: 60 },
+		throwOnError: true,
+	});
+	return (data as { token: string }).token;
+}
+
+/** What a link code names, or why it is refused. */
+export async function previewDispatchLink(
+	userId: string,
+	code: string,
+): Promise<DispatchLinkPreview | Refused> {
+	const result = await client.get({
+		security: bearer,
+		url: "/projects/{projectId}/users/{userId}/dispatch-links/preview",
+		path: { projectId: project(), userId },
+		query: { code },
+	});
+	return result.data ? (result.data as DispatchLinkPreview) : refusedOf(result.error);
+}
+
+/** The user confirms with their own token: what they finish there counts here. */
+export async function confirmDispatchLink(userId: string, code: string): Promise<true | Refused> {
+	const result = await client.post({
+		security: bearer,
+		auth: await ownToken(userId),
+		url: "/projects/{projectId}/users/{userId}/dispatch-links",
+		path: { projectId: project(), userId },
+		headers: { "Content-Type": "application/json" },
+		body: { code },
+	});
+	return result.data ? true : refusedOf(result.error);
+}
+
+/** The courses taken in another learning system that count for the user. */
+export async function listDispatchLinks(userId: string): Promise<DispatchLink[]> {
+	const { data } = await client.get({
+		security: bearer,
+		url: "/projects/{projectId}/users/{userId}/dispatch-links",
+		path: { projectId: project(), userId },
+		throwOnError: true,
+	});
+	return (data as { data: DispatchLink[] }).data;
+}
+
+/**
+ * The user takes a link off with their own token: from now on it counts no
+ * more. One gone already (a second press) is left as it is.
+ */
+export async function removeDispatchLink(userId: string, dispatchUserId: string): Promise<void> {
+	const { response } = await client.delete({
+		security: bearer,
+		auth: await ownToken(userId),
+		url: "/projects/{projectId}/users/{userId}/dispatch-links/{dispatchUserId}",
+		path: { projectId: project(), userId, dispatchUserId },
+	});
+	if (!response?.ok && response?.status !== 404) {
+		throw new Error(`Monopane answered ${response?.status} removing a link.`);
+	}
+}

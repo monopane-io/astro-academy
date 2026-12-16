@@ -192,6 +192,8 @@ export default {
 	"myLearning.teamText":
 		"Veja como as pessoas que se reportam a você estão indo no treinamento obrigatório e nos cursos.",
 	"myLearning.seeTeam": "Ver sua equipe",
+	"myLearning.links": "Contado de outros sistemas de aprendizagem",
+	"myLearning.unlink": "Parar de contar",
 	"myLearning.seats": "Vagas que você comprou",
 	"myLearning.seatsText":
 		"Distribua as vagas que você comprou para outras pessoas e veja como cada uma está indo.",
@@ -329,6 +331,12 @@ export default {
 	"leaderboard.empty": "Ninguém ainda",
 	"leaderboard.emptyText":
 		"Os pontos vêm de concluir atividades, cursos e trilhas de aprendizagem.",
+	"link.title": "Contar seu progresso aqui",
+	"link.intro":
+		"Você está fazendo {course} no sistema de aprendizagem da sua empresa, por meio de {company}. Confirme, e o que você concluir lá também contará para sua conta aqui.",
+	"link.confirm": "Contar meu progresso aqui",
+	"link.yours": "Seu progresso de lá já conta aqui.",
+	"link.myLearning": "Ir para Meu aprendizado",
 	"redeem.title": "Tem um código de acesso?",
 	"redeem.intro":
 		"Digite o código que sua empresa deu a você para acessar o curso ou a trilha de aprendizagem. Maiúsculas, espaços e hífens não importam.",
@@ -801,6 +809,11 @@ export default {
 	"path.stepAnd": "{state}. {optional}",
 	// Redeeming an access code and the seats bought for others (lib/pages.ts)
 	"page.failed": "Isso não funcionou agora. Tente novamente daqui a pouco.",
+	"linkPage.invalid":
+		"Este link expirou ou está incompleto. Abra o curso novamente no seu sistema de aprendizagem e siga o link dele.",
+	"linkPage.another":
+		"O progresso de lá já conta para outra conta aqui. Peça à academia para remover esse vínculo primeiro.",
+	"linkPage.notHere": "Esta conta não pode ser vinculada. Entre aqui com a sua própria conta.",
 	"redeemPage.noCode": "Digite o código de acesso que você recebeu.",
 	"redeemPage.notFound": "Esse código de acesso não existe. Confira e tente novamente.",
 	"redeemPage.off": "Este código de acesso não está mais ativo. Fale com quem o enviou para você.",
@@ -883,6 +896,7 @@ export default {
 	"myLearningPage.sessionMeta": "{when} · {course}",
 	"myLearningPage.sessionCancelled": "Cancelada",
 	"myLearningPage.waitlisted": "Lista de espera: número {position}",
+	"myLearningPage.linkedOn": "Conta aqui desde {date}",
 	"myLearningPage.replied": "{name} respondeu em “{course}”",
 	"myLearningPage.someone": "Alguém",
 	"myLearningPage.replyMeta": "{excerpt} · {date}",

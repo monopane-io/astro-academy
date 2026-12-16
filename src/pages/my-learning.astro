@@ -9,7 +9,7 @@ import ProgressRing from "../components/ui/ProgressRing.astro";
 import Toggle from "../components/ui/Toggle.astro";
 import Base from "../layouts/Base.astro";
 import { AGENT_PAGE } from "../lib/agent";
-import { LEADERBOARD_PAGE, REDEEM_PAGE, myLearningPage, pointsLine } from "../lib/pages";
+import { LEADERBOARD_PAGE, LINK_PAGE, REDEEM_PAGE, myLearningPage, pointsLine } from "../lib/pages";
 
 /**
  * The user's own page: the training the academy requires of them first, then
@@ -214,6 +214,24 @@ const { t } = Astro.locals;
 					{t("myLearning.seeTeam")}
 				</Button>
 			</Section>
+		)
+	}
+
+	{
+		data.links.length > 0 && (
+			<LearningList title={t("myLearning.links")} id="links" data-links>
+				{data.links.map((link) => (
+					<LearningRow title={link.title} href={link.href} meta={link.meta} data-link>
+						<form slot="action" method="post" action={LINK_PAGE}>
+							<input type="hidden" name="do" value="remove" />
+							<input type="hidden" name="dispatchUserId" value={link.dispatchUserId} />
+							<Button variant="ghost" size="lg" type="submit" data-unlink>
+								{t("myLearning.unlink")}
+							</Button>
+						</form>
+					</LearningRow>
+				))}
+			</LearningList>
 		)
 	}
 

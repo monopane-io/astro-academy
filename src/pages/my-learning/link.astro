@@ -1,0 +1,60 @@
+---
+import Alert from "../../components/ui/Alert.astro";
+import Button from "../../components/ui/Button.astro";
+import Auth from "../../layouts/Auth.astro";
+import { linkPage } from "../../lib/pages";
+
+/**
+ * Someone taking a course in their company's own learning system arrives
+ * here from its player, signed in, and confirms that what they finish there
+ * counts for their account here too.
+ */
+const { response, data } = await linkPage(Astro);
+if (response) return response;
+const { t } = Astro.locals;
+const { preview } = data;
+---
+
+<Auth title={t("link.title")}>
+	{
+		data.error && (
+			<Alert variant="error" class="mt-6" role="alert" data-link-error>
+				{data.error}
+			</Alert>
+		)
+	}
+	{
+		preview && (
+			<p class="mt-2 text-center text-muted-foreground text-sm" data-link-course>
+				{t("link.intro", { course: preview.courseTitle, company: preview.dispatchName })}
+			</p>
+		)
+	}
+	{
+		preview?.linked === "you" && (
+			<Alert variant="success" class="mt-6" role="status" data-link-done>
+				{t("link.yours")}
+			</Alert>
+		)
+	}
+	{
+		preview?.linked === "another" && (
+			<Alert variant="error" class="mt-6" role="alert" data-link-error>
+				{t("linkPage.another")}
+			</Alert>
+		)
+	}
+	{
+		preview?.linked === "no" && (
+			<form class="mt-6" method="post" data-link-form>
+				<input type="hidden" name="code" value={data.code} />
+				<Button variant="primary" type="submit" class="w-full">
+					{t("link.confirm")}
+				</Button>
+			</form>
+		)
+	}
+	<p class="mt-6 text-center text-sm">
+		<a class="text-primary hover:underline" href="/my-learning">{t("link.myLearning")}</a>
+	</p>
+</Auth>

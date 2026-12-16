@@ -197,6 +197,8 @@ export default {
 	"myLearning.teamText":
 		"Sehen Sie, wie weit die Personen, die Ihnen unterstellt sind, mit ihren Pflichtschulungen und Kursen sind.",
 	"myLearning.seeTeam": "Ihr Team ansehen",
+	"myLearning.links": "Aus anderen Lernsystemen gezählt",
+	"myLearning.unlink": "Nicht mehr zählen",
 	"myLearning.seats": "Von Ihnen gekaufte Plätze",
 	"myLearning.seatsText":
 		"Verteilen Sie die Plätze, die Sie für andere gekauft haben, und sehen Sie, wie jede Person vorankommt.",
@@ -335,6 +337,12 @@ export default {
 	"leaderboard.pointsColumn": "Punkte",
 	"leaderboard.empty": "Noch niemand",
 	"leaderboard.emptyText": "Punkte gibt es für abgeschlossene Aktivitäten, Kurse und Lernpfade.",
+	"link.title": "Fortschritt hier zählen",
+	"link.intro":
+		"Sie belegen {course} im Lernsystem Ihres Unternehmens, über {company}. Bestätigen Sie, und was Sie dort abschließen, zählt auch hier für Ihr Konto.",
+	"link.confirm": "Meinen Fortschritt hier zählen",
+	"link.yours": "Ihr Fortschritt von dort zählt hier bereits.",
+	"link.myLearning": "Zu Mein Lernen",
 	"redeem.title": "Haben Sie einen Zugangscode?",
 	"redeem.intro":
 		"Geben Sie den Code ein, den Ihr Unternehmen Ihnen gegeben hat, um den Kurs oder Lernpfad zu erhalten. Groß- und Kleinschreibung, Leerzeichen und Bindestriche spielen keine Rolle.",
@@ -820,6 +828,12 @@ export default {
 	"path.stepAnd": "{state}. {optional}",
 	// Redeeming an access code and the seats bought for others (lib/pages.ts)
 	"page.failed": "Das hat gerade nicht funktioniert. Versuchen Sie es später erneut.",
+	"linkPage.invalid":
+		"Dieser Link ist abgelaufen oder unvollständig. Öffnen Sie den Kurs erneut in Ihrem Lernsystem und folgen Sie seinem Link.",
+	"linkPage.another":
+		"Der Fortschritt von dort zählt hier bereits für ein anderes Konto. Bitten Sie die Akademie, diese Verknüpfung zuerst zu entfernen.",
+	"linkPage.notHere":
+		"Dieses Konto kann nicht verknüpft werden. Melden Sie sich hier mit Ihrem eigenen Konto an.",
 	"redeemPage.noCode": "Geben Sie den Zugangscode ein, den Sie erhalten haben.",
 	"redeemPage.notFound":
 		"Diesen Zugangscode gibt es nicht. Prüfen Sie ihn und versuchen Sie es erneut.",
@@ -911,6 +925,7 @@ export default {
 	"myLearningPage.sessionMeta": "{when} · {course}",
 	"myLearningPage.sessionCancelled": "Abgesagt",
 	"myLearningPage.waitlisted": "Warteliste: Platz {position}",
+	"myLearningPage.linkedOn": "Zählt hier seit {date}",
 	"myLearningPage.replied": "{name} hat in „{course}“ geantwortet",
 	"myLearningPage.someone": "Jemand",
 	"myLearningPage.replyMeta": "{excerpt} · {date}",

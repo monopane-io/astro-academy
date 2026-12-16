@@ -196,6 +196,8 @@ export default {
 	"myLearning.teamText":
 		"Voyez où en sont les personnes qui vous sont rattachées dans leur formation obligatoire et leurs cours.",
 	"myLearning.seeTeam": "Voir votre équipe",
+	"myLearning.links": "Compté depuis d'autres systèmes de formation",
+	"myLearning.unlink": "Ne plus compter",
 	"myLearning.seats": "Places que vous avez achetées",
 	"myLearning.seatsText":
 		"Distribuez les places que vous avez achetées pour d’autres personnes, et suivez la progression de chacune.",
@@ -337,6 +339,12 @@ export default {
 	"leaderboard.empty": "Personne pour l’instant",
 	"leaderboard.emptyText":
 		"Les points s’obtiennent en terminant des activités, des cours et des parcours.",
+	"link.title": "Compter votre progression ici",
+	"link.intro":
+		"Vous suivez {course} dans le système de formation de votre entreprise, via {company}. Confirmez, et ce que vous y terminez comptera aussi pour votre compte ici.",
+	"link.confirm": "Compter ma progression ici",
+	"link.yours": "Votre progression là-bas compte déjà ici.",
+	"link.myLearning": "Aller à Mon apprentissage",
 	"redeem.title": "Vous avez un code d’accès ?",
 	"redeem.intro":
 		"Saisissez le code que votre entreprise vous a donné pour accéder à son cours ou à son parcours. Majuscules, espaces et tirets n’ont pas d’importance.",
@@ -818,6 +826,12 @@ export default {
 	"path.stepAnd": "{state}. {optional}",
 	// Redeeming an access code and the seats bought for others (lib/pages.ts)
 	"page.failed": "Cela n’a pas fonctionné. Réessayez dans un moment.",
+	"linkPage.invalid":
+		"Ce lien a expiré ou est incomplet. Rouvrez le cours dans votre système de formation et suivez son lien.",
+	"linkPage.another":
+		"La progression là-bas compte déjà pour un autre compte ici. Demandez d'abord à l'académie de retirer ce lien.",
+	"linkPage.notHere":
+		"Ce compte ne peut pas être lié. Connectez-vous ici avec votre propre compte.",
 	"redeemPage.noCode": "Saisissez le code d’accès qui vous a été donné.",
 	"redeemPage.notFound": "Ce code d’accès n’existe pas. Vérifiez-le et réessayez.",
 	"redeemPage.off":
@@ -905,6 +919,7 @@ export default {
 	"myLearningPage.sessionMeta": "{when} · {course}",
 	"myLearningPage.sessionCancelled": "Annulée",
 	"myLearningPage.waitlisted": "Liste d’attente : n° {position}",
+	"myLearningPage.linkedOn": "Compte ici depuis le {date}",
 	"myLearningPage.replied": "{name} a répondu dans « {course} »",
 	"myLearningPage.someone": "Quelqu’un",
 	"myLearningPage.replyMeta": "{excerpt} · {date}",
