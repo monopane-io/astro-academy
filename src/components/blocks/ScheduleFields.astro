@@ -1,0 +1,34 @@
+---
+import Field from "../ui/Field.astro";
+
+/**
+ * The two times an item is published and taken back at, in UTC, each left
+ * empty for none. `values` carries them and what Monopane held (`...Was`),
+ * so a save sends only a time that changed.
+ */
+interface Props {
+	values: Record<string, string>;
+}
+const { values } = Astro.props;
+---
+
+<Field
+	label="Publish at (UTC)"
+	name="publishAt"
+	type="datetime-local"
+	value={values.publishAt}
+	optional
+	narrow
+	hint="It is published at this time, as long as it is still a draft. Empty for no time."
+/>
+<Field
+	label="Unpublish at (UTC)"
+	name="unpublishAt"
+	type="datetime-local"
+	value={values.unpublishAt}
+	optional
+	narrow
+	hint="It goes back to a draft at this time. Empty for no time."
+/>
+<input type="hidden" name="publishAtWas" value={values.publishAtWas} />
+<input type="hidden" name="unpublishAtWas" value={values.unpublishAtWas} />

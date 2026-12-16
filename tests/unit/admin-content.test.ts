@@ -14,6 +14,8 @@ import {
 	releaseFromForm,
 	releaseValues,
 	savedConfig,
+	scheduleFromForm,
+	scheduleValues,
 	slugFrom,
 	valuesAfter,
 } from "../../src/lib/admin/content";
@@ -328,6 +330,20 @@ describe("when a lesson or module opens, from its form", () => {
 			releaseDate: null,
 		});
 		expect(() => releaseFromForm(form({ opens: "days", releaseAfterDays: "0" }))).toThrow(
+			AdminRequestFailed,
+		);
+	});
+});
+
+describe("when an item is published and taken back, from its form", () => {
+	it("sends only a time that changed, and null for one emptied", () => {
+		const held = scheduleValues({ publishAt: "2027-01-12T09:00:00.000Z", unpublishAt: null });
+		expect(held).toMatchObject({ publishAt: "2027-01-12T09:00", unpublishAt: "" });
+		expect(scheduleFromForm(form(held))).toEqual({});
+		expect(
+			scheduleFromForm(form({ ...held, publishAt: "", unpublishAt: "2027-02-01T10:30" })),
+		).toEqual({ publishAt: null, unpublishAt: "2027-02-01T10:30:00Z" });
+		expect(() => scheduleFromForm(form({ ...held, unpublishAt: "soon" }))).toThrow(
 			AdminRequestFailed,
 		);
 	});

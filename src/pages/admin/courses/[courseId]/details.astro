@@ -5,6 +5,7 @@ import FormCard from "../../../../components/blocks/FormCard.astro";
 import ItemList from "../../../../components/blocks/ItemList.astro";
 import ItemRow from "../../../../components/blocks/ItemRow.astro";
 import Notice from "../../../../components/blocks/Notice.astro";
+import ScheduleFields from "../../../../components/blocks/ScheduleFields.astro";
 import Section from "../../../../components/blocks/Section.astro";
 import Button from "../../../../components/ui/Button.astro";
 import Checkbox from "../../../../components/ui/Checkbox.astro";
@@ -133,6 +134,7 @@ const shown = (value: string | undefined) => value || "Not stated";
 				name="sequential"
 				checked={values.sequential === "on"}
 			/>
+			<ScheduleFields values={values} />
 			{
 				values.imageUrl && (
 					<img

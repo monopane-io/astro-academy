@@ -66,11 +66,15 @@ export interface ApiCourse {
 	/** On a copy another project shares to this one: its modules stay its own. */
 	sharedFrom?: unknown;
 	status: Status;
+	publishAt?: string | null;
+	unpublishAt?: string | null;
 }
 /** When a lesson or module opens for someone enrolled. Newer than some Monopanes. */
 interface ApiRelease {
 	releaseAfterDays?: number | null;
 	releaseDate?: string | null;
+	publishAt?: string | null;
+	unpublishAt?: string | null;
 }
 interface ApiModule extends ApiRelease {
 	id: string;
@@ -217,6 +221,51 @@ export function releaseMark(item: ApiRelease): string | null {
 		return `From ${day}`;
 	}
 	return null;
+}
+
+// --- When it is published and taken back ------------------------------------
+
+/** The minute of a time Monopane gives (UTC), for a date-and-time field. */
+const minuteOf = (iso: string | null | undefined) => (iso ? iso.slice(0, 16) : "");
+
+/** The schedule form's values: the two times in UTC, and what Monopane held, to tell a change. */
+export function scheduleValues(item: {
+	publishAt?: string | null;
+	unpublishAt?: string | null;
+}): Record<string, string> {
+	return {
+		publishAt: minuteOf(item.publishAt),
+		unpublishAt: minuteOf(item.unpublishAt),
+		publishAtWas: minuteOf(item.publishAt),
+		unpublishAtWas: minuteOf(item.unpublishAt),
+	};
+}
+
+/** The times to send: only one that changed, and null for one emptied. */
+export function scheduleFromForm(form: FormData): {
+	publishAt?: string | null;
+	unpublishAt?: string | null;
+} {
+	const out: { publishAt?: string | null; unpublishAt?: string | null } = {};
+	for (const name of ["publishAt", "unpublishAt"] as const) {
+		const typed = text(form, name);
+		if (typed === text(form, `${name}Was`)) continue;
+		if (typed && !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(typed)) {
+			throw new AdminRequestFailed(
+				400,
+				"Give the date and the time, for example 2027-01-12 09:00.",
+			);
+		}
+		out[name] = typed ? `${typed}:00Z` : null;
+	}
+	return out;
+}
+
+/** The times as facts, for someone who may not change them. */
+export function scheduleFact(item: { publishAt?: string | null; unpublishAt?: string | null }) {
+	const when = (iso: string | null | undefined) =>
+		iso ? `${minuteOf(iso).replace("T", " ")} UTC` : "Not set";
+	return { publishAt: when(item.publishAt), unpublishAt: when(item.unpublishAt) };
 }
 
 // --- A badge ----------------------------------------------------------------
@@ -919,6 +968,7 @@ export function courseDetailsPage(context: PageContext): Promise<PageResult<Cour
 				audience: optional(form, "audience") ?? null,
 				objectives: lines(form, "objectives"),
 				sequential: form.get("sequential") === "on",
+				...scheduleFromForm(form),
 			});
 			// A cover picture sent with the form: Monopane keeps it and makes it the
 			// course's picture, in place of the address above and of the cover before.
@@ -988,6 +1038,7 @@ export function courseDetailsPage(context: PageContext): Promise<PageResult<Cour
 					objectives: (course.objectives ?? []).join("\n"),
 					sequential: course.sequential ? "on" : "",
 					discussion: course.discussion ?? "off",
+					...scheduleValues(course),
 					...acceptValues(course.acceptCompletionsWithinMonths),
 					...achievementValues(course.achievement),
 				},
@@ -1010,6 +1061,7 @@ export interface ModuleData extends AdminPage {
 	values: Record<string, string>;
 	/** When its lessons open, as a fact, for someone who may not change it. */
 	opens: string;
+	scheduled: { publishAt: string; unpublishAt: string };
 }
 
 export function modulePage(context: PageContext): Promise<PageResult<ModuleData>> {
@@ -1023,6 +1075,7 @@ export function modulePage(context: PageContext): Promise<PageResult<ModuleData>
 				title: text(form, "title"),
 				description: text(form, "description"),
 				...releaseFromForm(form),
+				...scheduleFromForm(form),
 			});
 			return go(context, coursePath(courseId), "Module saved", moduleId);
 		});
@@ -1038,10 +1091,16 @@ export function modulePage(context: PageContext): Promise<PageResult<ModuleData>
 			course: courseHead(course),
 			version: module.updatedAt,
 			values: valuesAfter(
-				{ title: module.title, description: module.description ?? "", ...releaseValues(module) },
+				{
+					title: module.title,
+					description: module.description ?? "",
+					...releaseValues(module),
+					...scheduleValues(module),
+				},
 				result.typed,
 			),
 			opens: releaseFact(module),
+			scheduled: scheduleFact(module),
 			error: result.error,
 			minutesLeft: minutesLeft(session.expires),
 		};
@@ -1326,6 +1385,7 @@ export interface LessonDetailsData extends AdminPage {
 	values: Record<string, string>;
 	/** When it opens, as a fact, for someone who may not change it. */
 	opens: string;
+	scheduled: { publishAt: string; unpublishAt: string };
 }
 
 export function lessonDetailsPage(context: PageContext): Promise<PageResult<LessonDetailsData>> {
@@ -1349,6 +1409,7 @@ export function lessonDetailsPage(context: PageContext): Promise<PageResult<Less
 				objectives: lines(form, "objectives"),
 				estimatedMinutes: whole(form, "estimatedMinutes") ?? null,
 				...releaseFromForm(form),
+				...scheduleFromForm(form),
 			});
 			return go(context, `${lessonPath(courseId, lessonId)}/details`, "Lesson saved");
 		});
@@ -1371,10 +1432,12 @@ export function lessonDetailsPage(context: PageContext): Promise<PageResult<Less
 						? String(read.lesson.estimatedMinutes)
 						: "",
 					...releaseValues(read.lesson),
+					...scheduleValues(read.lesson),
 				},
 				result.typed,
 			),
 			opens: releaseFact(read.lesson),
+			scheduled: scheduleFact(read.lesson),
 			done: doneMessage(context),
 			error: result.error,
 			minutesLeft: minutesLeft(session.expires),

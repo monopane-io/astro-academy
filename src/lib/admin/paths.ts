@@ -20,6 +20,8 @@ import {
 	byPosition,
 	moved,
 	optional,
+	scheduleFromForm,
+	scheduleValues,
 	valuesAfter,
 	withFreeSlug,
 } from "./content";
@@ -45,6 +47,8 @@ interface ApiPath {
 	description?: string | null;
 	imageUrl: string | null;
 	status: Status;
+	publishAt?: string | null;
+	unpublishAt?: string | null;
 	sequential: boolean;
 	achievement: ApiAchievement | null;
 	courses: { courseId: string; position: number; required: boolean }[];
@@ -297,6 +301,7 @@ export function pathDetailsPage(context: PageContext): Promise<PageResult<PathDe
 				description: text(form, "description"),
 				imageUrl: optional(form, "imageUrl") ?? null,
 				sequential: text(form, "sequential") === "on",
+				...scheduleFromForm(form),
 			});
 			return go(context, `${pathPath(pathId)}/details`, "Path saved");
 		});
@@ -313,6 +318,7 @@ export function pathDetailsPage(context: PageContext): Promise<PageResult<PathDe
 					description: path.description ?? "",
 					imageUrl: path.imageUrl ?? "",
 					sequential: path.sequential ? "on" : "",
+					...scheduleValues(path),
 					...achievementValues(path.achievement),
 				},
 				result.typed,

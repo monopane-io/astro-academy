@@ -3,6 +3,7 @@ import Facts from "../../../../../components/blocks/Facts.astro";
 import FormCard from "../../../../../components/blocks/FormCard.astro";
 import Notice from "../../../../../components/blocks/Notice.astro";
 import PageHeader from "../../../../../components/blocks/PageHeader.astro";
+import ScheduleFields from "../../../../../components/blocks/ScheduleFields.astro";
 import Alert from "../../../../../components/ui/Alert.astro";
 import Button from "../../../../../components/ui/Button.astro";
 import Field from "../../../../../components/ui/Field.astro";
@@ -36,6 +37,8 @@ const { course, values } = data;
 					{ name: "Module title", value: values.title },
 					{ name: "What it covers", value: values.description || "Not stated" },
 					{ name: "When its lessons open", value: data.opens },
+					{ name: "Publish at", value: data.scheduled.publishAt },
+					{ name: "Unpublish at", value: data.scheduled.unpublishAt },
 				]}
 			/>
 		)
@@ -72,6 +75,7 @@ const { course, values } = data;
 			hint="When its lessons open on a date: from the start of that day."
 		/>
 		<input type="hidden" name="releaseDateWas" value={values.releaseDateWas} />
+		<ScheduleFields values={values} />
 		<Fragment slot="actions">
 			<Button href={course.href} variant="ghost">Cancel</Button>
 			<Button variant="primary" type="submit">Save module</Button>

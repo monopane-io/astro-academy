@@ -3,6 +3,7 @@ import Facts from "../../../../components/blocks/Facts.astro";
 import FormCard from "../../../../components/blocks/FormCard.astro";
 import Notice from "../../../../components/blocks/Notice.astro";
 import PathHeader from "../../../../components/blocks/PathHeader.astro";
+import ScheduleFields from "../../../../components/blocks/ScheduleFields.astro";
 import Section from "../../../../components/blocks/Section.astro";
 import Button from "../../../../components/ui/Button.astro";
 import Checkbox from "../../../../components/ui/Checkbox.astro";
@@ -67,6 +68,7 @@ const canChange = await mayChange(Astro, "project.content.write");
 				name="sequential"
 				checked={values.sequential === "on"}
 			/>
+			<ScheduleFields values={values} />
 			<Button slot="actions" variant="primary" type="submit">Save path</Button>
 		</FormCard>
 	</Section>}

@@ -160,6 +160,19 @@ test("an admin sets when lessons open, and previews them as a learner", async ({
 	await expect(page.locator("[data-admin-done]")).toContainText("Lesson saved");
 	await expect(page.getByLabel("A number of days after enrolling")).toBeChecked();
 
+	// When the lesson is published and taken back: set, read back as typed, cleared.
+	await page.goto(`/admin/courses/${id}/lessons/${ids[1]}/details`);
+	await page.getByLabel(/^Publish at \(UTC\)/).fill("2099-01-12T09:00");
+	await page.getByLabel(/^Unpublish at \(UTC\)/).fill("2099-02-01T10:30");
+	await page.getByRole("button", { name: "Save lesson" }).click();
+	await expect(page.locator("[data-admin-done]")).toContainText("Lesson saved");
+	await expect(page.getByLabel(/^Publish at \(UTC\)/)).toHaveValue("2099-01-12T09:00");
+	await expect(page.getByLabel(/^Unpublish at \(UTC\)/)).toHaveValue("2099-02-01T10:30");
+	await page.getByLabel(/^Unpublish at \(UTC\)/).fill("");
+	await page.getByRole("button", { name: "Save lesson" }).click();
+	await expect(page.getByLabel(/^Unpublish at \(UTC\)/)).toHaveValue("");
+	await expect(page.getByLabel(/^Publish at \(UTC\)/)).toHaveValue("2099-01-12T09:00");
+
 	// The course taken in order.
 	await page.goto(`/admin/courses/${id}/details`);
 	await page.getByLabel(/Lessons in order/).check();

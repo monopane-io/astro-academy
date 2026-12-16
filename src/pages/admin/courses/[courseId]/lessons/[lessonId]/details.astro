@@ -3,6 +3,7 @@ import Facts from "../../../../../../components/blocks/Facts.astro";
 import FormCard from "../../../../../../components/blocks/FormCard.astro";
 import LessonHeader from "../../../../../../components/blocks/LessonHeader.astro";
 import Notice from "../../../../../../components/blocks/Notice.astro";
+import ScheduleFields from "../../../../../../components/blocks/ScheduleFields.astro";
 import Button from "../../../../../../components/ui/Button.astro";
 import Field from "../../../../../../components/ui/Field.astro";
 import RadioGroup from "../../../../../../components/ui/RadioGroup.astro";
@@ -85,6 +86,7 @@ const { course, lesson, values } = data;
 			hint="When the lesson opens on a date: from the start of that day."
 		/>
 		<input type="hidden" name="releaseDateWas" value={values.releaseDateWas} />
+		<ScheduleFields values={values} />
 		<Button slot="actions" variant="primary" type="submit">Save lesson</Button>
 	</FormCard>}
 	{
@@ -98,6 +100,8 @@ const { course, lesson, values } = data;
 					{ name: "What people will learn", value: values.objectives || "Not stated" },
 					{ name: "How long it takes, in minutes", value: values.estimatedMinutes || "Not stated" },
 					{ name: "When it opens", value: data.opens },
+					{ name: "Publish at", value: data.scheduled.publishAt },
+					{ name: "Unpublish at", value: data.scheduled.unpublishAt },
 				]}
 			/>
 		)
