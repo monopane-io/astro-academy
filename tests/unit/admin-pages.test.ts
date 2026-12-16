@@ -533,7 +533,7 @@ describe("Publish everything", () => {
 			{ id: "lsn_1", title: "One", status: "published", moduleId: null, position: 0 },
 		]),
 		"GET /courses/crs_1/stats": { totalEnrollments: 0, completedEnrollments: 0 },
-		"GET /courses/crs_1/checks": { findings: [] },
+		"GET /courses/crs_1/checks": { ready: true, findings: [] },
 		"POST /courses/crs_1/publish": {},
 	};
 	const EDITOR = ["project.content.write"];
@@ -556,8 +556,16 @@ describe("Publish everything", () => {
 			{
 				...answers,
 				"GET /courses/crs_1/checks": {
+					ready: true,
 					findings: [
-						{ code: "draft", kind: "activity", id: "act_1", title: "A", lessonId: "lsn_1" },
+						{
+							code: "draft",
+							severity: "warning",
+							kind: "activity",
+							id: "act_1",
+							title: "A",
+							lessonId: "lsn_1",
+						},
 					],
 				},
 			},
@@ -581,15 +589,45 @@ describe("Publish everything", () => {
 		monopane({
 			...answers,
 			"GET /courses/crs_1/checks": {
+				ready: false,
 				findings: [
-					{ code: "draft", kind: "lesson", id: "lsn_1", title: "One" },
-					{ code: "draft", kind: "activity", id: "act_1", title: "A", lessonId: "lsn_1" },
-					{ code: "no_cover", kind: "course", id: "crs_1", title: "Course" },
-					{ code: "empty_reading", kind: "activity", id: "act_1", title: "A", lessonId: "lsn_1" },
-					{ code: "untranslated", kind: "lesson", id: "lsn_1", title: "One", language: "fr" },
-					{ code: "untranslated", kind: "course", id: "crs_1", title: "Course", language: "fr" },
+					{ code: "draft", severity: "warning", kind: "lesson", id: "lsn_1", title: "One" },
+					{
+						code: "draft",
+						severity: "warning",
+						kind: "activity",
+						id: "act_1",
+						title: "A",
+						lessonId: "lsn_1",
+					},
+					{ code: "no_cover", severity: "warning", kind: "course", id: "crs_1", title: "Course" },
+					{
+						code: "empty_reading",
+						severity: "error",
+						kind: "activity",
+						id: "act_1",
+						title: "A",
+						lessonId: "lsn_1",
+					},
+					{
+						code: "untranslated",
+						severity: "warning",
+						kind: "lesson",
+						id: "lsn_1",
+						title: "One",
+						language: "fr",
+					},
+					{
+						code: "untranslated",
+						severity: "warning",
+						kind: "course",
+						id: "crs_1",
+						title: "Course",
+						language: "fr",
+					},
 					{
 						code: "changed_since_translated",
+						severity: "warning",
 						kind: "activity",
 						id: "act_1",
 						title: "A",
@@ -676,7 +714,7 @@ describe("deleting a module", () => {
 				},
 			]),
 			"GET /courses/crs_1/stats": { totalEnrollments: 0, completedEnrollments: 0 },
-			"GET /courses/crs_1/checks": { findings: [] },
+			"GET /courses/crs_1/checks": { ready: true, findings: [] },
 			"DELETE /courses/crs_1/modules/mod_1": undefined,
 		});
 		const result = await courseOutlinePage(

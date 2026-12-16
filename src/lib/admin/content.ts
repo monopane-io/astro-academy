@@ -471,7 +471,7 @@ export interface CourseOutlineData extends AdminPage {
 	completed: number;
 	/** True when something in the course is still a draft. */
 	hasDrafts: boolean;
-	/** What to look at before publishing: none when the course is ready. */
+	/** What to look at before publishing: none when there is nothing to fix or finish. */
 	checks: CheckRow[];
 	/** The course is one SCORM package: its facts and Replace package on this page. */
 	package: CoursePackage | null;
@@ -587,7 +587,10 @@ const CHECK_WORDS: Record<string, string> = {
 	no_cover: "The course has no cover picture.",
 	module_not_published:
 		"This module is not published, so learners do not see the published lessons in it.",
+	empty_course: "The course has no lessons.",
+	empty_lesson: "This lesson has no activities.",
 	empty_reading: "This reading has no text.",
+	quiz_passes_everyone: "This quiz has a pass mark of 0, so everyone passes.",
 	no_package: "No package has been uploaded for this activity.",
 };
 
