@@ -467,6 +467,11 @@
 		@apply font-medium text-foreground;
 	}
 
+	/* A callout's kind and a block of code's filename, chosen in the editor. */
+	.reading.reading-editor :is(blockquote > select, pre > input) {
+		@apply mb-2 block rounded-md border border-border bg-card px-2 py-1 font-sans text-foreground text-sm;
+	}
+
 	.reading a {
 		@apply font-medium text-primary underline decoration-primary/30 underline-offset-4 hover:decoration-primary;
 	}
@@ -486,6 +491,36 @@
 	/* A callout: something to notice, set apart from the text around it. */
 	.reading blockquote {
 		@apply rounded-lg border-primary border-s-4 bg-primary-soft px-5 py-4 text-base text-foreground leading-7;
+	}
+
+	/* A callout's kind (`> [!TIP]`): its name first, and its own colour. */
+	.reading blockquote .callout-kind {
+		@apply mb-1 font-semibold;
+	}
+
+	.reading blockquote[data-kind="tip"] {
+		@apply border-success bg-success-soft;
+	}
+
+	.reading blockquote[data-kind="important"] {
+		@apply border-foreground bg-muted;
+	}
+
+	.reading blockquote[data-kind="warning"] {
+		@apply border-mark bg-muted;
+	}
+
+	.reading blockquote[data-kind="caution"] {
+		@apply border-destructive bg-destructive-soft;
+	}
+
+	/* A picture with its caption, and a block of code with its filename. */
+	.reading figcaption {
+		@apply mt-2 text-muted-foreground text-sm;
+	}
+
+	.reading .code-file figcaption {
+		@apply mt-0 mb-1 font-mono;
 	}
 
 	.reading pre {

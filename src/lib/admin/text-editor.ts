@@ -1,5 +1,7 @@
 import {
 	type Block,
+	CALLOUT_KINDS,
+	type CalloutKind,
 	type Line,
 	type Run,
 	cleanDocument,
@@ -19,7 +21,9 @@ import { videoPlayer } from "../video";
  * which the form sends as before. So the API, the pages and every other
  * client see Markdown only.
  *
- * - It offers what the pages show (src/lib/markdown.ts), nothing more.
+ * - It offers what the pages show (src/lib/markdown.ts), nothing more: a
+ *   callout's kind is a choice at its start, a block of code's filename a
+ *   field at its top, and a picture's caption is asked with its address.
  * - The box is written only once something is edited: a text opened and
  *   saved again is sent exactly as it was.
  * - Without JavaScript, or with "Plain text" pressed, the box is what there is.
@@ -37,7 +41,25 @@ const BLOCKS = new Set(
 		" ",
 	),
 );
-const SKIP = new Set(["SCRIPT", "STYLE", "TEMPLATE", "NOSCRIPT", "IFRAME", "OBJECT", "BUTTON"]);
+const SKIP = new Set([
+	"SCRIPT",
+	"STYLE",
+	"TEMPLATE",
+	"NOSCRIPT",
+	"IFRAME",
+	"OBJECT",
+	"BUTTON",
+	"SELECT",
+	"INPUT",
+]);
+
+const KIND_NAMES: Record<CalloutKind, string> = {
+	note: "Note",
+	tip: "Tip",
+	important: "Important",
+	warning: "Warning",
+	caution: "Caution",
+};
 
 type Marks = { strong?: boolean; em?: boolean; code?: boolean; href?: string };
 
@@ -70,16 +92,18 @@ function inlineNodes(line: Line, into: Node): void {
 				break;
 			}
 			case "image":
-				into.appendChild(picture(piece.src, piece.alt));
+				into.appendChild(picture(piece.src, piece.alt, piece.caption));
 				break;
 		}
 	}
 }
 
-function picture(src: string, alt: string): HTMLImageElement {
+/** A picture; its caption is its title, shown when the pointer rests on it. */
+function picture(src: string, alt: string, caption = ""): HTMLImageElement {
 	const image = document.createElement("img");
 	image.src = src;
 	image.alt = alt;
+	if (caption) image.title = caption;
 	image.referrerPolicy = "no-referrer";
 	return image;
 }
@@ -108,6 +132,28 @@ function videoFigure(url: string): HTMLElement {
 	return figure;
 }
 
+/** The choice of a callout's kind, at its start. */
+function kindChoice(quote: HTMLElement, kind = ""): void {
+	if (quote.querySelector(":scope > select")) return;
+	const select = document.createElement("select");
+	select.contentEditable = "false";
+	select.setAttribute("aria-label", "Kind of callout");
+	select.add(new Option("Plain callout", ""));
+	for (const name of CALLOUT_KINDS)
+		select.add(new Option(KIND_NAMES[name], name, false, name === kind));
+	quote.prepend(select);
+}
+
+/** The field for a block of code's filename, at its top. */
+function filenameField(pre: HTMLElement, title = ""): void {
+	if (pre.querySelector(":scope > input")) return;
+	const input = document.createElement("input");
+	input.setAttribute("aria-label", "Filename");
+	input.placeholder = "Filename (optional)";
+	input.value = title;
+	pre.prepend(input);
+}
+
 function blockNode(block: Block): HTMLElement {
 	switch (block.type) {
 		case "paragraph":
@@ -122,12 +168,14 @@ function blockNode(block: Block): HTMLElement {
 		case "quote": {
 			const quote = document.createElement("blockquote");
 			quote.appendChild(lines(block.lines, document.createElement("p")));
+			kindChoice(quote, block.kind);
 			return quote;
 		}
 		case "code": {
 			const pre = document.createElement("pre");
 			if (block.lang) pre.dataset.lang = block.lang;
 			pre.textContent = block.text || "\n";
+			filenameField(pre, block.title);
 			return pre;
 		}
 		case "video":
@@ -185,6 +233,7 @@ function collect(node: Node, marks: Marks, into: Run[][]): void {
 				type: "image",
 				src,
 				alt: (node.getAttribute("alt") ?? "").replace(/\s+/g, " "),
+				caption: (node.getAttribute("title") ?? "").replace(/\s+/g, " ").trim(),
 				href: marks.href,
 			});
 		}
@@ -277,9 +326,17 @@ function blocksOf(root: Node): Block[] {
 		} else if (tag === "UL" || tag === "OL") {
 			blocks.push({ type: "list", ordered: tag === "OL", items: listItems(child) });
 		} else if (tag === "BLOCKQUOTE") {
-			blocks.push({ type: "quote", lines: linesOf(child) });
+			const kind = child.querySelector<HTMLSelectElement>(":scope > select")?.value;
+			const known = CALLOUT_KINDS.find((name) => name === kind);
+			blocks.push({ type: "quote", ...(known ? { kind: known } : {}), lines: linesOf(child) });
 		} else if (tag === "PRE") {
-			blocks.push({ type: "code", lang: child.dataset.lang ?? "", text: preText(child) });
+			const title = child.querySelector<HTMLInputElement>(":scope > input")?.value.trim();
+			blocks.push({
+				type: "code",
+				lang: child.dataset.lang ?? "",
+				...(title ? { title } : {}),
+				text: preText(child),
+			});
 		} else if (tag === "HR") {
 			// A rule is not something the pages show.
 		} else if ([...child.children].some((c) => BLOCKS.has(c.tagName))) {
@@ -457,11 +514,17 @@ function setUp(root: HTMLElement): void {
 	const block = (tag: string, on: boolean) => {
 		if (!on) {
 			run("formatBlock", `<${tag}>`);
+			// A new callout or block of code gets its kind or filename to fill in.
+			const made = within([tag.toUpperCase()]);
+			if (made?.tagName === "BLOCKQUOTE") kindChoice(made);
+			if (made?.tagName === "PRE") filenameField(made);
 			return;
 		}
+		within(["PRE"])?.querySelector(":scope > input")?.remove();
 		const quote = tag === "blockquote" ? within(["BLOCKQUOTE"]) : null;
 		if (quote) {
 			// Out of a callout: its paragraphs stay, without it.
+			quote.querySelector(":scope > select")?.remove();
 			const paragraphs = [...quote.childNodes];
 			quote.replaceWith(...paragraphs);
 			sync();
@@ -507,6 +570,10 @@ function setUp(root: HTMLElement): void {
 			address.placeholder = "https://";
 		}
 		if (words) words.value = "";
+		const caption = input("caption");
+		if (caption) caption.value = "";
+		const captionField = field("caption");
+		if (captionField) captionField.hidden = kind !== "picture";
 		const wordsField = field("words");
 		const wordsLabel = wordsField?.querySelector("label");
 		if (wordsField)
@@ -559,7 +626,8 @@ function setUp(root: HTMLElement): void {
 		dialog.close();
 		restoreSelection();
 		if (asking === "picture") {
-			run("insertHTML", picture(safe, words).outerHTML);
+			const caption = (input("caption")?.value ?? "").replace(/\s+/g, " ").trim();
+			run("insertHTML", picture(safe, words, caption).outerHTML);
 			return;
 		}
 		const link = within(["A"]);
@@ -648,6 +716,11 @@ function setUp(root: HTMLElement): void {
 
 	area.addEventListener("input", sync);
 	area.addEventListener("keydown", (event) => {
+		// In a callout's kind or a filename: keys are theirs, and Enter does not send the page.
+		if (event.target instanceof HTMLInputElement || event.target instanceof HTMLSelectElement) {
+			if (event.key === "Enter") event.preventDefault();
+			return;
+		}
 		if (event.altKey && event.key === "F10") {
 			event.preventDefault();
 			// selectionchange arrives after the keys already sent: take the caret now.
@@ -667,6 +740,7 @@ function setUp(root: HTMLElement): void {
 
 	// Pasted text keeps what the pages can show of it, and nothing else.
 	area.addEventListener("paste", (event) => {
+		if (event.target instanceof HTMLInputElement) return;
 		const data = event.clipboardData;
 		if (!data || within(["PRE"])) {
 			if (data) {

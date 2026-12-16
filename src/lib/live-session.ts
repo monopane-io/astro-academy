@@ -232,7 +232,7 @@ export function liveSessionView(
 	const view: LiveSessionView = {
 		...base,
 		type: "live_session",
-		html: description ? renderText(description) : null,
+		html: description ? renderText(description, t) : null,
 		mine: null,
 		times: [],
 		recordings: [],

@@ -159,6 +159,10 @@ const dialogId = `${id}-dialog`;
 				<label class="font-medium text-sm" for={`${dialogId}-words`}>{t("textEditor.words")}</label>
 				<Input id={`${dialogId}-words`} data-dialog-input="words" />
 			</div>
+			<div class="flex flex-col gap-3" data-dialog-field="caption" hidden>
+				<label class="font-medium text-sm" for={`${dialogId}-caption`}>{t("textEditor.caption")}</label>
+				<Input id={`${dialogId}-caption`} data-dialog-input="caption" />
+			</div>
 			<p class="text-destructive text-sm" role="alert" data-dialog-problem hidden></p>
 			<div class="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
 				<Button type="button" variant="ghost" class="sm:me-auto" data-dialog-action="remove" hidden>{t("textEditor.removeLink")}</Button>

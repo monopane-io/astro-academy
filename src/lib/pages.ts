@@ -2432,7 +2432,7 @@ export function activityView(
 		return {
 			...base,
 			type: "reading",
-			html: renderText(text(config.content) ?? ""),
+			html: renderText(text(config.content) ?? "", t),
 			minutes: typeof config.estimatedMinutes === "number" ? config.estimatedMinutes : null,
 		};
 	}
@@ -2467,7 +2467,7 @@ export function activityView(
 					? formatSeconds(config.durationSeconds, t)
 					: null,
 			description: text(config.description),
-			transcriptHtml: transcript ? renderText(transcript) : null,
+			transcriptHtml: transcript ? renderText(transcript, t) : null,
 			captions: captionsOf(config, lang),
 			chapters: chaptersOf(config),
 		};
@@ -2512,7 +2512,7 @@ export function activityView(
 					field: fieldName(question.id),
 					given: submission ? (given.get(question.id) ?? []) : [],
 					correct: submission ? (result?.correct ?? false) : null,
-					explanation: result?.explanation ? renderText(result.explanation) : null,
+					explanation: result?.explanation ? renderText(result.explanation, t) : null,
 				};
 			}),
 			status: base.done ? "passed" : failedBefore ? "failed" : "unattempted",
@@ -2601,7 +2601,7 @@ export function activityView(
 			return {
 				id: step.id,
 				title: step.title,
-				html: renderText(step.instructions),
+				html: renderText(step.instructions, t),
 				status,
 				label: stepLabel(status, t),
 				message: stepMessage(found, t),
@@ -2663,7 +2663,7 @@ export function activityView(
 			...base,
 			done: base.done || passed,
 			type: "hand_in",
-			html: renderText(text(config.instructions) ?? ""),
+			html: renderText(text(config.instructions) ?? "", t),
 			allows: handInAllows(config),
 			accept: HAND_IN_ACCEPT,
 			state: latest ? latest.state : t("handIn.notHandedIn"),
@@ -2684,7 +2684,7 @@ export function activityView(
 		return {
 			...base,
 			type: "acknowledgement",
-			html: description ? renderText(description) : null,
+			html: description ? renderText(description, t) : null,
 			statement: text(config.statement) ?? "",
 			confirmLabel: text(config.confirmLabel) ?? t("lessonPage.ackConfirm"),
 			confirmed: base.done

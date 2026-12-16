@@ -13,10 +13,14 @@ import { videoPlayer } from "./video";
  *   - paragraphs, separated by a blank line; a line break inside one stays
  *   - `#`, `##` and `###` headings, on a line of their own
  *   - lists: lines starting with `- ` (or `* `), or `1. ` for a numbered one
- *   - a callout: lines starting with `> `
- *   - a block of code between lines of three backticks (or more)
+ *   - a callout: lines starting with `> `; a first line `> [!NOTE]`, `> [!TIP]`,
+ *     `> [!IMPORTANT]`, `> [!WARNING]` or `> [!CAUTION]` gives it that kind
+ *   - a block of code between lines of three backticks (or more), with its
+ *     language and a filename after the backticks: ```ts title="src/app.ts"
  *   - **bold**, *italic*, `code`, [a link](https://...), and a picture by its
- *     address: ![what it shows](https://...)
+ *     address: ![what it shows](https://...), with a caption after the
+ *     address (![what it shows](https://... "Caption")) that the pages show
+ *     under a picture alone on its line
  *   - a video's address alone on a line, apart from the text around it: the
  *     video host's player (src/lib/video.ts says which addresses play)
  *   - a backslash before a mark shows the mark itself: \*, \#, \[
@@ -31,17 +35,21 @@ export type Inline =
 	| { type: "strong"; children: Inline[] }
 	| { type: "em"; children: Inline[] }
 	| { type: "link"; href: string; children: Inline[] }
-	| { type: "image"; src: string; alt: string };
+	| { type: "image"; src: string; alt: string; caption?: string };
 
 /** A line: the pieces between two line breaks. */
 export type Line = Inline[];
+
+/** The kinds of callout, GitHub's: `> [!TIP]` on its first line. */
+export const CALLOUT_KINDS = ["note", "tip", "important", "warning", "caution"] as const;
+export type CalloutKind = (typeof CALLOUT_KINDS)[number];
 
 export type Block =
 	| { type: "paragraph"; lines: Line[] }
 	| { type: "heading"; level: 1 | 2 | 3; content: Line }
 	| { type: "list"; ordered: boolean; items: Line[] }
-	| { type: "quote"; lines: Line[] }
-	| { type: "code"; lang: string; text: string }
+	| { type: "quote"; kind?: CalloutKind; lines: Line[] }
+	| { type: "code"; lang: string; title?: string; text: string }
 	| { type: "video"; url: string };
 
 /** ASCII punctuation: what a backslash can stand in front of. */
@@ -59,7 +67,11 @@ const PRIVATE = /[-]/g;
  */
 const PICTURE_ADDRESS = /^(?:https:\/\/|http:\/\/(?:[^\s/:)]+\.)?localhost(?::\d+)?(?:\/|$))/i;
 const IMAGE =
-	/!\[([^\]]*)\]\((https:\/\/[^\s)]+|http:\/\/(?:[^\s/:)]+\.)?localhost(?::\d+)?(?:\/[^\s)]*)?)\)/g;
+	/!\[([^\]]*)\]\((https:\/\/[^\s)]+|http:\/\/(?:[^\s/:)]+\.)?localhost(?::\d+)?(?:\/[^\s)]*)?)(?: +"([^"]*)")?\)/g;
+/** A callout's first line that gives its kind. */
+const KIND = /^\[!(note|tip|important|warning|caution)\]\s*$/i;
+/** A filename after a block of code's backticks. */
+const TITLE = /(?:^|\s+)title="([^"]*)"/;
 const LINK = /\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g;
 const STRONG = /\*\*([^*]+)\*\*/g;
 const EM = /\*([^*]+)\*/g;
@@ -119,9 +131,15 @@ export function parseInline(source: string): Line {
 			set,
 		);
 	text = text
-		.replace(IMAGE, (_all, alt: string, src: string) =>
-			aside({ type: "image", src, alt: plain(expand(alt, set)) }),
-		)
+		.replace(IMAGE, (_all, alt: string, src: string, title?: string) => {
+			const caption = plain(expand(title ?? "", set));
+			return aside({
+				type: "image",
+				src,
+				alt: plain(expand(alt, set)),
+				...(caption ? { caption } : {}),
+			});
+		})
 		.replace(LINK, (_all, words: string, href: string) =>
 			aside({ type: "link", href, children: marks(words) }),
 		);
@@ -194,8 +212,10 @@ export function parseMarkdown(source: string): Block[] {
 		.replace(PRIVATE, "")
 		.replace(
 			/^(`{3,})([^`\n]*)\n([\s\S]*?)\n\1`*[ \t]*$/gm,
-			(_all, _fence, lang: string, body: string) => {
-				code.push({ type: "code", lang, text: body });
+			(_all, _fence, info: string, body: string) => {
+				const title = TITLE.exec(info);
+				const lang = title ? info.replace(title[0], "") : info;
+				code.push({ type: "code", lang, ...(title?.[1] ? { title: title[1] } : {}), text: body });
 				return `\n\n${code.length - 1}\n\n`;
 			},
 		);
@@ -227,8 +247,10 @@ export function parseMarkdown(source: string): Block[] {
 			continue;
 		}
 		if (lines.every((line) => /^\s*>/.test(line))) {
-			const said = lines.map((line) => parseInline(line.replace(/^\s*>\s?/, "")));
-			blocks.push({ type: "quote", lines: said });
+			const said = lines.map((line) => line.replace(/^\s*>\s?/, ""));
+			const kind = KIND.exec(said[0] ?? "")?.[1]?.toLowerCase() as CalloutKind | undefined;
+			if (kind) said.shift();
+			blocks.push({ type: "quote", ...(kind && { kind }), lines: said.map(parseInline) });
 			continue;
 		}
 		const video = lines.length === 1 ? videoAddress(lines[0] ?? "") : null;
@@ -272,9 +294,11 @@ function writeInline(line: Line): string {
 			case "link":
 				out += `[${writeInline(piece.children)}](${piece.href})`;
 				break;
-			case "image":
-				out += `![${escapeText(piece.alt)}](${piece.src})`;
+			case "image": {
+				const caption = piece.caption ? ` "${escapeText(piece.caption).replace(/"/g, '\\"')}"` : "";
+				out += `![${escapeText(piece.alt)}](${piece.src}${caption})`;
 				break;
+			}
 		}
 	});
 	return out;
@@ -321,16 +345,21 @@ export function writeMarkdown(blocks: Block[]): string {
 					.map((item, i) => (block.ordered ? `${i + 1}. ${item}` : `- ${item}`))
 					.join("\n");
 				break;
-			case "quote":
-				text = writeLines(block.lines, (line) => `> ${line}`);
+			case "quote": {
+				const kind = block.kind ? `> [!${block.kind.toUpperCase()}]` : "";
+				text = [kind, writeLines(block.lines, (line) => `> ${line}`)].filter(Boolean).join("\n");
 				break;
+			}
 			case "code": {
 				// Longer than any fence the code itself has, so none of its lines closes it.
 				let fence = "```";
 				for (const [run] of block.text.matchAll(/^`{3,}/gm)) {
 					if (run.length >= fence.length) fence = `${run}\``;
 				}
-				text = `${fence}${block.lang}\n${block.text}\n${fence}`;
+				// A filename cannot hold a quote, a backtick or a line break.
+				const name = block.title?.replace(/["`\n]/g, "");
+				const title = name ? `${block.lang ? " " : ""}title="${name}"` : "";
+				text = `${fence}${block.lang}${title}\n${block.text}\n${fence}`;
 				break;
 			}
 			case "video":
@@ -354,7 +383,7 @@ export type Run =
 			code?: boolean;
 			href?: string;
 	  }
-	| { type: "image"; src: string; alt: string; href?: string };
+	| { type: "image"; src: string; alt: string; caption?: string; href?: string };
 
 type Level = "href" | "em" | "strong" | "code";
 
@@ -394,7 +423,12 @@ function nest(runs: Run[], level: Level): Line {
 		// Code: neighbouring stretches of it are one, and code with a backtick
 		// in it cannot be written as code, so it stays text.
 		if (run.type === "image") {
-			out.push({ type: "image", src: run.src, alt: run.alt });
+			out.push({
+				type: "image",
+				src: run.src,
+				alt: run.alt,
+				...(run.caption ? { caption: run.caption } : {}),
+			});
 			i++;
 			continue;
 		}

@@ -68,6 +68,15 @@ const FEATURES = [
 	"[x](javascript:alert(1))",
 	"Unclosed **bold and *italic and `code",
 	"- **bold item**\n- *italic item*\n- `code item`",
+	"> [!TIP]\n> Save **often**.",
+	"> [!warning]\n> Mind the step.",
+	"> [!NOTE]",
+	"> [!DEFINITION]\n> An unknown kind is shown as written.",
+	'```ts title="src/app.ts"\nconst a = 1;\n```',
+	'``` title="Makefile"\nall:\n```',
+	'![A chart](https://example.com/chart.png "Sign-ups by week")',
+	'Text ![inline](https://example.com/a.png "Not shown") here',
+	'![q](https://example.com/q.png "Say \\"hi\\" \\*now\\*")',
 ];
 
 describe("the Markdown round trip", () => {
@@ -110,6 +119,70 @@ describe("the Markdown round trip", () => {
 		);
 		expect(html).not.toContain("<script");
 		expect(html).not.toContain('href="javascript');
+	});
+});
+
+describe("typed blocks", () => {
+	it("reads a callout's kind, a filename and a caption", () => {
+		expect(parseMarkdown("> [!Tip]\n> Save often.")).toEqual([
+			{ type: "quote", kind: "tip", lines: [[{ type: "text", text: "Save often." }]] },
+		]);
+		expect(parseMarkdown('```ts title="src/app.ts"\nx\n```')).toEqual([
+			{ type: "code", lang: "ts", title: "src/app.ts", text: "x" },
+		]);
+		expect(parseMarkdown('![A chart](https://example.com/c.png "Sign-ups")')).toEqual([
+			{
+				type: "paragraph",
+				lines: [
+					[
+						{
+							type: "image",
+							src: "https://example.com/c.png",
+							alt: "A chart",
+							caption: "Sign-ups",
+						},
+					],
+				],
+			},
+		]);
+	});
+
+	it("shows them on the pages", () => {
+		expect(renderText("> [!WARNING]\n> Mind the step.")).toBe(
+			'<blockquote data-kind="warning"><p class="callout-kind">Warning</p><p>Mind the step.</p></blockquote>',
+		);
+		expect(
+			renderText("> [!TIP]\n> Here.", (key) => (key === "callout.tip" ? "Astuce" : key)),
+		).toContain('<p class="callout-kind">Astuce</p>');
+		expect(renderText("> Plain.")).toBe("<blockquote><p>Plain.</p></blockquote>");
+		expect(renderText("> [!WORD]\n> Text.")).toBe(
+			"<blockquote><p>[!WORD]<br>Text.</p></blockquote>",
+		);
+		expect(renderText('```ts title="src/app.ts"\nx\n```')).toBe(
+			'<figure class="code-file"><figcaption>src/app.ts</figcaption><pre><code>x</code></pre></figure>',
+		);
+		expect(renderText("```ts\nx\n```")).toBe("<pre><code>x</code></pre>");
+		expect(renderText('Before\n![A chart](https://example.com/c.png "Sign-ups")\nAfter')).toBe(
+			'<p>Before</p><figure><img src="https://example.com/c.png" alt="A chart" loading="lazy" referrerpolicy="no-referrer"><figcaption>Sign-ups</figcaption></figure><p>After</p>',
+		);
+		expect(renderText('In ![a](https://example.com/c.png "Cap") text')).not.toContain("<figure");
+	});
+
+	it("escapes a caption, a filename and a kind's words", () => {
+		const html = renderText(
+			'![x](https://example.com/c.png "<script>alert(1)</script>")\n\n```ts title="<b>a</b>"\nx\n```',
+			() => "<i>kind</i>",
+		);
+		expect(html).toContain("<figcaption>&lt;script&gt;alert(1)&lt;/script&gt;</figcaption>");
+		expect(html).toContain("<figcaption>&lt;b&gt;a&lt;/b&gt;</figcaption>");
+		expect(html).not.toContain("<script");
+		expect(renderText("> [!TIP]\n> x", () => "<i>kind</i>")).toContain("&lt;i&gt;kind&lt;/i&gt;");
+	});
+
+	it("writes a filename without what would end it", () => {
+		const written = writeMarkdown([{ type: "code", lang: "", title: 'a"b`c', text: "x" }]);
+		expect(written).toBe('```title="abc"\nx\n```');
+		expect(parseMarkdown(written)).toEqual([{ type: "code", lang: "", title: "abc", text: "x" }]);
 	});
 });
 

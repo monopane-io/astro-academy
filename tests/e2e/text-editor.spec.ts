@@ -139,8 +139,12 @@ test("an admin writes a reading without Markdown, and a user sees it as written"
 	await press("Picture");
 	await dialog.getByLabel("Address").fill("https://example.com/chart.png");
 	await dialog.getByLabel("What it shows").fill("A chart of sign-ups");
+	await dialog.getByLabel("Caption (optional)").fill("Sign-ups by week");
 	await dialog.getByRole("button", { name: "Done" }).click();
 	await expect(editor.locator("img")).toHaveAttribute("alt", "A chart of sign-ups");
+	await press("Video");
+	await expect(dialog.getByLabel("Caption (optional)")).toBeHidden();
+	await dialog.getByRole("button", { name: "Cancel" }).click();
 	await press("Video");
 	await dialog.getByLabel("Address").fill("https://example.com/not-a-video");
 	await dialog.getByRole("button", { name: "Done" }).click();
@@ -153,7 +157,9 @@ test("an admin writes a reading without Markdown, and a user sees it as written"
 	await page.keyboard.type("Mind this.");
 	await expect(editor.locator("p").last()).toHaveText("Mind this.");
 	await press("Callout");
-	await expect(editor.locator("blockquote")).toHaveText("Mind this.");
+	await expect(editor.locator("blockquote")).toContainText("Mind this.");
+	// A callout's kind is chosen at its start.
+	await editor.getByLabel("Kind of callout").selectOption("tip");
 
 	// What the form sends is Markdown.
 	const markdown = await box.inputValue();
@@ -161,9 +167,11 @@ test("an admin writes a reading without Markdown, and a user sees it as written"
 	expect(markdown).toContain("This is **bold** and *italic*, and 2 \\* 3 is not \\*marked\\*.");
 	expect(markdown).toContain("- One\n- Two");
 	expect(markdown).toContain("Read [the handbook](https://example.com/handbook)");
-	expect(markdown).toContain("![A chart of sign-ups](https://example.com/chart.png)");
+	expect(markdown).toContain(
+		'![A chart of sign-ups](https://example.com/chart.png "Sign-ups by week")',
+	);
 	expect(markdown).toMatch(new RegExp(`^${VIDEO.replace(/[.?]/g, "\\$&")}$`, "m"));
-	expect(markdown).toMatch(/^> Mind this\.$/m);
+	expect(markdown).toMatch(/^> \[!TIP\]\n> Mind this\.$/m);
 	await page.getByRole("button", { name: "Add reading" }).click();
 	await expect(done).toHaveText("Reading added as a draft");
 
@@ -263,7 +271,8 @@ test("an admin writes a reading without Markdown, and a user sees it as written"
 		"src",
 		"https://www.youtube-nocookie.com/embed/aqz-KE-bpKQ",
 	);
-	await expect(reading.locator("blockquote")).toHaveText("Mind this.");
+	await expect(reading.locator("figure figcaption")).toHaveText("Sign-ups by week");
+	await expect(reading.locator("blockquote[data-kind=tip] p")).toHaveText(["Tip", "Mind this."]);
 	await expect(reading.locator("em").last()).toHaveText("without");
 	await userContext.close();
 });
@@ -312,4 +321,13 @@ test("Enter on the dialog's Cancel cancels, and text typed after Plain text is w
 	// The editor again, for whoever uses this browser next.
 	await toolbar.getByRole("button", { name: "Plain text", exact: true }).click();
 	await expect(editor).toBeVisible();
+
+	// A block of code's filename is a field at its top (#961).
+	await toolbar.getByRole("button", { name: "Plain text", exact: true }).click();
+	await box.fill('```sh title="setup.sh"\nnpm ci\n```');
+	await toolbar.getByRole("button", { name: "Plain text", exact: true }).click();
+	const filename = editor.getByLabel("Filename");
+	await expect(filename).toHaveValue("setup.sh");
+	await filename.fill("install.sh");
+	await expect(box).toHaveValue('```sh title="install.sh"\nnpm ci\n```');
 });
