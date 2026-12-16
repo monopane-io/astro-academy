@@ -14,7 +14,7 @@ import MenuItem from "../../../../components/ui/MenuItem.astro";
 import Admin from "../../../../layouts/Admin.astro";
 import { mayChange, submitsForReview } from "../../../../lib/admin/pages";
 import { pathCoursesPage } from "../../../../lib/admin/paths";
-import { toggleLabel } from "../../../../lib/admin/state";
+import { ADMIN_TAKES_DOWN, canToggle, toggleLabel } from "../../../../lib/admin/state";
 
 const { response, data } = await pathCoursesPage(Astro);
 if (response) return response;
@@ -27,7 +27,10 @@ const { path } = data;
 <Admin title={path.title} minutesLeft={data.minutesLeft}>
 	<Notice done={data.done} error={data.error} />
 	<PathHeader path={path} tab="courses" canChange={canChange}>
-		{canChange && <form slot="actions" method="post">
+		{canChange && !canToggle(path.state, review) && (
+			<p slot="actions" class="text-muted-foreground text-sm">{ADMIN_TAKES_DOWN}</p>
+		)}
+		{canChange && canToggle(path.state, review) && <form slot="actions" method="post">
 			<input type="hidden" name="do" value="toggle-path" />
 			<input type="hidden" name="status" value={path.state} />
 			<Button variant={path.published ? "secondary" : "primary"} type="submit">

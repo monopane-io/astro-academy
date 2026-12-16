@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { APPROVAL_REQUIRED } from "../../src/lib/admin/api";
 import { courseOutlinePage } from "../../src/lib/admin/content";
 import { reviewPage } from "../../src/lib/admin/review";
-import { flip, toggleLabel } from "../../src/lib/admin/state";
+import { canToggle, flip, toggleLabel } from "../../src/lib/admin/state";
 import { adminPage, json, list, location, monopane, refusal } from "./admin-harness";
 
 vi.mock("cloudflare:workers", () => ({ env: {} }));
@@ -117,6 +117,13 @@ describe("publishing while the academy asks for approval", () => {
 		const form = { do: "approve", kind: "course", id: "crs_1" };
 		const { data } = await reviewPage(adminPage("/admin/review", { form }));
 		expect(data?.error).toBe(APPROVAL_REQUIRED);
+	});
+
+	it("offers a take-down to an approver and when approval is off, not to someone who may not approve", () => {
+		expect(canToggle("published", true)).toBe(false);
+		expect(canToggle("published", false)).toBe(true);
+		expect(canToggle("draft", true)).toBe(true);
+		expect(canToggle("in_review", true)).toBe(true);
 	});
 
 	it("names each button by the state it is in", () => {

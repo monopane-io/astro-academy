@@ -15,7 +15,12 @@ import MenuItem from "../../../../../../components/ui/MenuItem.astro";
 import Admin from "../../../../../../layouts/Admin.astro";
 import { inSentence, lessonPage } from "../../../../../../lib/admin/content";
 import { mayChange, submitsForReview } from "../../../../../../lib/admin/pages";
-import { STATES, toggleLabel } from "../../../../../../lib/admin/state";
+import {
+	ADMIN_TAKES_DOWN,
+	STATES,
+	canToggle,
+	toggleLabel,
+} from "../../../../../../lib/admin/state";
 
 const { response, data } = await lessonPage(Astro);
 if (response) return response;
@@ -80,15 +85,19 @@ const { course, lesson } = data;
 							)}
 							{canChange && <Menu slot="actions" label={`Actions for ${activity.title}`}>
 								<MenuItem href={activity.href}>Edit</MenuItem>
-								<MenuItem
-									fields={{
-										do: "toggle-activity",
-										id: activity.id,
-										status: activity.state,
-									}}
-								>
-									{toggleLabel(activity.state, review)}
-								</MenuItem>
+								{canToggle(activity.state, review) ? (
+									<MenuItem
+										fields={{
+											do: "toggle-activity",
+											id: activity.id,
+											status: activity.state,
+										}}
+									>
+										{toggleLabel(activity.state, review)}
+									</MenuItem>
+								) : (
+									<MenuItem disabled>{ADMIN_TAKES_DOWN}</MenuItem>
+								)}
 								<MenuItem
 									fields={{ do: "move-activity", id: activity.id, direction: "up" }}
 									disabled={activity.first}

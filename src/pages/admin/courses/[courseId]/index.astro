@@ -19,7 +19,7 @@ import TextLink from "../../../../components/ui/TextLink.astro";
 import Admin from "../../../../layouts/Admin.astro";
 import { courseOutlinePage } from "../../../../lib/admin/content";
 import { mayChange, submitsForReview } from "../../../../lib/admin/pages";
-import { STATES, toggleLabel } from "../../../../lib/admin/state";
+import { ADMIN_TAKES_DOWN, STATES, canToggle, toggleLabel } from "../../../../lib/admin/state";
 
 const { response, data } = await courseOutlinePage(Astro);
 if (response) return response;
@@ -43,6 +43,9 @@ const packageFields = (pkg: { lessonId: string; activityId: string }) => ({
 		{canChange && <Fragment slot="actions">
 			{
 				review ? (
+					!canToggle(course.state, true) ? (
+						<p class="text-muted-foreground text-sm">{ADMIN_TAKES_DOWN}</p>
+					) : (
 					<form method="post">
 						<input type="hidden" name="do" value="toggle-course" />
 						<input type="hidden" name="status" value={course.state} />
@@ -50,6 +53,7 @@ const packageFields = (pkg: { lessonId: string; activityId: string }) => ({
 							{toggleLabel(course.state, true, "Publish course", "Move back to draft")}
 						</Button>
 					</form>
+					)
 				) : data.hasDrafts ? (
 					<form method="post">
 						<input type="hidden" name="do" value="publish-all" />
@@ -141,11 +145,15 @@ const packageFields = (pkg: { lessonId: string; activityId: string }) => ({
 						</Badge>
 						{canChange && <Menu label={`Actions for the module ${section.module.title}`}>
 							<MenuItem href={section.module.editHref}>Rename</MenuItem>
-							<MenuItem
-								fields={{ do: "toggle-module", id: section.module.id, status: section.module.state }}
-							>
-								{toggleLabel(section.module.state, review)}
-							</MenuItem>
+							{canToggle(section.module.state, review) ? (
+								<MenuItem
+									fields={{ do: "toggle-module", id: section.module.id, status: section.module.state }}
+								>
+									{toggleLabel(section.module.state, review)}
+								</MenuItem>
+							) : (
+								<MenuItem disabled>{ADMIN_TAKES_DOWN}</MenuItem>
+							)}
 							<MenuItem
 								fields={{ do: "move-module", id: section.module.id, direction: "up" }}
 								disabled={section.module.first}
@@ -199,9 +207,13 @@ const packageFields = (pkg: { lessonId: string; activityId: string }) => ({
 							{canChange && (
 								<Menu slot="actions" label={`Actions for ${lesson.title}`}>
 									<MenuItem href={lesson.href}>Edit</MenuItem>
-									<MenuItem fields={{ do: "toggle-lesson", id: lesson.id, status: lesson.state }}>
-										{toggleLabel(lesson.state, review)}
-									</MenuItem>
+									{canToggle(lesson.state, review) ? (
+										<MenuItem fields={{ do: "toggle-lesson", id: lesson.id, status: lesson.state }}>
+											{toggleLabel(lesson.state, review)}
+										</MenuItem>
+									) : (
+										<MenuItem disabled>{ADMIN_TAKES_DOWN}</MenuItem>
+									)}
 									<MenuItem fields={{ do: "move-lesson", id: lesson.id, direction: "up" }} disabled={lesson.first}>
 										Move up
 									</MenuItem>

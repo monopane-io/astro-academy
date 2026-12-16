@@ -27,6 +27,13 @@ export function flip(state: string, review: boolean): State {
 	return review ? "in_review" : "published";
 }
 
+/** Said in place of the button, where a person who may not approve sees a published part. */
+export const ADMIN_TAKES_DOWN = "An owner or admin can take this down.";
+
+/** Whether the button is offered: not to take down a published part while approval is asked of someone who may not give it. */
+export const canToggle = (state: State, review: boolean): boolean =>
+	!(review && state === "published");
+
 /** What a part's publish button says, by the state it is in. */
 export function toggleLabel(
 	state: State,

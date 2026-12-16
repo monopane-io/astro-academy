@@ -1,7 +1,7 @@
 ---
 import type { CourseHead, LessonHead } from "../../lib/admin/content";
 import { submitsForReview } from "../../lib/admin/pages";
-import { STATES, toggleLabel } from "../../lib/admin/state";
+import { ADMIN_TAKES_DOWN, STATES, canToggle, toggleLabel } from "../../lib/admin/state";
 import Alert from "../ui/Alert.astro";
 import Badge from "../ui/Badge.astro";
 import Button from "../ui/Button.astro";
@@ -41,7 +41,12 @@ const review = await submitsForReview(Astro);
 			)
 		}
 		{
-			canChange && (
+			canChange && !canToggle(lesson.state, review) && (
+				<p class="text-muted-foreground text-sm">{ADMIN_TAKES_DOWN}</p>
+			)
+		}
+		{
+			canChange && canToggle(lesson.state, review) && (
 				<form method="post" action={lesson.href}>
 					<input type="hidden" name="do" value="toggle-lesson" />
 					<input type="hidden" name="status" value={lesson.state} />
