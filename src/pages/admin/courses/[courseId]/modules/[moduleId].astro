@@ -40,7 +40,7 @@ const { course, values } = data;
 			/>
 		)
 	}
-	{canChange && <FormCard do="save-module">
+	{canChange && <FormCard do="save-module" fields={{ expectedUpdatedAt: data.version }}>
 		<Field label="Module title" name="title" value={values.title} required maxlength="500" />
 		<Field
 			label="What it covers"

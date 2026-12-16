@@ -39,6 +39,7 @@ export type Status = "draft" | "published" | "archived";
 
 export interface ApiCourse {
 	id: string;
+	updatedAt: string;
 	title: string;
 	slug: string;
 	/** Off, open or read only: whether it has a discussion. */
@@ -66,6 +67,7 @@ interface ApiRelease {
 }
 interface ApiModule extends ApiRelease {
 	id: string;
+	updatedAt: string;
 	title: string;
 	description?: string | null;
 	position: number;
@@ -73,6 +75,7 @@ interface ApiModule extends ApiRelease {
 }
 interface ApiLesson extends ApiRelease {
 	id: string;
+	updatedAt: string;
 	moduleId: string | null;
 	title: string;
 	description?: string | null;
@@ -84,6 +87,7 @@ interface ApiLesson extends ApiRelease {
 }
 interface ApiActivity {
 	id: string;
+	updatedAt: string;
 	title: string;
 	type:
 		| "reading"
@@ -751,6 +755,8 @@ export interface CourseBeforeRow {
 export const MAX_PREREQUISITES = 10;
 
 export interface CourseDetailsData extends AdminPage {
+	/** The version shown, sent back so a save over someone else's is refused. */
+	version: string;
 	course: CourseHead;
 	values: Record<string, string>;
 	/** The courses a person completes before enrolling in this one, in order. */
@@ -810,6 +816,7 @@ export function courseDetailsPage(context: PageContext): Promise<PageResult<Cour
 				return go(context, `${coursePath(courseId)}/details`, message, "prerequisites");
 			}
 			await api.send("PATCH", base, {
+				expectedUpdatedAt: optional(form, "expectedUpdatedAt"),
 				title: text(form, "title"),
 				slug: text(form, "slug"),
 				description: text(form, "description"),
@@ -863,6 +870,7 @@ export function courseDetailsPage(context: PageContext): Promise<PageResult<Cour
 		const byId = new Map(all.map((item) => [item.id, item]));
 		return {
 			course: courseHead(course),
+			version: course.updatedAt,
 			prerequisites: ids.map((id, i) => ({
 				id,
 				title: byId.get(id)?.title ?? "A course that is no longer there",
@@ -905,6 +913,8 @@ export function courseDetailsPage(context: PageContext): Promise<PageResult<Cour
 // --- A module ---------------------------------------------------------------
 
 export interface ModuleData extends AdminPage {
+	/** The version shown, sent back so a save over someone else's is refused. */
+	version: string;
 	course: CourseHead;
 	values: Record<string, string>;
 	/** When its lessons open, as a fact, for someone who may not change it. */
@@ -918,6 +928,7 @@ export function modulePage(context: PageContext): Promise<PageResult<ModuleData>
 		const path = `/courses/${courseId}/modules/${moduleId}`;
 		const result = await handle(context, async (form) => {
 			await api.send("PATCH", path, {
+				expectedUpdatedAt: optional(form, "expectedUpdatedAt"),
 				title: text(form, "title"),
 				description: text(form, "description"),
 				...releaseFromForm(form),
@@ -934,6 +945,7 @@ export function modulePage(context: PageContext): Promise<PageResult<ModuleData>
 		const [course, module] = read;
 		return {
 			course: courseHead(course),
+			version: module.updatedAt,
 			values: valuesAfter(
 				{ title: module.title, description: module.description ?? "", ...releaseValues(module) },
 				result.typed,
@@ -1164,6 +1176,8 @@ export function lessonPage(context: PageContext): Promise<PageResult<LessonData>
 // --- A lesson's details -----------------------------------------------------
 
 export interface LessonDetailsData extends AdminPage {
+	/** The version shown, sent back so a save over someone else's is refused. */
+	version: string;
 	course: CourseHead;
 	lesson: LessonHead;
 	modules: { id: string; title: string }[];
@@ -1186,6 +1200,7 @@ export function lessonDetailsPage(context: PageContext): Promise<PageResult<Less
 				return go(context, coursePath(courseId), "Lesson deleted");
 			}
 			await api.send("PATCH", base, {
+				expectedUpdatedAt: optional(form, "expectedUpdatedAt"),
 				title: text(form, "title"),
 				description: text(form, "description"),
 				moduleId: optional(form, "moduleId") ?? null,
@@ -1202,6 +1217,7 @@ export function lessonDetailsPage(context: PageContext): Promise<PageResult<Less
 		return {
 			course: courseHead(read.course),
 			lesson: read.head,
+			version: read.lesson.updatedAt,
 			modules: read.modules.map((module) => ({ id: module.id, title: module.title })),
 			values: valuesAfter(
 				{
@@ -1234,6 +1250,8 @@ export interface EditorQuestion {
 }
 
 export interface ActivityData extends AdminPage {
+	/** The version shown, sent back so a save over someone else's is refused. */
+	version: string;
 	course: CourseHead;
 	lesson: LessonHead;
 	/** Null for one that is being made. */
@@ -1795,6 +1813,7 @@ export function activityPage(context: PageContext): Promise<PageResult<ActivityD
 			const config = savedConfig(form, activity);
 			const added = activity.type === "reading" ? await readingFile(api, form, lessonId) : null;
 			await api.send("PATCH", `${base}/${activityId}`, {
+				expectedUpdatedAt: optional(form, "expectedUpdatedAt"),
 				title: text(form, "title"),
 				type: activity.type,
 				config: added
@@ -1829,6 +1848,7 @@ export function activityPage(context: PageContext): Promise<PageResult<ActivityD
 			if (!isType(asked)) return context.rewrite("/404");
 			return {
 				...shared,
+				version: "",
 				activityId: null,
 				type: asked,
 				typeLabel: TYPE_LABELS[asked],
@@ -1871,6 +1891,7 @@ export function activityPage(context: PageContext): Promise<PageResult<ActivityD
 				: [];
 		return {
 			...shared,
+			version: activity.updatedAt,
 			activityId: activity.id,
 			type: activity.type,
 			typeLabel: TYPE_LABELS[activity.type] ?? activity.type,

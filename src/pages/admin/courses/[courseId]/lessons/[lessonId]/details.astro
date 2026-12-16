@@ -20,7 +20,7 @@ const { course, lesson, values } = data;
 	<Notice done={data.done} error={data.error} />
 	<LessonHeader course={course} lesson={lesson} tab="details" canChange={canChange} />
 
-	{canChange && <FormCard do="save-lesson">
+	{canChange && <FormCard do="save-lesson" fields={{ expectedUpdatedAt: data.version }}>
 		<Field label="Lesson title" name="title" value={values.title} required maxlength="500" />
 		<Field
 			label="What it covers"

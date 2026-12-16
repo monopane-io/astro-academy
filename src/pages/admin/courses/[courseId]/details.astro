@@ -62,7 +62,7 @@ const shown = (value: string | undefined) => value || "Not stated";
 	}
 
 	{canChange && <Section>
-		<FormCard do="save-course" upload>
+		<FormCard do="save-course" fields={{ expectedUpdatedAt: data.version }} upload>
 			<Field label="Title" name="title" value={values.title} required maxlength="500" />
 			<Field
 				label="Address"
