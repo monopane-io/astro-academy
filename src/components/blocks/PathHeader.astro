@@ -20,7 +20,7 @@ interface Props {
 
 const { path, tab, canChange = true } = Astro.props;
 const consequence =
-	"Its enrollments and the credentials earned with it go with it. The courses and their enrollments stay.";
+	"Its enrollments and the credentials earned with it go with it. The courses and their enrollments stay. It goes to the Trash, where it can be restored for 30 days.";
 ---
 
 <PageHeader title={path.title} trail={[{ href: "/admin/paths", label: "Learning paths" }]}>
@@ -63,6 +63,7 @@ const consequence =
 			label="Delete path"
 			name={path.title}
 			consequence={consequence}
+			undoable
 		/>
 	)
 }

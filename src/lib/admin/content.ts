@@ -526,7 +526,7 @@ async function outlineAction(
 				);
 			}
 			await api.send("DELETE", `${base}/modules/${id}`);
-			return go(context, here, "Module deleted");
+			return go(context, here, "Module moved to the trash");
 		}
 		case "move-module": {
 			const { modules } = await readOutline(api, courseId);
@@ -775,7 +775,7 @@ export function courseDetailsPage(context: PageContext): Promise<PageResult<Cour
 					throw new AdminRequestFailed(400, "Tick the box to confirm deleting the course.");
 				}
 				await api.send("DELETE", base);
-				return go(context, "/admin/courses", "Course deleted");
+				return go(context, "/admin/courses", "Course moved to the trash");
 			}
 			if (text(form, "do") === "save-discussion") {
 				await api.send("PATCH", base, { discussion: text(form, "discussion") });
@@ -1127,7 +1127,7 @@ export function lessonPage(context: PageContext): Promise<PageResult<LessonData>
 				}
 				case "delete-activity": {
 					await api.send("DELETE", `${base}/activities/${id}`);
-					return go(context, here, "Activity deleted");
+					return go(context, here, "Activity moved to the trash");
 				}
 				case "move-activity": {
 					const activities = (await api.all<ApiActivity>(`${base}/activities`)).sort(byPosition);
@@ -1197,7 +1197,7 @@ export function lessonDetailsPage(context: PageContext): Promise<PageResult<Less
 					throw new AdminRequestFailed(400, "Tick the box to confirm deleting the lesson.");
 				}
 				await api.send("DELETE", base);
-				return go(context, coursePath(courseId), "Lesson deleted");
+				return go(context, coursePath(courseId), "Lesson moved to the trash");
 			}
 			await api.send("PATCH", base, {
 				expectedUpdatedAt: optional(form, "expectedUpdatedAt"),

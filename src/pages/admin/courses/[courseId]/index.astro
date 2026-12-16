@@ -160,7 +160,8 @@ const packageFields = (pkg: { lessonId: string; activityId: string }) => ({
 							of={section.module.id}
 							fields={{ id: section.module.id }}
 							name={section.module.title}
-							consequence="The module is removed; a module with lessons in it cannot be deleted."
+							consequence="A module with lessons in it cannot be deleted. It goes to the Trash, where it can be restored for 30 days."
+							undoable
 						/>}
 					</div>
 				)}

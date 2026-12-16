@@ -56,7 +56,8 @@ const { course, lesson, tab, canChange = true } = Astro.props;
 						action={lesson.detailsHref}
 						label="Delete lesson"
 						name={lesson.title}
-						consequence="Its activities go with it."
+						consequence="Its activities go with it. It goes to the Trash, where it can be restored for 30 days."
+			undoable
 					/>
 				</Menu>
 			)

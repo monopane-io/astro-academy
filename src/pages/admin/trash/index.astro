@@ -1,0 +1,97 @@
+---
+import DeleteAction from "../../../components/blocks/DeleteAction.astro";
+import Empty from "../../../components/blocks/Empty.astro";
+import Notice from "../../../components/blocks/Notice.astro";
+import PageHeader from "../../../components/blocks/PageHeader.astro";
+import Pager from "../../../components/blocks/Pager.astro";
+import Section from "../../../components/blocks/Section.astro";
+import Table from "../../../components/blocks/Table.astro";
+import Alert from "../../../components/ui/Alert.astro";
+import Menu from "../../../components/ui/Menu.astro";
+import MenuItem from "../../../components/ui/MenuItem.astro";
+import Admin from "../../../layouts/Admin.astro";
+import { trashPage } from "../../../lib/admin/trash";
+
+const { response, data } = await trashPage(Astro);
+if (response) return response;
+---
+
+<Admin title="Trash" minutesLeft={data.minutesLeft}>
+	<Notice done={data.done} error={data.error} />
+	<PageHeader
+		title="Trash"
+		description="Courses, modules, lessons, activities and learning paths deleted in the last 30 days. Restoring one brings it back as it was, with what was in it and your learners' progress. After 30 days it is deleted for good."
+	/>
+	{
+		!data.canRestore && (
+			<Alert class="mb-6" data-admin-read-only>
+				Your role in this project lets you see the trash, not restore from it.
+			</Alert>
+		)
+	}
+
+	<Section title="Deleted" id="trash" description="Newest first.">
+		<Table
+			label="Deleted"
+			columns={[
+				{ label: "Name" },
+				{ label: "Deleted", align: "right", hide: true },
+				{ label: "Deleted for good", align: "right", hide: true },
+				{ label: "" },
+			]}
+		>
+			{
+				data.items.map((item) => (
+					<tr data-admin-trash={item.title}>
+						<td>
+							<span class="block font-medium">{item.title}</span>
+							<span class="block text-muted-foreground text-sm">{item.kindLabel}</span>
+						</td>
+						<td class="hidden whitespace-nowrap text-end text-muted-foreground text-sm md:table-cell">{item.deletedOn}</td>
+						<td class="hidden whitespace-nowrap text-end text-muted-foreground text-sm md:table-cell">{item.goesOn}</td>
+						<td class="text-end">
+							{data.canRestore && (
+								<Menu label={`Actions for ${item.title}`}>
+									<MenuItem fields={{ do: "restore", trashId: item.id }}>Restore</MenuItem>
+									{data.canDelete && (
+										<DeleteAction part="item" do="delete-for-good" of={item.id} label="Delete for good" />
+									)}
+								</Menu>
+							)}
+						</td>
+					</tr>
+				))
+			}
+			{
+				data.items.length === 0 && (
+					<Empty
+						slot="empty"
+						icon="trash"
+						bare
+						title="The trash is empty"
+						description="What you delete from Courses or Learning paths waits here for 30 days."
+					/>
+				)
+			}
+			{
+				(data.moreHref || data.firstHref) && (
+					<Pager slot="footer" summary="Newest first" firstHref={data.firstHref} nextHref={data.moreHref} nextLabel="Older" />
+				)
+			}
+		</Table>
+	</Section>
+
+	{
+		data.canDelete &&
+			data.items.map((item) => (
+				<DeleteAction
+					part="dialog"
+					do="delete-for-good"
+					of={item.id}
+					fields={{ trashId: item.id }}
+					name={item.title}
+					consequence="What was in it and your learners' progress in it are deleted too."
+				/>
+			))
+	}
+</Admin>

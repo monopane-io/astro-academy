@@ -108,7 +108,8 @@ const { course, lesson } = data;
 								of={activity.id}
 								fields={{ id: activity.id }}
 								name={activity.title}
-								consequence="Progress users have made on it goes with it."
+								consequence="Progress users have made on it goes with it. It goes to the Trash, where it can be restored for 30 days."
+								undoable
 							/>}
 						</ItemRow>
 					))}

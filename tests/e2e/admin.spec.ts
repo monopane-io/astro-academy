@@ -534,8 +534,16 @@ test("an admin builds a course in the editor, and a user takes it", async ({ pag
 	await openDelete();
 	await confirm.getByRole("button", { name: "Delete", exact: true }).click();
 	await expect(page).toHaveURL(/\/admin\/courses\?done=/);
-	await expect(done).toHaveText("Course deleted");
+	await expect(done).toHaveText("Course moved to the trash");
 	await expect(page.locator(`[data-admin-course="${slug}"]`)).toHaveCount(0);
+	// It waits in the Trash, and comes back from there as it was (#957).
+	await page.goto("/admin/trash");
+	await page.getByLabel(`Actions for ${title}`, { exact: true }).click();
+	await page.getByRole("button", { name: "Restore", exact: true }).click();
+	await expect(done).toHaveText("Restored");
+	await expect(page.locator(`[data-admin-trash="${title}"]`)).toHaveCount(0);
+	await page.goto("/admin/courses");
+	await expect(page.locator(`[data-admin-course="${slug}"]`)).toHaveCount(1);
 	await page.getByRole("button", { name: "Leave admin" }).click();
 });
 
@@ -601,7 +609,7 @@ test("an admin makes a learning path, orders its courses and publishes it", asyn
 		.getByRole("alertdialog", { name: `Delete ${title}?` })
 		.getByRole("button", { name: "Delete", exact: true })
 		.click();
-	await expect(done).toHaveText("Path deleted");
+	await expect(done).toHaveText("Path moved to the trash");
 	await expect(page.locator(`[data-admin-path="${slug}"]`)).toHaveCount(0);
 	await page.goto("/courses/taking-a-path");
 	await expect(page.getByRole("heading", { level: 1 })).toHaveText("Taking a path");

@@ -277,7 +277,7 @@ export function pathDetailsPage(context: PageContext): Promise<PageResult<PathDe
 					throw new AdminRequestFailed(400, "Tick the box to confirm deleting the path.");
 				}
 				await api.send("DELETE", base);
-				return go(context, pathsPath, "Path deleted");
+				return go(context, pathsPath, "Path moved to the trash");
 			}
 			if (text(form, "do") === "save-badge") {
 				await api.send("PATCH", base, { achievement: achievementFromForm(form) });
