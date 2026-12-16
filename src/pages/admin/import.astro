@@ -7,6 +7,7 @@ import Section from "../../components/blocks/Section.astro";
 import Table from "../../components/blocks/Table.astro";
 import Alert from "../../components/ui/Alert.astro";
 import Button from "../../components/ui/Button.astro";
+import Checkbox from "../../components/ui/Checkbox.astro";
 import Field from "../../components/ui/Field.astro";
 import Input from "../../components/ui/Input.astro";
 import Admin from "../../layouts/Admin.astro";
@@ -49,8 +50,8 @@ const kindLabel = check?.kind === "assignments" ? "open training" : "completions
 
 	{
 		packages && (
-			<Section title="Packages" id="packages-outcome" description="Each package that could be used is a draft course: publish it when it is ready.">
-				<Table label="Packages sent" columns={[{ label: "File" }, { label: "What became of it" }]}>
+			<Section title="Packages" id="packages-outcome" description="Each package that could be used is a course: publish a draft when it is ready.">
+				<Table label="Packages sent" columns={[{ label: "File" }, { label: "What became of it" }, { label: "Status" }]}>
 					{packages.map((item) => (
 						<tr data-package-outcome={item.course ? "added" : "refused"}>
 							<td class="break-words">{item.name}</td>
@@ -61,6 +62,7 @@ const kindLabel = check?.kind === "assignments" ? "open training" : "completions
 									<span class="text-destructive">{item.problem}</span>
 								)}
 							</td>
+							<td data-package-status>{item.status ? (item.status === "published" ? "Published" : "Draft") : ""}</td>
 						</tr>
 					))}
 				</Table>
@@ -143,12 +145,13 @@ grace@example.com,FS-2019,2025-11-02,,,</code></pre>
 	<Section
 		title="Course packages"
 		id="packages"
-		description="SCORM zips, up to 50 at a time and 2 GB in all. Each becomes a draft course with one lesson; one that cannot be used is left out, with why."
+		description="SCORM zips, up to 50 at a time and 2 GB in all. Each becomes a course with one lesson, a draft unless you tick the box; one that cannot be used is left out, with why."
 	>
 		{
 			data.canContent ? (
 				<FormCard do="complete-packages" fields={{ job: "" }} data-package-import>
 					<Field label="Zip files" name="packages" type="file" accept=".zip,application/zip" multiple required />
+					<Checkbox label="Publish when ready" name="publish" />
 					<p class="text-muted-foreground text-sm" role="status" aria-live="polite" hidden data-package-progress></p>
 					<noscript><p class="text-muted-foreground text-sm">Uploading packages needs JavaScript in this browser.</p></noscript>
 					<Fragment slot="actions">
@@ -229,6 +232,7 @@ grace@example.com,FS-2019,2025-11-02,,,</code></pre>
 				const body = new FormData();
 				body.set("do", "package-addresses");
 				body.set("packages", JSON.stringify(files.map((file) => ({ name: file.name, size: file.size }))));
+				if (form.querySelector<HTMLInputElement>('input[name="publish"]')?.checked) body.set("publish", "on");
 				const reply = await fetch(location.pathname, { method: "POST", body });
 				const answer = (await reply.json().catch(() => null)) as {
 					job?: { id: string };

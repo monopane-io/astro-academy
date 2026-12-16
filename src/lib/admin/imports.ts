@@ -63,8 +63,10 @@ export interface ImportLine {
 /** A package sent, and what became of it. */
 export interface PackageOutcome {
 	name: string;
-	/** The draft course it became; null when it could not be used. */
+	/** The course it became; null when it could not be used. */
 	course: { title: string; href: string } | null;
+	/** Whether that course was published or left a draft. */
+	status: "published" | "draft" | null;
 	problem: string | null;
 }
 
@@ -214,6 +216,7 @@ export function importHistoryPage(context: PageContext): Promise<PageResult<Impo
 					return Response.json(
 						await api.send("POST", "/imports/scorm", {
 							packages: packages.map((p) => ({ fileName: p.name, size: p.size })),
+							status: text(form, "publish") === "on" ? "published" : "draft",
 						}),
 					);
 				} catch (failure) {
@@ -344,6 +347,7 @@ async function completePackages(api: AdminApi, jobId: string): Promise<PackageOu
 		fileName: string;
 		courseId: string | null;
 		title: string | null;
+		status: "published" | "draft" | null;
 		error: { code: string; message: string } | null;
 	}[];
 	return packages.map((item) => ({
@@ -354,6 +358,7 @@ async function completePackages(api: AdminApi, jobId: string): Promise<PackageOu
 					href: `/admin/courses/${item.courseId}`,
 				}
 			: null,
+		status: item.status ?? null,
 		problem: item.error
 			? item.error.code === "UPLOAD_NOT_RECEIVED"
 				? "The file did not arrive. Add it again."

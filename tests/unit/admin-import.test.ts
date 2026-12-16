@@ -141,11 +141,18 @@ describe("the Import page", () => {
 					status: "completed",
 					result: {
 						packages: [
-							{ fileName: "fire.zip", courseId: "crs_new", title: "Fire safety 2", error: null },
+							{
+								fileName: "fire.zip",
+								courseId: "crs_new",
+								title: "Fire safety 2",
+								status: "published",
+								error: null,
+							},
 							{
 								fileName: "lost.zip",
 								courseId: null,
 								title: null,
+								status: null,
 								error: { code: "UPLOAD_NOT_RECEIVED", message: "The zip has not arrived" },
 							},
 						],
@@ -161,9 +168,43 @@ describe("the Import page", () => {
 			{
 				name: "fire.zip",
 				course: { title: "Fire safety 2", href: "/admin/courses/crs_new" },
+				status: "published",
 				problem: null,
 			},
-			{ name: "lost.zip", course: null, problem: "The file did not arrive. Add it again." },
+			{
+				name: "lost.zip",
+				course: null,
+				status: null,
+				problem: "The file did not arrive. Add it again.",
+			},
+		]);
+	});
+
+	it("asks for the packages published only when the box is ticked", async () => {
+		const sent: unknown[] = [];
+		for (const publish of [undefined, "on"]) {
+			const calls = monopane(
+				{
+					"GET /courses": COURSES,
+					"GET /imports/course-map": { data: [] },
+					"POST /imports/scorm": { job: { id: "job_1" }, uploads: [] },
+				},
+				ALL,
+			);
+			await importHistoryPage(
+				adminPage("/admin/import", {
+					form: {
+						do: "package-addresses",
+						packages: JSON.stringify([{ name: "fire.zip", size: 10 }]),
+						...(publish ? { publish } : {}),
+					},
+				}),
+			);
+			sent.push(calls.find((call) => call.method === "POST")?.body);
+		}
+		expect(sent).toEqual([
+			{ packages: [{ fileName: "fire.zip", size: 10 }], status: "draft" },
+			{ packages: [{ fileName: "fire.zip", size: 10 }], status: "published" },
 		]);
 	});
 
