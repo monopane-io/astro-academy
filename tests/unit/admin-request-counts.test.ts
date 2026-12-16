@@ -69,6 +69,7 @@ const longCourse = () => {
 		},
 		"GET /courses/crs_1/modules": list([]),
 		"GET /courses/crs_1/lessons": list(lessons),
+		"GET /activities": list([]),
 	};
 };
 
@@ -88,7 +89,7 @@ describe("a page of many rows", () => {
 		);
 		expect(result.data?.sections[0]?.lessons).toHaveLength(MANY);
 		expect(result.data?.hasDrafts).toBe(true);
-		expect(calls.length).toBeLessThan(10);
+		expect(calls.length).toBeLessThan(11);
 	});
 
 	it("a course's preview does not read lesson by lesson", async () => {

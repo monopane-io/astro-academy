@@ -9,7 +9,8 @@ import Icon from "../ui/Icon.astro";
  * on 12 January"); it stays a link, and its page says the same. In a preview
  * the same line says each lesson's rule, with no lock. Each module's and
  * lesson's title and description carry its own `lang`: a course may be
- * partly translated.
+ * partly translated. A module that is one SCORM package is one row with
+ * the module's title, state and length, and opens the player.
  */
 interface Props {
 	outline: Outline[];
@@ -26,7 +27,11 @@ const { outline, enrolled } = Astro.props;
 			{section.moduleDescription && <p class="mt-1 text-muted-foreground" lang={section.moduleLang}>{section.moduleDescription}</p>}
 			<ol class="track mt-3">
 				{section.lessons.map((lesson) => (
-					<li data-lesson-state={lesson.status} data-locked={lesson.locked ? "" : undefined}>
+					<li
+						data-lesson-state={lesson.status}
+						data-locked={lesson.locked ? "" : undefined}
+						data-package-module={lesson.package ? lesson.title : undefined}
+					>
 						{enrolled ? (
 							<a class="font-medium text-lg hover:text-primary" href={lesson.href} lang={lesson.lang}>
 								{lesson.title}
@@ -36,6 +41,9 @@ const { outline, enrolled } = Astro.props;
 						)}
 						{enrolled && lesson.statusLabel && (
 							<span class="text-muted-foreground text-sm">{lesson.statusLabel}</span>
+						)}
+						{lesson.package?.duration && (
+							<span class="text-muted-foreground text-sm">{lesson.package.duration}</span>
 						)}
 						{lesson.opens && (
 							<span class="inline-flex items-center gap-1 text-muted-foreground text-sm" data-lesson-opens>

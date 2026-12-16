@@ -3,6 +3,8 @@ import { type OutlineSection, type Progress, listCourseActivities } from "./mono
 export interface LessonState {
 	total: number;
 	done: number;
+	/** An activity of it is under way, none done: a package opened and left part-way. */
+	started?: boolean;
 }
 
 export function isDone(record: Progress | undefined): boolean {
@@ -27,9 +29,26 @@ export async function lessonStates(
 		// A lesson not in the outline is not published.
 		if (!state) continue;
 		state.total += 1;
-		if (isDone(progress.get(activity.id))) state.done += 1;
+		const record = progress.get(activity.id);
+		if (isDone(record)) state.done += 1;
+		else if (record && record.status !== "not_started") state.started = true;
 	}
 	return states;
+}
+
+/**
+ * The lessons that are one SCORM package: their only published activity is
+ * `scorm`. A course or a module whose one lesson is such a lesson is shown
+ * and played as that package; the lesson stays in the data.
+ */
+export function packageLessons(activities: { lessonId: string; type: string }[]): Set<string> {
+	const count = new Map<string, number>();
+	for (const { lessonId } of activities) count.set(lessonId, (count.get(lessonId) ?? 0) + 1);
+	return new Set(
+		activities
+			.filter((activity) => activity.type === "scorm" && count.get(activity.lessonId) === 1)
+			.map((activity) => activity.lessonId),
+	);
 }
 
 export function totals(states: Map<string, LessonState>): LessonState {

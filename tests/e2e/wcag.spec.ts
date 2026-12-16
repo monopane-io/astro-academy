@@ -456,6 +456,30 @@ test.beforeAll(async ({ request }) => {
 			}
 		}
 	}
+	// A course that is one SCORM package, and one with a module that is
+	// (#940): each page shows the package and, to an owner, its upload form.
+	for (const modular of [false, true]) {
+		const made = await api<{ id: string }>(request, "POST", "/courses", {
+			title: modular ? "Packages by module" : "One package",
+			slug: `one-package-${modular ? "module" : "course"}-${STAMP}`,
+		});
+		const base = `/courses/${made.id}`;
+		const module = modular
+			? await api<{ id: string }>(request, "POST", `${base}/modules`, { title: "Basics" })
+			: null;
+		const lesson = await api<{ id: string }>(request, "POST", `${base}/lessons`, {
+			title: "The package",
+			moduleId: module?.id ?? null,
+		});
+		await api(request, "POST", `${base}/lessons/${lesson.id}/activities`, {
+			title: "Hello package",
+			type: "scorm",
+			config: {},
+		});
+		if (modular) await api(request, "POST", `${base}/lessons`, { title: "Before you start" });
+		await api(request, "POST", `${base}/publish`);
+		RESULTS.push(`/admin${base}`);
+	}
 	// A course in French (#611): a course's Translations tab links to a
 	// language's page, and it to each part's, only once it has one.
 	if (course) {

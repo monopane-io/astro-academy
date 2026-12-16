@@ -8,18 +8,22 @@ import FormCard from "./FormCard.astro";
  * straight to Monopane's upload address (it can be 500 MB; it never passes
  * through this site), then the form asks Monopane to check it. Needs script:
  * without it, the form says so. Its button is secondary: the page's one
- * primary button saves the activity.
+ * primary button saves the activity. On a course's page, `fields` name the
+ * lesson and activity it is for, and `scope` keeps each form's field apart.
  */
 interface Props {
 	/** There is a package already: this one replaces it. */
 	replace: boolean;
+	fields?: Record<string, string>;
+	scope?: string;
 }
 
-const { replace } = Astro.props;
+const { replace, fields, scope } = Astro.props;
 ---
 
-<FormCard do="complete-package" data-package-upload>
+<FormCard do="complete-package" fields={fields} data-package-upload>
 	<Field
+		scope={scope}
 		label={replace ? "A new zip file" : "Zip file"}
 		name="package"
 		type="file"
@@ -59,7 +63,9 @@ const { replace } = Astro.props;
 			if (button) button.disabled = true;
 			try {
 				say("Getting an upload address…");
-				const body = new FormData();
+				// The form's own hidden fields say which activity, never the zip.
+				const body = new FormData(form);
+				body.delete("package");
 				body.set("do", "package-address");
 				body.set("size", String(file.size));
 				const reply = await fetch(location.pathname, { method: "POST", body });

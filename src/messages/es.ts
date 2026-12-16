@@ -764,6 +764,7 @@ export default {
 	"outline.nothingYet": "Nada que hacer todavía",
 	"outline.done": "Hecho",
 	"outline.notStarted": "Sin empezar",
+	"outline.inProgress": "En curso",
 	"outline.doneOf": "{done} de {total} hechas",
 	"outline.opensOn": "Se abre el {day}",
 	"outline.opensAfter": "Se abre cuando termines «{lesson}»",

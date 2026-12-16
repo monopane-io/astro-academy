@@ -5,14 +5,17 @@ import Facts from "../../../../components/blocks/Facts.astro";
 import ItemList from "../../../../components/blocks/ItemList.astro";
 import ItemRow from "../../../../components/blocks/ItemRow.astro";
 import Notice from "../../../../components/blocks/Notice.astro";
+import PackageUpload from "../../../../components/blocks/PackageUpload.astro";
 import Prices from "../../../../components/blocks/Prices.astro";
 import Section from "../../../../components/blocks/Section.astro";
 import Split from "../../../../components/blocks/Split.astro";
+import Alert from "../../../../components/ui/Alert.astro";
 import Badge from "../../../../components/ui/Badge.astro";
 import Button from "../../../../components/ui/Button.astro";
 import Input from "../../../../components/ui/Input.astro";
 import Menu from "../../../../components/ui/Menu.astro";
 import MenuItem from "../../../../components/ui/MenuItem.astro";
+import TextLink from "../../../../components/ui/TextLink.astro";
 import Admin from "../../../../layouts/Admin.astro";
 import { courseOutlinePage } from "../../../../lib/admin/content";
 import { mayChange } from "../../../../lib/admin/pages";
@@ -23,6 +26,10 @@ const canChange = await mayChange(Astro, "project.content.write");
 const canPrice = await mayChange(Astro, "project.offers.manage");
 const { course, prices } = data;
 const status = (published: boolean) => (published ? "published" : "draft");
+const packageFields = (pkg: { lessonId: string; activityId: string }) => ({
+	lessonId: pkg.lessonId,
+	activityId: pkg.activityId,
+});
 ---
 
 <Admin title={course.title} minutesLeft={data.minutesLeft}>
@@ -71,6 +78,25 @@ const status = (published: boolean) => (published ? "published" : "draft");
 			]}
 			data-course-numbers={`${data.enrolled} enrolled, ${data.completed} completed`}
 		/>
+
+	{
+		data.package && (
+			<Section
+				title="This course is one SCORM package"
+				description="Learners go straight from Start to the package. Its lesson is still in the outline below."
+				id="package"
+				class="max-w-form"
+			>
+				<div class="flex flex-col gap-6" data-course-package>
+					{data.package.problem && <Alert variant="error">{data.package.problem}</Alert>}
+					{data.package.facts && <Facts items={data.package.facts.items} data-admin-package />}
+					{canChange && !data.package.problem && (
+						<PackageUpload replace={data.package.facts !== null} fields={packageFields(data.package)} scope="course" />
+					)}
+				</div>
+			</Section>
+		)
+	}
 
 	{
 		data.sections.map((section) => (
@@ -164,6 +190,17 @@ const status = (published: boolean) => (published ? "published" : "draft");
 						</form>
 					</li>}
 				</ItemList>
+				{section.package && (
+					<div class="mt-4 flex flex-col gap-4" data-module-package={section.module?.title}>
+						<p class="text-muted-foreground text-sm">
+							This module is one SCORM package, shown to learners as one row:{" "}
+							<TextLink href={section.package.href}>{section.package.title}</TextLink>.
+						</p>
+						{canChange && (
+							<PackageUpload replace fields={packageFields(section.package)} scope={section.package.activityId} />
+						)}
+					</div>
+				)}
 			</Section>
 		))
 	}

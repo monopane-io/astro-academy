@@ -78,6 +78,22 @@ test("an admin uploads a SCORM package, and a user plays it in the lesson", asyn
 	await page.getByRole("button", { name: "Publish everything" }).click();
 	await expect(done).toHaveText("The course and everything in it is published");
 
+	// A course of one package: its page shows the package and replaces it,
+	// with no lesson page to open.
+	const own = page.locator("[data-course-package]");
+	await expect(
+		page.getByRole("heading", { name: "This course is one SCORM package" }),
+	).toBeVisible();
+	await expect(own.locator("[data-admin-package]")).toContainText("Hello, SCORM");
+	await own.getByLabel("A new zip file").setInputFiles({
+		name: "hello.zip",
+		mimeType: "application/zip",
+		buffer: scormPackage(),
+	});
+	await own.getByRole("button", { name: "Replace package" }).click();
+	await expect(done).toHaveText("Package uploaded: SCORM 1.2");
+	expect(page.url().split("?")[0]).toBe(courseUrl);
+
 	// --- A user plays it ------------------------------------------------------
 	const userContext = await browser.newContext();
 	const user = await userContext.newPage();
@@ -85,8 +101,8 @@ test("an admin uploads a SCORM package, and a user plays it in the lesson", asyn
 	await user.getByLabel("Your name").fill("Grace Hopper");
 	await user.getByLabel("Email address").fill(`grace-${Date.now()}@example.com`);
 	await user.getByRole("button", { name: "Sign in", exact: true }).click();
+	// One package: enrolling opens its player, with no outline between.
 	await user.getByRole("button", { name: "Enrol in this course" }).click();
-	await user.getByRole("link", { name: "Start the course" }).click();
 	await expect(user).toHaveURL(new RegExp(`/courses/${slug}/${lessonId}$`));
 
 	const activity = user.locator("[data-activity=scorm]");

@@ -15,6 +15,7 @@ import type { LiveSession } from "../monopane";
  * user only sees something when it and everything above it is published.
  */
 import type { PageContext, PageResult } from "../pages";
+import { packageLessons } from "../progress";
 import { type AdminApi, AdminRequestFailed } from "./api";
 import { type ReviewerChoice, reviewerChoices } from "./grading";
 import { adminWhen, placesText, sessionHref } from "./live-sessions";
@@ -426,6 +427,23 @@ export interface EditorSection {
 		opens: string | null;
 	} | null;
 	lessons: EditorLesson[];
+	/** A module that is one SCORM package: its package, replaced from here. */
+	package: CoursePackage | null;
+}
+
+/**
+ * The SCORM package of a course or module that is one: its only published
+ * lesson holds only that published activity, so learners see the package.
+ */
+export interface CoursePackage {
+	lessonId: string;
+	activityId: string;
+	title: string;
+	href: string;
+	/** Read for a course that is one package; a module's row links to them. */
+	facts: PackageFacts | null;
+	/** Why the package cannot be shown or replaced, when it cannot. */
+	problem: string | null;
 }
 
 export interface CourseOutlineData extends AdminPage {
@@ -435,6 +453,8 @@ export interface CourseOutlineData extends AdminPage {
 	completed: number;
 	/** True when something in the course is still a draft. */
 	hasDrafts: boolean;
+	/** The course is one SCORM package: its facts and Replace package on this page. */
+	package: CoursePackage | null;
 	/** Its prices, while the academy has Stripe connected (prices.ts). */
 	prices: ItemPrices;
 	/** What was typed in a price that was refused, to show it again. */
@@ -452,6 +472,14 @@ async function outlineAction(
 	const id = text(form, "id");
 	const priced = await priceAction(api, { courseId }, form);
 	if (priced) return go(context, here, priced, "prices");
+	const pkg = await packageAction(
+		context,
+		api,
+		`${base}/lessons/${encodeURIComponent(text(form, "lessonId"))}/activities/${encodeURIComponent(text(form, "activityId"))}`,
+		form,
+		here,
+	);
+	if (pkg) return pkg;
 	switch (text(form, "do")) {
 		case "toggle-course": {
 			const status = flip(text(form, "status"));
@@ -545,11 +573,50 @@ export function courseOutlinePage(context: PageContext): Promise<PageResult<Cour
 			mayChange(context, "project.content.write").then((may) =>
 				may ? api.get<ApiDrafts>(`/courses/${courseId}/drafts`) : null,
 			),
+			api.all<ApiActivity & { lessonId: string }>("/activities", {
+				courseId,
+				status: "published",
+				answers: "omit",
+			}),
 		]);
 		rest.catch(() => {});
 		const course = await found(context, api.get<ApiCourse>(`/courses/${courseId}`));
 		if (course instanceof Response) return course;
-		const [{ modules, lessons }, stats, prices, drafts] = await rest;
+		const [{ modules, lessons }, stats, prices, drafts, activities] = await rest;
+
+		// What learners see: published lessons, outside a module or in a published one.
+		const shown = lessons.filter(
+			(lesson) =>
+				lesson.status === "published" &&
+				(lesson.moduleId === null ||
+					modules.some((module) => module.id === lesson.moduleId && module.status === "published")),
+		);
+		const packages = packageLessons(activities);
+		const packageOf = (group: ApiLesson[]): CoursePackage | null => {
+			const activity =
+				group.length === 1 && packages.has(group[0].id)
+					? activities.find((item) => item.lessonId === group[0].id)
+					: undefined;
+			if (!activity) return null;
+			return {
+				lessonId: activity.lessonId,
+				activityId: activity.id,
+				title: activity.title,
+				href: activityPath(courseId, activity.lessonId, activity.id),
+				facts: null,
+				problem: null,
+			};
+		};
+		const whole = packageOf(shown);
+		if (whole) {
+			Object.assign(
+				whole,
+				await readPackage(
+					api,
+					`/courses/${courseId}/lessons/${whole.lessonId}/activities/${whole.activityId}`,
+				),
+			);
+		}
 		prices.published = course.status === "published";
 
 		const rows = (group: ApiLesson[]): EditorLesson[] =>
@@ -564,7 +631,9 @@ export function courseOutlinePage(context: PageContext): Promise<PageResult<Cour
 			}));
 		const loose = lessons.filter((lesson) => lesson.moduleId === null);
 		const sections: EditorSection[] = [
-			...(loose.length > 0 || modules.length === 0 ? [{ module: null, lessons: rows(loose) }] : []),
+			...(loose.length > 0 || modules.length === 0
+				? [{ module: null, lessons: rows(loose), package: null }]
+				: []),
 			...modules.map((module, index) => ({
 				module: {
 					id: module.id,
@@ -577,6 +646,8 @@ export function courseOutlinePage(context: PageContext): Promise<PageResult<Cour
 					opens: releaseMark(module),
 				},
 				lessons: rows(lessons.filter((lesson) => lesson.moduleId === module.id)),
+				// The course's own package is shown once, above.
+				package: whole ? null : packageOf(shown.filter((lesson) => lesson.moduleId === module.id)),
 			})),
 		];
 
@@ -588,6 +659,7 @@ export function courseOutlinePage(context: PageContext): Promise<PageResult<Cour
 			hasDrafts:
 				drafts !== null &&
 				(drafts.course || drafts.modules + drafts.lessons + drafts.activities > 0),
+			package: whole,
 			prices,
 			typedPrice: result.typed?.do === "add-price" ? result.typed : undefined,
 			done: doneMessage(context),
@@ -1169,6 +1241,58 @@ export function packageFacts(pkg: ApiPackage): PackageFacts {
 	};
 }
 
+/** A SCORM activity's package (`activity` is its address at Monopane), or why it cannot be read. */
+async function readPackage(
+	api: AdminApi,
+	activity: string,
+): Promise<{ facts: PackageFacts | null; problem: string | null }> {
+	try {
+		return { facts: packageFacts(await api.get<ApiPackage>(`${activity}/package`)), problem: null };
+	} catch (failure) {
+		if (!(failure instanceof AdminRequestFailed)) throw failure;
+		return { facts: null, problem: failure.status === 404 ? null : failure.message };
+	}
+}
+
+/**
+ * PackageUpload's two posts, on the activity's page or its course's:
+ * `package-address` asks for the address the page's script sends the zip
+ * to (it never passes through this site), `complete-package` has Monopane
+ * check it. Null for any other form.
+ */
+async function packageAction(
+	context: PageContext,
+	api: AdminApi,
+	activity: string,
+	form: FormData,
+	back: string,
+): Promise<Response | null> {
+	const action = text(form, "do");
+	if (action === "package-address") {
+		try {
+			const upload = await api.send<{ uploadUrl: string; headers?: Record<string, string> }>(
+				"POST",
+				`${activity}/package`,
+				{ size: Number(text(form, "size")) },
+			);
+			return Response.json({ uploadUrl: upload.uploadUrl, headers: upload.headers ?? {} });
+		} catch (failure) {
+			if (!(failure instanceof AdminRequestFailed)) throw failure;
+			return Response.json({ error: failure.message }, { status: 400 });
+		}
+	}
+	if (action === "complete-package") {
+		// Monopane checks the zip it was sent, and says why when it refuses it.
+		const pkg = await api.send<ApiPackage>("POST", `${activity}/package/complete`);
+		return go(
+			context,
+			back,
+			`Package uploaded: SCORM ${pkg.version}${pkg.scoCount > 1 ? `, ${pkg.scoCount} SCOs` : ""}`,
+		);
+	}
+	return null;
+}
+
 /** A number as typed: "1.5" or "1,5", spaces ignored; null when it is not one. */
 export function numberFrom(typed: string): number | null {
 	const compact = typed.replace(/\s+/g, "");
@@ -1577,30 +1701,14 @@ export function activityPage(context: PageContext): Promise<PageResult<ActivityD
 					? go(context, activityPath(courseId, lessonId, activity.id), "Quiz added as a draft")
 					: go(context, lessonHref, `${TYPE_LABELS[activity.type]} added as a draft`, activity.id);
 			}
-			if (action === "package-address") {
-				// Asked by the page's script, which then sends the zip straight to
-				// Monopane's upload address: it never passes through this site.
-				try {
-					const upload = await api.send<{ uploadUrl: string; headers?: Record<string, string> }>(
-						"POST",
-						`${base}/${activityId}/package`,
-						{ size: Number(text(form, "size")) },
-					);
-					return Response.json({ uploadUrl: upload.uploadUrl, headers: upload.headers ?? {} });
-				} catch (failure) {
-					if (!(failure instanceof AdminRequestFailed)) throw failure;
-					return Response.json({ error: failure.message }, { status: 400 });
-				}
-			}
-			if (action === "complete-package") {
-				// Monopane checks the zip it was sent, and says why when it refuses it.
-				const pkg = await api.send<ApiPackage>("POST", `${base}/${activityId}/package/complete`);
-				return go(
-					context,
-					activityPath(courseId, lessonId, activityId),
-					`Package uploaded: SCORM ${pkg.version}${pkg.scoCount > 1 ? `, ${pkg.scoCount} SCOs` : ""}`,
-				);
-			}
+			const pkg = await packageAction(
+				context,
+				api,
+				`${base}/${activityId}`,
+				form,
+				activityPath(courseId, lessonId, activityId),
+			);
+			if (pkg) return pkg;
 			const activity = await readActivity();
 			if (action === "delete-question") {
 				const questions = questionsOf(activity.config);
@@ -1681,16 +1789,10 @@ export function activityPage(context: PageContext): Promise<PageResult<ActivityD
 		const activity = (await api.all<ApiActivity>(base)).find((item) => item.id === activityId);
 		if (!activity) return context.rewrite("/404");
 		const here = activityPath(courseId, lessonId, activityId);
-		let pkg: PackageFacts | null = null;
-		let packageProblem: string | null = null;
-		if (activity.type === "scorm") {
-			try {
-				pkg = packageFacts(await api.get<ApiPackage>(`${base}/${activityId}/package`));
-			} catch (failure) {
-				if (!(failure instanceof AdminRequestFailed)) throw failure;
-				if (failure.status !== 404) packageProblem = failure.message;
-			}
-		}
+		const { facts: pkg, problem: packageProblem } =
+			activity.type === "scorm"
+				? await readPackage(api, `${base}/${activityId}`)
+				: { facts: null, problem: null };
 		const reviewers =
 			activity.type === "hand_in"
 				? await reviewerChoices(api, stringList(activity.config?.reviewers))

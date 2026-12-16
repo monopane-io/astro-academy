@@ -528,6 +528,7 @@ describe("Publish everything", () => {
 		"GET /courses/crs_1/modules": list([
 			{ id: "mod_old", title: "Old", status: "archived", position: 0 },
 		]),
+		"GET /activities": list([]),
 		"GET /courses/crs_1/lessons": list([
 			{ id: "lsn_1", title: "One", status: "published", moduleId: null, position: 0 },
 		]),
@@ -624,6 +625,7 @@ describe("deleting a module", () => {
 			"GET /courses/crs_1/modules": list([
 				{ id: "mod_1", title: "One", status: "draft", position: 0 },
 			]),
+			"GET /activities": list([]),
 			"GET /courses/crs_1/lessons": list([
 				{
 					id: "lsn_1",
@@ -656,6 +658,7 @@ describe("a course's preview", () => {
 			"GET /courses/crs_1/modules": list([
 				{ id: "mod_old", title: "Old material", status: "archived", position: 0 },
 			]),
+			"GET /activities": list([]),
 			"GET /courses/crs_1/lessons": list([
 				{
 					id: "lsn_old",
@@ -682,6 +685,7 @@ describe("a course's preview", () => {
 			"GET /courses/crs_1/modules": list([
 				{ id: "mod_1", title: "Coming soon", status: "draft", position: 0 },
 			]),
+			"GET /activities": list([]),
 			"GET /courses/crs_1/lessons": list([
 				{ id: "lsn_1", title: "Lesson", status: "published", moduleId: "mod_1", position: 0 },
 			]),

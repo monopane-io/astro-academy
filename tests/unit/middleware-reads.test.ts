@@ -83,7 +83,7 @@ it.each([
 		false,
 		[
 			["api-keys/current", "branding", "courses"],
-			["course-ratings", "courses/crs_1/lessons", "courses/crs_1/modules", "offers"],
+			["activities", "course-ratings", "courses/crs_1/lessons", "courses/crs_1/modules", "offers"],
 		],
 	],
 	[

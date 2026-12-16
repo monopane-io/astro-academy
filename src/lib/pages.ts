@@ -211,7 +211,7 @@ import {
 } from "./monopane";
 import type { BoughtCode, HandIn } from "./monopane";
 import { type ResultView, practiceStartHref, resultView } from "./practice";
-import { type LessonState, isDone, lessonStates, totals } from "./progress";
+import { type LessonState, isDone, lessonStates, packageLessons, totals } from "./progress";
 import {
 	type Question,
 	answersFromForm,
@@ -385,6 +385,11 @@ export interface OutlineLesson {
 	 * there is nothing to say.
 	 */
 	opens: string | null;
+	/**
+	 * Set for a module that is one SCORM package, drawn as this one row: the
+	 * module's title, its length ("25 min", or null), and the row opens the player.
+	 */
+	package?: { duration: string | null };
 }
 
 export interface Outline {
@@ -549,6 +554,8 @@ interface OutlineOptions {
 	openings?: Map<string, LessonOpening>;
 	/** In a preview: each lesson's rule for when it opens, in words. Nothing is locked. */
 	notes?: Map<string, string>;
+	/** The lessons that are one SCORM package (packageLessons): a module of only one is one row. */
+	packages?: Set<string>;
 }
 
 /**
@@ -566,26 +573,59 @@ export function outline(
 	const hrefOf = options.hrefOf ?? ((lessonId: string) => `/courses/${course.slug}/${lessonId}`);
 	const all = sections.flatMap((section) => section.lessons);
 	const lang = courseLang(course);
-	return sections.map((section) => ({
-		moduleTitle: section.module?.title ?? null,
-		moduleDescription: section.module?.description ?? null,
-		moduleLang: section.module ? itemLang(section.module, lang) : null,
-		lessons: section.lessons.map((lesson) => {
-			const opens = opensText(options.openings?.get(lesson.id), all, words);
+	const row = (lesson: Lesson): OutlineLesson => {
+		const opens = opensText(options.openings?.get(lesson.id), all, words);
+		return {
+			id: lesson.id,
+			title: lesson.title,
+			description: lesson.description ?? null,
+			lang: itemLang(lesson, lang),
+			href: hrefOf(lesson.id),
+			status: lessonStatus(states.get(lesson.id)),
+			statusLabel: opens ? "" : lessonStatusLabel(states.get(lesson.id), words.t),
+			current: lesson.id === currentLessonId,
+			locked: opens !== null,
+			opens: opens ?? options.notes?.get(lesson.id) ?? null,
+		};
+	};
+	return sections.map((section) => {
+		const [only, ...others] = section.lessons;
+		if (section.module && only && others.length === 0 && options.packages?.has(only.id)) {
+			// One package: the module's own row, its state the package's.
+			const shown = row(only);
+			const state = states.get(only.id);
+			const started = shown.status === "todo" && state?.started === true;
 			return {
-				id: lesson.id,
-				title: lesson.title,
-				description: lesson.description ?? null,
-				lang: itemLang(lesson, lang),
-				href: hrefOf(lesson.id),
-				status: lessonStatus(states.get(lesson.id)),
-				statusLabel: opens ? "" : lessonStatusLabel(states.get(lesson.id), words.t),
-				current: lesson.id === currentLessonId,
-				locked: opens !== null,
-				opens: opens ?? options.notes?.get(lesson.id) ?? null,
+				moduleTitle: null,
+				moduleDescription: null,
+				moduleLang: null,
+				lessons: [
+					{
+						...shown,
+						title: section.module.title,
+						description: section.module.description ?? null,
+						lang: itemLang(section.module, lang),
+						status: started ? "started" : shown.status,
+						statusLabel:
+							shown.statusLabel && started ? words.t("outline.inProgress") : shown.statusLabel,
+						package: { duration: lessonDuration(only, words.t) },
+					},
+				],
 			};
-		}),
-	}));
+		}
+		return {
+			moduleTitle: section.module?.title ?? null,
+			moduleDescription: section.module?.description ?? null,
+			moduleLang: section.module ? itemLang(section.module, lang) : null,
+			lessons: section.lessons.map(row),
+		};
+	});
+}
+
+/** The course's one lesson, when it is one SCORM package: Start goes straight to its player. */
+function packageCourseLesson(sections: OutlineSection[], packages: Set<string>): Lesson | null {
+	const lessons = sections.flatMap((section) => section.lessons);
+	return lessons.length === 1 && packages.has(lessons[0].id) ? lessons[0] : null;
 }
 
 /**
@@ -1491,7 +1531,13 @@ export async function coursePage(context: PageContext): Promise<PageResult<Cours
 			if (error instanceof PrerequisitesNotMet) return waiting;
 			throw error;
 		}
-		return respond(context.redirect(here, 303));
+		// A course that is one package starts playing at once.
+		const [sections, activities] = await Promise.all([
+			getOutline(course.id),
+			listCourseActivities(course.id),
+		]);
+		const only = packageCourseLesson(sections, packageLessons(activities));
+		return respond(context.redirect(only ? `${here}/${only.id}` : here, 303));
 	}
 
 	// Back from paying. Reading the order is what makes sure of the payment,
@@ -1499,13 +1545,14 @@ export async function coursePage(context: PageContext): Promise<PageResult<Cours
 	// Without an order to read, the enrollment is read with everything else.
 	const orderId = context.url.searchParams.get(ORDER_PARAM);
 	const findTheirs = () => (user ? findEnrollment(user.userId, course.id) : Promise.resolve(null));
-	const [offers, sections, order, enrolledBefore, before, ratings] = await Promise.all([
+	const [offers, sections, order, enrolledBefore, before, ratings, activities] = await Promise.all([
 		offersRead,
 		getOutline(course.id),
 		user && orderId ? readOrder(orderId) : Promise.resolve(null),
 		orderId ? Promise.resolve(null) : findTheirs(),
 		coursesBefore(course, user?.userId ?? null),
 		courseRatings(),
+		listCourseActivities(course.id),
 	]);
 	const theirs = order && user && order.userId === user.userId && order.courseId === course.id;
 	// Someone who has just paid finds the course everywhere at once, My
@@ -1529,7 +1576,10 @@ export async function coursePage(context: PageContext): Promise<PageResult<Cours
 		},
 		editHref: context.locals.admin ? `/admin/courses/${course.id}` : null,
 		languages: languageLinks(course, context),
-		outline: outline(course, sections, states, context.locals, undefined, { openings }),
+		outline: outline(course, sections, states, context.locals, undefined, {
+			openings,
+			packages: packageLessons(activities),
+		}),
 		hasLessons: lessons.length > 0,
 		signedIn: user !== null,
 		enrolled: enrollment !== null,

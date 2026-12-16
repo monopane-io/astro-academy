@@ -386,7 +386,8 @@ live session's date, start time, time zone, length, places, meeting link,
 place and host, inside the FormCard that schedules one and the one that
 changes it), `PackageUpload` (a SCORM
 package's zip, sent from the browser straight to Monopane, then checked
-there), `ImportProgress` (a job's steps on the track and the seconds since it
+there; on a course's page, where a course or module is one package, its
+`fields` name the lesson and activity and `scope` keeps each form apart), `ImportProgress` (a job's steps on the track and the seconds since it
 started, while it runs: Import brand, a course drafted from a document; once
 it has ended, the page it sends on to, or the page's import area in its
 place), `BrandPreview` (the look in light and dark
@@ -434,7 +435,9 @@ for the user is locked: its marker on the track dashed, a lock and "Opens on
 12 January" or "Opens when you finish Setting up" beside its name, and it
 stays a link, whose page says the same with no activities; in the admin
 area's preview the same line gives each lesson's rule, "Opens 7 days after
-enrolling", with no lock),
+enrolling", with no lock; a module that is one SCORM package, its one
+published lesson holding only that activity, is one row with the module's
+title, state and length, opening the player),
 `CourseLanguages` (beside a course's length on its page, when it can be read in
 more than one language: each named in the page's language, a link that makes
 it the visitor's with `?lang=`, the one shown marked; never fetched ahead),
