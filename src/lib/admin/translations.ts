@@ -292,6 +292,25 @@ async function translationsAction(
 			await api.send("PUT", own, { ...current?.fields, published });
 			return go(context, here, published ? `${name} published` : `${name} unpublished`);
 		}
+		case "translate-language": {
+			// A job translates each part with no translation yet; the language stays a draft (#951).
+			try {
+				await api.send("POST", `${base}/languages/${encodeURIComponent(language)}/translate`);
+			} catch (failure) {
+				if (failure instanceof AdminRequestFailed && failure.code === "AI_BUDGET_REACHED") {
+					throw new AdminRequestFailed(
+						409,
+						"Translating uses AI, which is off in this academy or has used this month's budget. An owner or admin of the project sets the monthly AI budget in Monopane's console, under Settings, AI.",
+					);
+				}
+				throw failure;
+			}
+			return go(
+				context,
+				here,
+				`Translating into ${name} with AI. In a few minutes its parts show here as translated: read each before you publish it`,
+			);
+		}
 		case "delete-language": {
 			await api.send("DELETE", `${base}/languages/${encodeURIComponent(language)}`);
 			return go(context, here, `${name} deleted`);

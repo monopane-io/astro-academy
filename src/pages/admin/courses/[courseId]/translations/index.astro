@@ -77,6 +77,9 @@ const { course, languages, choices } = data;
 									<MenuItem href={row.href}>{canChange ? "Translate" : "See its parts"}</MenuItem>
 									<MenuItem href={row.previewHref}>Preview in {row.name}</MenuItem>
 									{canChange && !row.published && (
+										<MenuItem fields={{ do: "translate-language", language: row.language }}>Translate the rest with AI</MenuItem>
+									)}
+									{canChange && !row.published && (
 										<MenuItem fields={{ do: "publish-language", language: row.language }}>Publish</MenuItem>
 									)}
 									{canChange && row.published && (

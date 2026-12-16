@@ -20,6 +20,12 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: readonly ReleaseNote[] = [
 	{
+		date: "2026-12-16",
+		changes: [
+			"A course's Translations tab can translate the rest with AI: each part not translated yet into a language is written for you as a draft, quizzes with their right answers in place. Read it through, change what it needs, then publish it.",
+		],
+	},
+	{
 		date: "2026-12-09",
 		changes: [
 			"Hand-ins: on a lesson, people hand in a written answer, pictures or PDFs, and someone at the academy grades it under Learners, Grading, with points or passed and written feedback.",
