@@ -14,7 +14,11 @@ import Menu from "../../../../components/ui/Menu.astro";
 import MenuItem from "../../../../components/ui/MenuItem.astro";
 import RadioGroup from "../../../../components/ui/RadioGroup.astro";
 import Admin from "../../../../layouts/Admin.astro";
-import { MAX_PREREQUISITES, courseDetailsPage } from "../../../../lib/admin/content";
+import {
+	ACCEPT_CHOICES,
+	MAX_PREREQUISITES,
+	courseDetailsPage,
+} from "../../../../lib/admin/content";
 import { mayChange } from "../../../../lib/admin/pages";
 import { IMAGE_ACCEPT } from "../../../../lib/admin/upload";
 import { FOCUS_CHOICES } from "../../../../lib/picture";
@@ -247,6 +251,33 @@ const shown = (value: string | undefined) => value || "Not stated";
 				]}
 			/>
 			<Button slot="actions" variant="primary" type="submit">Save discussion</Button>
+		</FormCard>
+	</Section>}
+
+	{canChange && <Section
+		title="Shared modules"
+		id="shared-modules"
+		description="A module can be used in several courses. Someone who finished it in another course has it done here, if this course accepts when they finished it."
+	>
+		<FormCard do="save-accept" data-accept-form>
+			<RadioGroup
+				label="Accept earlier completions of shared modules"
+				name="accept"
+				value={values.accept}
+				options={ACCEPT_CHOICES}
+			/>
+			<Field
+				label="Months"
+				name="acceptMonths"
+				type="number"
+				value={values.acceptMonths}
+				optional
+				min="1"
+				max="120"
+				narrow
+				hint="When accepted within a number of months: 12 accepts a module finished in the last year."
+			/>
+			<Button slot="actions" variant="primary" type="submit">Save</Button>
 		</FormCard>
 	</Section>}
 

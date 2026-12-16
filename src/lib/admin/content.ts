@@ -61,6 +61,10 @@ export interface ApiCourse {
 	sequential?: boolean;
 	/** The courses to complete before enrolling in this one, in order. Newer than some Monopanes. */
 	prerequisites?: string[];
+	/** Earlier completions of a shared module that count here: null any, 0 none, else months. */
+	acceptCompletionsWithinMonths?: number | null;
+	/** On a copy another project shares to this one: its modules stay its own. */
+	sharedFrom?: unknown;
 	status: Status;
 }
 /** When a lesson or module opens for someone enrolled. Newer than some Monopanes. */
@@ -70,6 +74,8 @@ interface ApiRelease {
 }
 interface ApiModule extends ApiRelease {
 	id: string;
+	/** The course it is kept in: a module can be used in several. */
+	homeCourseId: string;
 	updatedAt: string;
 	title: string;
 	description?: string | null;
@@ -375,6 +381,42 @@ async function readOutline(api: AdminApi, courseId: string) {
 	return { modules: modules.sort(byPosition), lessons: lessons.sort(byPosition) };
 }
 
+/** The titles of the other courses each module is in, by module. */
+async function otherCourses(
+	api: AdminApi,
+	courseId: string,
+	modules: ApiModule[],
+): Promise<Map<string, string[]>> {
+	const ids = await Promise.all(
+		modules.map(async (module) =>
+			(await api.get<{ courseIds: string[] }>(`/modules/${module.id}`)).courseIds.filter(
+				(id) => id !== courseId,
+			),
+		),
+	);
+	const titles = new Map<string, string>();
+	await Promise.all(
+		[...new Set(ids.flat())].map(async (id) =>
+			titles.set(id, (await api.get<ApiCourse>(`/courses/${id}`)).title),
+		),
+	);
+	return new Map(modules.map((module, i) => [module.id, ids[i].map((id) => titles.get(id) ?? "")]));
+}
+
+/** Months as the course page's form has them: any, never or within. */
+function acceptValues(months: number | null | undefined): Record<string, string> {
+	return {
+		accept: months === null || months === undefined ? "any" : months === 0 ? "never" : "within",
+		acceptMonths: months ? String(months) : "",
+	};
+}
+
+export const ACCEPT_CHOICES = [
+	{ value: "any", label: "Any time", hint: "However long ago it was finished." },
+	{ value: "never", label: "Never", hint: "The module is taken again in this course." },
+	{ value: "within", label: "Within a number of months", hint: "Finished at most that long ago." },
+];
+
 // --- A new course -----------------------------------------------------------
 
 export interface NewCourseData extends AdminPage {
@@ -443,6 +485,8 @@ export interface EditorSection {
 		editHref: string;
 		/** Its lessons open later for someone enrolled: "Day 7", "From 12 Jan". */
 		opens: string | null;
+		/** The other courses it is in, by title: taken out here, it stays in them. */
+		elsewhere: string[];
 	} | null;
 	lessons: EditorLesson[];
 	/** A module that is one SCORM package: its package, replaced from here. */
@@ -533,6 +577,19 @@ async function outlineAction(
 			}
 			await api.send("DELETE", `${base}/modules/${id}`);
 			return go(context, here, "Module moved to the trash");
+		}
+		case "detach-module": {
+			// Only a module other courses use too: it stays in them.
+			const { modules } = await readOutline(api, courseId);
+			const others = (await otherCourses(api, courseId, modules)).get(id) ?? [];
+			await api.send("PUT", `${base}/modules`, {
+				moduleIds: modules.map((module) => module.id).filter((item) => item !== id),
+			});
+			return go(
+				context,
+				here,
+				`Module taken out of this course. It stays in ${others.join(", ")}.`,
+			);
 		}
 		case "move-module": {
 			const { modules } = await readOutline(api, courseId);
@@ -648,7 +705,10 @@ export function courseOutlinePage(context: PageContext): Promise<PageResult<Cour
 		// The course's reads start with it; for a course that is not there they
 		// fail too, and the 404 is the course read's.
 		const rest = Promise.all([
-			readOutline(api, courseId),
+			readOutline(api, courseId).then(async (outline) => ({
+				...outline,
+				elsewhere: await otherCourses(api, courseId, outline.modules),
+			})),
 			api.get<ApiStats>(`/courses/${courseId}/stats`),
 			itemPrices(api, { courseId }, false, context.url),
 			// What would stop or weaken publishing, drafts and translations
@@ -663,7 +723,7 @@ export function courseOutlinePage(context: PageContext): Promise<PageResult<Cour
 		rest.catch(() => {});
 		const course = await found(context, api.get<ApiCourse>(`/courses/${courseId}`));
 		if (course instanceof Response) return course;
-		const [{ modules, lessons }, stats, prices, { findings }, activities] = await rest;
+		const [{ modules, lessons, elsewhere }, stats, prices, { findings }, activities] = await rest;
 
 		// What learners see: published lessons, outside a module or in a published one.
 		const shown = lessons.filter(
@@ -727,6 +787,7 @@ export function courseOutlinePage(context: PageContext): Promise<PageResult<Cour
 					last: index === modules.length - 1,
 					editHref: `${coursePath(courseId)}/modules/${module.id}`,
 					opens: releaseMark(module),
+					elsewhere: elsewhere.get(module.id) ?? [],
 				},
 				lessons: rows(lessons.filter((lesson) => lesson.moduleId === module.id)),
 				// The course's own package is shown once, above.
@@ -795,6 +856,17 @@ export function courseDetailsPage(context: PageContext): Promise<PageResult<Cour
 			if (text(form, "do") === "save-discussion") {
 				await api.send("PATCH", base, { discussion: text(form, "discussion") });
 				return go(context, `${coursePath(courseId)}/details`, "Discussion saved", "discussion");
+			}
+			if (text(form, "do") === "save-accept") {
+				const choice = text(form, "accept");
+				const months = whole(form, "acceptMonths");
+				if (choice === "within" && (!months || months < 1 || months > 120)) {
+					throw new AdminRequestFailed(400, "Give the number of months, from 1 to 120.");
+				}
+				await api.send("PATCH", base, {
+					acceptCompletionsWithinMonths: choice === "any" ? null : choice === "never" ? 0 : months,
+				});
+				return go(context, `${coursePath(courseId)}/details`, "Saved", "shared-modules");
 			}
 			if (text(form, "do") === "save-badge") {
 				await api.send("PATCH", base, { achievement: achievementFromForm(form) });
@@ -916,6 +988,7 @@ export function courseDetailsPage(context: PageContext): Promise<PageResult<Cour
 					objectives: (course.objectives ?? []).join("\n"),
 					sequential: course.sequential ? "on" : "",
 					discussion: course.discussion ?? "off",
+					...acceptValues(course.acceptCompletionsWithinMonths),
 					...achievementValues(course.achievement),
 				},
 				result.typed,
@@ -969,6 +1042,55 @@ export function modulePage(context: PageContext): Promise<PageResult<ModuleData>
 				result.typed,
 			),
 			opens: releaseFact(module),
+			error: result.error,
+			minutesLeft: minutesLeft(session.expires),
+		};
+	});
+}
+
+// --- A module of another course ---------------------------------------------
+
+export interface UseModuleData extends AdminPage {
+	course: CourseHead;
+	/** The modules kept in the academy's other courses that this one does not use. */
+	choices: { id: string; title: string }[];
+}
+
+/** Choose a module of another course to use at the end of this one too. */
+export function useModulePage(context: PageContext): Promise<PageResult<UseModuleData>> {
+	return signedIn(context, async (api, session) => {
+		const courseId = context.params.courseId ?? "";
+		const result = await handle(context, async (form) => {
+			const { modules } = await readOutline(api, courseId);
+			await api.send("PUT", `/courses/${courseId}/modules`, {
+				moduleIds: [...modules.map((module) => module.id), text(form, "id")],
+			});
+			return go(context, coursePath(courseId), "Module added at the end of this course");
+		});
+		if (result instanceof Response) return result;
+
+		const course = await found(context, api.get<ApiCourse>(`/courses/${courseId}`));
+		if (course instanceof Response) return course;
+		const [own, all] = await Promise.all([
+			readOutline(api, courseId),
+			api.all<ApiCourse>("/courses"),
+		]);
+		// A shared copy's modules are its own: they change only with the course it copies.
+		const others = all.filter((item) => item.id !== courseId && !item.sharedFrom);
+		const lists = await Promise.all(
+			others.map((item) => api.all<ApiModule>(`/courses/${item.id}/modules`)),
+		);
+		return {
+			course: courseHead(course),
+			choices: lists.flatMap((list, i) =>
+				list
+					.filter(
+						(module) =>
+							module.homeCourseId === others[i].id &&
+							!own.modules.some((mine) => mine.id === module.id),
+					)
+					.map((module) => ({ id: module.id, title: `${module.title} (${others[i].title})` })),
+			),
 			error: result.error,
 			minutesLeft: minutesLeft(session.expires),
 		};

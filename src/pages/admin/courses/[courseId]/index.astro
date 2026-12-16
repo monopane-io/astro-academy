@@ -133,6 +133,9 @@ const packageFields = (pkg: { lessonId: string; activityId: string }) => ({
 				{section.module && (
 					<div class="flex items-center gap-2" slot="actions" data-admin-module={section.module.title}>
 						{section.module.opens && <Badge variant="neutral" data-release-mark>{section.module.opens}</Badge>}
+						{section.module.elsewhere.length > 0 && (
+							<Badge variant="neutral" data-module-shared>Also in {section.module.elsewhere.join(", ")}</Badge>
+						)}
 						<Badge variant={STATES[section.module.state].badge}>
 							{STATES[section.module.state].label}
 						</Badge>
@@ -155,13 +158,22 @@ const packageFields = (pkg: { lessonId: string; activityId: string }) => ({
 							>
 								Move down
 							</MenuItem>
-							<DeleteAction
-								part="item"
-								do="delete-module"
-								of={section.module.id}
-								label={section.lessons.length > 0 ? "Delete (move its lessons first)" : "Delete"}
-								disabled={section.lessons.length > 0}
-							/>
+							{section.module.elsewhere.length > 0 ? (
+								<>
+									<MenuItem fields={{ do: "detach-module", id: section.module.id }}>
+										Take out of this course (it stays in the others)
+									</MenuItem>
+									<MenuItem disabled>Delete (take it out of the other courses first)</MenuItem>
+								</>
+							) : (
+								<DeleteAction
+									part="item"
+									do="delete-module"
+									of={section.module.id}
+									label={section.lessons.length > 0 ? "Delete (move its lessons first)" : "Delete"}
+									disabled={section.lessons.length > 0}
+								/>
+							)}
 						</Menu>}
 						{canChange && <DeleteAction
 							part="dialog"
@@ -256,6 +268,9 @@ const packageFields = (pkg: { lessonId: string; activityId: string }) => ({
 		</form>
 		<p class="mt-4">
 			<TextLink href={`/admin/courses/scorm?as=modules&course=${course.id}`}>Add modules from SCORM packages</TextLink>
+		</p>
+		<p class="mt-2">
+			<TextLink href={`${course.href}/modules/use`}>Use a module from another course</TextLink>
 		</p>
 	</Section>}
 

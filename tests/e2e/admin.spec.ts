@@ -915,6 +915,65 @@ async function toApi<T>(
 	return (await response.json()) as T;
 }
 
+test("an admin uses a module of another course, takes it out again, and sets what counts (#978)", async ({
+	page,
+	request,
+}) => {
+	test.skip(!EMAIL || !PASSWORD, "MONOPANE_ADMIN_EMAIL and MONOPANE_ADMIN_PASSWORD are not set");
+	const stamp = Date.now();
+	const done = page.locator("[data-admin-done]");
+	const home = await toApi<{ id: string }>(request, "/courses", {
+		title: `Safety at work ${stamp}`,
+		slug: `safety-at-work-${stamp}`,
+	});
+	const other = await toApi<{ id: string }>(request, "/courses", {
+		title: `Induction ${stamp}`,
+		slug: `induction-${stamp}`,
+	});
+	const module = `Fire drills ${stamp}`;
+	const made = await toApi<{ id: string }>(request, `/courses/${home.id}/modules`, {
+		title: module,
+	});
+
+	await signInAsAdmin(page);
+	await page.goto(`/admin/courses/${other.id}`);
+	await page.getByRole("link", { name: "Use a module from another course" }).click();
+	await page
+		.getByLabel("Module", { exact: true })
+		.selectOption({ label: `${module} (Safety at work ${stamp})` });
+	await page.getByRole("button", { name: "Use in this course" }).click();
+	await expect(done).toHaveText("Module added at the end of this course");
+	await expect(page.locator("[data-module-shared]")).toHaveText(`Also in Safety at work ${stamp}`);
+
+	// Taken out here, it stays in its own course.
+	await page.getByLabel(`Actions for the module ${module}`, { exact: true }).click();
+	await page
+		.getByRole("button", { name: "Take out of this course (it stays in the others)" })
+		.click();
+	await expect(done).toHaveText(
+		`Module taken out of this course. It stays in Safety at work ${stamp}.`,
+	);
+	await expect(page.locator(`[data-admin-module="${module}"]`)).toHaveCount(0);
+	const kept = await fromApi<{ data: { id: string }[] }>(request, `/courses/${home.id}/modules`);
+	expect(kept.data.map((item) => item.id)).toContain(made.id);
+
+	// Which earlier completions count, shown back after a reload.
+	await page.getByRole("link", { name: "Details", exact: true }).click();
+	await expect(page).toHaveURL(/\/details$/);
+	await page.getByLabel("Within a number of months").check();
+	await page.getByLabel(/^Months/).fill("6");
+	await page.getByRole("button", { name: "Save", exact: true }).click();
+	await expect(done).toHaveText("Saved");
+	await page.reload();
+	await expect(page.getByLabel("Within a number of months")).toBeChecked();
+	await expect(page.getByLabel(/^Months/)).toHaveValue("6");
+	const saved = await fromApi<{ acceptCompletionsWithinMonths: number | null }>(
+		request,
+		`/courses/${other.id}`,
+	);
+	expect(saved.acceptCompletionsWithinMonths).toBe(6);
+});
+
 test("an admin adds people, uploads a list, enrols and drops them, and ends access (#463)", async ({
 	page,
 	browser,

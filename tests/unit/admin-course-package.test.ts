@@ -47,6 +47,13 @@ function course(modules: unknown[], lessons: unknown[], activities: unknown[], m
 			"GET /courses/crs_1/checks": { ready: true, findings: [] },
 			"GET /payments": { connected: false },
 			"GET /activities": list(activities),
+			// Each module is in this course only.
+			...Object.fromEntries(
+				(modules as { id: string }[]).map((m) => [
+					`GET /modules/${m.id}`,
+					{ courseIds: ["crs_1"] },
+				]),
+			),
 			...more,
 		},
 		["project.content.write"],
