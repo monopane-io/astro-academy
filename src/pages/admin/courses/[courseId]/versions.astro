@@ -1,0 +1,67 @@
+---
+import CourseHeader from "../../../../components/blocks/CourseHeader.astro";
+import Empty from "../../../../components/blocks/Empty.astro";
+import ItemList from "../../../../components/blocks/ItemList.astro";
+import ItemRow from "../../../../components/blocks/ItemRow.astro";
+import Notice from "../../../../components/blocks/Notice.astro";
+import Section from "../../../../components/blocks/Section.astro";
+import Badge from "../../../../components/ui/Badge.astro";
+import Button from "../../../../components/ui/Button.astro";
+import Menu from "../../../../components/ui/Menu.astro";
+import MenuItem from "../../../../components/ui/MenuItem.astro";
+import Admin from "../../../../layouts/Admin.astro";
+import { mayChange } from "../../../../lib/admin/pages";
+import { courseVersionsPage } from "../../../../lib/admin/versions";
+
+const { response, data } = await courseVersionsPage(Astro);
+if (response) return response;
+const canChange = await mayChange(Astro, "project.content.write");
+const { course, versions } = data;
+---
+
+<Admin title={`${course.title}: versions`} minutesLeft={data.minutesLeft}>
+	<Notice done={data.done} error={data.error} />
+	<CourseHeader course={course} tab="versions" canChange={canChange} />
+
+	<Section
+		title="Versions"
+		id="versions"
+		description="What learners saw after each change to this course, newest first; the 50 newest are kept. Restoring one publishes it at once: anything else learners see in the course is archived, and drafts stay as they are. What learners saw just before is kept as a version, so a restore can be undone the same way."
+	>
+		{
+			canChange && (
+				<form method="post" slot="actions" data-keep-version>
+					<input type="hidden" name="do" value="keep" />
+					<Button type="submit" variant="secondary">Keep a version now</Button>
+				</form>
+			)
+		}
+		{
+			versions.length === 0 ? (
+				<Empty
+					icon="inbox"
+					title="No versions yet"
+					description="A version is kept each time something learners see in this course changes, starting when it is published."
+				/>
+			) : (
+				<ItemList>
+					{versions.map((row) => (
+						<ItemRow title={row.title} meta={row.changes} wrap data-course-version={row.number}>
+							{row.latest && (
+								<Badge slot="status" variant="neutral">
+									Newest
+								</Badge>
+							)}
+							{canChange && (
+								<Menu slot="actions" label={`Actions for version ${row.number}`}>
+									<MenuItem fields={{ do: "restore", number: String(row.number) }}>Restore</MenuItem>
+								</Menu>
+							)}
+						</ItemRow>
+					))}
+				</ItemList>
+			)
+		}
+		{!canChange && <p class="mt-4 text-muted-foreground text-sm">Your role lets you see the versions, not restore them.</p>}
+	</Section>
+</Admin>

@@ -329,6 +329,8 @@ export interface CourseHead {
 	surveyHref: string;
 	/** Its languages besides its own (translations.ts). */
 	translationsHref: string;
+	/** What learners saw after each change, and restoring it (versions.ts). */
+	versionsHref: string;
 	/** The course as users see it; null while it is a draft. */
 	viewHref: string | null;
 	/** The course as a learner would see it, drafts included, with nothing recorded. */
@@ -351,6 +353,7 @@ export function courseHead(course: ApiCourse): CourseHead {
 		dispatchesHref: `${coursePath(course.id)}/dispatches`,
 		surveyHref: `${coursePath(course.id)}/survey`,
 		translationsHref: `${coursePath(course.id)}/translations`,
+		versionsHref: `${coursePath(course.id)}/versions`,
 		viewHref: course.status === "published" ? `/courses/${course.slug}` : null,
 		previewHref: `${coursePath(course.id)}/preview`,
 	};

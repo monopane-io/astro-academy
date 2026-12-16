@@ -22,6 +22,7 @@ export const RELEASE_NOTES: readonly ReleaseNote[] = [
 	{
 		date: "2026-12-16",
 		changes: [
+			"A course's Versions tab: what learners saw after each change to the course, and what changed. Restore one and it is published at once; what learners saw just before is kept, so you can undo it the same way.",
 			"A course's Translations tab can translate the rest with AI: each part not translated yet into a language is written for you as a draft, quizzes with their right answers in place. Read it through, change what it needs, then publish it.",
 		],
 	},
