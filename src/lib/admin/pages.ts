@@ -15,6 +15,7 @@ import { waitingCount } from "./grading";
 import { plainReference } from "./plain-words";
 import type { AdminSession } from "./session";
 import { ADMIN_HOME } from "./sign-in";
+import { type State, stateOf } from "./state";
 
 const page = <T>(data: T): PageResult<T> => ({ data });
 const respond = <T>(response: Response): PageResult<T> => ({ response });
@@ -42,6 +43,12 @@ export async function signedIn<T>(
 	// Should it fail, they are offered nothing (`mayChange`); the page's own
 	// reads say why.
 	context.locals.adminMay = permissionsOf(api).catch(() => new Set<string>());
+	// Whether the project asks for approval before publishing, from the same read.
+	context.locals.adminApproval = projectOf<{ contentApproval?: boolean; permissions?: string[] }>(
+		api,
+	)
+		.then((project) => project.contentApproval === true)
+		.catch(() => false);
 	// The menu's count of work waiting to be graded, asked for alongside too
 	// when a page is drawn (a form is answered with a redirect).
 	if (context.request.method === "GET") {
@@ -196,6 +203,18 @@ export async function mayChange(context: PageContext, permission: string): Promi
 	return may?.has(permission) ?? false;
 }
 
+/**
+ * Whether the signed-in person's "Publish" submits for review instead: the
+ * project asks for approval before publishing, and Monopane does not let
+ * them approve (`project.content.publish`, an owner or admin as themselves).
+ */
+export async function submitsForReview(context: PageContext): Promise<boolean> {
+	return (
+		(await context.locals.adminApproval) === true &&
+		!(await mayChange(context, "project.content.publish"))
+	);
+}
+
 /** Set on the page an admin comes back to when a form they sent was not dealt with. */
 export const RESEND_PARAM = "resend";
 
@@ -260,6 +279,8 @@ export interface AdminCourseRow {
 	slug: string;
 	description: string | null;
 	published: boolean;
+	/** Draft, in review or published (state.ts). */
+	state: State;
 	/** "25 November 2026" */
 	updatedOn: string;
 	/** The course as users see it; null for a draft, which they cannot. */
@@ -340,6 +361,7 @@ export function coursesPage(context: PageContext): Promise<PageResult<AdminHomeD
 			slug: course.slug,
 			description: course.description ?? null,
 			published: course.status === "published",
+			state: stateOf(course.status),
 			updatedOn: longDate(course.updatedAt),
 			viewHref: course.status === "published" ? `/courses/${course.slug}` : null,
 			editHref: `/admin/courses/${course.id}`,
@@ -407,6 +429,8 @@ export interface OverviewData {
 		title: string;
 		href: string;
 		published: boolean;
+		/** Draft, in review or published (state.ts). */
+		state: State;
 		enrolled: number;
 		completed: number;
 	}[];
@@ -506,6 +530,7 @@ export function overviewPage(context: PageContext): Promise<PageResult<OverviewD
 				title: course.title,
 				href: `/admin/courses/${course.id}`,
 				published: course.status === "published",
+				state: stateOf(course.status),
 				enrolled: numbers.get(course.id)?.totalEnrollments ?? 0,
 				completed: numbers.get(course.id)?.completedEnrollments ?? 0,
 			})),

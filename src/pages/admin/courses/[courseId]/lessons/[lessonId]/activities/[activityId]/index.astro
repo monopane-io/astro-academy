@@ -24,6 +24,7 @@ import {
 	inSentence,
 } from "../../../../../../../../lib/admin/content";
 import { mayChange } from "../../../../../../../../lib/admin/pages";
+import { STATES } from "../../../../../../../../lib/admin/state";
 import { FILE_ACCEPT } from "../../../../../../../../lib/admin/upload";
 
 const { response, data } = await activityPage(Astro);
@@ -49,8 +50,8 @@ const [canChange, canSchedule] = await Promise.all([
 			<span>{data.typeLabel}</span>
 			{
 				!making && (
-					<Badge variant={data.published ? "success" : "neutral"}>
-						{data.published ? "Published" : "Draft"}
+					<Badge variant={STATES[data.state].badge}>
+						{STATES[data.state].label}
 					</Badge>
 				)
 			}

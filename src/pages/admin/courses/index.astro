@@ -9,6 +9,7 @@ import Button from "../../../components/ui/Button.astro";
 import Input from "../../../components/ui/Input.astro";
 import Admin from "../../../layouts/Admin.astro";
 import { coursesPage, mayChange } from "../../../lib/admin/pages";
+import { STATES } from "../../../lib/admin/state";
 
 const { response, data } = await coursesPage(Astro);
 if (response) return response;
@@ -101,8 +102,8 @@ const canChange = await mayChange(Astro, "project.content.write");
 							)}
 						</td>
 						<td>
-							<Badge variant={course.published ? "success" : "neutral"} data-state>
-								{course.published ? "Published" : "Draft"}
+							<Badge variant={STATES[course.state].badge} data-state>
+								{STATES[course.state].label}
 							</Badge>
 						</td>
 						<td class="hidden whitespace-nowrap text-end text-muted-foreground md:table-cell">

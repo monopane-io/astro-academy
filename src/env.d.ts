@@ -43,6 +43,8 @@ declare namespace App {
 		admin: import("./lib/admin/session").AdminSession | null;
 		/** What the signed-in admin may do in the project (src/lib/admin/pages.ts, `mayChange`). */
 		adminMay?: Promise<ReadonlySet<string>>;
+		/** Whether the project asks for approval before publishing (src/lib/admin/pages.ts, `submitsForReview`). */
+		adminApproval?: Promise<boolean>;
 		/** How much work waits to be graded, for the menu (src/lib/admin/grading.ts, `waitingCount`). */
 		adminWaiting?: Promise<string | null>;
 		config: import("./lib/config").Config;

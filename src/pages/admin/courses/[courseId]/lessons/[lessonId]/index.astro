@@ -14,11 +14,13 @@ import Menu from "../../../../../../components/ui/Menu.astro";
 import MenuItem from "../../../../../../components/ui/MenuItem.astro";
 import Admin from "../../../../../../layouts/Admin.astro";
 import { inSentence, lessonPage } from "../../../../../../lib/admin/content";
-import { mayChange } from "../../../../../../lib/admin/pages";
+import { mayChange, submitsForReview } from "../../../../../../lib/admin/pages";
+import { STATES, toggleLabel } from "../../../../../../lib/admin/state";
 
 const { response, data } = await lessonPage(Astro);
 if (response) return response;
 const canChange = await mayChange(Astro, "project.content.write");
+const review = await submitsForReview(Astro);
 const { course, lesson } = data;
 ---
 
@@ -32,8 +34,8 @@ const { course, lesson } = data;
 			title="About this lesson"
 			stacked
 			items={[
-				{ name: "Status", value: lesson.published ? "Published" : "Draft" },
-				{ name: "Course", value: course.published ? `${course.title} (published)` : `${course.title} (draft)` },
+				{ name: "Status", value: STATES[lesson.state].label },
+				{ name: "Course", value: `${course.title} (${STATES[course.state].label.toLowerCase()})` },
 				{ name: "Activities", value: String(data.activities.length) },
 			]}
 		/>
@@ -68,8 +70,8 @@ const { course, lesson } = data;
 							data-admin-activity={activity.typeLabel}
 						>
 							<Fragment slot="lead">{activity.typeLabel}</Fragment>
-							<Badge slot="status" variant={activity.published ? "success" : "neutral"} data-state>
-								{activity.published ? "Published" : "Draft"}
+							<Badge slot="status" variant={STATES[activity.state].badge} data-state>
+								{STATES[activity.state].label}
 							</Badge>
 							{activity.resultsHref && (
 								<Button slot="actions" size="sm" href={activity.resultsHref} aria-label={`Results of ${activity.title}`} data-results-link>
@@ -82,10 +84,10 @@ const { course, lesson } = data;
 									fields={{
 										do: "toggle-activity",
 										id: activity.id,
-										status: activity.published ? "published" : "draft",
+										status: activity.state,
 									}}
 								>
-									{activity.published ? "Unpublish" : "Publish"}
+									{toggleLabel(activity.state, review)}
 								</MenuItem>
 								<MenuItem
 									fields={{ do: "move-activity", id: activity.id, direction: "up" }}

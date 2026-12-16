@@ -12,13 +12,15 @@ import Input from "../../../../components/ui/Input.astro";
 import Menu from "../../../../components/ui/Menu.astro";
 import MenuItem from "../../../../components/ui/MenuItem.astro";
 import Admin from "../../../../layouts/Admin.astro";
-import { mayChange } from "../../../../lib/admin/pages";
+import { mayChange, submitsForReview } from "../../../../lib/admin/pages";
 import { pathCoursesPage } from "../../../../lib/admin/paths";
+import { toggleLabel } from "../../../../lib/admin/state";
 
 const { response, data } = await pathCoursesPage(Astro);
 if (response) return response;
 const canChange = await mayChange(Astro, "project.content.write");
 const canPrice = await mayChange(Astro, "project.offers.manage");
+const review = await submitsForReview(Astro);
 const { path } = data;
 ---
 
@@ -27,14 +29,10 @@ const { path } = data;
 	<PathHeader path={path} tab="courses" canChange={canChange}>
 		{canChange && <form slot="actions" method="post">
 			<input type="hidden" name="do" value="toggle-path" />
-			<input type="hidden" name="status" value={path.published ? "published" : "draft"} />
-			{
-				path.published ? (
-					<Button type="submit">Move back to draft</Button>
-				) : (
-					<Button variant="primary" type="submit">Publish path</Button>
-				)
-			}
+			<input type="hidden" name="status" value={path.state} />
+			<Button variant={path.published ? "secondary" : "primary"} type="submit">
+				{toggleLabel(path.state, review, "Publish path", "Move back to draft")}
+			</Button>
 		</form>}
 	</PathHeader>
 

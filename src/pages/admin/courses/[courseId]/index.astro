@@ -18,14 +18,15 @@ import MenuItem from "../../../../components/ui/MenuItem.astro";
 import TextLink from "../../../../components/ui/TextLink.astro";
 import Admin from "../../../../layouts/Admin.astro";
 import { courseOutlinePage } from "../../../../lib/admin/content";
-import { mayChange } from "../../../../lib/admin/pages";
+import { mayChange, submitsForReview } from "../../../../lib/admin/pages";
+import { STATES, toggleLabel } from "../../../../lib/admin/state";
 
 const { response, data } = await courseOutlinePage(Astro);
 if (response) return response;
 const canChange = await mayChange(Astro, "project.content.write");
 const canPrice = await mayChange(Astro, "project.offers.manage");
 const { course, prices } = data;
-const status = (published: boolean) => (published ? "published" : "draft");
+const review = await submitsForReview(Astro);
 const packageFields = (pkg: { lessonId: string; activityId: string }) => ({
 	lessonId: pkg.lessonId,
 	activityId: pkg.activityId,
@@ -41,7 +42,15 @@ const packageFields = (pkg: { lessonId: string; activityId: string }) => ({
 	>
 		{canChange && <Fragment slot="actions">
 			{
-				data.hasDrafts ? (
+				review ? (
+					<form method="post">
+						<input type="hidden" name="do" value="toggle-course" />
+						<input type="hidden" name="status" value={course.state} />
+						<Button variant={course.published ? "secondary" : "primary"} type="submit">
+							{toggleLabel(course.state, true, "Publish course", "Move back to draft")}
+						</Button>
+					</form>
+				) : data.hasDrafts ? (
 					<form method="post">
 						<input type="hidden" name="do" value="publish-all" />
 						<Button variant="primary" type="submit">
@@ -58,8 +67,8 @@ const packageFields = (pkg: { lessonId: string; activityId: string }) => ({
 			}
 		</Fragment>}
 		{
-			canChange && data.hasDrafts && (
-				<MenuItem slot="menu" fields={{ do: "toggle-course", status: status(course.published) }}>
+			canChange && !review && data.hasDrafts && (
+				<MenuItem slot="menu" fields={{ do: "toggle-course", status: course.state }}>
 					{course.published ? "Move course back to draft" : "Publish course only"}
 				</MenuItem>
 			)
@@ -72,7 +81,7 @@ const packageFields = (pkg: { lessonId: string; activityId: string }) => ({
 			title="About this course"
 			stacked
 			items={[
-				{ name: "Status", value: course.published ? "Published" : "Draft" },
+				{ name: "Status", value: STATES[course.state].label },
 				{ name: "Enrolled", value: String(data.enrolled) },
 				{ name: "Completed", value: String(data.completed) },
 			]}
@@ -124,15 +133,15 @@ const packageFields = (pkg: { lessonId: string; activityId: string }) => ({
 				{section.module && (
 					<div class="flex items-center gap-2" slot="actions" data-admin-module={section.module.title}>
 						{section.module.opens && <Badge variant="neutral" data-release-mark>{section.module.opens}</Badge>}
-						<Badge variant={section.module.published ? "success" : "neutral"}>
-							{section.module.published ? "Published" : "Draft"}
+						<Badge variant={STATES[section.module.state].badge}>
+							{STATES[section.module.state].label}
 						</Badge>
 						{canChange && <Menu label={`Actions for the module ${section.module.title}`}>
 							<MenuItem href={section.module.editHref}>Rename</MenuItem>
 							<MenuItem
-								fields={{ do: "toggle-module", id: section.module.id, status: status(section.module.published) }}
+								fields={{ do: "toggle-module", id: section.module.id, status: section.module.state }}
 							>
-								{section.module.published ? "Unpublish" : "Publish"}
+								{toggleLabel(section.module.state, review)}
 							</MenuItem>
 							<MenuItem
 								fields={{ do: "move-module", id: section.module.id, direction: "up" }}
@@ -171,15 +180,15 @@ const packageFields = (pkg: { lessonId: string; activityId: string }) => ({
 						<ItemRow title={lesson.title} href={lesson.href} id={lesson.id} data-admin-lesson={lesson.title}>
 							<Fragment slot="status">
 								{lesson.opens && <Badge variant="neutral" data-release-mark>{lesson.opens}</Badge>}
-								<Badge variant={lesson.published ? "success" : "neutral"} data-state>
-									{lesson.published ? "Published" : "Draft"}
+								<Badge variant={STATES[lesson.state].badge} data-state>
+									{STATES[lesson.state].label}
 								</Badge>
 							</Fragment>
 							{canChange && (
 								<Menu slot="actions" label={`Actions for ${lesson.title}`}>
 									<MenuItem href={lesson.href}>Edit</MenuItem>
-									<MenuItem fields={{ do: "toggle-lesson", id: lesson.id, status: status(lesson.published) }}>
-										{lesson.published ? "Unpublish" : "Publish"}
+									<MenuItem fields={{ do: "toggle-lesson", id: lesson.id, status: lesson.state }}>
+										{toggleLabel(lesson.state, review)}
 									</MenuItem>
 									<MenuItem fields={{ do: "move-lesson", id: lesson.id, direction: "up" }} disabled={lesson.first}>
 										Move up

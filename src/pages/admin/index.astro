@@ -14,6 +14,7 @@ import Card from "../../components/ui/Card.astro";
 import TextLink from "../../components/ui/TextLink.astro";
 import Admin from "../../layouts/Admin.astro";
 import { mayChange, overviewPage } from "../../lib/admin/pages";
+import { STATES } from "../../lib/admin/state";
 
 const { response, data } = await overviewPage(Astro);
 if (response) return response;
@@ -85,8 +86,8 @@ const canChange = await mayChange(Astro, "project.content.write");
 								</a>
 							</td>
 							<td>
-								<Badge variant={course.published ? "success" : "neutral"}>
-									{course.published ? "Published" : "Draft"}
+								<Badge variant={STATES[course.state].badge}>
+									{STATES[course.state].label}
 								</Badge>
 							</td>
 							<td class="text-end tabular-nums">{course.enrolled}</td>

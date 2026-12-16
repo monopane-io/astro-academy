@@ -28,14 +28,16 @@ import {
 	mayChange,
 	minutesLeft,
 	signedIn,
+	submitsForReview,
 	text,
 } from "./pages";
 import { type ItemPrices, itemPrices, priceAction } from "./prices";
 import { activityResultsHref } from "./results";
+import { type State, flip, stateOf, toggledMessage } from "./state";
 import { languageName } from "./translations";
 import { chosenFile, declaredType, uploadFile, withFile } from "./upload";
 
-export type Status = "draft" | "published" | "archived";
+export type Status = "draft" | "in_review" | "published" | "archived";
 
 export interface ApiCourse {
 	id: string;
@@ -318,13 +320,13 @@ export function moved(ids: string[], id: string, direction: string): string[] {
 	return next;
 }
 
-const flip = (status: string): Status => (status === "published" ? "draft" : "published");
-
 /** The top of every page about one course. */
 export interface CourseHead {
 	id: string;
 	title: string;
 	published: boolean;
+	/** Draft, in review or published (state.ts). */
+	state: State;
 	/** The lessons page, the details page, and where it is sent to other LMSs. */
 	href: string;
 	detailsHref: string;
@@ -352,6 +354,7 @@ export function courseHead(course: ApiCourse): CourseHead {
 		id: course.id,
 		title: course.title,
 		published: course.status === "published",
+		state: stateOf(course.status),
 		href: coursePath(course.id),
 		detailsHref: `${coursePath(course.id)}/details`,
 		dispatchesHref: `${coursePath(course.id)}/dispatches`,
@@ -416,6 +419,8 @@ export interface EditorLesson {
 	id: string;
 	title: string;
 	published: boolean;
+	/** Draft, in review or published (state.ts). */
+	state: State;
 	href: string;
 	first: boolean;
 	last: boolean;
@@ -430,6 +435,8 @@ export interface EditorSection {
 		title: string;
 		description: string;
 		published: boolean;
+		/** Draft, in review or published (state.ts). */
+		state: State;
 		first: boolean;
 		last: boolean;
 		editHref: string;
@@ -494,13 +501,9 @@ async function outlineAction(
 	if (pkg) return pkg;
 	switch (text(form, "do")) {
 		case "toggle-course": {
-			const status = flip(text(form, "status"));
+			const status = flip(text(form, "status"), await submitsForReview(context));
 			await api.send("PATCH", base, { status });
-			return go(
-				context,
-				here,
-				status === "published" ? "Course published" : "Course moved back to draft",
-			);
+			return go(context, here, toggledMessage("Course", status));
 		}
 		case "publish-all": {
 			// One request: the course and every draft in it (archived items stay archived).
@@ -512,7 +515,9 @@ async function outlineAction(
 			return go(context, here, "Module added");
 		}
 		case "toggle-module": {
-			await api.send("PATCH", `${base}/modules/${id}`, { status: flip(text(form, "status")) });
+			await api.send("PATCH", `${base}/modules/${id}`, {
+				status: flip(text(form, "status"), await submitsForReview(context)),
+			});
 			return go(context, here, "Module updated", id);
 		}
 		case "delete-module": {
@@ -546,7 +551,9 @@ async function outlineAction(
 			return go(context, lessonPath(courseId, lesson.id), "Lesson added as a draft");
 		}
 		case "toggle-lesson": {
-			await api.send("PATCH", `${base}/lessons/${id}`, { status: flip(text(form, "status")) });
+			await api.send("PATCH", `${base}/lessons/${id}`, {
+				status: flip(text(form, "status"), await submitsForReview(context)),
+			});
 			return go(context, here, "Lesson updated", id);
 		}
 		case "move-lesson": {
@@ -694,6 +701,7 @@ export function courseOutlinePage(context: PageContext): Promise<PageResult<Cour
 				id: lesson.id,
 				title: lesson.title,
 				published: lesson.status === "published",
+				state: stateOf(lesson.status),
 				href: lessonPath(courseId, lesson.id),
 				first: index === 0,
 				last: index === group.length - 1,
@@ -710,6 +718,7 @@ export function courseOutlinePage(context: PageContext): Promise<PageResult<Cour
 					title: module.title,
 					description: module.description ?? "",
 					published: module.status === "published",
+					state: stateOf(module.status),
 					first: index === 0,
 					last: index === modules.length - 1,
 					editHref: `${coursePath(courseId)}/modules/${module.id}`,
@@ -1021,6 +1030,8 @@ export interface LessonHead {
 	id: string;
 	title: string;
 	published: boolean;
+	/** Draft, in review or published (state.ts). */
+	state: State;
 	href: string;
 	detailsHref: string;
 	/** The lesson as users see it; null until it and what is above it are published. */
@@ -1034,6 +1045,8 @@ export interface EditorActivity {
 	/** One line about what it holds: "4 questions", "About 2 min". */
 	summary: string;
 	published: boolean;
+	/** Draft, in review or published (state.ts). */
+	state: State;
 	first: boolean;
 	last: boolean;
 	href: string;
@@ -1094,6 +1107,7 @@ async function readLesson(context: PageContext, api: AdminApi, courseId: string,
 		id: lesson.id,
 		title: lesson.title,
 		published: lesson.status === "published",
+		state: stateOf(lesson.status),
 		href: lessonPath(courseId, lessonId),
 		detailsHref: `${lessonPath(courseId, lessonId)}/details`,
 		viewHref: visible ? `/courses/${course.slug}/${lesson.id}` : null,
@@ -1111,17 +1125,13 @@ export function lessonPage(context: PageContext): Promise<PageResult<LessonData>
 			const id = text(form, "id");
 			switch (text(form, "do")) {
 				case "toggle-lesson": {
-					const status = flip(text(form, "status"));
+					const status = flip(text(form, "status"), await submitsForReview(context));
 					await api.send("PATCH", base, { status });
-					return go(
-						context,
-						here,
-						status === "published" ? "Lesson published" : "Lesson moved back to draft",
-					);
+					return go(context, here, toggledMessage("Lesson", status));
 				}
 				case "toggle-activity": {
 					await api.send("PATCH", `${base}/activities/${id}`, {
-						status: flip(text(form, "status")),
+						status: flip(text(form, "status"), await submitsForReview(context)),
 					});
 					return go(context, here, "Activity updated", id);
 				}
@@ -1157,6 +1167,7 @@ export function lessonPage(context: PageContext): Promise<PageResult<LessonData>
 				title: activity.title,
 				summary: activitySummary(activity),
 				published: activity.status === "published",
+				state: stateOf(activity.status),
 				first: index === 0,
 				last: index === activities.length - 1,
 				href: activityPath(courseId, lessonId, activity.id),
@@ -1259,6 +1270,8 @@ export interface ActivityData extends AdminPage {
 	type: ActivityType;
 	typeLabel: string;
 	published: boolean;
+	/** Draft, in review or published (state.ts). */
+	state: State;
 	values: Record<string, string>;
 	/** A quiz's questions. Empty for the other kinds, and for a quiz being made. */
 	questions: EditorQuestion[];
@@ -1853,6 +1866,7 @@ export function activityPage(context: PageContext): Promise<PageResult<ActivityD
 				type: asked,
 				typeLabel: TYPE_LABELS[asked],
 				published: false,
+				state: "draft",
 				values: result.typed ?? {
 					newTab: "on",
 					passPercent: "70",
@@ -1896,6 +1910,7 @@ export function activityPage(context: PageContext): Promise<PageResult<ActivityD
 			type: activity.type,
 			typeLabel: TYPE_LABELS[activity.type] ?? activity.type,
 			published: activity.status === "published",
+			state: stateOf(activity.status),
 			values: valuesAfter(activityValues(activity), result.typed),
 			questions:
 				activity.type === "quiz"

@@ -1,5 +1,6 @@
 ---
 import type { PathHead } from "../../lib/admin/paths";
+import { STATES } from "../../lib/admin/state";
 import Alert from "../ui/Alert.astro";
 import Badge from "../ui/Badge.astro";
 import Button from "../ui/Button.astro";
@@ -25,8 +26,8 @@ const consequence =
 
 <PageHeader title={path.title} trail={[{ href: "/admin/paths", label: "Learning paths" }]}>
 	<Fragment slot="status">
-		<Badge variant={path.published ? "success" : "neutral"} data-path-state>
-			{path.published ? "Published" : "Draft"}
+		<Badge variant={STATES[path.state].badge} data-path-state>
+			{STATES[path.state].label}
 		</Badge>
 	</Fragment>
 	<Fragment slot="actions">

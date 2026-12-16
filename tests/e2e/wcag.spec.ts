@@ -659,6 +659,8 @@ test.describe("the admin area, to WCAG 2.2 AA and in plain words", () => {
 		const { seen, findings } = await walk(page, [
 			"/admin",
 			"/admin/courses?q=leaves",
+			// Linked only while the academy asks for approval before publishing.
+			"/admin/review",
 			...(quiz ? [quiz] : []),
 		]);
 		findings.push(...notConnected);

@@ -1,5 +1,7 @@
 ---
 import type { CourseHead, LessonHead } from "../../lib/admin/content";
+import { submitsForReview } from "../../lib/admin/pages";
+import { STATES, toggleLabel } from "../../lib/admin/state";
 import Alert from "../ui/Alert.astro";
 import Badge from "../ui/Badge.astro";
 import Button from "../ui/Button.astro";
@@ -20,14 +22,15 @@ interface Props {
 }
 
 const { course, lesson, tab, canChange = true } = Astro.props;
+const review = await submitsForReview(Astro);
 ---
 
 <PageHeader title={lesson.title} trail={[{ href: "/admin/courses", label: "Courses" }, { href: course.href, label: course.title }]}>
 	<Fragment slot="status">
-		<Badge variant={lesson.published ? "success" : "neutral"} data-lesson-published>
-			{lesson.published ? "Published" : "Draft"}
+		<Badge variant={STATES[lesson.state].badge} data-lesson-published>
+			{STATES[lesson.state].label}
 		</Badge>
-		{!course.published && <span>The course is a draft, so users do not see this yet.</span>}
+		{!course.published && <span>The course is not published, so users do not see this yet.</span>}
 	</Fragment>
 	<Fragment slot="actions">
 		{
@@ -41,9 +44,9 @@ const { course, lesson, tab, canChange = true } = Astro.props;
 			canChange && (
 				<form method="post" action={lesson.href}>
 					<input type="hidden" name="do" value="toggle-lesson" />
-					<input type="hidden" name="status" value={lesson.published ? "published" : "draft"} />
+					<input type="hidden" name="status" value={lesson.state} />
 					<Button type="submit" variant={lesson.published ? "secondary" : "primary"}>
-						{lesson.published ? "Move back to draft" : "Publish lesson"}
+						{toggleLabel(lesson.state, review, "Publish lesson", "Move back to draft")}
 					</Button>
 				</form>
 			)

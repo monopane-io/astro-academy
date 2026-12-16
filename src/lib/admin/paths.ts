@@ -32,9 +32,11 @@ import {
 	longDate,
 	minutesLeft,
 	signedIn,
+	submitsForReview,
 	text,
 } from "./pages";
 import { type ItemPrices, itemPrices, priceAction } from "./prices";
+import { type State, flip, stateOf, toggledMessage } from "./state";
 
 interface ApiPath {
 	id: string;
@@ -62,6 +64,8 @@ export interface PathHead {
 	id: string;
 	title: string;
 	published: boolean;
+	/** Draft, in review or published (state.ts). */
+	state: State;
 	href: string;
 	detailsHref: string;
 	/** The path as users see it; null while it is a draft. */
@@ -73,6 +77,7 @@ function pathHead(path: ApiPath): PathHead {
 		id: path.id,
 		title: path.title,
 		published: path.status === "published",
+		state: stateOf(path.status),
 		href: pathPath(path.id),
 		detailsHref: `${pathPath(path.id)}/details`,
 		viewHref: path.status === "published" ? `/paths/${path.slug}` : null,
@@ -86,6 +91,8 @@ export interface AdminPathRow {
 	title: string;
 	slug: string;
 	published: boolean;
+	/** Draft, in review or published (state.ts). */
+	state: State;
 	courses: number;
 	updatedOn: string;
 	editHref: string;
@@ -104,6 +111,7 @@ export function pathsPage(context: PageContext): Promise<PageResult<PathsData>> 
 				title: path.title,
 				slug: path.slug,
 				published: path.status === "published",
+				state: stateOf(path.status),
 				courses: path.courses.length,
 				updatedOn: longDate(path.updatedAt),
 				editHref: pathPath(path.id),
@@ -185,9 +193,9 @@ export function pathCoursesPage(context: PageContext): Promise<PageResult<PathCo
 			if (priced) return go(context, here, priced, "prices");
 			const action = text(form, "do");
 			if (action === "toggle-path") {
-				const publish = text(form, "status") !== "published";
-				await api.send("PATCH", base, { status: publish ? "published" : "draft" });
-				return go(context, here, publish ? "Path published" : "Path moved back to draft");
+				const status = flip(text(form, "status"), await submitsForReview(context));
+				await api.send("PATCH", base, { status });
+				return go(context, here, toggledMessage("Path", status));
 			}
 			const path = await api.get<ApiPath>(base);
 			const entries: Entry[] = path.courses

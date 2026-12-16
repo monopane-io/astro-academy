@@ -1,0 +1,89 @@
+---
+import Empty from "../../../components/blocks/Empty.astro";
+import Notice from "../../../components/blocks/Notice.astro";
+import PageHeader from "../../../components/blocks/PageHeader.astro";
+import Section from "../../../components/blocks/Section.astro";
+import Table from "../../../components/blocks/Table.astro";
+import Alert from "../../../components/ui/Alert.astro";
+import Button from "../../../components/ui/Button.astro";
+import Admin from "../../../layouts/Admin.astro";
+import { reviewPage } from "../../../lib/admin/review";
+
+const { response, data } = await reviewPage(Astro);
+if (response) return response;
+const fields = (item: (typeof data.items)[number]) => ({
+	kind: item.kind,
+	id: item.id,
+	courseId: item.courseId ?? "",
+	lessonId: item.lessonId ?? "",
+});
+---
+
+<Admin title="Review" minutesLeft={data.minutesLeft}>
+	<Notice done={data.done} error={data.error} />
+	<PageHeader
+		title="Review"
+		description="This academy publishes content after approval. What is submitted for review waits here until an owner or admin approves it, which publishes it, or sends it back to draft."
+	/>
+	{
+		!data.canApprove && (
+			<Alert class="mb-6" data-admin-read-only>
+				{data.canSubmit
+					? "Your role in this project lets you submit content for review, not approve it."
+					: "Your role in this project lets you see what waits for review, not approve it."}
+			</Alert>
+		)
+	}
+
+	<Section title="In review" id="review" description="Newest change first.">
+		<Table
+			label="In review"
+			columns={[
+				{ label: "Name" },
+				{ label: "Course", hide: true },
+				{ label: "Changed", align: "right", hide: true },
+				{ label: "" },
+			]}
+		>
+			{
+				data.items.map((item) => (
+					<tr data-admin-review={item.title}>
+						<td>
+							<a class="block font-medium hover:text-primary" href={item.editHref}>{item.title}</a>
+							<span class="block text-muted-foreground text-sm">{item.kindLabel}</span>
+						</td>
+						<td class="hidden text-muted-foreground text-sm md:table-cell">{item.courseTitle ?? ""}</td>
+						<td class="hidden whitespace-nowrap text-end text-muted-foreground text-sm md:table-cell">{item.changedOn}</td>
+						<td class="text-end">
+							{data.canApprove && (
+								<div class="flex justify-end gap-2">
+									<form method="post">
+										<input type="hidden" name="do" value="approve" />
+										{Object.entries(fields(item)).map(([name, value]) => <input type="hidden" name={name} value={value} />)}
+										<Button type="submit" size="sm" aria-label={`Approve ${item.title}`}>Approve</Button>
+									</form>
+									<form method="post">
+										<input type="hidden" name="do" value="send-back" />
+										{Object.entries(fields(item)).map(([name, value]) => <input type="hidden" name={name} value={value} />)}
+										<Button type="submit" size="sm" variant="secondary" aria-label={`Send back ${item.title}`}>Send back</Button>
+									</form>
+								</div>
+							)}
+						</td>
+					</tr>
+				))
+			}
+			{
+				data.items.length === 0 && (
+					<Empty
+						slot="empty"
+						icon="circle-check"
+						bare
+						title="Nothing waits for review"
+						description="What is submitted for review from Courses or Learning paths waits here."
+					/>
+				)
+			}
+		</Table>
+	</Section>
+</Admin>

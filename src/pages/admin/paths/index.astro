@@ -9,6 +9,7 @@ import Button from "../../../components/ui/Button.astro";
 import Admin from "../../../layouts/Admin.astro";
 import { mayChange } from "../../../lib/admin/pages";
 import { pathsPage } from "../../../lib/admin/paths";
+import { STATES } from "../../../lib/admin/state";
 
 const { response, data } = await pathsPage(Astro);
 if (response) return response;
@@ -61,8 +62,8 @@ const canChange = await mayChange(Astro, "project.content.write");
 							</a>
 						</td>
 						<td>
-							<Badge variant={path.published ? "success" : "neutral"} data-state>
-								{path.published ? "Published" : "Draft"}
+							<Badge variant={STATES[path.state].badge} data-state>
+								{STATES[path.state].label}
 							</Badge>
 						</td>
 						<td class="text-end tabular-nums">{path.courses}</td>

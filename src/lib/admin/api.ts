@@ -11,6 +11,10 @@ import type { Config } from "../config";
 import { plainRefusal } from "./plain-words";
 import type { AdminSession } from "./session";
 
+/** Why Monopane refuses a change while the academy asks for approval before publishing. */
+export const APPROVAL_REQUIRED =
+	"This academy publishes content after approval: submit it for review, and an owner or admin publishes it. While something is published or in review, only they change it.";
+
 /** The token has run out or been ended. The page sends the admin to sign in again. */
 export class AdminSignedOut extends Error {
 	constructor() {
@@ -117,8 +121,10 @@ export function adminApi(config: Config, session: AdminSession): AdminApi {
 			const message = reply?.error?.message;
 			throw new AdminRequestFailed(
 				response.status,
-				// In plain words: Monopane's own message is written for whoever calls it.
-				plainRefusal(response.status, typeof message === "string" ? message : null),
+				reply?.error?.code === "APPROVAL_REQUIRED"
+					? APPROVAL_REQUIRED
+					: // In plain words: Monopane's own message is written for whoever calls it.
+						plainRefusal(response.status, typeof message === "string" ? message : null),
 				refusedFields(reply?.error?.details),
 				typeof reply?.error?.code === "string" ? reply.error.code : null,
 				reply?.error?.details ?? null,

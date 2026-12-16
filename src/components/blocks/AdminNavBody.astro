@@ -21,6 +21,8 @@ const waiting = await Astro.locals.adminWaiting;
 const path = Astro.url.pathname;
 // A recipient of one company sees My company and their dispatches, no other part.
 const ofCompany = companyOnly(await Astro.locals.adminMay);
+// Review, only while the academy asks for approval before publishing.
+const approval = await Astro.locals.adminApproval;
 const at = (href: string) => path === href || path.startsWith(`${href}/`);
 /**
  * The parts of the admin area, in groups named as other learning systems name
@@ -39,6 +41,9 @@ const groups = [
 		items: [
 			{ href: "/admin/courses", label: "Courses", icon: "book" as const },
 			{ href: "/admin/paths", label: "Learning paths", icon: "graduation" as const },
+			...(approval
+				? [{ href: "/admin/review", label: "Review", icon: "circle-check" as const }]
+				: []),
 			{ href: "/admin/ready-made", label: "Content library", icon: "inbox" as const },
 			{ href: "/admin/files", label: "Files", icon: "image" as const },
 			{ href: "/admin/trash", label: "Trash", icon: "trash" as const },
