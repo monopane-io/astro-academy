@@ -1005,4 +1005,9 @@ export default {
 	"course.lmsFor": "Ihre Organisation",
 	"course.lmsForHint": "Sie benennt die Plätze.",
 	"course.lmsBuy": "Plätze für Ihr LMS kaufen",
+	// A course sent for review (#952)
+	"review.banner":
+		"Entwurf zur Durchsicht, nicht veröffentlicht. Nichts, was Sie hier tun, wird gespeichert.",
+	"review.ended": "Dieser Link zur Durchsicht ist abgelaufen",
+	"review.endedText": "Bitten Sie die Person, die ihn geschickt hat, um einen neuen.",
 } satisfies Messages;

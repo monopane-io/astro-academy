@@ -1,0 +1,41 @@
+---
+import Banner from "../../../components/blocks/Banner.astro";
+import CourseOutline from "../../../components/blocks/CourseOutline.astro";
+import Objectives from "../../../components/blocks/Objectives.astro";
+import PageIntro from "../../../components/blocks/PageIntro.astro";
+import Button from "../../../components/ui/Button.astro";
+import Base from "../../../layouts/Base.astro";
+import { courseReviewPage } from "../../../lib/admin/preview";
+
+/** A course sent for review: drafts included, with nothing recorded, for someone without an account. */
+const { response, data } = await courseReviewPage(Astro);
+if (response) return response;
+const { t } = Astro.locals;
+Astro.response.headers.set("X-Robots-Tag", "noindex");
+Astro.response.headers.set("Referrer-Policy", "no-referrer");
+if (!data) Astro.response.status = 410;
+---
+
+{
+	!data ? (
+		<Base title={t("review.ended")}>
+			<PageIntro title={t("review.ended")} text={t("review.endedText")} />
+		</Base>
+	) : (
+		<Base title={data.course.title} description={data.course.description}>
+			<Banner slot="band" variant="info" data-preview-banner>
+				{t("review.banner")}
+			</Banner>
+			<PageIntro title={data.course.title} text={data.course.description} />
+			<Objectives class="mt-8" title={t("course.objectives")} items={data.course.objectives} />
+			{data.startHref && (
+				<div class="mt-8">
+					<Button variant="primary" size="lg" href={data.startHref} data-preview-start>
+						{t("myLearning.start")}
+					</Button>
+				</div>
+			)}
+			<CourseOutline outline={data.outline} enrolled />
+		</Base>
+	)
+}

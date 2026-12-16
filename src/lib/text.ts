@@ -1,4 +1,5 @@
 import { type Block, type Line, parseMarkdown } from "./markdown";
+import { pictureSrcset } from "./picture";
 import { videoPlayer } from "./video";
 
 /**
@@ -39,8 +40,14 @@ function inline(line: Line): string {
 					return `<em>${inline(piece.children)}</em>`;
 				case "link":
 					return `<a href="${escapeHtml(piece.href)}" rel="noopener noreferrer">${inline(piece.children)}</a>`;
-				case "image":
-					return `<img src="${escapeHtml(piece.src)}" alt="${escapeHtml(piece.alt)}" loading="lazy" referrerpolicy="no-referrer">`;
+				case "image": {
+					// A picture kept with Monopane comes at the width the page shows it.
+					const srcset = pictureSrcset(piece.src);
+					const sized = srcset
+						? ` srcset="${escapeHtml(srcset)}" sizes="(min-width: 48rem) 48rem, 100vw"`
+						: "";
+					return `<img src="${escapeHtml(piece.src)}"${sized} alt="${escapeHtml(piece.alt)}" loading="lazy" referrerpolicy="no-referrer">`;
+				}
 			}
 		})
 		.join("");

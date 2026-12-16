@@ -999,4 +999,9 @@ export default {
 	"course.lmsFor": "Votre organisation",
 	"course.lmsForHint": "Elle donne son nom aux places.",
 	"course.lmsBuy": "Acheter des places pour votre LMS",
+	// A course sent for review (#952)
+	"review.banner":
+		"Brouillon à relire, non publié. Rien de ce que vous faites ici n'est enregistré.",
+	"review.ended": "Ce lien de relecture a expiré",
+	"review.endedText": "Demandez-en un nouveau à la personne qui vous l'a envoyé.",
 } satisfies Messages;

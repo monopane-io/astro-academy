@@ -17,6 +17,7 @@ import Admin from "../../../../layouts/Admin.astro";
 import { MAX_PREREQUISITES, courseDetailsPage } from "../../../../lib/admin/content";
 import { mayChange } from "../../../../lib/admin/pages";
 import { IMAGE_ACCEPT } from "../../../../lib/admin/upload";
+import { FOCUS_CHOICES } from "../../../../lib/picture";
 
 const { response, data } = await courseDetailsPage(Astro);
 if (response) return response;
@@ -136,6 +137,23 @@ const shown = (value: string | undefined) => value || "Not stated";
 						class="aspect-video w-full max-w-xs rounded-lg border border-border object-cover"
 						data-admin-cover
 					/>
+				)
+			}
+			{
+				data.focusable && (
+					<Field
+						label="What the cover keeps in view when it is cropped"
+						name="focus"
+						as="select"
+						hint="Catalogue tiles and the course's page show the cover wide and short, so its edges can be cut. Choose the part that matters, such as a face. A new cover starts in the middle: choose again once it is saved."
+					>
+						{FOCUS_CHOICES.map((choice) => (
+							<option value={choice.value} selected={values.focus === choice.value}>{choice.label}</option>
+						))}
+						{!FOCUS_CHOICES.some((choice) => choice.value === values.focus) && (
+							<option value={values.focus} selected>The point set before</option>
+						)}
+					</Field>
 				)
 			}
 			<Field

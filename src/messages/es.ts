@@ -981,4 +981,8 @@ export default {
 	"course.lmsFor": "Tu organización",
 	"course.lmsForHint": "Da nombre a las plazas.",
 	"course.lmsBuy": "Comprar plazas para tu LMS",
+	// A course sent for review (#952)
+	"review.banner": "Borrador para revisión, no publicado. Nada de lo que hagas aquí se guarda.",
+	"review.ended": "Este enlace de revisión ha caducado",
+	"review.endedText": "Pide uno nuevo a quien te lo envió.",
 } satisfies Messages;

@@ -12,11 +12,11 @@ import Tabs from "./Tabs.astro";
 
 /**
  * The top of the pages about a course: its lessons, its details, its survey,
- * its translations, its versions, and where it is sent. Without `canChange` (a viewer), it offers no change and says so.
+ * its translations, its versions, and where it is sent, with its preview and its review links. Without `canChange` (a viewer), it offers no change and says so.
  */
 interface Props {
 	course: CourseHead;
-	tab: "lessons" | "details" | "survey" | "translations" | "versions" | "dispatches";
+	tab: "lessons" | "details" | "survey" | "translations" | "versions" | "review" | "dispatches";
 	canChange?: boolean;
 }
 
@@ -32,6 +32,9 @@ const { course, tab, canChange = true } = Astro.props;
 	<Fragment slot="actions">
 		<Button href={course.previewHref} variant="ghost" data-preview-course>
 			Preview as a learner
+		</Button>
+		<Button href={`${course.href}/review`} variant="ghost" data-review-course>
+			Share for review
 		</Button>
 		<slot name="actions" />
 		{

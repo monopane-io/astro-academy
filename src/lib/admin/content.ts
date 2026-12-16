@@ -15,6 +15,7 @@ import type { LiveSession } from "../monopane";
  * user only sees something when it and everything above it is published.
  */
 import type { PageContext, PageResult } from "../pages";
+import { pictureFocus, withFocus } from "../picture";
 import { packageLessons } from "../progress";
 import { type AdminApi, AdminRequestFailed } from "./api";
 import { type ReviewerChoice, reviewerChoices } from "./grading";
@@ -772,6 +773,8 @@ export interface CourseDetailsData extends AdminPage {
 	prerequisites: CourseBeforeRow[];
 	/** The academy's other courses that can be added to them. */
 	addable: { id: string; title: string }[];
+	/** Whether the cover is kept with Monopane, so its focal point can be chosen. */
+	focusable: boolean;
 }
 
 export function courseDetailsPage(context: PageContext): Promise<PageResult<CourseDetailsData>> {
@@ -829,7 +832,8 @@ export function courseDetailsPage(context: PageContext): Promise<PageResult<Cour
 				title: text(form, "title"),
 				slug: text(form, "slug"),
 				description: text(form, "description"),
-				imageUrl: optional(form, "imageUrl") ?? null,
+				// A picture kept with Monopane carries the point its crops keep in view.
+				imageUrl: withFocus(text(form, "imageUrl"), text(form, "focus")) || null,
 				tags: text(form, "tags")
 					.split(",")
 					.map((tag) => tag.trim())
@@ -900,6 +904,7 @@ export function courseDetailsPage(context: PageContext): Promise<PageResult<Cour
 					slug: course.slug,
 					description: course.description ?? "",
 					imageUrl: course.imageUrl ?? "",
+					focus: pictureFocus(course.imageUrl ?? "") ?? "",
 					tags: course.tags.join(", "),
 					estimatedMinutes: course.estimatedMinutes ? String(course.estimatedMinutes) : "",
 					level: course.level ?? "",
@@ -912,6 +917,7 @@ export function courseDetailsPage(context: PageContext): Promise<PageResult<Cour
 				},
 				result.typed,
 			),
+			focusable: pictureFocus(course.imageUrl ?? "") !== null,
 			done: doneMessage(context),
 			error: result.error,
 			minutesLeft: minutesLeft(session.expires),

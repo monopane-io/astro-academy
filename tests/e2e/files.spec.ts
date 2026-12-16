@@ -19,7 +19,7 @@ const PASSWORD = process.env.MONOPANE_ADMIN_PASSWORD ?? "";
 
 // A 2 by 2 PNG, and a PDF of one page.
 const PNG = Buffer.from(
-	"iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAFklEQVR4nGP4z8DAwMDAxMDAwMDAAAANHQEDasKb6QAAAABJRU5ErkJggg==",
+	"iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAAEElEQVR4nGP4zwAE/xkgFAAb8gP91pbyKwAAAABJRU5ErkJggg==",
 	"base64",
 );
 const PDF = Buffer.from(
@@ -154,6 +154,21 @@ test("an admin uploads a cover, a picture and a PDF, and deletes one from Files"
 	await page.getByRole("button", { name: "Save course" }).click();
 	await expect(done).toHaveText("Course saved");
 	await expect(page.locator("[data-admin-cover]")).toHaveCount(1);
+	// What it keeps in view when cropped goes in its address, and the content
+	// address answers it smaller, cropped there, in AVIF or WebP (#960).
+	await page.getByLabel("What the cover keeps in view when it is cropped").selectOption("The top");
+	await page.getByRole("button", { name: "Save course" }).click();
+	await expect(done).toHaveText("Course saved");
+	await expect(cover).toHaveAttribute("src", /\/cover\.png\?focus=0\.5,0$/);
+	await expect(page.getByLabel("What the cover keeps in view when it is cropped")).toHaveValue(
+		"0.5,0",
+	);
+	// Opened in a tab: only the browser resolves the content address's *.localhost name.
+	const viewer = await page.context().newPage();
+	const sized = await viewer.goto(`${await cover.getAttribute("src")}&w=320&ar=16:9`);
+	expect(sized?.status()).toBe(200);
+	expect(sized?.headers()["content-type"]).toMatch(/^image\/(avif|webp)$/);
+	await viewer.close();
 
 	// --- The Files page: the three files, and one deleted after asking --------
 	await page.getByRole("link", { name: "Files", exact: true }).first().click();
@@ -191,9 +206,14 @@ test("an admin uploads a cover, a picture and a PDF, and deletes one from Files"
 	await expect(user).toHaveURL(new RegExp(`/courses/${slug}/${lessonId}$`));
 	const shown = user.locator("[data-activity=reading] img[alt='light diagram']");
 	await expect(shown).toHaveAttribute("src", pictureUrl);
+	// It comes at a width from its srcset (#960); a width descriptor scales naturalWidth.
 	await expect
-		.poll(() => shown.evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth))
-		.toBe(2);
+		.poll(() =>
+			shown.evaluate(
+				(img: HTMLImageElement) => img.complete && img.naturalWidth > 0 && img.currentSrc,
+			),
+		)
+		.toMatch(/\/light-diagram\.png\?w=\d+$/);
 	await userContext.close();
 });
 

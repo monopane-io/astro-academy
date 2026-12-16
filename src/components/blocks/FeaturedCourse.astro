@@ -1,5 +1,6 @@
 ---
 import type { CourseCard } from "../../lib/pages";
+import { pictureSrcset } from "../../lib/picture";
 import { surface } from "../../lib/ui";
 import Badge from "../ui/Badge.astro";
 import Button from "../ui/Button.astro";
@@ -23,7 +24,13 @@ const { t } = Astro.locals;
 >
 	{
 		course.imageUrl ? (
-			<img class="aspect-[16/9] size-full object-cover" src={course.imageUrl} alt="" />
+			<img
+				class="aspect-[16/9] size-full object-cover"
+				src={course.imageUrl}
+				srcset={pictureSrcset(course.imageUrl, "16:9")}
+				sizes="(min-width: 48rem) 50vw, 100vw"
+				alt=""
+			/>
 		) : (
 			<div
 				class="flex aspect-[16/9] size-full items-end bg-primary-soft px-6 pb-3 font-bold text-9xl text-primary leading-none tracking-tighter"

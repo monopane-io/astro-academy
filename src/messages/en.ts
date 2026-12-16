@@ -957,4 +957,8 @@ export default {
 	"course.lmsFor": "Your organization",
 	"course.lmsForHint": "It names the seats.",
 	"course.lmsBuy": "Buy seats for your LMS",
+	// A course sent for review (#952)
+	"review.banner": "Draft for review, not published. Nothing you do here is saved.",
+	"review.ended": "This review link has ended",
+	"review.endedText": "Ask the person who sent it for a new one.",
 } satisfies Record<string, string | Plural>;

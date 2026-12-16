@@ -1,0 +1,84 @@
+---
+import CourseHeader from "../../../../components/blocks/CourseHeader.astro";
+import FormCard from "../../../../components/blocks/FormCard.astro";
+import ItemList from "../../../../components/blocks/ItemList.astro";
+import ItemRow from "../../../../components/blocks/ItemRow.astro";
+import Notice from "../../../../components/blocks/Notice.astro";
+import Section from "../../../../components/blocks/Section.astro";
+import Badge from "../../../../components/ui/Badge.astro";
+import Button from "../../../../components/ui/Button.astro";
+import Card from "../../../../components/ui/Card.astro";
+import Field from "../../../../components/ui/Field.astro";
+import Admin from "../../../../layouts/Admin.astro";
+import { mayChange } from "../../../../lib/admin/pages";
+import { reviewLinksPage } from "../../../../lib/admin/review-links";
+
+const { response, data } = await reviewLinksPage(Astro);
+if (response) return response;
+const canChange = await mayChange(Astro, "project.content.write");
+---
+
+<Admin title={`${data.course.title}: review`} minutesLeft={data.minutesLeft}>
+	<Notice done={data.done} error={data.error} />
+	<CourseHeader course={data.course} tab="review" canChange={canChange} />
+
+	{
+		data.shown && (
+			<Card title="Copy it now: it is not shown again" class="mb-8 max-w-form" id="shown" data-review-link-shown>
+				<div class="flex flex-col gap-6">
+					<Field label="Review link" name="shownLink" value={data.shown.url} readonly code />
+					<p class="text-muted-foreground text-sm">
+						Send it to whoever reviews this course. It shows the course, drafts included, until{" "}
+						{data.shown.until}, and records nothing they do.
+					</p>
+				</div>
+			</Card>
+		)
+	}
+
+	<Section
+		title="Share for review"
+		description="A link that shows this course, drafts included, to someone without an admin account: a client or a subject expert. They read it on this site; nothing they do is recorded. Revoke it to stop it at once."
+	>
+		<div class="flex max-w-form flex-col gap-6">
+			{
+				canChange && (
+					<FormCard do="make-review-link" data-review-link-form>
+						<Field label="Show it in" name="language" as="select">
+							{data.languages.map((language) => (
+								<option value={language.value}>{language.label}</option>
+							))}
+						</Field>
+						<Field label="Days it works" name="days" type="number" min="1" max="30" value="7" narrow required />
+						<Button slot="actions" variant="primary" type="submit">Make a review link</Button>
+					</FormCard>
+				)
+			}
+			{
+				data.links.length > 0 ? (
+					<ItemList>
+						{data.links.map((link) => (
+							<ItemRow
+								title={`${link.language}, made by ${link.madeBy} on ${link.made}, until ${link.until}`}
+								data-review-link={link.state}
+							>
+								<Badge slot="status" variant={link.state === "Works" ? "success" : "neutral"}>
+									{link.state}
+								</Badge>
+								{canChange && link.state === "Works" && (
+									<form method="post" slot="actions">
+										<input type="hidden" name="do" value="revoke-review-link" />
+										<input type="hidden" name="linkId" value={link.id} />
+										<Button type="submit" variant="ghost" size="sm">Revoke</Button>
+									</form>
+								)}
+							</ItemRow>
+						))}
+					</ItemList>
+				) : (
+					<p class="text-muted-foreground text-sm">No review links yet.</p>
+				)
+			}
+		</div>
+	</Section>
+</Admin>

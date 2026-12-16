@@ -1,0 +1,46 @@
+---
+import Activity from "../../../components/blocks/Activity.astro";
+import Banner from "../../../components/blocks/Banner.astro";
+import LessonNav from "../../../components/blocks/LessonNav.astro";
+import LessonOutline from "../../../components/blocks/LessonOutline.astro";
+import Objectives from "../../../components/blocks/Objectives.astro";
+import PageIntro from "../../../components/blocks/PageIntro.astro";
+import Base from "../../../layouts/Base.astro";
+import Lesson from "../../../layouts/Lesson.astro";
+import { lessonReviewPage } from "../../../lib/admin/preview";
+
+/** A lesson of a course sent for review: every button shown, none recording anything. */
+const { response, data } = await lessonReviewPage(Astro);
+if (response) return response;
+const { t } = Astro.locals;
+Astro.response.headers.set("X-Robots-Tag", "noindex");
+Astro.response.headers.set("Referrer-Policy", "no-referrer");
+if (!data) Astro.response.status = 410;
+---
+
+{
+	!data ? (
+		<Base title={t("review.ended")}>
+			<PageIntro title={t("review.ended")} text={t("review.endedText")} />
+		</Base>
+	) : (
+		<Lesson title={data.lesson.title} description={data.lesson.description}>
+			<Banner slot="band" variant="info" data-preview-banner>
+				{t("review.banner")}
+			</Banner>
+			<LessonOutline slot="contents" course={data.course} outline={data.outline} />
+			<PageIntro compact title={data.lesson.title} text={data.lesson.description}>
+				{data.lesson.duration && (
+					<span slot="meta" class="text-muted-foreground">
+						{t("lessonView.about", { duration: data.lesson.duration })}
+					</span>
+				)}
+			</PageIntro>
+			<Objectives class="mt-8" title={t("lessonView.inThisLesson")} items={data.lesson.objectives} />
+			{data.activities.map((activity) => (
+				<Activity activity={activity} action={data.action} preview />
+			))}
+			<LessonNav previous={data.previous} following={data.following} courseHref={data.course.href} />
+		</Lesson>
+	)
+}

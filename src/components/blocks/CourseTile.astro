@@ -1,6 +1,7 @@
 ---
 import { around } from "../../lib/i18n";
 import type { CourseCard } from "../../lib/pages";
+import { pictureSrcset } from "../../lib/picture";
 import { surface } from "../../lib/ui";
 import Badge from "../ui/Badge.astro";
 import ProgressRing from "../ui/ProgressRing.astro";
@@ -40,6 +41,8 @@ const facts = [
 			<img
 				class="aspect-[16/9] w-full object-cover"
 				src={course.imageUrl}
+				srcset={pictureSrcset(course.imageUrl, "16:9")}
+				sizes="(min-width: 64rem) 33vw, (min-width: 40rem) 50vw, 100vw"
 				alt=""
 				width="1600"
 				height="900"
