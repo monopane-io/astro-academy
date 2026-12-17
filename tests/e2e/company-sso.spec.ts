@@ -165,7 +165,12 @@ test.describe("single sign-on through a client company's identity provider", () 
 	test("anyone else still gets an email link", async ({ browser }) => {
 		const page = await freshPage(browser);
 		await askToSignIn(page, `someone-${run}@example.net`);
-		await expect(page.locator("[data-link-sent]")).toBeVisible();
+		// Sent, or refused by Monopane: this job sends no email, and the page
+		// says so rather than "link sent" (#1026). Either way, no provider.
+		await expect(page).toHaveURL(/\/sign-in/);
+		await expect(
+			page.locator("[data-link-sent]").or(page.getByText("Signing in is not available right now")),
+		).toBeVisible();
 	});
 
 	test("a return that this browser did not start signs nobody in", async ({ browser }) => {

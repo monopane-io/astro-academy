@@ -115,6 +115,8 @@ export default {
 		"Vous vous connectez à cette académie depuis votre compte chez nous. Connectez-vous-y, puis suivez son lien vers l’académie.",
 	"signIn.linkSent":
 		"Si cette adresse peut recevoir des e-mails, un lien de connexion est en route. Il ne fonctionne qu’une fois et expire dans 15 minutes.",
+	"signIn.linkSentInvited":
+		"Si cette académie connaît cette adresse, un lien de connexion est en route. Il ne fonctionne qu’une fois et expire dans 15 minutes. Si rien n’arrive d’ici quelques minutes, réessayez dans une heure.",
 	"signIn.demo":
 		"Saisissez un nom et une adresse e-mail pour essayer l’académie. Rien ne vous est envoyé.",
 	"signIn.intro":
@@ -985,6 +987,8 @@ export default {
 		"Vos réponses n’ont pas pu être enregistrées : elles ont peut-être déjà été envoyées.",
 	"credentialPage.noName": "Quelqu’un (aucun nom enregistré)",
 	"credentialPage.summary": "{name} a terminé « {course} ». Délivré par {issuer} le {date}.",
+	"signInPage.emailLimit":
+		"Trop d’e-mails de connexion ont été envoyés à cette adresse au cours de la dernière heure. Réessayez dans une heure.",
 	"signInPage.unavailable":
 		"La connexion n’est pas disponible pour le moment. Réessayez dans quelques minutes.",
 	"signInPage.unknownConnection":

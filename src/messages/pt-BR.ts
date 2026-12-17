@@ -115,6 +115,8 @@ export default {
 		"Você entra nesta academia pela sua conta conosco. Entre nela e siga o link para a academia.",
 	"signIn.linkSent":
 		"Se esse endereço puder receber e-mails, um link de acesso está a caminho. Ele funciona uma vez e expira em 15 minutos.",
+	"signIn.linkSentInvited":
+		"Se esta academia conhece esse endereço, um link de acesso está a caminho. Ele funciona uma vez e expira em 15 minutos. Se nada chegar em alguns minutos, tente novamente daqui a uma hora.",
 	"signIn.demo":
 		"Digite um nome e um endereço de e-mail para experimentar a academia. Nada é enviado para você.",
 	"signIn.intro": "Digite seu endereço de e-mail e enviaremos um link para você entrar.",
@@ -961,6 +963,8 @@ export default {
 		"Não foi possível salvar suas respostas: talvez já tenham sido enviadas.",
 	"credentialPage.noName": "Alguém (sem nome registrado)",
 	"credentialPage.summary": "{name} concluiu “{course}”. Emitido por {issuer} em {date}.",
+	"signInPage.emailLimit":
+		"Foram enviados e-mails de acesso demais para este endereço na última hora. Tente novamente daqui a uma hora.",
 	"signInPage.unavailable": "Não é possível entrar agora. Tente novamente em alguns minutos.",
 	"signInPage.unknownConnection": "Esta academia não reconhece este link de acesso. Entre abaixo.",
 	"signInPage.companyOnly":

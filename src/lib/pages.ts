@@ -4360,6 +4360,11 @@ export interface SignInPage {
 	mode: Config["authMode"];
 	/** True once a sign-in link has been sent (or would have been). */
 	linkSent: boolean;
+	/**
+	 * Only people it knows (`access` `invited`): the page says the same for
+	 * every address, sent, refused or unknown, in words that claim neither (#1026).
+	 */
+	invited: boolean;
 	error: string;
 	/** What the visitor typed, to put back in the form after an error. */
 	name: string;
@@ -4372,7 +4377,15 @@ export async function signInPage(context: PageContext): Promise<PageResult<SignI
 	const next = safeNext(context.url.searchParams.get("next"));
 	if (user) return respond(context.redirect(next));
 
-	const data: SignInPage = { mode: adapter.mode, linkSent: false, error: "", name: "", email: "" };
+	const ways = context.locals.settings.signIn;
+	const data: SignInPage = {
+		mode: adapter.mode,
+		linkSent: false,
+		invited: adapter.mode === "magic-link" && ways.access === "invited",
+		error: "",
+		name: "",
+		email: "",
+	};
 
 	// Single sign-on: people sign in at your product or identity provider, not here.
 	if (config.authMode === "jwt") {
@@ -4407,7 +4420,6 @@ export async function signInPage(context: PageContext): Promise<PageResult<SignI
 	// Single sign-on through a client company's identity provider, run by
 	// Monopane (auth/single-sign-on.ts): a link of the site's own names the
 	// connection; otherwise the address typed below chooses it.
-	const ways = context.locals.settings.signIn;
 	const connectionId = connectionIdOf(context.url.searchParams.get("connection"));
 	if (
 		adapter.mode === "magic-link" &&
@@ -4445,7 +4457,7 @@ export async function signInPage(context: PageContext): Promise<PageResult<SignI
 		}
 		// Only people it knows (`access` `invited`): an address it does not
 		// know is sent nothing, in the same words as one it does.
-		if (adapter.mode === "magic-link" && email && ways.access === "invited") {
+		if (data.invited && email) {
 			let known: boolean;
 			try {
 				known = await isInvited(referenceForEmail("magic-link", email) ?? email);
@@ -4470,7 +4482,9 @@ export async function signInPage(context: PageContext): Promise<PageResult<SignI
 		if (result.kind === "signed-in") {
 			return signInAndGo(context, result.identity, adapter, next);
 		}
-		if (result.kind === "link-sent") data.linkSent = true;
+		// Under `invited`, a known address the email was refused for answers
+		// as an unknown one does, so the page never tells them apart.
+		if (result.kind === "link-sent" || (data.invited && email)) data.linkSent = true;
 		else data.error = result.message;
 	}
 	return page(data);

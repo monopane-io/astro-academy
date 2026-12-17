@@ -38,7 +38,7 @@ export type SignInResult =
 	| { kind: "signed-in"; identity: Identity }
 	/** A link was sent (or would have been); show "check your email". */
 	| { kind: "link-sent" }
-	/** The form was filled in wrongly; show `message` and let them retry. */
+	/** The form was filled in wrongly, or the email could not be sent; show `message` and let them retry. */
 	| { kind: "invalid"; message: string };
 
 export interface SignInForm {

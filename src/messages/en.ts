@@ -117,6 +117,8 @@ export default {
 		"You sign in to this academy from your account with us. Sign in there, then follow its link to the academy.",
 	"signIn.linkSent":
 		"If that address can receive email, a sign-in link is on its way. It works once and expires in 15 minutes.",
+	"signIn.linkSentInvited":
+		"If this academy knows that address, a sign-in link is on its way. It works once and expires in 15 minutes. If none arrives within a few minutes, try again in an hour.",
 	"signIn.demo": "Enter a name and an email address to try the academy. Nothing is sent to you.",
 	"signIn.intro": "Enter your email address and we will send you a link that signs you in.",
 	"signIn.name": "Your name",
@@ -946,6 +948,8 @@ export default {
 		"Your answers could not be saved: they may have been sent already.",
 	"credentialPage.noName": "Someone (no name on record)",
 	"credentialPage.summary": "{name} completed {course}. Issued by {issuer} on {date}.",
+	"signInPage.emailLimit":
+		"Too many sign-in emails were sent to this address in the last hour. Try again in an hour.",
 	"signInPage.unavailable": "Signing in is not available right now. Try again in a few minutes.",
 	"signInPage.unknownConnection": "This sign-in link is not one this academy knows. Sign in below.",
 	"signInPage.companyOnly":

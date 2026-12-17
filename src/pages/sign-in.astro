@@ -27,7 +27,7 @@ const { t } = Astro.locals;
 			</>
 		) : data.linkSent ? (
 			<Alert variant="success" class="mt-6" data-link-sent>
-				{t("signIn.linkSent")}
+				{t(data.invited ? "signIn.linkSentInvited" : "signIn.linkSent")}
 			</Alert>
 		) : (
 			<>

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { createDemoAdapter } from "../../src/lib/auth/demo";
-import { monopaneSender } from "../../src/lib/auth/email";
+import { EmailLimit, monopaneSender } from "../../src/lib/auth/email";
 import { MAGIC_LINK_TTL, createMagicLinkAdapter } from "../../src/lib/auth/magic-link";
 import type { EmailMessage, EmailSender, TokenStore } from "../../src/lib/auth/types";
 import { pageLanguage } from "../../src/lib/i18n";
@@ -23,18 +23,18 @@ function memoryStore() {
 }
 
 /** A sender that sends nothing and remembers what it was asked to send. */
-function fakeSender(fail = false) {
+function fakeSender(fail: Error | false = false) {
 	const sent: EmailMessage[] = [];
 	const sender: EmailSender = {
 		async send(message) {
-			if (fail) throw new Error("provider is down");
+			if (fail) throw fail;
 			sent.push(message);
 		},
 	};
 	return { sender, sent };
 }
 
-function setup(options: { failSend?: boolean } = {}) {
+function setup(options: { failSend?: Error } = {}) {
 	const { store, items } = memoryStore();
 	const { sender, sent } = fakeSender(options.failSend);
 	let time = Date.UTC(2026, 0, 1, 12, 0, 0);
@@ -169,10 +169,18 @@ describe("magic-link sign-in", () => {
 		}
 	});
 
-	it("answers the same whether or not the email could be sent", async () => {
-		const working = setup();
-		const broken = setup({ failSend: true });
-		expect(await broken.adapter.start(form)).toEqual(await working.adapter.start(form));
+	it("never says the link was sent when the email was not (#1026)", async () => {
+		const broken = setup({ failSend: new Error("provider is down") });
+		expect(await broken.adapter.start(form)).toEqual({
+			kind: "invalid",
+			message: "Signing in is not available right now. Try again in a few minutes.",
+		});
+		const limited = setup({ failSend: new EmailLimit("Monopane answered 429") });
+		expect(await limited.adapter.start(form)).toEqual({
+			kind: "invalid",
+			message:
+				"Too many sign-in emails were sent to this address in the last hour. Try again in an hour.",
+		});
 	});
 
 	it("does not carry an off-site return address", async () => {
@@ -248,6 +256,21 @@ describe("the host's sign-in email", () => {
 			siteName: "Acme Academy",
 			language: "fr",
 		});
+	});
+
+	it("marks Monopane's limit, so the page can say when to try again", async () => {
+		const original = globalThis.fetch;
+		globalThis.fetch = (async () =>
+			new Response('{"error":{"code":"EMAIL_LIMIT"}}', { status: 429 })) as typeof fetch;
+		try {
+			await expect(
+				monopaneSender({ apiUrl: "https://a", apiKey: "k", projectId: "t", environment: "e" }).send(
+					{ to: "a@b.c", subject: "", text: "", link: "https://x.example/", siteName: "X" },
+				),
+			).rejects.toBeInstanceOf(EmailLimit);
+		} finally {
+			globalThis.fetch = original;
+		}
 	});
 
 	it("fails loudly when the API refuses, so the cause reaches the logs", async () => {

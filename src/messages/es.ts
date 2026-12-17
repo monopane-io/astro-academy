@@ -115,6 +115,8 @@ export default {
 		"Inicias sesión en esta academia desde tu cuenta con nosotros. Inicia sesión allí y sigue su enlace a la academia.",
 	"signIn.linkSent":
 		"Si esa dirección puede recibir correo, un enlace para iniciar sesión va de camino. Funciona una vez y caduca en 15 minutos.",
+	"signIn.linkSentInvited":
+		"Si esta academia conoce esa dirección, un enlace para iniciar sesión va de camino. Funciona una vez y caduca en 15 minutos. Si no llega nada en unos minutos, inténtalo de nuevo dentro de una hora.",
 	"signIn.demo":
 		"Escribe un nombre y una dirección de correo para probar la academia. No se te envía nada.",
 	"signIn.intro": "Escribe tu dirección de correo y te enviaremos un enlace para iniciar sesión.",
@@ -967,6 +969,8 @@ export default {
 		"No se han podido guardar tus respuestas: puede que ya se hayan enviado.",
 	"credentialPage.noName": "Alguien (sin nombre registrado)",
 	"credentialPage.summary": "{name} completó «{course}». Emitido por {issuer} el {date}.",
+	"signInPage.emailLimit":
+		"Se enviaron demasiados correos de inicio de sesión a esta dirección en la última hora. Inténtalo de nuevo dentro de una hora.",
 	"signInPage.unavailable":
 		"Ahora mismo no se puede iniciar sesión. Inténtalo de nuevo en unos minutos.",
 	"signInPage.unknownConnection":

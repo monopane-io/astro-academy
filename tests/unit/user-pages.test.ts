@@ -1,7 +1,9 @@
 import { client } from "@monopane/sdk";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-vi.mock("cloudflare:workers", () => ({ env: { MAGIC_LINKS: {} } }));
+vi.mock("cloudflare:workers", () => ({
+	env: { MAGIC_LINKS: { get: async () => null, put: async () => {}, delete: async () => {} } },
+}));
 
 import type { User } from "../../src/lib/auth/types";
 import type { Config } from "../../src/lib/config";
@@ -500,5 +502,47 @@ describe("a sign-in link to a connection", () => {
 		monopane({});
 		const result = await signInPage(signedOut());
 		expect(result.data?.error).toContain("Try again in a few minutes");
+	});
+});
+
+describe("the sign-in form when the email is refused (#1026)", () => {
+	const posted = (signIn: Record<string, unknown>) => {
+		const { context } = userPage("/sign-in", {
+			user: null,
+			form: { name: "Bo", email: "bo@acme.com" },
+		});
+		context.locals.config = { ...config, emailVia: "monopane" } as Config;
+		context.locals.settings.signIn = { emailLink: true, singleSignOn: false, ...signIn } as never;
+		return context;
+	};
+	let asked = 0;
+	beforeEach(() => {
+		asked = 0;
+		// Monopane's sign-in email: refused, too many to this address lately.
+		vi.stubGlobal("fetch", async () => {
+			asked += 1;
+			return new Response('{"error":{"code":"EMAIL_LIMIT"}}', { status: 429 });
+		});
+	});
+	afterEach(() => vi.unstubAllGlobals());
+
+	it("says when to try again, never that the link was sent", async () => {
+		const result = await signInPage(posted({}));
+		expect(asked).toBe(1);
+		expect(result.data?.linkSent).toBe(false);
+		expect(result.data?.error).toBe(
+			"Too many sign-in emails were sent to this address in the last hour. Try again in an hour.",
+		);
+	});
+
+	it("under invited, answers a refused known address as it answers an unknown one", async () => {
+		monopane({ "GET /users": list([{ id: "usr_bo" }]) });
+		const known = await signInPage(posted({ access: "invited" }));
+		expect(asked).toBe(1);
+		monopane({ "GET /users": list([]) });
+		const unknown = await signInPage(posted({ access: "invited" }));
+		expect(asked).toBe(1);
+		expect(known.data).toEqual(unknown.data);
+		expect(known.data).toMatchObject({ linkSent: true, invited: true, error: "" });
 	});
 });

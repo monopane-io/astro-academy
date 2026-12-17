@@ -116,6 +116,8 @@ export default {
 		"Sie melden sich bei dieser Akademie über Ihr Konto bei uns an. Melden Sie sich dort an und folgen Sie dann dem Link zur Akademie.",
 	"signIn.linkSent":
 		"Wenn diese Adresse E-Mails empfangen kann, ist ein Anmeldelink unterwegs. Er funktioniert einmal und läuft nach 15 Minuten ab.",
+	"signIn.linkSentInvited":
+		"Wenn diese Akademie die Adresse kennt, ist ein Anmeldelink unterwegs. Er funktioniert einmal und läuft nach 15 Minuten ab. Kommt in ein paar Minuten keiner an, versuchen Sie es in einer Stunde erneut.",
 	"signIn.demo":
 		"Geben Sie einen Namen und eine E-Mail-Adresse ein, um die Akademie auszuprobieren. Ihnen wird nichts gesendet.",
 	"signIn.intro":
@@ -992,6 +994,8 @@ export default {
 	"credentialPage.noName": "Jemand (kein Name hinterlegt)",
 	"credentialPage.summary":
 		"{name} hat „{course}“ abgeschlossen. Ausgestellt von {issuer} am {date}.",
+	"signInPage.emailLimit":
+		"An diese Adresse wurden in der letzten Stunde zu viele Anmelde-E-Mails gesendet. Versuchen Sie es in einer Stunde erneut.",
 	"signInPage.unavailable":
 		"Die Anmeldung ist gerade nicht möglich. Versuchen Sie es in ein paar Minuten erneut.",
 	"signInPage.unknownConnection":

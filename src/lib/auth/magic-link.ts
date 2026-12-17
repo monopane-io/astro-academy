@@ -1,4 +1,5 @@
 import { safeNext } from "../session";
+import { EmailLimit } from "./email";
 import { sha256Hex } from "./jose";
 import {
 	type AuthAdapter,
@@ -73,8 +74,8 @@ export async function makeSignInLink(
  * in that address, once, within 15 minutes. Open to anyone with an email
  * address; there are no passwords and no list of allowed people.
  *
- * `start` answers the same way whatever happens, so the form cannot be used
- * to learn anything about an address.
+ * `start` says when the email could not be sent (too many lately, or not at
+ * all), never "link sent" (#1026); the cause goes to the logs.
  */
 export function createMagicLinkAdapter(options: MagicLinkOptions): AuthAdapter {
 	const now = options.now ?? Date.now;
@@ -113,8 +114,13 @@ export function createMagicLinkAdapter(options: MagicLinkOptions): AuthAdapter {
 					].join("\n"),
 				});
 			} catch (error) {
-				// The user gets the same answer either way; the cause goes to the logs.
 				console.error("Magic link email could not be sent:", error);
+				return {
+					kind: "invalid",
+					message: form.t(
+						error instanceof EmailLimit ? "signInPage.emailLimit" : "signInPage.unavailable",
+					),
+				};
 			}
 			return { kind: "link-sent" };
 		},
