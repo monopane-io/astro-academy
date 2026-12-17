@@ -2041,27 +2041,30 @@ export function readBranding(): Promise<Brand> {
 export function readTemplateSettings(preview: boolean): Promise<unknown | null> {
 	return cached(
 		`template-settings:${preview}`,
-		async () => {
-			try {
-				const result = await client.get<{ 200: unknown }, unknown, false>({
-					security: bearer,
-					url: "/projects/{projectId}/template-settings",
-					path: { projectId: project() },
-					// In the shape this code reads, whatever Monopane stores.
-					query: {
-						settingsVersion: SETTINGS_VERSION,
-						...(preview ? { preview: "true" } : {}),
-					},
-				});
-				return result.data ?? null;
-			} catch (error) {
-				console.error("Could not read the academy's settings:", error);
-				return null;
-			}
-		},
+		() => loadTemplateSettings(preview),
 		BRAND_CACHE_SECONDS,
 		NEVER_STALE,
 	);
+}
+
+/** The template's settings as Monopane has them now, never a kept copy; null when they cannot be read. */
+export async function loadTemplateSettings(preview: boolean): Promise<unknown | null> {
+	try {
+		const result = await client.get<{ 200: unknown }, unknown, false>({
+			security: bearer,
+			url: "/projects/{projectId}/template-settings",
+			path: { projectId: project() },
+			// In the shape this code reads, whatever Monopane stores.
+			query: {
+				settingsVersion: SETTINGS_VERSION,
+				...(preview ? { preview: "true" } : {}),
+			},
+		});
+		return result.data ?? null;
+	} catch (error) {
+		console.error("Could not read the academy's settings:", error);
+		return null;
+	}
 }
 
 // --- Credentials ------------------------------------------------------------

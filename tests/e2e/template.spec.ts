@@ -345,6 +345,83 @@ test.describe("an academy run from a template", () => {
 		expect((await page.getByRole("banner").boundingBox())?.x).toBe(0);
 	});
 
+	test("asks everyone to sign in once closed, and takes them where they were going (#1025)", async ({
+		browser,
+	}) => {
+		const page = await (await browser.newContext({ baseURL: SITE })).newPage();
+		const user = await fetch(`${API_URL}/projects/${PROJECT_ID}/users`, {
+			method: "POST",
+			headers: { Authorization: `Bearer ${API_KEY}`, "Content-Type": "application/json" },
+			body: JSON.stringify({
+				externalId: `e2e-closed-${Date.now()}`,
+				email: `e2e-closed-${Date.now()}@example.dev`,
+				displayName: "Closed Tester",
+			}),
+		});
+		expect(user.status, await user.clone().text()).toBe(201);
+		const { id } = (await user.json()) as { id: string };
+		const saved = await settings("PUT", {
+			...original,
+			signIn: { ...original.signIn, access: "signed_in" },
+		});
+		expect(saved.status, await saved.clone().text()).toBe(200);
+		try {
+			await expect(async () => {
+				const home = await page.request.get("/", { maxRedirects: 0 });
+				expect(home.status()).toBe(303);
+			}).toPass({ timeout: 30_000 });
+			// Every address the academy's code answers, files for agents and an unknown one included.
+			for (const path of [
+				"/",
+				"/my-learning",
+				"/llms.txt",
+				"/catalog.json",
+				"/search.json?q=tour",
+				"/no-such-page",
+			]) {
+				const answer = await page.request.get(path, { maxRedirects: 0 });
+				expect(answer.status(), path).toBe(303);
+				expect(answer.headers().location, path).toBe(`/sign-in?next=${encodeURIComponent(path)}`);
+				expect(answer.headers()["cache-control"], path).toBe("private, no-store");
+				expect(answer.headers()["x-robots-tag"], path).toBe("noindex");
+				expect(await answer.text(), path).toBe("");
+			}
+			// The sign-in stays open, unlisted; so does a certificate's check page.
+			const signIn = await page.request.get("/sign-in");
+			expect(signIn.status()).toBe(200);
+			expect(signIn.headers()["x-robots-tag"]).toBe("noindex");
+			expect(
+				(await page.request.get("/credentials/no-such-code", { maxRedirects: 0 })).status(),
+			).toBe(404);
+
+			// A known person signs in and lands on the page they first asked for.
+			await page.goto("/my-learning");
+			await expect(page).toHaveURL(/\/sign-in\?next=%2Fmy-learning$/);
+			const tokens = await fetch(`${API_URL}/projects/${PROJECT_ID}/users/${id}/token`, {
+				method: "POST",
+				headers: { Authorization: `Bearer ${API_KEY}`, "Content-Type": "application/json" },
+				body: JSON.stringify({ expiresIn: 300 }),
+			});
+			expect(tokens.status, await tokens.clone().text()).toBe(200);
+			const { token } = (await tokens.json()) as { token: string };
+			const signed = await page.request.post("/auth/token", {
+				form: { token, next: new URL(page.url()).searchParams.get("next") ?? "" },
+				maxRedirects: 0,
+			});
+			expect(signed.status()).toBe(303);
+			expect(signed.headers().location).toMatch(/\/my-learning$/);
+			await page.goto("/my-learning");
+			await expect(page).toHaveURL(/\/my-learning$/);
+			await expect(page.locator("[data-signed-in-as]").first()).toContainText("Closed Tester");
+		} finally {
+			await settings("PUT", original);
+			await fetch(`${API_URL}/projects/${PROJECT_ID}/users/${id}`, {
+				method: "DELETE",
+				headers: { Authorization: `Bearer ${API_KEY}` },
+			});
+		}
+	});
+
 	test("refuses a bad setting, naming the field", async () => {
 		const refused = await settings("PUT", { look: { color: "blue" } });
 		expect(refused.status).toBe(422);

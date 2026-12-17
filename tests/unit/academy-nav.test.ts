@@ -43,6 +43,23 @@ describe("the academy's navigation", () => {
 		expect(signedOut.languages).toEqual([]);
 	});
 
+	it("shows a visitor of a closed academy none of its pages, and someone signed in all of them", () => {
+		const closed = (locals: Record<string, unknown>) =>
+			nav("/credentials/abc", {
+				settings: {
+					language: "en",
+					languages: ["en"],
+					navigation: { links: [], action: null },
+					signIn: { access: "signed_in" },
+				},
+				...locals,
+			});
+		expect(closed({}).pages).toEqual([]);
+		expect(closed({}).signIn.href).toBe("/sign-in");
+		expect(closed({ user: { name: "Ada", email: "ada@example.dev" } }).pages.length).toBe(2);
+		expect(closed({ admin: { name: "Bo" } }).pages.map((page) => page.href)).toContain("/");
+	});
+
 	it("names its pages in the page's language, and links this page in each language to choose", () => {
 		const french = nav("/courses/sql?from=home", {
 			...pageLanguage("fr"),

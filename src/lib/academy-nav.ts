@@ -80,14 +80,18 @@ export function academyNav({ url, locals }: Pick<AstroGlobal, "url" | "locals">)
 	const { config, user, admin, settings, points, t, reading, languages } = locals;
 	return {
 		name: config.siteName,
-		pages: sitePages(
-			t,
-			url.pathname,
-			Boolean(user),
-			Boolean(admin),
-			Boolean(user?.manager),
-			Boolean(points?.enabled && points.leaderboard),
-		),
+		// A closed academy shows a visitor not signed in none of its pages (lib/settings.ts, `signIn.access`).
+		pages:
+			(settings?.signIn?.access ?? "open") !== "open" && !user && !admin
+				? []
+				: sitePages(
+						t,
+						url.pathname,
+						Boolean(user),
+						Boolean(admin),
+						Boolean(user?.manager),
+						Boolean(points?.enabled && points.leaderboard),
+					),
 		user: user ? { name: user.name, email: user.email } : null,
 		// Someone signed in to run the academy, not to learn in it, is asked to sign in to learn.
 		signIn: { href: "/sign-in", label: admin ? t("nav.signInToLearn") : t("nav.signIn") },

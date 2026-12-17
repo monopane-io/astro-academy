@@ -46,6 +46,7 @@ describe("the settings form", () => {
 				"features.catalog": "on",
 				"features.selling": "on",
 				"signIn.emailLink": "on",
+				"signIn.access": "signed_in",
 			}),
 		);
 		expect(document).toEqual({
@@ -81,7 +82,7 @@ describe("the settings form", () => {
 				dispatches: false,
 				accessCodes: false,
 			},
-			signIn: { emailLink: true, singleSignOn: false },
+			signIn: { emailLink: true, singleSignOn: false, access: "signed_in" },
 		});
 		// And back: the form shows what the document holds.
 		const values = valuesOf(document);
@@ -89,6 +90,7 @@ describe("the settings form", () => {
 		expect(values["look.tint"]).toBe("");
 		expect(values["features.catalog"]).toBe("on");
 		expect(values["features.paths"]).toBe("");
+		expect(values["signIn.access"]).toBe("signed_in");
 		expect(Object.keys(values).sort()).toEqual([...FIELD_NAMES].sort());
 	});
 

@@ -97,8 +97,18 @@ export interface Settings {
 	/** Links to the company's own website in the header. */
 	navigation: Navigation;
 	features: Features;
-	signIn: { emailLink: boolean; singleSignOn: boolean };
+	signIn: { emailLink: boolean; singleSignOn: boolean; access: Access };
 }
+
+/**
+ * Who may see the academy: `open`, anyone reads the catalogue and taking a
+ * course asks for a sign-in; `signed_in`, every page asks for a sign-in
+ * first (src/lib/sign-in.ts, `staysOpen`) and anyone with an email address
+ * can make an account.
+ */
+export type Access = "open" | "signed_in";
+
+const ACCESS: readonly Access[] = ["open", "signed_in"];
 
 /** Everything on: how the academy runs as code of its own. */
 export const ALL_ON: Features = {
@@ -124,7 +134,7 @@ export function codeSettings(tagline: string): Settings {
 		header: { style: "bar" },
 		navigation: { links: [], action: null },
 		features: { ...ALL_ON },
-		signIn: { emailLink: true, singleSignOn: true },
+		signIn: { emailLink: true, singleSignOn: true, access: "open" },
 	};
 }
 
@@ -232,6 +242,11 @@ function readSettings(
 		signIn: {
 			emailLink: flag(signIn.emailLink, true),
 			singleSignOn: flag(signIn.singleSignOn, true),
+			// Left out is open; a value this version does not know is closed.
+			access:
+				signIn.access === undefined
+					? "open"
+					: (ACCESS.find((value) => value === signIn.access) ?? "signed_in"),
 		},
 	};
 	// Someone must be able to sign in.
@@ -256,6 +271,20 @@ export function templateSettings(template: string, raw: unknown): Settings {
 	const sourced = section(raw, "navigationSource");
 	if (Object.keys(sourced).length > 0) settings.navigation = readNavigation(sourced);
 	return settings;
+}
+
+/** Who may see the academy, as this copy last read it from Monopane. */
+let lastAccess: Access | null = null;
+
+/**
+ * Who may see a template's academy: as its settings say, or, when they could
+ * not be read (`raw` null), as this copy last read them, and closed when it
+ * never did. Who gets in fails closed.
+ */
+export function accessOf(settings: Settings, raw: unknown): Access {
+	if (raw === null) return lastAccess ?? "signed_in";
+	lastAccess = settings.signIn.access;
+	return lastAccess;
 }
 
 /**

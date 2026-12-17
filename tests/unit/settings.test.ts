@@ -5,6 +5,7 @@ import { describe, expect, it } from "vitest";
 import { toBrand } from "../../src/lib/brand";
 import {
 	ALL_ON,
+	accessOf,
 	brandOf,
 	codeSettings,
 	fileSettings,
@@ -32,7 +33,7 @@ describe("the academy's settings", () => {
 			header: { style: "bar" },
 			navigation: { links: [], action: null },
 			features: ALL_ON,
-			signIn: { emailLink: true, singleSignOn: true },
+			signIn: { emailLink: true, singleSignOn: true, access: "open" },
 		});
 	});
 
@@ -64,7 +65,7 @@ describe("the academy's settings", () => {
 				userConnector: true,
 				dispatches: false,
 			},
-			signIn: { emailLink: false, singleSignOn: true },
+			signIn: { emailLink: false, singleSignOn: true, access: "signed_in" },
 		});
 		expect(settings).toEqual({
 			template: "academy",
@@ -93,7 +94,7 @@ describe("the academy's settings", () => {
 				dispatches: false,
 				accessCodes: true,
 			},
-			signIn: { emailLink: false, singleSignOn: true },
+			signIn: { emailLink: false, singleSignOn: true, access: "signed_in" },
 		});
 	});
 
@@ -107,7 +108,7 @@ describe("the academy's settings", () => {
 			},
 			header: { style: "<script>" },
 			features: { catalog: "yes" },
-			signIn: { emailLink: false, singleSignOn: false },
+			signIn: { emailLink: false, singleSignOn: false, access: "everyone" },
 		});
 		expect(settings.iconUrl).toBeNull();
 		expect(settings.header).toEqual({ style: "bar" });
@@ -123,8 +124,8 @@ describe("the academy's settings", () => {
 			dispatches: false,
 			accessCodes: true,
 		});
-		// Someone must be able to sign in.
-		expect(settings.signIn).toEqual({ emailLink: true, singleSignOn: false });
+		// Someone must be able to sign in; an access it does not know is closed.
+		expect(settings.signIn).toEqual({ emailLink: true, singleSignOn: false, access: "signed_in" });
 	});
 
 	it("are the academy's own file, as the starter ships it: everything on, the tagline as its text", () => {
@@ -158,7 +159,7 @@ describe("the academy's settings", () => {
 			header: { style: "floating" },
 			navigation: { links: [], action: null },
 			features: { ...ALL_ON, paths: false, userConnector: false, dispatches: false },
-			signIn: { emailLink: true, singleSignOn: false },
+			signIn: { emailLink: true, singleSignOn: false, access: "open" },
 		});
 		// The same document read as a template's gives the same academy.
 		expect({
@@ -171,6 +172,17 @@ describe("the academy's settings", () => {
 			}),
 			template: null,
 		}).toEqual(settings);
+	});
+
+	it("keep an academy closed when its settings cannot be read (#1025)", () => {
+		const read = (access: string) =>
+			templateSettings("academy", { signIn: { emailLink: true, access } });
+		// Never read: closed.
+		expect(accessOf(templateSettings("academy", null), null)).toBe("signed_in");
+		expect(accessOf(read("open"), {})).toBe("open");
+		expect(accessOf(templateSettings("academy", null), null)).toBe("open");
+		expect(accessOf(read("signed_in"), {})).toBe("signed_in");
+		expect(accessOf(templateSettings("academy", null), null)).toBe("signed_in");
 	});
 
 	it("are every default when Monopane could not be asked", () => {

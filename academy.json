@@ -39,6 +39,7 @@
 	},
 	"signIn": {
 		"emailLink": true,
-		"singleSignOn": true
+		"singleSignOn": true,
+		"access": "open"
 	}
 }

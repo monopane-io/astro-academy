@@ -13,10 +13,12 @@ import Card from "../../../components/ui/Card.astro";
 import Checkbox from "../../../components/ui/Checkbox.astro";
 import Field from "../../../components/ui/Field.astro";
 import FieldGroup from "../../../components/ui/FieldGroup.astro";
+import RadioGroup from "../../../components/ui/RadioGroup.astro";
 import TextLink from "../../../components/ui/TextLink.astro";
 import Toggle from "../../../components/ui/Toggle.astro";
 import Admin from "../../../layouts/Admin.astro";
 import {
+	ACCESS,
 	COLOR_SCHEMES,
 	CORNERS,
 	FEATURES,
@@ -610,9 +612,20 @@ const description = template
 								</Card>
 							</Section>
 
-							<Section title="Signing in" id="sign-in" description="How the people who learn here sign in. Keep at least one way.">
+							<Section title="Signing in" id="sign-in" description="Who can see your academy, and how the people who learn here sign in. Keep at least one way.">
 								<Card class="max-w-form">
 									<FieldGroup>
+										<RadioGroup
+											label="Who can see the academy"
+											name="signIn.access"
+											options={ACCESS}
+											value={v("signIn.access") || "open"}
+										/>
+										{errors["signIn.access"] && (
+											<p class="text-destructive text-sm" role="alert" data-field-error="signIn.access">
+												{errors["signIn.access"]}
+											</p>
+										)}
 										{SIGN_IN_METHODS.map((method) => (
 											<Toggle
 												label={method.label}

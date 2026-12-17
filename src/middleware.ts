@@ -35,8 +35,14 @@ import {
 } from "./lib/monopane";
 import { ACCESS_ENDED, SIGNED_OUT_PATH } from "./lib/pages";
 import { sessionCookieName } from "./lib/session";
-import { brandOf, codeSettings, fileSettings, templateSettings } from "./lib/settings";
-import { currentUser, keepUserLanguage, signedOutReply } from "./lib/sign-in";
+import { accessOf, brandOf, codeSettings, fileSettings, templateSettings } from "./lib/settings";
+import {
+	closedReply,
+	currentUser,
+	keepUserLanguage,
+	signedOutReply,
+	staysOpen,
+} from "./lib/sign-in";
 
 /**
  * The academy's own settings file, `academy.json` at the root (see
@@ -82,6 +88,10 @@ async function handle(context: APIContext, next: MiddlewareNext): Promise<Respon
 		config.template ? readTemplateSettings(config.preview) : readBranding(),
 	);
 	const signedInNow = currentUser(context.cookies, context.url, config);
+	const adminNow = openAdminSession(
+		context.cookies.get(adminCookieNames(context.url).session)?.value,
+		config.sessionSecret,
+	);
 	const admin = isAdminPath(context.url.pathname);
 	const coursesNow = admin ? [] : listPublishedCourses(ENGLISH).catch(() => []);
 	// What else the home page reads is asked for now too, for the page to find
@@ -139,6 +149,7 @@ async function handle(context: APIContext, next: MiddlewareNext): Promise<Respon
 			? withoutLook(mergeBrand(fromSettings, set))
 			: mergeBrand(fromSettings, set);
 		context.locals.settings = templateSettings(config.template, raw);
+		context.locals.settings.signIn.access = accessOf(context.locals.settings, raw);
 	} else {
 		const fromFile = mergeBrand(toBrand(brandOf(OWN_SETTINGS)), fromSettings);
 		brand = mergeBrand(fromFile, (await look) as Awaited<ReturnType<typeof readBranding>>);
@@ -152,6 +163,18 @@ async function handle(context: APIContext, next: MiddlewareNext): Promise<Respon
 		...(brand.name ? { siteName: brand.name } : {}),
 		tagline: context.locals.settings.text ?? "",
 	};
+
+	// A closed academy (lib/settings.ts, `signIn.access`): someone signed in,
+	// as a user or to run it, sees its pages; anyone else is sent to sign in,
+	// but for the few addresses that stay open (lib/sign-in.ts). Decided
+	// before anything the page would show is waited for.
+	const closed = context.locals.settings.signIn.access !== "open";
+	if (closed && !staysOpen(context.url.pathname)) {
+		// Someone whose access ended is told so below, on a GET only.
+		const { user, ended } = await signedInNow;
+		const toldEnded = ended && context.request.method === "GET";
+		if (!user && !toldEnded && !(await adminNow)) return closedReply(context.url);
+	}
 
 	// The page's language (lib/i18n.ts): the visitor's choice, else their
 	// browser's, else the academy's; only ever one it offers. Courses are read
@@ -212,10 +235,7 @@ async function handle(context: APIContext, next: MiddlewareNext): Promise<Respon
 	) {
 		return signedOutReply(context.cookies, `${SIGNED_OUT_PATH}?${ACCESS_ENDED}`);
 	}
-	context.locals.admin = await openAdminSession(
-		context.cookies.get(adminCookieNames(context.url).session)?.value,
-		config.sessionSecret,
-	);
+	context.locals.admin = await adminNow;
 
 	// The admin area: a form sent from anywhere but this site is refused, and
 	// nothing it answers may be stored or shown inside another page.
@@ -248,7 +268,7 @@ async function handle(context: APIContext, next: MiddlewareNext): Promise<Respon
 				context.locals.unframed ? `${policy}; frame-ancestors 'none'` : policy,
 			);
 		}
-		return withPageCaching(response, {
+		const reply = withPageCaching(response, {
 			method: context.request.method,
 			pathname: context.url.pathname,
 			status: response.status,
@@ -256,6 +276,17 @@ async function handle(context: APIContext, next: MiddlewareNext): Promise<Respon
 			setsCookie: [...context.cookies.headers()].length > 0,
 			languages: languages.length > 1,
 		});
+		// Nothing of a closed academy is for a search engine, its sign-in included.
+		if (!closed) return reply;
+		try {
+			reply.headers.set("X-Robots-Tag", "noindex");
+			return reply;
+		} catch {
+			// A reply made with Response.redirect() has headers that cannot change.
+			const unlisted = new Response(reply.body, reply);
+			unlisted.headers.set("X-Robots-Tag", "noindex");
+			return unlisted;
+		}
 	}
 	if (!fromThisSite(context.request, context.url)) {
 		return new Response("This form was not sent from this site.", {

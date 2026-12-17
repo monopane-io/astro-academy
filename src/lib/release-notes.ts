@@ -20,6 +20,12 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: readonly ReleaseNote[] = [
 	{
+		date: "2026-12-17",
+		changes: [
+			"Settings, Signing in: choose who can see the academy. Everyone, as before, or only people signed in: every page asks them to sign in first, then takes them where they were going.",
+		],
+	},
+	{
 		date: "2026-12-16",
 		changes: [
 			"A course's Versions tab: what learners saw after each change to the course, and what changed. Restore one and it is published at once; what learners saw just before is kept, so you can undo it the same way.",

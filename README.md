@@ -316,7 +316,7 @@ is on and the words are empty, so the name and the home page's text are
 | `header` | `style`: `"bar"` (the default), a bar the full width of the page, or `"floating"`, inset from the page's edges with its corners rounded as the look's, over a see-through ground. |
 | `navigation` | Links to your company's own website in the header, after the academy's own (on a phone, in its menu): `links`, up to six `{ "label", "url" }` with `https://` addresses, and `action`, one more shown as a button ("Get a demo"), or null. Empty: none. |
 | `features` | `catalog`, `paths`, `selling`, `certificates`, `userConnector` (users may give their own agent a key) `dispatches` (the admin area's tab for sending a course to another learning platform) and `accessCodes` (the `/redeem` page where people use an access code, and its links, and seats bought for a team): `true` or `false`. Left out: on. |
-| `signIn` | `emailLink` and `singleSignOn`: `true` or `false`; at least one stays on. |
+| `signIn` | `emailLink` and `singleSignOn`: `true` or `false`; at least one stays on. `access`, who may see the academy: `"open"` (the default), anyone reads the catalogue and taking a course asks for a sign-in, or `"signed_in"`, every page asks for a sign-in first (but signing in and out, `/auth/*`, `/admin`, a certificate's check page and a review link) and anyone with an email address can make an account. Files in `public/` are served before the academy's code runs, so they stay readable by their address. |
 
 The project's branding in Monopane's console still wins over the look and
 the name, as it does over the `BRAND_*` settings. When Monopane turns an

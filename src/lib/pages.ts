@@ -183,6 +183,7 @@ import {
 	listPublishedPaths,
 	lmsPeopleOf,
 	lmsSetupLink,
+	loadTemplateSettings,
 	makeAgentKey,
 	managesSomeone,
 	newReplies,
@@ -247,6 +248,7 @@ import {
 	tilePrice,
 } from "./selling";
 import { openValue, safeNext, safeReturn, sealValue } from "./session";
+import { templateSettings } from "./settings";
 import {
 	AccessEnded,
 	isPrefetch,
@@ -4684,4 +4686,49 @@ export function signOutResponse(
 ): Response {
 	signOut(context.cookies, context.url);
 	return context.redirect(SIGNED_OUT_PATH, 303);
+}
+
+/** Workers Cache, where the host keeps this site's pages in front of it. */
+export interface PageCache {
+	purge(options: { purgeEverything: true }): Promise<{ success: boolean; errors?: unknown }>;
+}
+
+/**
+ * How long to wait before emptying the cache: the 5 s every copy of the site
+ * keeps the settings it read, and the time a page started from them may
+ * still take to finish.
+ */
+export const SETTINGS_KEPT_MS = 10_000;
+
+/**
+ * `POST /auth/forget-pages`, which Monopane asks after saving settings that
+ * close the academy (`signIn.access`): the pages a cache in front of the site
+ * still keeps from when it was open are dropped, so a signed-out visitor no
+ * longer sees them. Only a template's academy is asked; one run as its own
+ * code keeps its cache. The settings are read again, not the copy kept a few
+ * seconds, and the cache is emptied only when they say closed: a closed
+ * academy keeps no page worth keeping, so anyone may ask. A read that fails
+ * empties nothing. It is emptied once every copy has read the change, so none
+ * puts back a page made from the settings before.
+ */
+export async function forgetKeptPages(
+	config: { template: string | null; preview: boolean },
+	pageCache: PageCache | undefined,
+	wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms)),
+): Promise<Response> {
+	const done = (status: number) =>
+		new Response(null, { status, headers: { "Cache-Control": "no-store" } });
+	if (!config.template) return done(204);
+	const raw = await loadTemplateSettings(config.preview);
+	if (raw === null) return done(503);
+	if (templateSettings(config.template, raw).signIn.access === "open") return done(204);
+	if (!pageCache) {
+		console.error("The kept pages could not be dropped: no page cache here.");
+		return done(501);
+	}
+	await wait(SETTINGS_KEPT_MS);
+	const purged = await pageCache.purge({ purgeEverything: true });
+	if (purged.success) return done(204);
+	console.error("The kept pages could not be dropped:", purged.errors);
+	return done(502);
 }

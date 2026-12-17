@@ -95,7 +95,7 @@ export interface SettingsDocument {
 	header: { style: string };
 	navigation: { links: NavigationLink[]; action: NavigationLink | null };
 	features: Record<FeatureName, boolean>;
-	signIn: Record<SignInName, boolean>;
+	signIn: Record<SignInName, boolean> & { access?: string };
 }
 
 interface ApiSettings extends SettingsDocument {
@@ -184,6 +184,20 @@ export const SIGN_IN_METHODS: { name: SignInName; label: string; hint: string }[
 		name: "singleSignOn",
 		label: "Their company's sign-in",
 		hint: "People whose company you have connected sign in with their work account instead.",
+	},
+];
+
+/** Who may see the academy, with who gets in under each. */
+export const ACCESS: { value: string; label: string; hint: string }[] = [
+	{
+		value: "open",
+		label: "Everyone",
+		hint: "Anyone can see the courses. People sign in to take one.",
+	},
+	{
+		value: "signed_in",
+		label: "Only people signed in",
+		hint: "Every page asks people to sign in first. Anyone with an email address can make an account and get in. Prices show only once they are signed in. A certificate's check page and links shared for review stay open.",
 	},
 ];
 
@@ -285,9 +299,12 @@ export function documentFrom(form: FormData): SettingsDocument {
 		features: Object.fromEntries(
 			FEATURES.map((feature) => [feature.name, on(`features.${feature.name}`)]),
 		) as Record<FeatureName, boolean>,
-		signIn: Object.fromEntries(
-			SIGN_IN_METHODS.map((method) => [method.name, on(`signIn.${method.name}`)]),
-		) as Record<SignInName, boolean>,
+		signIn: {
+			...(Object.fromEntries(
+				SIGN_IN_METHODS.map((method) => [method.name, on(`signIn.${method.name}`)]),
+			) as Record<SignInName, boolean>),
+			access: text(form, "signIn.access") || "open",
+		},
 	};
 }
 
@@ -324,6 +341,7 @@ export function valuesOf(document: SettingsDocument): Record<string, string> {
 	values["words.languages"] ||= values["words.language"];
 	values["look.colorScheme"] ||= "auto";
 	values["header.style"] ||= "bar";
+	values["signIn.access"] ||= "open";
 	const links = document.navigation?.links ?? [];
 	for (let i = 0; i < NAVIGATION_ROWS; i++) {
 		values[`navigation.links.${i}.label`] = links[i]?.label ?? "";
@@ -400,7 +418,7 @@ export const FIELD_NAMES = Object.keys(
 			FeatureName,
 			boolean
 		>,
-		signIn: { emailLink: true, singleSignOn: true },
+		signIn: { emailLink: true, singleSignOn: true, access: "open" },
 	}),
 );
 
@@ -553,10 +571,16 @@ export function summaryOf(
 		},
 		{
 			title: "Signing in",
-			items: SIGN_IN_METHODS.map((method) => ({
-				name: method.label,
-				value: onOff(`signIn.${method.name}`),
-			})),
+			items: [
+				{
+					name: "Who can see the academy",
+					value: label(ACCESS, values["signIn.access"] ?? "", "Everyone"),
+				},
+				...SIGN_IN_METHODS.map((method) => ({
+					name: method.label,
+					value: onOff(`signIn.${method.name}`),
+				})),
+			],
 		},
 	];
 }

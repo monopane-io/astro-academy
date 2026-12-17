@@ -217,3 +217,39 @@ export function signOut(cookies: AstroCookies, url: URL): void {
 export function signInUrl(next: string): string {
 	return `/sign-in?next=${encodeURIComponent(next)}`;
 }
+
+/**
+ * What a signed-out visitor still opens in a closed academy (`signIn.access`
+ * other than `open`): signing in and out, the admin area (it has its own
+ * sign-in), a certificate's check page and its Open Badge (the people who
+ * check one have no account) and a review link (its token is its key).
+ */
+const OPEN_WHEN_CLOSED = [
+	/^\/sign-in\/?$/,
+	/^\/sign-out\/?$/,
+	/^\/signed-out\/?$/,
+	/^\/auth\//,
+	/^\/admin(\/|$)/,
+	/^\/credentials\//,
+	/^\/review\//,
+];
+
+export function staysOpen(pathname: string): boolean {
+	return OPEN_WHEN_CLOSED.some((pattern) => pattern.test(pathname));
+}
+
+/**
+ * A closed academy's answer to a signed-out visitor anywhere else: the
+ * sign-in, then back where they were going. Nothing about a course, a path
+ * or a person; never kept by a cache, never listed by a search engine.
+ */
+export function closedReply(url: URL): Response {
+	return new Response(null, {
+		status: 303,
+		headers: {
+			Location: signInUrl(`${url.pathname}${url.search}`),
+			"Cache-Control": "private, no-store",
+			"X-Robots-Tag": "noindex",
+		},
+	});
+}
