@@ -199,6 +199,11 @@ export const ACCESS: { value: string; label: string; hint: string }[] = [
 		label: "Only people signed in",
 		hint: "Every page asks people to sign in first. Anyone with an email address can make an account and get in. Prices show only once they are signed in. A certificate's check page and links shared for review stay open.",
 	},
+	{
+		value: "invited",
+		label: "Only people invited",
+		hint: "Every page asks people to sign in first, and only people added under People, or who sign in through their company's single sign-on, get in. Anyone else is sent no email. Access codes then let no new person in.",
+	},
 ];
 
 /** The typefaces, by the name Monopane keeps, with the name people know. */
@@ -592,6 +597,8 @@ export interface SettingsData extends AdminPage {
 	template: boolean;
 	/** The signed-in person may change them; otherwise they are shown as text. */
 	canChange: boolean;
+	/** Only people invited, and nobody to let in: no user and no single sign-on (#1025). */
+	nobodyInvited: boolean;
 	/** Changes are waiting as a draft; the form shows them. */
 	hasDraft: boolean;
 	/** Where the draft shows; null until the academy has a preview address. */
@@ -1265,6 +1272,7 @@ export function settingsPage(context: PageContext): Promise<PageResult<SettingsD
 			done,
 			error,
 			minutesLeft: minutesLeft(session.expires),
+			nobodyInvited: values["signIn.access"] === "invited" && (await nobodyInvited(api)),
 		};
 	});
 }
@@ -1388,4 +1396,21 @@ export function domainPage(context: PageContext): Promise<PageResult<DomainData>
 			minutesLeft: minutesLeft(session.expires),
 		};
 	});
+}
+
+/**
+ * Whether nobody could get in under `invited` (#1025): no user and no single
+ * sign-on connection. A read that fails says nothing.
+ */
+async function nobodyInvited(api: AdminApi): Promise<boolean> {
+	try {
+		const [people, connections] = await Promise.all([
+			api.get<{ data: unknown[] }>("/users", { limit: 1 }),
+			api.get<{ data: { status: string }[] }>("/sso/connections"),
+		]);
+		// Only an active connection lets anyone in.
+		return people.data.length === 0 && !connections.data.some((made) => made.status === "active");
+	} catch {
+		return false;
+	}
 }

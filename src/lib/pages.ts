@@ -37,7 +37,7 @@ import {
 	readSsoPending,
 } from "./auth/single-sign-on";
 import { verifyUserToken } from "./auth/token";
-import { type AuthAdapter, type Identity, normaliseEmail } from "./auth/types";
+import { type AuthAdapter, type Identity, normaliseEmail, referenceForEmail } from "./auth/types";
 import { buildCatalog, catalogText, searchResults } from "./catalog";
 import type { Config } from "./config";
 import { BADGE_VERIFIER_URL, badgeFileName, badgeSummary, linkedInUrl } from "./credential";
@@ -118,6 +118,7 @@ import {
 	type LessonOpening,
 	MAX_AGENT_KEYS,
 	type MyPoints,
+	NotInvited,
 	type OutlineSection,
 	type Path,
 	type PathEnrollment,
@@ -156,6 +157,7 @@ import {
 	handInFileUrl,
 	handOutSeat,
 	holdsLessonsBack,
+	isInvited,
 	isPaid,
 	isSequential,
 	issueCredential,
@@ -297,6 +299,8 @@ function signedInRedirect<T>(context: Pick<APIContext, "redirect">, to: string):
 }
 /** In the signed-out page's address when the person's access has ended (deactivated). */
 export const ACCESS_ENDED = "ended";
+/** The signed-out page's query for someone the academy does not let in (`invited`). */
+export const NOT_INVITED = "not-invited";
 
 /**
  * Sign a person in through this site's own sign-in and go on to `next`; for
@@ -310,6 +314,10 @@ async function signInAndGo<T>(
 	next: string,
 ): Promise<PageResult<T>> {
 	try {
+		// Only people it knows (`access` `invited`): checked here for every way
+		// in, before Monopane is asked to make a user, which it refuses too.
+		const { access } = context.locals.settings.signIn;
+		if (access === "invited" && !(await isInvited(identity.id))) throw new NotInvited();
 		await signIn(
 			identity,
 			adapter,
@@ -321,6 +329,9 @@ async function signInAndGo<T>(
 	} catch (error) {
 		if (error instanceof AccessEnded) {
 			return respond(context.redirect(`${SIGNED_OUT_PATH}?${ACCESS_ENDED}`, 303));
+		}
+		if (error instanceof NotInvited) {
+			return respond(context.redirect(`${SIGNED_OUT_PATH}?${NOT_INVITED}`, 303));
 		}
 		throw error;
 	}
@@ -4431,6 +4442,22 @@ export async function signInPage(context: PageContext): Promise<PageResult<SignI
 		if (adapter.mode === "magic-link" && !ways.emailLink) {
 			data.error = t("signInPage.companyOnly");
 			return page(data);
+		}
+		// Only people it knows (`access` `invited`): an address it does not
+		// know is sent nothing, in the same words as one it does.
+		if (adapter.mode === "magic-link" && email && ways.access === "invited") {
+			let known: boolean;
+			try {
+				known = await isInvited(referenceForEmail("magic-link", email) ?? email);
+			} catch (error) {
+				console.error("Whether someone is invited could not be asked:", error);
+				data.error = t("signInPage.unavailable");
+				return page(data);
+			}
+			if (!known) {
+				data.linkSent = true;
+				return page(data);
+			}
 		}
 		const result = await adapter.start({
 			name: data.name,

@@ -125,6 +125,9 @@ export default {
 	"signedOut.ended": "Tu acceso ha terminado",
 	"signedOut.endedText":
 		"Quien gestiona {site} ha terminado tu acceso, así que has cerrado sesión. Tu progreso se conserva. Si crees que es un error, pídeles que te devuelvan el acceso.",
+	"signedOut.notInvited": "Solo pueden entrar las personas invitadas",
+	"signedOut.notInvitedText":
+		"{site} solo deja entrar a las personas que ha añadido. Si deberías ser una de ellas, pide a quien lo gestiona que te añada.",
 	"signedOut.title": "Sesión cerrada",
 	"signedOut.heading": "Has cerrado sesión",
 	"signedOut.text":

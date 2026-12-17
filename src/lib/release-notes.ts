@@ -23,6 +23,7 @@ export const RELEASE_NOTES: readonly ReleaseNote[] = [
 		date: "2026-12-17",
 		changes: [
 			"Settings, Signing in: choose who can see the academy. Everyone, as before, or only people signed in: every page asks them to sign in first, then takes them where they were going.",
+			"Settings, Signing in: or only people invited. Only people added under People, or who sign in through their company's sign-in, get in; anyone else is sent no email.",
 		],
 	},
 	{

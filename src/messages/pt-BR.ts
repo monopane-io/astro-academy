@@ -125,6 +125,9 @@ export default {
 	"signedOut.ended": "Seu acesso foi encerrado",
 	"signedOut.endedText":
 		"Quem administra {site} encerrou seu acesso, por isso você saiu. Seu progresso fica guardado. Se achar que é um engano, peça para liberarem seu acesso de novo.",
+	"signedOut.notInvited": "Só pessoas convidadas podem entrar",
+	"signedOut.notInvitedText":
+		"{site} só deixa entrar as pessoas que foram adicionadas. Se você deveria ser uma delas, peça a quem administra para adicionar você.",
 	"signedOut.title": "Sessão encerrada",
 	"signedOut.heading": "Você saiu",
 	"signedOut.text":

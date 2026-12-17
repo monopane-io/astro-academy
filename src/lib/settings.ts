@@ -106,9 +106,9 @@ export interface Settings {
  * first (src/lib/sign-in.ts, `staysOpen`) and anyone with an email address
  * can make an account.
  */
-export type Access = "open" | "signed_in";
+export type Access = "open" | "signed_in" | "invited";
 
-const ACCESS: readonly Access[] = ["open", "signed_in"];
+const ACCESS: readonly Access[] = ["open", "signed_in", "invited"];
 
 /** Everything on: how the academy runs as code of its own. */
 export const ALL_ON: Features = {

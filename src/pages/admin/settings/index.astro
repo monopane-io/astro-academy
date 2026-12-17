@@ -626,6 +626,11 @@ const description = template
 												{errors["signIn.access"]}
 											</p>
 										)}
+										{data.nobodyInvited && (
+											<Alert data-nobody-invited>
+												Nobody can get in yet: the academy has no people and no single sign-on. Add people under People, or a company's sign-in under Single sign-on.
+											</Alert>
+										)}
 										{SIGN_IN_METHODS.map((method) => (
 											<Toggle
 												label={method.label}

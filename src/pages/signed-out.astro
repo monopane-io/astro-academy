@@ -2,14 +2,16 @@
 import Message from "../components/blocks/Message.astro";
 import Button from "../components/ui/Button.astro";
 import Base from "../layouts/Base.astro";
-import { ACCESS_ENDED } from "../lib/pages";
+import { ACCESS_ENDED, NOT_INVITED } from "../lib/pages";
 
 // Signed out by whoever runs the academy, who deactivated them, rather than by themselves.
 const ended = Astro.url.searchParams.has(ACCESS_ENDED);
+// Not let in: the academy lets in only people it knows, and they are not one (#1025).
+const notInvited = Astro.url.searchParams.has(NOT_INVITED);
 const { config, t } = Astro.locals;
 ---
 
-<Base title={ended ? t("signedOut.ended") : t("signedOut.title")}>
+<Base title={ended ? t("signedOut.ended") : notInvited ? t("signedOut.notInvited") : t("signedOut.title")}>
 	{
 		ended ? (
 			<Message
@@ -20,6 +22,13 @@ const { config, t } = Astro.locals;
 			>
 				<Button variant="primary" size="lg" href="/">{t("signedOut.allCourses")}</Button>
 			</Message>
+		) : notInvited ? (
+			<Message
+				icon="log-out"
+				title={t("signedOut.notInvited")}
+				text={t("signedOut.notInvitedText", { site: config.siteName })}
+				data-signed-out="not-invited"
+			/>
 		) : (
 			<Message
 				icon="log-out"

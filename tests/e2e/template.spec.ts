@@ -422,6 +422,83 @@ test.describe("an academy run from a template", () => {
 		}
 	});
 
+	test("lets in only people invited: a known person signs in, anyone else does not (#1025)", async ({
+		browser,
+	}) => {
+		const page = await (await browser.newContext({ baseURL: SITE })).newPage();
+		const stamp = Date.now();
+		const user = await fetch(`${API_URL}/projects/${PROJECT_ID}/users`, {
+			method: "POST",
+			headers: { Authorization: `Bearer ${API_KEY}`, "Content-Type": "application/json" },
+			body: JSON.stringify({
+				externalId: `e2e-invited-${stamp}`,
+				email: `e2e-invited-${stamp}@example.dev`,
+				displayName: "Invited Tester",
+			}),
+		});
+		expect(user.status, await user.clone().text()).toBe(201);
+		const { id } = (await user.json()) as { id: string };
+		const saved = await settings("PUT", {
+			...original,
+			signIn: { ...original.signIn, access: "invited" },
+		});
+		expect(saved.status, await saved.clone().text()).toBe(200);
+		try {
+			// The academy keeps its settings five seconds, and the test before this
+			// one closed it as signed_in, which redirects alike: wait them out.
+			await page.waitForTimeout(6_000);
+			// A signed-out visitor is sent to sign in.
+			await expect(async () => {
+				const home = await page.request.get("/", { maxRedirects: 0 });
+				expect(home.status()).toBe(303);
+				expect(home.headers().location).toBe("/sign-in?next=%2F");
+			}).toPass({ timeout: 30_000 });
+
+			// Someone it does not know is not let in, and no user is made.
+			const stranger = `e2e-stranger-${stamp}@example.dev`;
+			await page.goto("/sign-in?next=%2Fmy-learning");
+			const strangerName = `Stranger ${stamp}`;
+			await page.getByLabel("Your name").fill(strangerName);
+			await page.getByLabel("Email address").fill(stranger);
+			await page.getByRole("button", { name: "Sign in", exact: true }).click();
+			// This copy signs in by the demo form, which signs in at once: an unknown
+			// person is told the academy is by invitation. (By email, the form says
+			// "check your email" and sends nothing: docs/decisions.md.)
+			await expect(page.locator('[data-signed-out="not-invited"]')).toBeVisible();
+			expect(
+				(await page.request.get("/my-learning", { maxRedirects: 0 })).headers().location,
+			).toMatch(/^\/sign-in/);
+			const made = await fetch(
+				`${API_URL}/projects/${PROJECT_ID}/users?q=${encodeURIComponent(strangerName)}`,
+				{ headers: { Authorization: `Bearer ${API_KEY}` } },
+			);
+			expect(((await made.json()) as { data: unknown[] }).data).toEqual([]);
+
+			// A person it knows signs in and lands where they were going.
+			const tokens = await fetch(`${API_URL}/projects/${PROJECT_ID}/users/${id}/token`, {
+				method: "POST",
+				headers: { Authorization: `Bearer ${API_KEY}`, "Content-Type": "application/json" },
+				body: JSON.stringify({ expiresIn: 300 }),
+			});
+			expect(tokens.status, await tokens.clone().text()).toBe(200);
+			const { token } = (await tokens.json()) as { token: string };
+			const signed = await page.request.post("/auth/token", {
+				form: { token, next: "/my-learning" },
+				maxRedirects: 0,
+			});
+			expect(signed.status()).toBe(303);
+			expect(signed.headers().location).toMatch(/\/my-learning$/);
+			await page.goto("/my-learning");
+			await expect(page.locator("[data-signed-in-as]").first()).toContainText("Invited Tester");
+		} finally {
+			await settings("PUT", original);
+			await fetch(`${API_URL}/projects/${PROJECT_ID}/users/${id}`, {
+				method: "DELETE",
+				headers: { Authorization: `Bearer ${API_KEY}` },
+			});
+		}
+	});
+
 	test("refuses a bad setting, naming the field", async () => {
 		const refused = await settings("PUT", { look: { color: "blue" } });
 		expect(refused.status).toBe(422);

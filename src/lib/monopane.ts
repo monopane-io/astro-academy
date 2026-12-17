@@ -810,7 +810,7 @@ export async function findOrCreateUser(
 	if (identity.emailVerified !== undefined) metadata.emailVerified = identity.emailVerified;
 	// `upsertUser` is newer than the SDK version this site is on, so the route
 	// is called through the SDK's own client, with the same key and environment.
-	const { data } = await client.put({
+	const { data, error } = await client.put({
 		security: bearer,
 		url: "/projects/{projectId}/users/by-external-id/{externalId}",
 		path: { projectId: project(), externalId: identity.id },
@@ -820,9 +820,36 @@ export async function findOrCreateUser(
 			...(options.emailVerified ? { email: identity.email } : {}),
 			...(Object.keys(metadata).length > 0 ? { metadata } : {}),
 		},
+	});
+	if (data) return data as User;
+	// The academy lets in only people it knows (`signIn.access`), and this is not one.
+	if ((error as { error?: { code?: string } })?.error?.code === "NOT_INVITED")
+		throw new NotInvited();
+	throw error;
+}
+
+/** Monopane would not make a user: the academy lets in only people it knows. */
+export class NotInvited extends Error {
+	constructor() {
+		super("This academy lets in only people it knows");
+		this.name = "NotInvited";
+	}
+}
+
+/**
+ * Whether the academy knows someone (`signIn.access` `invited`): a user of
+ * this environment with this reference. A deactivated one is known, and told
+ * their access has ended when they sign in, as under every value.
+ */
+export async function isInvited(externalId: string): Promise<boolean> {
+	const { data } = await client.get({
+		security: bearer,
+		url: "/projects/{projectId}/users",
+		path: { projectId: project() },
+		query: { externalId, limit: 1 },
 		throwOnError: true,
 	});
-	return data as User;
+	return (data as { data: unknown[] }).data.length > 0;
 }
 
 /** Keeps the language a user reads (#609): the language of Monopane's emails to them. */

@@ -174,6 +174,15 @@ describe("the academy's settings", () => {
 		}).toEqual(settings);
 	});
 
+	it("read who may see the academy, a value it does not know as closed (#1025)", () => {
+		const access = (value: unknown) =>
+			templateSettings("academy", { signIn: { access: value } }).signIn.access;
+		expect(access(undefined)).toBe("open");
+		expect(access("signed_in")).toBe("signed_in");
+		expect(access("invited")).toBe("invited");
+		expect(access("members")).toBe("signed_in");
+	});
+
 	it("keep an academy closed when its settings cannot be read (#1025)", () => {
 		const read = (access: string) =>
 			templateSettings("academy", { signIn: { emailLink: true, access } });

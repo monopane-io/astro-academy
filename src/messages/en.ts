@@ -126,6 +126,9 @@ export default {
 	"signedOut.ended": "Your access has ended",
 	"signedOut.endedText":
 		"Whoever runs {site} has ended your access, so you are signed out. Your progress is kept. If you think this is a mistake, ask them to let you back in.",
+	"signedOut.notInvited": "Only invited people can sign in",
+	"signedOut.notInvitedText":
+		"{site} lets in only people it has added. If you should be one of them, ask whoever runs it to add you.",
 	"signedOut.title": "Signed out",
 	"signedOut.heading": "You are signed out",
 	"signedOut.text":

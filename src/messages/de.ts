@@ -127,6 +127,9 @@ export default {
 	"signedOut.ended": "Ihr Zugang ist beendet",
 	"signedOut.endedText":
 		"Die Verantwortlichen von {site} haben Ihren Zugang beendet, daher sind Sie abgemeldet. Ihr Fortschritt bleibt erhalten. Wenn Sie das für einen Fehler halten, bitten Sie sie, Sie wieder freizuschalten.",
+	"signedOut.notInvited": "Nur eingeladene Personen können sich anmelden",
+	"signedOut.notInvitedText":
+		"{site} lässt nur Personen herein, die hinzugefügt wurden. Wenn Sie dazugehören sollten, bitten Sie die Verantwortlichen, Sie hinzuzufügen.",
 	"signedOut.title": "Abgemeldet",
 	"signedOut.heading": "Sie sind abgemeldet",
 	"signedOut.text":

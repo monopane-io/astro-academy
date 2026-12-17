@@ -126,6 +126,9 @@ export default {
 	"signedOut.ended": "Votre accès a pris fin",
 	"signedOut.endedText":
 		"Les responsables de {site} ont mis fin à votre accès : vous êtes donc déconnecté. Votre progression est conservée. Si vous pensez qu’il s’agit d’une erreur, demandez-leur de vous redonner accès.",
+	"signedOut.notInvited": "Seules les personnes invitées peuvent se connecter",
+	"signedOut.notInvitedText":
+		"{site} n’accepte que les personnes qui y ont été ajoutées. Si vous devriez en faire partie, demandez aux responsables de vous ajouter.",
 	"signedOut.title": "Déconnecté",
 	"signedOut.heading": "Vous êtes déconnecté",
 	"signedOut.text":
