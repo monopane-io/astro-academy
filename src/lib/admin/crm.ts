@@ -13,7 +13,8 @@
  *
  * With Salesforce, people can also come in: every Contact whose field (or
  * whose Account's) has a value becomes a person of the academy, with their
- * company and the top company of its group.
+ * company and the top company of its group, job title, department and up
+ * to three more fields of the admin's choosing.
  */
 import type { PageContext, PageResult } from "../pages";
 import { type AdminApi, AdminRequestFailed } from "./api";
@@ -43,7 +44,18 @@ interface Inbound {
 	object: "Contact" | "Account";
 	field: string;
 	value: string;
+	/** Up to three more fields, kept in each person's data under `as`. Older Monopanes leave it out. */
+	fields?: InboundField[];
 }
+
+interface InboundField {
+	object: "Contact" | "Account";
+	field: string;
+	as: string;
+}
+
+/** How many more fields people in from Salesforce can bring. */
+const INBOUND_FIELDS = 3;
 
 /** Monopane's answer about the CRM connection, in the environment this site reads. */
 export interface ApiCrmConnection {
@@ -252,6 +264,16 @@ export function crmPage(context: PageContext): Promise<PageResult<CrmData>> {
 					const salesforce = text(form, "provider") === "salesforce";
 					const enabled = form.get("inboundEnabled") === "yes";
 					const field = text(form, "inboundField");
+					const fields: InboundField[] = [];
+					for (let n = 1; n <= INBOUND_FIELDS; n++) {
+						const name = text(form, `extraField${n}`);
+						if (!name) continue;
+						fields.push({
+							object: text(form, `extraObject${n}`) === "Contact" ? "Contact" : "Account",
+							field: name,
+							as: text(form, `extraAs${n}`),
+						});
+					}
 					await api.send("PATCH", "/crm-connection", {
 						createContacts: form.get("createContacts") === "yes",
 						// Offered for HubSpot only: Salesforce's Accounts keep no domain.
@@ -265,6 +287,7 @@ export function crmPage(context: PageContext): Promise<PageResult<CrmData>> {
 													object: text(form, "inboundObject") === "Contact" ? "Contact" : "Account",
 													field,
 													value: text(form, "inboundValue"),
+													fields,
 												}
 											: null,
 								}

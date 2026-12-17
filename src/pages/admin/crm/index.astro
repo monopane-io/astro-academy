@@ -249,6 +249,39 @@ const { connection, canChange } = data;
 										value={connection.inbound?.value ?? ""}
 										hint="Letter case is ignored. A checkbox is true or false."
 									/>
+									<p class="text-muted-foreground text-sm">
+										Each person's job title and department come from their Contact too. Up to three more
+										fields of the Contact or its Account can come in, each under a name of your choosing:
+										a rule's "A group" then assigns by it, such as tier: Gold. What comes from Salesforce
+										replaces what was typed here at the next send.
+									</p>
+									{[1, 2, 3].map((n) => {
+										const held = connection.inbound?.fields?.[n - 1];
+										return (
+											<>
+												<Field label={`Extra field ${n}: whose`} name={`extraObject${n}`} as="select">
+													<option value="Account" selected={held?.object !== "Contact"}>
+														The Contact's Account
+													</option>
+													<option value="Contact" selected={held?.object === "Contact"}>
+														The Contact
+													</option>
+												</Field>
+												<Field
+													label={`Extra field ${n}: name in Salesforce`}
+													name={`extraField${n}`}
+													value={held?.field ?? ""}
+													hint={n === 1 ? "As Object Manager shows it, such as Tier__c. Leave empty for none." : undefined}
+												/>
+												<Field
+													label={`Extra field ${n}: kept as`}
+													name={`extraAs${n}`}
+													value={held?.as ?? ""}
+													hint={n === 1 ? "The name a rule uses, such as tier: letters, digits and _." : undefined}
+												/>
+											</>
+										);
+									})}
 								</>
 							)}
 							{connection.provider === "hubspot" && (
@@ -291,6 +324,16 @@ const { connection, canChange } = data;
 													? `Added: ${connection.inbound.object === "Account" ? "their Account's" : "the Contact's"} ${connection.inbound.field} is ${connection.inbound.value}`
 													: "Not added",
 											},
+											...(connection.inbound?.enabled && connection.inbound.fields?.length
+												? [
+														{
+															name: "Fields brought in",
+															value: connection.inbound.fields
+																.map((f) => `${f.as} (${f.object === "Account" ? "their Account's" : "the Contact's"} ${f.field})`)
+																.join(", "),
+														},
+													]
+												: []),
 										]),
 							]}
 						/>

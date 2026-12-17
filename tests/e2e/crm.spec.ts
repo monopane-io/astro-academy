@@ -213,6 +213,7 @@ test("an admin connects a Salesforce sandbox, and a person's completion reaches 
 	const newcomer = await made("Contact", {
 		Email: `in-${stamp}@acme-crm.dev`,
 		LastName: "Newcomer",
+		Title: "Buyer",
 		AccountId: company.Id,
 	});
 	await page.getByRole("link", { name: "CRM" }).first().click();
@@ -225,6 +226,9 @@ test("an admin connects a Salesforce sandbox, and a person's completion reaches 
 	await settings.getByLabel("Whose field").selectOption("Account");
 	await settings.getByLabel("Field name in Salesforce").fill("Type");
 	await settings.getByLabel("Value it must have").fill(stamp);
+	await settings.getByLabel("Extra field 1: whose").selectOption("Account");
+	await settings.getByLabel("Extra field 1: name in Salesforce").fill("Type");
+	await settings.getByLabel("Extra field 1: kept as").fill("accountType");
 	await settings.getByRole("button", { name: "Save" }).click();
 	await expect(
 		page.locator("[data-crm-settings]").getByLabel("Add people from Salesforce"),
@@ -237,5 +241,10 @@ test("an admin connects a Salesforce sandbox, and a person's completion reaches 
 					.data?.[0] as unknown as { company?: string; parentCompany?: string } | undefined,
 			{ timeout: 90_000 },
 		)
-		.toMatchObject({ company: `Company ${stamp}`, parentCompany: `Group ${stamp}` });
+		.toMatchObject({
+			company: `Company ${stamp}`,
+			parentCompany: `Group ${stamp}`,
+			title: "Buyer",
+			metadata: { accountType: stamp },
+		});
 });
