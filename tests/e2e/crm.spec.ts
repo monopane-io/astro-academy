@@ -247,4 +247,33 @@ test("an admin connects a Salesforce sandbox, and a person's completion reaches 
 			title: "Buyer",
 			metadata: { accountType: stamp },
 		});
+
+	// People in from a Contact list view instead: its Contacts come in by Salesforce's own criteria.
+	const viewed = await made("Contact", {
+		Email: `view-${stamp}@acme-crm.dev`,
+		LastName: "Viewed",
+		Department: `Academy ${stamp}`,
+	});
+	await fetch(`${SALESFORCE}/__fake/list-views`, {
+		method: "POST",
+		headers: { "Content-Type": "application/json" },
+		body: JSON.stringify({ label: `Academy ${stamp}`, where: `Department = 'Academy ${stamp}'` }),
+	});
+	await page.reload();
+	await settings.getByLabel("Who comes in").selectOption({ label: `List view: Academy ${stamp}` });
+	await expect(settings.getByLabel("Field name in Salesforce")).not.toHaveAttribute("required", "");
+	await settings.getByRole("button", { name: "Save" }).click();
+	await expect(page.getByText("Settings saved. They apply from the next send.")).toBeVisible();
+	await expect(settings.getByLabel("Who comes in").locator("option:checked")).toHaveText(
+		`List view: Academy ${stamp}`,
+	);
+	await page.getByRole("button", { name: "Send everyone again" }).click();
+	await expect
+		.poll(
+			async () =>
+				(await api("GET", `/users?externalId=${encodeURIComponent(`salesforce:${viewed.Id}`)}`))
+					.data?.[0] as unknown as { deactivatedAt?: string | null } | undefined,
+			{ timeout: 90_000 },
+		)
+		.toMatchObject({ deactivatedAt: null });
 });

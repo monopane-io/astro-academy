@@ -223,12 +223,34 @@ const { connection, canChange } = data;
 										checked={connection.inbound?.enabled ?? false}
 									/>
 									<p class="-mt-2 text-muted-foreground text-sm">
-										Each Contact that matches becomes a person of the academy, with their Account as
-										their company and the top Account above it as their parent company, so a rule can
-										assign a whole group. Someone already here with the same email address is matched.
-										A Contact that stops matching, or is deleted, has its person's access ended; their
-										learning stays. Nothing is written to Salesforce for this.
+										Each Contact of the list view you choose, or whose field has the value below, becomes
+										a person of the academy, with their Account as their company and the top Account
+										above it as their parent company, so a rule can assign a whole group. Someone already
+										here with the same email address is matched. A Contact that leaves the view or stops
+										matching, or is deleted, has its person's access ended; their learning stays. Nothing
+										is written to Salesforce for this.
 									</p>
+									<Field
+										label="Who comes in"
+										name="inboundListView"
+										as="select"
+										hint="A Contact list view keeps Salesforce's own criteria; a view of more than 20,000 Contacts is too large."
+									>
+										<option value="" selected={!connection.inbound?.listView}>
+											The Contacts whose field has the value below
+										</option>
+										{connection.inbound?.listView &&
+											!connection.listViews.some((view) => view.id === connection.inbound?.listView) && (
+												<option value={connection.inbound.listView} selected>
+													The list view chosen before
+												</option>
+											)}
+										{connection.listViews.map((view) => (
+											<option value={view.id} selected={connection.inbound?.listView === view.id}>
+												List view: {view.label}
+											</option>
+										))}
+									</Field>
 									<Field label="Whose field" name="inboundObject" as="select">
 										<option value="Account" selected={connection.inbound?.object !== "Contact"}>
 											The Contact's Account
@@ -320,9 +342,11 @@ const { connection, canChange } = data;
 									: [
 											{
 												name: "People from Salesforce",
-												value: connection.inbound?.enabled
-													? `Added: ${connection.inbound.object === "Account" ? "their Account's" : "the Contact's"} ${connection.inbound.field} is ${connection.inbound.value}`
-													: "Not added",
+												value: !connection.inbound?.enabled
+													? "Not added"
+													: connection.inbound.listView
+														? `Added: the Contacts of the list view ${connection.listViews.find((v) => v.id === connection.inbound?.listView)?.label ?? "chosen"}`
+														: `Added: ${connection.inbound.object === "Account" ? "their Account's" : "the Contact's"} ${connection.inbound.field} is ${connection.inbound.value}`,
 											},
 											...(connection.inbound?.enabled && connection.inbound.fields?.length
 												? [
@@ -374,14 +398,17 @@ const { connection, canChange } = data;
 </Admin>
 
 <script>
-	// Ticked, Add people from Salesforce needs its field and value: the browser says which.
+	// Ticked, Add people from Salesforce needs a list view, or its field and value: the browser says which.
 	const need = () => {
-		const on = document.querySelector<HTMLInputElement>('[name="inboundEnabled"]')?.checked;
+		const on =
+			document.querySelector<HTMLInputElement>('[name="inboundEnabled"]')?.checked &&
+			!document.querySelector<HTMLSelectElement>('[name="inboundListView"]')?.value;
 		for (const n of ["inboundField", "inboundValue"])
 			document.querySelector(`[name="${n}"]`)?.toggleAttribute("required", on);
 	};
 	document.addEventListener("change", (e) => {
-		if ((e.target as HTMLElement).matches?.('[name="inboundEnabled"]')) need();
+		if ((e.target as HTMLElement).matches?.('[name="inboundEnabled"], [name="inboundListView"]'))
+			need();
 	});
 	document.addEventListener("astro:page-load", need);
 

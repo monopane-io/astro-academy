@@ -38,12 +38,17 @@ type Provider = "hubspot" | "salesforce";
 export const CRM_NAME: Record<Provider, string> = { hubspot: "HubSpot", salesforce: "Salesforce" };
 type PersonState = "pending" | "sent" | "not_found" | "no_email" | "failed";
 
-/** Which Salesforce Contacts come in as people: the Contact's or its Account's field, with a value. */
+/**
+ * Which Salesforce Contacts come in as people: those of a Contact list view,
+ * or those whose field (the Contact's or its Account's) has a value.
+ */
 interface Inbound {
 	enabled: boolean;
-	object: "Contact" | "Account";
-	field: string;
-	value: string;
+	/** A Contact list view, in place of the field and value. Older Monopanes leave it out. */
+	listView?: string;
+	object?: "Contact" | "Account";
+	field?: string;
+	value?: string;
 	/** Up to three more fields, kept in each person's data under `as`. Older Monopanes leave it out. */
 	fields?: InboundField[];
 }
@@ -122,6 +127,8 @@ export interface CrmData extends AdminPage {
 		createContacts: boolean;
 		linkCompaniesByDomain: boolean;
 		inbound: Inbound | null;
+		/** Salesforce: the org's Contact list views, to choose who comes in from. */
+		listViews: { id: string; label: string }[];
 		properties: { contact: string[]; company: string[] };
 	} | null;
 	canChange: boolean;
@@ -263,6 +270,7 @@ export function crmPage(context: PageContext): Promise<PageResult<CrmData>> {
 				if (action === "settings") {
 					const salesforce = text(form, "provider") === "salesforce";
 					const enabled = form.get("inboundEnabled") === "yes";
+					const listView = text(form, "inboundListView");
 					const field = text(form, "inboundField");
 					const fields: InboundField[] = [];
 					for (let n = 1; n <= INBOUND_FIELDS; n++) {
@@ -280,8 +288,9 @@ export function crmPage(context: PageContext): Promise<PageResult<CrmData>> {
 						...(salesforce
 							? {
 									// People in from Salesforce: kept while off, so it can be turned on again.
-									inbound:
-										enabled || field
+									inbound: listView
+										? { enabled, listView, fields }
+										: enabled || field
 											? {
 													enabled,
 													object: text(form, "inboundObject") === "Contact" ? "Contact" : "Account",
@@ -312,6 +321,17 @@ export function crmPage(context: PageContext): Promise<PageResult<CrmData>> {
 
 		const [connection, may] = await Promise.all([crmConnection(api), permissionsOf(api)]);
 		const canChange = may.has("project.crm.manage");
+		// The list views to choose from: none when Salesforce cannot be asked, or Monopane is older.
+		const listViews =
+			canChange && connection?.provider === "salesforce"
+				? await api
+						.get<{ data: { id: string; label: string }[] }>("/crm-connection/list-views")
+						.then((answer) => answer.data)
+						.catch((failure) => {
+							if (failure instanceof AdminRequestFailed) return [];
+							throw failure;
+						})
+				: [];
 		const name = connection ? CRM_NAME[connection.provider] : undefined;
 		return {
 			connection: connection && {
@@ -342,6 +362,7 @@ export function crmPage(context: PageContext): Promise<PageResult<CrmData>> {
 				createContacts: connection.settings.createContacts,
 				linkCompaniesByDomain: connection.settings.linkCompaniesByDomain,
 				inbound: connection.settings.inbound ?? null,
+				listViews,
 				properties: connection.properties,
 			},
 			canChange,
