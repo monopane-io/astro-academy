@@ -1,0 +1,61 @@
+---
+import FormCard from "../../../components/blocks/FormCard.astro";
+import Notice from "../../../components/blocks/Notice.astro";
+import PageHeader from "../../../components/blocks/PageHeader.astro";
+import Tabs from "../../../components/blocks/Tabs.astro";
+import Alert from "../../../components/ui/Alert.astro";
+import Button from "../../../components/ui/Button.astro";
+import Field from "../../../components/ui/Field.astro";
+import Admin from "../../../layouts/Admin.astro";
+import { settingsTabs } from "../../../lib/admin/settings";
+import { WRITING_STYLE_MAX, writingStylePage } from "../../../lib/admin/writing-style";
+
+const { response, data } = await writingStylePage(Astro);
+if (response) return response;
+---
+
+<Admin title="Writing style" minutesLeft={data.minutesLeft}>
+	<Notice done={data.done} error={data.error} />
+	<PageHeader
+		title="Settings"
+		description="How the academy writes: its tone, who it is for, and the words to use and avoid."
+	/>
+	<Tabs label="Settings" items={settingsTabs(Astro.url.pathname)} />
+
+	{
+		data.canChange ? (
+			<FormCard do="save" data-writing-style-form>
+				<Field
+					label="Writing style"
+					name="writingInstructions"
+					as="textarea"
+					rows={12}
+					optional
+					maxlength={WRITING_STYLE_MAX}
+					value={data.value}
+					hint={`Up to ${WRITING_STYLE_MAX.toLocaleString("en")} characters; # headings, - lists and **bold** work. Drafts from a document and coding agents follow it. Leave it empty for none.`}
+				/>
+				<p class="text-sm text-muted-foreground" data-writing-style-count aria-live="polite"></p>
+				<Button slot="actions" variant="primary" type="submit">
+					Save
+				</Button>
+			</FormCard>
+		) : (
+			<Alert class="max-w-form" data-settings-read-only>
+				Only the academy's owners and admins can change the writing style.
+			</Alert>
+		)
+	}
+</Admin>
+
+<script>
+	const box = document.querySelector<HTMLTextAreaElement>("#f-writingInstructions");
+	const count = document.querySelector("[data-writing-style-count]");
+	if (box && count) {
+		const show = () => {
+			count.textContent = `${box.value.length.toLocaleString("en")} of ${box.maxLength.toLocaleString("en")} characters`;
+		};
+		box.addEventListener("input", show);
+		show();
+	}
+</script>

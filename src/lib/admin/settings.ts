@@ -40,6 +40,7 @@ export const DOMAIN_PATH = `${SETTINGS_PATH}/domain`;
 export const POINTS_PATH = `${SETTINGS_PATH}/points`;
 export const TUTOR_PATH = `${SETTINGS_PATH}/tutor`;
 export const SANITY_PATH = `${SETTINGS_PATH}/sanity`;
+export const WRITING_STYLE_PATH = `${SETTINGS_PATH}/writing-style`;
 
 /** The tabs of the Settings pages. */
 export function settingsTabs(path: string) {
@@ -54,6 +55,11 @@ export function settingsTabs(path: string) {
 		{ href: POINTS_PATH, label: "Points", current: path.startsWith(POINTS_PATH) },
 		{ href: TUTOR_PATH, label: "AI tutor", current: path.startsWith(TUTOR_PATH) },
 		{ href: SANITY_PATH, label: "Sanity", current: path.startsWith(SANITY_PATH) },
+		{
+			href: WRITING_STYLE_PATH,
+			label: "Writing style",
+			current: path.startsWith(WRITING_STYLE_PATH),
+		},
 	];
 }
 
