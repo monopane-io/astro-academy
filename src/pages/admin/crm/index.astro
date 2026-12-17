@@ -331,6 +331,17 @@ const { connection, canChange } = data;
 </Admin>
 
 <script>
+	// Ticked, Add people from Salesforce needs its field and value: the browser says which.
+	const need = () => {
+		const on = document.querySelector<HTMLInputElement>('[name="inboundEnabled"]')?.checked;
+		for (const n of ["inboundField", "inboundValue"])
+			document.querySelector(`[name="${n}"]`)?.toggleAttribute("required", on);
+	};
+	document.addEventListener("change", (e) => {
+		if ((e.target as HTMLElement).matches?.('[name="inboundEnabled"]')) need();
+	});
+	document.addEventListener("astro:page-load", need);
+
 	// While the page is open it follows the connection: every 15 seconds, while
 	// the tab is showing, it reads the page again and puts the status, the
 	// counts and any problem in place. Not while a field in them has focus.

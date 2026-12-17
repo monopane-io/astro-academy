@@ -217,7 +217,11 @@ test("an admin connects a Salesforce sandbox, and a person's completion reaches 
 	});
 	await page.getByRole("link", { name: "CRM" }).first().click();
 	const settings = page.locator("[data-crm-settings]");
+	await settings.getByRole("button", { name: "Save" }).click();
+	await expect(page.getByText("Settings saved. They apply from the next send.")).toBeVisible();
 	await settings.getByLabel("Add people from Salesforce").check();
+	await expect(settings.getByLabel("Field name in Salesforce")).toHaveAttribute("required", "");
+	await expect(settings.getByLabel("Value it must have")).toHaveAttribute("required", "");
 	await settings.getByLabel("Whose field").selectOption("Account");
 	await settings.getByLabel("Field name in Salesforce").fill("Type");
 	await settings.getByLabel("Value it must have").fill(stamp);
