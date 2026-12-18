@@ -48,7 +48,7 @@ const { connection, canChange } = data;
 			<Card title={`Disconnect ${connection?.name}?`} class="mb-8 max-w-form" id="disconnect" data-crm-disconnect>
 				<p class="text-muted-foreground text-sm">
 					{connection?.organization
-						? "Nothing more is sent from this academy to your organization's Salesforce; it stays connected for the others. What was sent stays there, as your record."
+						? `Nothing more is sent from this academy to your organization's ${connection.name}; it stays connected for the others. What was sent stays there, as your record.`
 						: connection?.provider === "salesforce"
 						? "Nothing more is sent to Salesforce. What was sent stays there, as your record: to remove it, delete the fields named Academy, the object Academy Enrollment and the permission set Academy (Monopane) in Salesforce's Setup."
 						: 'Nothing more is sent to HubSpot. What was sent stays there, as your record: to remove it, delete the properties in the group "Academy" under Settings, Properties in HubSpot.'}
@@ -67,19 +67,19 @@ const { connection, canChange } = data;
 		!connection ? (
 			<div class="flex flex-col gap-6" data-crm-status="none">
 				{data.shared && (
-					<Card title="Your organization's Salesforce" class="max-w-form" data-crm-shared>
+					<Card title={`Your organization's ${data.shared.name}`} class="max-w-form" data-crm-shared>
 						<p class="text-muted-foreground text-sm">
 							Your organization connected {data.shared.account}
 							{data.shared.sandbox ? ", a sandbox," : ""} for its academies to share. Using it here
-							sends this academy's people to it with settings of its own, and every record it writes
-							names the academy. A person's Academy fields on their Contact add up their learning in
-							all the academies that use it. Its owners and admins connect and disconnect it in
-							Monopane's console.
+							sends this academy's people to it with settings of its own, and keeps this academy's
+							numbers apart from the others'. A person's Academy fields on their contact add up their
+							learning in all the academies that use it. Its owners and admins connect and disconnect
+							it in Monopane's console.
 						</p>
 						<form method="post" slot="footer" class="flex w-full justify-end">
 							<input type="hidden" name="do" value="use-shared" />
 							<Button variant="primary" type="submit">
-								Use your organization's Salesforce
+								Use your organization's {data.shared.name}
 							</Button>
 						</form>
 					</Card>

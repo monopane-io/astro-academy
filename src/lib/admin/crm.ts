@@ -16,8 +16,8 @@
  * company and the top company of its group, job title, department and up
  * to three more fields of the admin's choosing.
  *
- * An organization with several academies may connect one Salesforce org for
- * them all, in Monopane's console. An environment with no connection of its
+ * An organization with several academies may connect one HubSpot account or
+ * Salesforce org for them all, in Monopane's console. An environment with no connection of its
  * own may use it, with settings and people of its own; what it writes then
  * names the academy.
  */
@@ -141,8 +141,8 @@ export interface CrmData extends AdminPage {
 		properties: { contact: string[]; company: string[] };
 	} | null;
 	canChange: boolean;
-	/** The Salesforce org the organization connected for its academies, to use when none is connected here. */
-	shared: { account: string; sandbox: boolean } | null;
+	/** The CRM the organization connected for its academies, to use when none is connected here. */
+	shared: { name: string; account: string; sandbox: boolean } | null;
 	/** CRM connections are not available on this server yet. */
 	unavailable: boolean;
 	/** The disconnect question is open (`?disconnect`). */
@@ -324,7 +324,7 @@ export function crmPage(context: PageContext): Promise<PageResult<CrmData>> {
 					return go(
 						context,
 						CRM_PATH,
-						"Your organization's Salesforce is in use here. The first send starts within a few minutes.",
+						"Your organization's CRM is in use here. The first send starts within a few minutes.",
 					);
 				}
 				if (action === "resync") {
@@ -359,9 +359,11 @@ export function crmPage(context: PageContext): Promise<PageResult<CrmData>> {
 		const shared =
 			canChange && !connection
 				? await api
-						.get<{ account: { id: string; name: string | null }; sandbox: boolean }>(
-							"/crm-connection/shared",
-						)
+						.get<{
+							provider?: Provider;
+							account: { id: string; name: string | null };
+							sandbox: boolean;
+						}>("/crm-connection/shared")
 						.catch((failure) => {
 							if (failure instanceof AdminRequestFailed) return null;
 							throw failure;
@@ -402,8 +404,12 @@ export function crmPage(context: PageContext): Promise<PageResult<CrmData>> {
 				properties: connection.properties,
 			},
 			canChange,
+			// An older Monopane shares only Salesforce, and names no provider.
 			shared: shared && {
-				account: shared.account.name ?? `Salesforce org ${shared.account.id}`,
+				name: CRM_NAME[shared.provider ?? "salesforce"],
+				account:
+					shared.account.name ??
+					`${CRM_NAME[shared.provider ?? "salesforce"]} account ${shared.account.id}`,
 				sandbox: shared.sandbox,
 			},
 			unavailable,
