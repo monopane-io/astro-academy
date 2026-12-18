@@ -15,6 +15,11 @@
  * whose Account's) has a value becomes a person of the academy, with their
  * company and the top company of its group, job title, department and up
  * to three more fields of the admin's choosing.
+ *
+ * An organization with several academies may connect one Salesforce org for
+ * them all, in Monopane's console. An environment with no connection of its
+ * own may use it, with settings and people of its own; what it writes then
+ * names the academy.
  */
 import type { PageContext, PageResult } from "../pages";
 import { type AdminApi, AdminRequestFailed } from "./api";
@@ -65,6 +70,8 @@ const INBOUND_FIELDS = 3;
 /** Monopane's answer about the CRM connection, in the environment this site reads. */
 export interface ApiCrmConnection {
 	provider: Provider;
+	/** It is the organization's, shared by its academies. Older Monopanes leave it out. */
+	organization?: boolean;
 	state: ConnectionState;
 	stoppedReason: string | null;
 	account: { id: string; name: string | null };
@@ -116,6 +123,8 @@ export interface CrmData extends AdminPage {
 		note: string | null;
 		/** A Salesforce sandbox: reconnecting asks for the same kind of org. */
 		sandbox: boolean;
+		/** The organization's connection: connected again in Monopane's console, not here. */
+		organization: boolean;
 		/** What went wrong, in plain words, when it is not sending. */
 		problem: string | null;
 		account: string;
@@ -132,6 +141,8 @@ export interface CrmData extends AdminPage {
 		properties: { contact: string[]; company: string[] };
 	} | null;
 	canChange: boolean;
+	/** The Salesforce org the organization connected for its academies, to use when none is connected here. */
+	shared: { account: string; sandbox: boolean } | null;
 	/** CRM connections are not available on this server yet. */
 	unavailable: boolean;
 	/** The disconnect question is open (`?disconnect`). */
@@ -216,7 +227,9 @@ const FAILED: Record<string, string> = {
 	permission:
 		"Connecting needs the permission to customize the Salesforce org (Customize Application): Monopane adds its fields there. Ask a Salesforce administrator to connect.",
 	in_use:
-		"This CRM account is connected to another academy or environment on Monopane. Disconnect it there first: what Monopane writes there would overwrite the other's.",
+		"This CRM account is connected to another academy or environment on Monopane, or to your organization (which this academy can use instead). Disconnect it there first: what Monopane writes there would overwrite the other's.",
+	organization:
+		"This academy uses your organization's Salesforce. Disconnect it here first to connect an org of its own.",
 };
 
 /** What `crm=` (and `reason=`) on the address say, after the CRM sent the admin back. */
@@ -306,6 +319,14 @@ export function crmPage(context: PageContext): Promise<PageResult<CrmData>> {
 					});
 					return go(context, CRM_PATH, "Settings saved. They apply from the next send.");
 				}
+				if (action === "use-shared") {
+					await api.send("POST", "/crm-connection/shared");
+					return go(
+						context,
+						CRM_PATH,
+						"Your organization's Salesforce is in use here. The first send starts within a few minutes.",
+					);
+				}
 				if (action === "resync") {
 					await api.send("POST", "/crm-connection/resync");
 					return go(context, CRM_PATH, "Everyone is being sent again. It takes a few minutes.");
@@ -334,6 +355,18 @@ export function crmPage(context: PageContext): Promise<PageResult<CrmData>> {
 							throw failure;
 						})
 				: [];
+		// The organization's, offered while nothing is connected here: none when it has none, or Monopane is older.
+		const shared =
+			canChange && !connection
+				? await api
+						.get<{ account: { id: string; name: string | null }; sandbox: boolean }>(
+							"/crm-connection/shared",
+						)
+						.catch((failure) => {
+							if (failure instanceof AdminRequestFailed) return null;
+							throw failure;
+						})
+				: null;
 		const name = connection ? CRM_NAME[connection.provider] : undefined;
 		return {
 			connection: connection && {
@@ -342,6 +375,7 @@ export function crmPage(context: PageContext): Promise<PageResult<CrmData>> {
 				state: connection.state,
 				...standing(connection, CRM_NAME[connection.provider]),
 				sandbox: connection.sandbox,
+				organization: connection.organization ?? false,
 				// An active connection with a reason waits for the next day (Salesforce's daily allowance).
 				problem:
 					connection.state === "active"
@@ -368,6 +402,10 @@ export function crmPage(context: PageContext): Promise<PageResult<CrmData>> {
 				properties: connection.properties,
 			},
 			canChange,
+			shared: shared && {
+				account: shared.account.name ?? `Salesforce org ${shared.account.id}`,
+				sandbox: shared.sandbox,
+			},
 			unavailable,
 			disconnecting: canChange && connection !== null && context.url.searchParams.has("disconnect"),
 			cameBack: error

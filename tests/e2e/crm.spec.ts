@@ -277,3 +277,83 @@ test("an admin connects a Salesforce sandbox, and a person's completion reaches 
 		)
 		.toMatchObject({ deactivatedAt: null });
 });
+
+test("an academy uses its organization's Salesforce, and what it writes names the academy", async ({
+	page,
+}) => {
+	const configured = Boolean(API && KEY && PROJECT && EMAIL && PASSWORD && SALESFORCE);
+	test.skip(
+		!configured && process.env.CRM_TEST !== "required",
+		"Needs the API and admin settings and SALESFORCE_URL",
+	);
+	expect(configured, "CRM_TEST=required, but the settings above are missing").toBe(true);
+	test.setTimeout(240_000);
+
+	const stamp = `org${Date.now().toString(36)}${process.pid}`;
+	const email = `crm-${stamp}@acme-crm.dev`;
+	const { enrollment } = await enrolledPerson(stamp, email);
+	const person = (await (
+		await fetch(`${SALESFORCE}/__fake/records`, {
+			method: "POST",
+			headers: { "Content-Type": "application/json" },
+			body: JSON.stringify({ type: "Contact", Email: email, LastName: "Example" }),
+		})
+	).json()) as { Id: string };
+
+	await signIn(page);
+	// Frees the sandbox org the test before connected to this academy alone.
+	await crmPageFresh(page);
+
+	// The organization's connection, made as its owner makes it in Monopane's console.
+	const login = (await (
+		await fetch(`${API}/auth/login`, {
+			method: "POST",
+			headers: { "Content-Type": "application/json" },
+			body: JSON.stringify({ email: EMAIL, password: PASSWORD }),
+		})
+	).json()) as { token: string };
+	const asOwner = async (path: string, method = "GET", body?: unknown) =>
+		fetch(`${API}${path}`, {
+			method,
+			headers: { Authorization: `Bearer ${login.token}`, "Content-Type": "application/json" },
+			body: body === undefined ? undefined : JSON.stringify(body),
+		});
+	const { organizationId } = (await (await asOwner(`/projects/${PROJECT}`)).json()) as {
+		organizationId: string;
+	};
+	const shared = `/organizations/${organizationId}/crm-connection`;
+	const { url } = (await (
+		await asOwner(`${shared}/authorize`, "POST", { provider: "salesforce", environment: "sandbox" })
+	).json()) as { url: string };
+	const allow = (
+		(await (await fetch(url)).text()).match(/href="([^"]+)">Allow/)?.[1] ?? ""
+	).replace(/&amp;/g, "&");
+	const back = await fetch(new URL(allow, url), { redirect: "manual" });
+	expect(back.headers.get("location")).toContain("crm=connected");
+
+	try {
+		await page.reload();
+		const offered = page.locator("[data-crm-shared]");
+		await expect(offered).toContainText("sandbox");
+		await offered.getByRole("button", { name: "Use your organization's Salesforce" }).click();
+		await expect(page.locator("[data-crm-shared-in-use]")).toBeVisible();
+
+		// Its first run makes the organization's own object and fields; the next sends everyone.
+		const member = async () =>
+			(await salesforce("Academy_Member__c")).find((row) => row.Contact__c === person.Id) ?? null;
+		await expect(async () => {
+			await page.getByRole("button", { name: "Send everyone again" }).click();
+			await expect.poll(member, { timeout: 20_000 }).not.toBeNull();
+		}).toPass({ timeout: 150_000 });
+		const academy = (await member())?.Academy__c;
+		expect(academy).toBeTruthy();
+		const record = (await salesforce("Academy_Enrollment__c")).find(
+			(row) => row.Enrollment_Id__c === enrollment.id,
+		);
+		expect(record?.Academy__c).toBe(academy);
+	} finally {
+		// Turned off here, then disconnected from the organization.
+		await crmPageFresh(page);
+		expect((await asOwner(shared, "DELETE")).status).toBe(204);
+	}
+});

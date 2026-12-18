@@ -47,7 +47,9 @@ const { connection, canChange } = data;
 		data.disconnecting && (
 			<Card title={`Disconnect ${connection?.name}?`} class="mb-8 max-w-form" id="disconnect" data-crm-disconnect>
 				<p class="text-muted-foreground text-sm">
-					{connection?.provider === "salesforce"
+					{connection?.organization
+						? "Nothing more is sent from this academy to your organization's Salesforce; it stays connected for the others. What was sent stays there, as your record."
+						: connection?.provider === "salesforce"
 						? "Nothing more is sent to Salesforce. What was sent stays there, as your record: to remove it, delete the fields named Academy, the object Academy Enrollment and the permission set Academy (Monopane) in Salesforce's Setup."
 						: 'Nothing more is sent to HubSpot. What was sent stays there, as your record: to remove it, delete the properties in the group "Academy" under Settings, Properties in HubSpot.'}
 				</p>
@@ -64,6 +66,24 @@ const { connection, canChange } = data;
 	{
 		!connection ? (
 			<div class="flex flex-col gap-6" data-crm-status="none">
+				{data.shared && (
+					<Card title="Your organization's Salesforce" class="max-w-form" data-crm-shared>
+						<p class="text-muted-foreground text-sm">
+							Your organization connected {data.shared.account}
+							{data.shared.sandbox ? ", a sandbox," : ""} for its academies to share. Using it here
+							sends this academy's people to it with settings of its own, and every record it writes
+							names the academy. A person's Academy fields on their Contact add up their learning in
+							all the academies that use it. Its owners and admins connect and disconnect it in
+							Monopane's console.
+						</p>
+						<form method="post" slot="footer" class="flex w-full justify-end">
+							<input type="hidden" name="do" value="use-shared" />
+							<Button variant="primary" type="submit">
+								Use your organization's Salesforce
+							</Button>
+						</form>
+					</Card>
+				)}
 				<Card title="HubSpot" class="max-w-form">
 					<Badge slot="actions" variant="neutral" dot data-state="none">
 						Not connected
@@ -141,6 +161,11 @@ const { connection, canChange } = data;
 							<p data-crm-account>{connection.account}</p>
 							<p class="text-muted-foreground">Connected: {connection.connected}</p>
 							<p class="text-muted-foreground" data-crm-last-sent>Last sent: {connection.lastSent}</p>
+							{connection.organization && (
+								<p class="text-muted-foreground" data-crm-shared-in-use>
+									Your organization's connection, shared by its academies.
+								</p>
+							)}
 							{connection.note && <p class="mt-2" data-crm-note>{connection.note}</p>}
 						</div>
 						{canChange && (
@@ -151,6 +176,7 @@ const { connection, canChange } = data;
 									</Button>
 								)}
 								{connection.state === "needs_reconnect" ? (
+									!connection.organization && (
 									<form method="post" data-astro-reload class="flex flex-col gap-4">
 										<input type="hidden" name="do" value="connect" />
 										<input type="hidden" name="provider" value={connection.provider} />
@@ -169,6 +195,7 @@ const { connection, canChange } = data;
 											Reconnect {connection.name}
 										</Button>
 									</form>
+									)
 								) : (
 									<form method="post">
 										<input type="hidden" name="do" value="resync" />
@@ -367,7 +394,7 @@ const { connection, canChange } = data;
 				<Section title="What is written" id="properties">
 					<p class="mb-3 max-w-prose text-muted-foreground text-sm">
 						{connection.provider === "salesforce"
-							? "Fields named Academy, and one Academy Enrollment record per enrolment, which Salesforce's reports read. Monopane never changes anything it did not write, and deletes only its own enrolment records: never a Contact, Lead or Account."
+							? `Fields named Academy, and one Academy Enrollment record per enrolment, which Salesforce's reports read.${connection.organization ? " Through your organization's connection, each record names the academy, with one Academy Member record per person and academy; a Contact's or Lead's Academy fields add up all the academies." : ""} Monopane never changes anything it did not write, and deletes only its own records: never a Contact, Lead or Account.`
 							: 'In the group "Academy" in HubSpot. Monopane never changes or deletes anything it did not write, and never a contact or a company.'}
 					</p>
 					<Facts
