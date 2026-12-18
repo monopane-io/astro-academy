@@ -229,7 +229,7 @@ const FAILED: Record<string, string> = {
 	in_use:
 		"This CRM account is connected to another academy or environment on Monopane, or to your organization (which this academy can use instead). Disconnect it there first: what Monopane writes there would overwrite the other's.",
 	organization:
-		"This academy uses your organization's Salesforce. Disconnect it here first to connect an org of its own.",
+		"This academy uses your organization's CRM connection. Disconnect it here first to connect an account of its own.",
 };
 
 /** What `crm=` (and `reason=`) on the address say, after the CRM sent the admin back. */

@@ -48,7 +48,7 @@ const { connection, canChange } = data;
 			<Card title={`Disconnect ${connection?.name}?`} class="mb-8 max-w-form" id="disconnect" data-crm-disconnect>
 				<p class="text-muted-foreground text-sm">
 					{connection?.organization
-						? `Nothing more is sent from this academy to your organization's ${connection.name}; it stays connected for the others. What was sent stays there, as your record.`
+						? `Nothing more is sent from this academy to your organization's ${connection.name}; it stays connected for the others. What was sent stays there, as your record.${connection.provider === "hubspot" ? ' In HubSpot, the academy\'s own property group ("Academy: <its name> (<key>)") stays, and counts in the totals until you delete it under Settings, Properties.' : ""}`
 						: connection?.provider === "salesforce"
 						? "Nothing more is sent to Salesforce. What was sent stays there, as your record: to remove it, delete the fields named Academy, the object Academy Enrollment and the permission set Academy (Monopane) in Salesforce's Setup."
 						: 'Nothing more is sent to HubSpot. What was sent stays there, as your record: to remove it, delete the properties in the group "Academy" under Settings, Properties in HubSpot.'}
