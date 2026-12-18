@@ -142,7 +142,7 @@ To switch to magic links:
 
 A user now enters their email address and gets a link. The link signs in that address only, works once, and expires after 15 minutes. The storage for pending links (a Cloudflare KV namespace called `MAGIC_LINKS`) is created by the deploy.
 
-If Monopane hosts the site, you can skip steps 1 to 3: set `AUTH_MODE` to `magic-link` in the site's settings and Monopane sends the sign-in emails, up to 200 a day for a project. With a Resend account of your own (the two settings above, set on the site) the emails come from your address and that limit does not apply.
+If Monopane hosts the site, you can skip steps 1 to 3: set `AUTH_MODE` to `magic-link` in the site's settings and Monopane sends the sign-in emails, up to 200 a day for a project and five an hour to one address (20 an hour to an address that many academies write to). Past a limit the email is not sent, and the sign-in page says so. With a Resend account of your own (the two settings above, set on the site) the emails come from your address and those limits do not apply.
 
 People who signed in during demo mode do not carry over: a demo identity is never treated as a verified email address, so each user starts fresh on their first magic-link sign-in.
 
