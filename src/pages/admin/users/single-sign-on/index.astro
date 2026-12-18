@@ -17,7 +17,7 @@ import { connectionsPage, peopleTabs } from "../../../../lib/admin/sso";
 
 const { response, data } = await connectionsPage(Astro);
 if (response) return response;
-const { connections, canManage, values } = data;
+const { connections, shared, canManage, values } = data;
 ---
 
 <Admin title="Single sign-on" minutesLeft={data.minutesLeft}>
@@ -32,6 +32,32 @@ const { connections, canManage, values } = data;
 			<Alert class="mb-6" data-admin-read-only>
 				Your role in this project lets you see single sign-on, not change it.
 			</Alert>
+		)
+	}
+
+	{
+		shared && (
+			<Section
+				title="Your organization's sign-in"
+				id="shared"
+				description="Set up once in Monopane for every academy of your organization. Its people sign in through it here while it is on; a domain one of the companies below serves is that company's."
+			>
+				<ItemList>
+					<ItemRow title={shared.name} meta={shared.summary} data-admin-sso-shared={shared.name}>
+						<Badge slot="status" variant={shared.stateVariant}>
+							{shared.stateLabel}
+						</Badge>
+					</ItemRow>
+				</ItemList>
+				{canManage && (
+					<form method="post" class="mt-4">
+						<input type="hidden" name="do" value={shared.enabled ? "shared-off" : "shared-on"} />
+						<Button type="submit" variant="secondary" data-admin-sso-shared-toggle>
+							{shared.enabled ? "Turn off for this academy" : "Turn on for this academy"}
+						</Button>
+					</form>
+				)}
+			</Section>
 		)
 	}
 

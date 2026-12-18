@@ -1399,17 +1399,23 @@ export function domainPage(context: PageContext): Promise<PageResult<DomainData>
 }
 
 /**
- * Whether nobody could get in under `invited` (#1025): no user and no single
- * sign-on connection. A read that fails says nothing.
+ * Whether nobody could get in under `invited` (#1025): no user, no single
+ * sign-on connection, and not the organization's sign-in. A read that fails
+ * says nothing.
  */
 async function nobodyInvited(api: AdminApi): Promise<boolean> {
 	try {
-		const [people, connections] = await Promise.all([
+		const [people, connections, shared] = await Promise.all([
 			api.get<{ data: unknown[] }>("/users", { limit: 1 }),
 			api.get<{ data: { status: string }[] }>("/sso/connections"),
+			api.get<{ enabled: boolean; connection: { status: string } | null }>("/sso/shared"),
 		]);
 		// Only an active connection lets anyone in.
-		return people.data.length === 0 && !connections.data.some((made) => made.status === "active");
+		return (
+			people.data.length === 0 &&
+			!connections.data.some((made) => made.status === "active") &&
+			!(shared.enabled && shared.connection?.status === "active")
+		);
 	} catch {
 		return false;
 	}

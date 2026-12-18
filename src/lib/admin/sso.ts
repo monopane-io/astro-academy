@@ -59,6 +59,18 @@ export interface ApiSsoConnection {
 	lastSignInAt: string | null;
 }
 
+/** The organization's company sign-in, and whether this environment uses it. */
+interface ApiSharedSso {
+	connection: {
+		name: string;
+		kind: "saml" | "oidc";
+		status: "draft" | "active" | "off";
+		domains: string[];
+	} | null;
+	enabled: boolean;
+	lastSignInAt: string | null;
+}
+
 interface ApiSetupLink {
 	id: string;
 	status: "pending" | "used" | "revoked" | "expired";
@@ -192,8 +204,18 @@ export interface ConnectionRow {
 	summary: string;
 }
 
+/** The company sign-in of the organization the academy belongs to, set up once for all its academies. */
+export interface SharedRow {
+	name: string;
+	enabled: boolean;
+	summary: string;
+	stateLabel: string;
+	stateVariant: "success" | "neutral";
+}
+
 export interface ConnectionsData extends AdminPage {
 	connections: ConnectionRow[];
+	shared: SharedRow | null;
 	canManage: boolean;
 	values: Record<string, string>;
 }
@@ -201,6 +223,17 @@ export interface ConnectionsData extends AdminPage {
 export function connectionsPage(context: PageContext): Promise<PageResult<ConnectionsData>> {
 	return signedIn(context, async (api, session) => {
 		const result = await handle(context, async (form) => {
+			const turn = text(form, "do");
+			if (turn === "shared-on" || turn === "shared-off") {
+				await api.send("PUT", "/sso/shared", { enabled: turn === "shared-on" });
+				return go(
+					context,
+					SSO_PATH,
+					turn === "shared-on"
+						? "Your organization's sign-in is on for this academy."
+						: "Your organization's sign-in is off for this academy. Nobody was signed out.",
+				);
+			}
 			const made = await api.send<ApiSsoConnection>("POST", "/sso/connections", {
 				name: text(form, "name"),
 				kind: text(form, "kind") === "oidc" ? "oidc" : "saml",
@@ -213,11 +246,30 @@ export function connectionsPage(context: PageContext): Promise<PageResult<Connec
 			);
 		});
 		if (result instanceof Response) return result;
-		const [list, canManage] = await Promise.all([
+		const [list, shared, canManage] = await Promise.all([
 			api.get<{ data: ApiSsoConnection[] }>("/sso/connections"),
+			api.get<ApiSharedSso>("/sso/shared"),
 			mayChange(context, "project.sso.manage"),
 		]);
+		const org = shared.connection;
+		const sharedState = !org ? null : !shared.enabled ? STATE.off : STATE[org.status];
 		return {
+			shared:
+				org && sharedState
+					? {
+							name: org.name,
+							enabled: shared.enabled,
+							stateLabel: sharedState.label,
+							stateVariant: sharedState.variant,
+							summary: [
+								KIND_LABEL[org.kind],
+								org.domains.length > 0 ? org.domains.join(", ") : "no email domains yet",
+								shared.lastSignInAt ? `last sign-in ${longDate(shared.lastSignInAt)}` : null,
+							]
+								.filter(Boolean)
+								.join(" · "),
+						}
+					: null,
 			connections: list.data.map((c) => ({
 				name: c.name,
 				href: connectionPath(c.id),

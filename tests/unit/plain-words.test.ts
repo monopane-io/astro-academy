@@ -106,6 +106,10 @@ describe("plainReference", () => {
 		expect(plainReference("sso:ssc_htwur1ww8rxmx9mn56sdrjga:#0a1b2c")).toBe(
 			"Their company's sign-in",
 		);
+		// The organization's own company sign-in, the same way.
+		expect(plainReference("sso:osc_htwur1ww8rxmx9mn56sdrjga:00u-ada")).toBe(
+			"00u-ada at their company's sign-in",
+		);
 	});
 
 	it("leaves the reference this site's sign-in gives as it is", () => {

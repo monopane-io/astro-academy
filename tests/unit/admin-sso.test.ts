@@ -1,11 +1,13 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import {
+	connectionsPage,
 	directoryRefusal,
 	domainsFrom,
 	mappingsFrom,
 	peopleTabs,
 	providerChange,
 } from "../../src/lib/admin/sso";
+import { adminPage, list, monopane } from "./admin-harness";
 
 /** What the Single sign-on pages read from their forms, and say. */
 
@@ -153,5 +155,62 @@ describe("peopleTabs", () => {
 			false,
 			true,
 		]);
+	});
+});
+
+describe("the organization's sign-in on the Single sign-on page", () => {
+	afterEach(() => vi.unstubAllGlobals());
+	const PAGE = "/admin/users/single-sign-on";
+	const organizations = (enabled: boolean) => ({
+		connection: {
+			id: "osc_1",
+			name: "Acme Group",
+			kind: "saml",
+			status: "active",
+			domains: ["acme.com"],
+		},
+		enabled,
+		connectionId: enabled ? "ssc_1" : null,
+		lastSignInAt: null,
+	});
+
+	it("shows it, off, beside the companies, and nothing when the organization has none", async () => {
+		monopane({ "GET /sso/connections": list([]), "GET /sso/shared": organizations(false) }, [
+			"project.sso.manage",
+		]);
+		const shown = await connectionsPage(adminPage(PAGE));
+		expect(shown.data?.shared).toMatchObject({
+			name: "Acme Group",
+			enabled: false,
+			stateLabel: "Off",
+		});
+		monopane({
+			"GET /sso/connections": list([]),
+			"GET /sso/shared": {
+				connection: null,
+				enabled: false,
+				connectionId: null,
+				lastSignInAt: null,
+			},
+		});
+		expect((await connectionsPage(adminPage(PAGE))).data?.shared).toBeNull();
+	});
+
+	it("turns it on and off for the academy with a form", async () => {
+		for (const turn of ["shared-on", "shared-off"]) {
+			const calls = monopane({ "PUT /sso/shared": organizations(turn === "shared-on") }, [
+				"project.sso.manage",
+			]);
+			const posted = await connectionsPage(adminPage(PAGE, { form: { do: turn } }));
+			expect(posted.response?.status).toBe(303);
+			expect(posted.response?.headers.get("Location")).toContain(`${PAGE}?done=`);
+			expect(calls.filter((call) => call.method !== "GET")).toEqual([
+				expect.objectContaining({
+					method: "PUT",
+					path: "/sso/shared",
+					body: { enabled: turn === "shared-on" },
+				}),
+			]);
+		}
 	});
 });

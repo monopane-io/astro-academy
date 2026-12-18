@@ -91,7 +91,7 @@ export function plainReference(reference: string): string {
 	const fromLms = /^dispatch:[^:]+:(.+)$/.exec(reference);
 	if (fromLms) return `${fromLms[1]} in another LMS`;
 	// Someone a client company's sign-in made (`sso:<the connection>:<their ID there>`).
-	const fromCompany = /^sso:ssc_[a-z0-9]+:(.+)$/.exec(reference);
+	const fromCompany = /^sso:(?:ssc|osc)_[a-z0-9]+:(.+)$/.exec(reference);
 	if (fromCompany) {
 		const theirs = fromCompany[1] as string;
 		return theirs.startsWith("#")
