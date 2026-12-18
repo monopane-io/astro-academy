@@ -215,6 +215,8 @@ const FAILED: Record<string, string> = {
 		"This Salesforce org's edition does not let apps like Monopane connect to it: Enterprise, Unlimited, Developer and Performance editions do, Professional only with an add-on from Salesforce.",
 	permission:
 		"Connecting needs the permission to customize the Salesforce org (Customize Application): Monopane adds its fields there. Ask a Salesforce administrator to connect.",
+	in_use:
+		"This CRM account is connected to another academy or environment on Monopane. Disconnect it there first: what Monopane writes there would overwrite the other's.",
 };
 
 /** What `crm=` (and `reason=`) on the address say, after the CRM sent the admin back. */
