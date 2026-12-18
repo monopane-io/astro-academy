@@ -950,6 +950,8 @@ export default {
 	"credentialPage.summary": "{name} completed {course}. Issued by {issuer} on {date}.",
 	"signInPage.emailLimit":
 		"Too many sign-in emails were sent to this address in the last hour. Try again in an hour.",
+	"signInPage.emailUnavailable":
+		"Signing in by email is not available right now. The email was not sent.",
 	"signInPage.unavailable": "Signing in is not available right now. Try again in a few minutes.",
 	"signInPage.unknownConnection": "This sign-in link is not one this academy knows. Sign in below.",
 	"signInPage.companyOnly":

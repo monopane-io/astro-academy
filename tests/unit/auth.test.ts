@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { createDemoAdapter } from "../../src/lib/auth/demo";
-import { EmailLimit, monopaneSender } from "../../src/lib/auth/email";
+import { EmailLimit, ProjectEmailLimit, monopaneSender } from "../../src/lib/auth/email";
 import { MAGIC_LINK_TTL, createMagicLinkAdapter } from "../../src/lib/auth/magic-link";
 import type { EmailMessage, EmailSender, TokenStore } from "../../src/lib/auth/types";
 import { pageLanguage } from "../../src/lib/i18n";
@@ -183,6 +183,14 @@ describe("magic-link sign-in", () => {
 		});
 	});
 
+	it("says the project's daily limit is not the address's", async () => {
+		const limited = setup({ failSend: new ProjectEmailLimit("Monopane answered 429") });
+		expect(await limited.adapter.start(form)).toEqual({
+			kind: "invalid",
+			message: "Signing in by email is not available right now. The email was not sent.",
+		});
+	});
+
 	it("does not carry an off-site return address", async () => {
 		const t = setup();
 		await t.adapter.start({ ...form, next: "https://evil.example/" });
@@ -268,6 +276,23 @@ describe("the host's sign-in email", () => {
 					{ to: "a@b.c", subject: "", text: "", link: "https://x.example/", siteName: "X" },
 				),
 			).rejects.toBeInstanceOf(EmailLimit);
+		} finally {
+			globalThis.fetch = original;
+		}
+	});
+
+	it("tells the project's limit from the address's by details.limit", async () => {
+		const original = globalThis.fetch;
+		globalThis.fetch = (async () =>
+			new Response('{"error":{"code":"EMAIL_LIMIT","details":{"limit":"project"}}}', {
+				status: 429,
+			})) as typeof fetch;
+		try {
+			await expect(
+				monopaneSender({ apiUrl: "https://a", apiKey: "k", projectId: "t", environment: "e" }).send(
+					{ to: "a@b.c", subject: "", text: "", link: "https://x.example/", siteName: "X" },
+				),
+			).rejects.toBeInstanceOf(ProjectEmailLimit);
 		} finally {
 			globalThis.fetch = original;
 		}

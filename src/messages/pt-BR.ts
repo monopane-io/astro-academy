@@ -965,6 +965,8 @@ export default {
 	"credentialPage.summary": "{name} concluiu “{course}”. Emitido por {issuer} em {date}.",
 	"signInPage.emailLimit":
 		"Foram enviados e-mails de acesso demais para este endereço na última hora. Tente novamente daqui a uma hora.",
+	"signInPage.emailUnavailable":
+		"Entrar por e-mail não está disponível agora. O e-mail não foi enviado.",
 	"signInPage.unavailable": "Não é possível entrar agora. Tente novamente em alguns minutos.",
 	"signInPage.unknownConnection": "Esta academia não reconhece este link de acesso. Entre abaixo.",
 	"signInPage.companyOnly":

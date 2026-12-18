@@ -3,6 +3,9 @@ import type { EmailMessage, EmailSender } from "./types";
 /** Monopane refused the email: too many to this address lately (429 `EMAIL_LIMIT`, #1026). */
 export class EmailLimit extends Error {}
 
+/** Monopane refused it because the project reached its daily limit (#1028). */
+export class ProjectEmailLimit extends Error {}
+
 /**
  * Sends through Resend (https://resend.com). `from` must be an address on a
  * domain you have verified there, for example "Academy <academy@example.com>".
@@ -61,7 +64,16 @@ export function monopaneSender(options: {
 				},
 			);
 			if (response.status === 429) {
-				throw new EmailLimit(`Monopane answered 429: ${await response.text()}`);
+				const text = await response.text();
+				const limit = (() => {
+					try {
+						return JSON.parse(text)?.error?.details?.limit;
+					} catch {
+						return undefined;
+					}
+				})();
+				const Refusal = limit === "project" ? ProjectEmailLimit : EmailLimit;
+				throw new Refusal(`Monopane answered 429: ${text}`);
 			}
 			if (!response.ok) {
 				throw new Error(`Monopane answered ${response.status}: ${await response.text()}`);

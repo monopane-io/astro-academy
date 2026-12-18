@@ -971,6 +971,8 @@ export default {
 	"credentialPage.summary": "{name} completó «{course}». Emitido por {issuer} el {date}.",
 	"signInPage.emailLimit":
 		"Se enviaron demasiados correos de inicio de sesión a esta dirección en la última hora. Inténtalo de nuevo dentro de una hora.",
+	"signInPage.emailUnavailable":
+		"Iniciar sesión por correo no está disponible ahora mismo. No se envió el correo.",
 	"signInPage.unavailable":
 		"Ahora mismo no se puede iniciar sesión. Inténtalo de nuevo en unos minutos.",
 	"signInPage.unknownConnection":

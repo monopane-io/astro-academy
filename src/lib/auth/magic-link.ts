@@ -1,5 +1,5 @@
 import { safeNext } from "../session";
-import { EmailLimit } from "./email";
+import { EmailLimit, ProjectEmailLimit } from "./email";
 import { sha256Hex } from "./jose";
 import {
 	type AuthAdapter,
@@ -118,7 +118,11 @@ export function createMagicLinkAdapter(options: MagicLinkOptions): AuthAdapter {
 				return {
 					kind: "invalid",
 					message: form.t(
-						error instanceof EmailLimit ? "signInPage.emailLimit" : "signInPage.unavailable",
+						error instanceof EmailLimit
+							? "signInPage.emailLimit"
+							: error instanceof ProjectEmailLimit
+								? "signInPage.emailUnavailable"
+								: "signInPage.unavailable",
 					),
 				};
 			}

@@ -996,6 +996,8 @@ export default {
 		"{name} hat „{course}“ abgeschlossen. Ausgestellt von {issuer} am {date}.",
 	"signInPage.emailLimit":
 		"An diese Adresse wurden in der letzten Stunde zu viele Anmelde-E-Mails gesendet. Versuchen Sie es in einer Stunde erneut.",
+	"signInPage.emailUnavailable":
+		"Die Anmeldung per E-Mail ist gerade nicht möglich. Die E-Mail wurde nicht gesendet.",
 	"signInPage.unavailable":
 		"Die Anmeldung ist gerade nicht möglich. Versuchen Sie es in ein paar Minuten erneut.",
 	"signInPage.unknownConnection":

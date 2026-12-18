@@ -989,6 +989,8 @@ export default {
 	"credentialPage.summary": "{name} a terminé « {course} ». Délivré par {issuer} le {date}.",
 	"signInPage.emailLimit":
 		"Trop d’e-mails de connexion ont été envoyés à cette adresse au cours de la dernière heure. Réessayez dans une heure.",
+	"signInPage.emailUnavailable":
+		"La connexion par e-mail n’est pas disponible pour le moment. L’e-mail n’a pas été envoyé.",
 	"signInPage.unavailable":
 		"La connexion n’est pas disponible pour le moment. Réessayez dans quelques minutes.",
 	"signInPage.unknownConnection":
