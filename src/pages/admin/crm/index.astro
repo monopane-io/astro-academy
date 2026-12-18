@@ -47,7 +47,9 @@ const { connection, canChange } = data;
 		data.disconnecting && (
 			<Card title={`Disconnect ${connection?.name}?`} class="mb-8 max-w-form" id="disconnect" data-crm-disconnect>
 				<p class="text-muted-foreground text-sm">
-					{connection?.organization
+					{connection?.organization && connection.group
+						? `Nothing more is sent from this academy to your organization's ${connection.name}; it stays connected for the others. What was sent stays there, as your record. In HubSpot, the group "${connection.group}" stays, and its properties count in the totals until you delete them under Settings, Properties.`
+						: connection?.organization
 						? `Nothing more is sent from this academy to your organization's ${connection.name}; it stays connected for the others. What was sent stays there, as your record.${connection.provider === "hubspot" ? ' In HubSpot, the academy\'s own property group ("Academy: <its name> (<key>)") stays, and counts in the totals until you delete it under Settings, Properties.' : ""}`
 						: connection?.provider === "salesforce"
 						? "Nothing more is sent to Salesforce. What was sent stays there, as your record: to remove it, delete the fields named Academy, the object Academy Enrollment and the permission set Academy (Monopane) in Salesforce's Setup."
@@ -395,7 +397,9 @@ const { connection, canChange } = data;
 					<p class="mb-3 max-w-prose text-muted-foreground text-sm">
 						{connection.provider === "salesforce"
 							? `Fields named Academy, and one Academy Enrollment record per enrolment, which Salesforce's reports read.${connection.organization ? " Through your organization's connection, each record names the academy, with one Academy Member record per person and academy; a Contact's or Lead's Academy fields add up all the academies." : ""} Monopane never changes anything it did not write, and deletes only its own records: never a Contact, Lead or Account.`
-							: 'In the group "Academy" in HubSpot. Monopane never changes or deletes anything it did not write, and never a contact or a company.'}
+							: connection.group
+								? `In the group "${connection.group}" in HubSpot, which is this academy's own: each property's label carries the academy's name and key. Monopane never changes or deletes anything it did not write, and never a contact or a company.`
+								: 'In the group "Academy" in HubSpot. Monopane never changes or deletes anything it did not write, and never a contact or a company.'}
 					</p>
 					<Facts
 						class="max-w-form"

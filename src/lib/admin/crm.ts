@@ -98,6 +98,8 @@ export interface ApiCrmConnection {
 		several: number;
 	};
 	properties: { contact: string[]; company: string[] };
+	/** HubSpot, an organization's connection: this academy's own property group. Older Monopanes leave it out. */
+	group?: string | null;
 }
 
 interface ApiCrmPerson {
@@ -139,6 +141,7 @@ export interface CrmData extends AdminPage {
 		/** Salesforce: the org's Contact list views, to choose who comes in from. */
 		listViews: { id: string; label: string }[];
 		properties: { contact: string[]; company: string[] };
+		group: string | null;
 	} | null;
 	canChange: boolean;
 	/** The CRM the organization connected for its academies, to use when none is connected here. */
@@ -402,6 +405,7 @@ export function crmPage(context: PageContext): Promise<PageResult<CrmData>> {
 				inbound: connection.settings.inbound ?? null,
 				listViews,
 				properties: connection.properties,
+				group: connection.group ?? null,
 			},
 			canChange,
 			// An older Monopane shares only Salesforce, and names no provider.
