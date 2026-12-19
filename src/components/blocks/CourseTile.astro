@@ -62,7 +62,7 @@ const facts = [
 	<div class="flex flex-1 flex-col p-4 sm:p-6">
 		<h3 class="flex flex-wrap items-center gap-x-2 gap-y-1 font-medium text-lg wrap-anywhere">
 			{/* The whole tile is the link; tags sit above it so they stay clickable. */}
-			<a class="outline-none after:absolute after:inset-0 focus-visible:ring-0 group-hover:text-primary" href={course.href} lang={course.lang}>
+			<a class="outline-hidden after:absolute after:inset-0 focus-visible:ring-0 group-hover:text-primary" href={course.href} lang={course.lang}>
 				{course.title}
 			</a>
 			{course.purchased && <Badge data-course-purchased>{t("courseTile.purchased")}</Badge>}

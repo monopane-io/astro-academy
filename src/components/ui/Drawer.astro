@@ -18,7 +18,7 @@ const { id, label } = Astro.props;
 ---
 
 <button
-	class="inline-flex cursor-pointer items-center justify-center rounded-lg p-2 text-foreground outline-none hover:bg-muted focus-visible:ring-[3px] focus-visible:ring-ring/50"
+	class="inline-flex cursor-pointer items-center justify-center rounded-lg p-2 text-foreground outline-hidden hover:bg-muted focus-visible:ring-[3px] focus-visible:ring-ring/50"
 	type="button"
 	popovertarget={id}
 	aria-label={label}
@@ -31,7 +31,7 @@ const { id, label } = Astro.props;
 	</div>
 	{/* Everything beside the panel is one large button that closes it. */}
 	<button
-		class="flex flex-1 cursor-pointer items-start justify-end p-3 text-white outline-none"
+		class="flex flex-1 cursor-pointer items-start justify-end p-3 text-white outline-hidden"
 		type="button"
 		popovertarget={id}
 		popovertargetaction="hide"

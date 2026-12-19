@@ -160,8 +160,8 @@ something, move its attribute with it.
 
 ### 4. Look at it, then revise
 
-Build, open the page, and look at it at 1360px and at 390px, in light and in
-dark. Check, in this order:
+Build, open the page, and look at it at 390px, 768px, 1024px and 1360px (one per class;
+Tailwind's breakpoints are 640, 768 and 1024), in light and in dark. Check, in this order:
 
 1. Is the one next step the first thing the eye lands on?
 2. Do the left edges line up from the header to the last row?
@@ -196,11 +196,15 @@ Fix what you find before you describe the work. Then run `npm run check`,
   in rows, `md` in forms and headers, `lg` for the one thing a user page asks
   for.
 - **Focus.** A 3px ring at half strength, on everything, drawn by the
-  components. Never remove it and never replace it with an outline.
+  components. Never remove it. It is a box-shadow, which forced colours (a
+  Windows contrast theme) removes, so every control sets `outline-hidden`
+  beside it: a transparent outline that forced colours draws. Never use
+  `outline-none` on a control that takes focus.
 - **Where you are.** The current page in any navigation is `bg-muted
   text-foreground`. Tabs use a line in `primary`.
 - **Colour means something.** `brand` is the one main action. `primary` is
-  progress, links and the current thing. `success` and `destructive` are
+  progress, links and the current thing: text in `primary` is always a link;
+  progress and the current tab use it for bars and lines only. `success` and `destructive` are
   outcomes only. `mark` is the demo notice and a certificate's code.
   Everything else is the greys.
 - **The track.** The site's one picture: steps joined by a line that fills in
@@ -208,8 +212,23 @@ Fix what you find before you describe the work. Then run `npm run check`,
   the ring and bar in the same colour. Anything that shows progress through
   steps uses it. Nothing borrows it as decoration.
 - **Motion.** A page swaps in place with a thin bar across the top. The
-  drawer slides, a toast fades. Nothing else moves, and everything stops for
-  a person who asks for reduced motion.
+  drawer slides, a toast fades, a skeleton pulses. Nothing else moves, and
+  everything stops for a person who asks for reduced motion. A drawer, dialog
+  or menu opens in 250ms or less and leaves in 200 or less. The top bar
+  claims no amount for a wait of unknown length: it moves without creeping
+  towards a finish.
+- **Words.** Every label, button, tab and heading is in sentence case, with
+  no colon after a label. Interface copy never says "we". "My" is for the
+  person's own controls and menu ("My learning"); "you" is for sentences ("You
+  attended").
+- **Forms.** A submit button is never disabled for missing fields: it stays
+  pressable and the refusal is a sentence beside each field. A form or the
+  editor with unsaved changes warns before the person leaves it. Anything
+  done by dragging has a single-pointer way too (WCAG 2.5.7), as
+  `PackageOrder` has Move up and Move down. An item the person may not use
+  yet is `aria-disabled` and stays focusable.
+- **Heights are minimums.** A control is `min-h-*`, not a fixed `h-*`, so a
+  label in a taller script (Thai, Hindi) is not cut.
 
 ## Refuse these habits
 
@@ -669,7 +688,12 @@ The admin area is in English; its words stay in its pages.
 - On a narrow screen, let things stack and wrap before you make them smaller.
   Nothing scrolls sideways except a wide table inside its own frame.
 - A target for a finger is at least 32px, and 40px for the one thing a user
-  page asks for. A link inside text or a table is at least 24px tall
+  page asks for; on a user page at phone width every control's hit area
+  reaches 44px (padding, not a bigger drawing). Neighbouring targets in rows
+  and toolbars are 8px apart, so two 32px targets never read as one.
+  In forced colours focus must still show (see Focus). A link in text is
+  underlined, not only coloured (WCAG 1.4.1). The admin gutter is 24px from
+  600px up. A link inside text or a table is at least 24px tall
   (`inline-flex min-h-6 items-center`), WCAG 2.2's floor.
 - A bar kept at the bottom of the screen (Settings' Save) gives the page a
   `scroll-padding-bottom` as tall as itself, so a field reached with Tab

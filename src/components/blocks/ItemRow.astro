@@ -33,7 +33,7 @@ const { title, href, meta, id, wrap = false, ...rest } = Astro.props;
 	}
 	<div class="flex min-w-0 flex-1 flex-col gap-1">
 		<p class:list={["font-medium leading-snug", wrap ? "wrap-anywhere whitespace-pre-line" : "truncate"]}>
-			{href ? <a class="outline-none after:absolute after:inset-0 focus-visible:ring-0" href={href} data-row-link>{title}</a> : title}
+			{href ? <a class="outline-hidden after:absolute after:inset-0 focus-visible:ring-0" href={href} data-row-link>{title}</a> : title}
 		</p>
 		{meta && <p class="line-clamp-2 wrap-anywhere text-muted-foreground leading-normal">{meta}</p>}
 	</div>

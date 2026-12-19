@@ -21,7 +21,7 @@ interface Props {
 const { title, chapters, transcriptHtml, seekable, lang } = Astro.props;
 const { t } = Astro.locals;
 const summary =
-	"flex cursor-pointer list-none items-center gap-2 py-3 font-medium text-sm outline-none hover:text-primary focus-visible:ring-[3px] focus-visible:ring-ring/50 rounded-md [&::-webkit-details-marker]:hidden";
+	"flex cursor-pointer list-none items-center gap-2 py-3 font-medium text-sm outline-hidden hover:text-primary focus-visible:ring-[3px] focus-visible:ring-ring/50 rounded-md [&::-webkit-details-marker]:hidden";
 ---
 
 {
@@ -40,7 +40,7 @@ const summary =
 								{seekable ? (
 									<button
 										type="button"
-										class="inline-flex items-baseline gap-3 rounded-md text-start outline-none hover:text-primary focus-visible:ring-[3px] focus-visible:ring-ring/50"
+										class="inline-flex items-baseline gap-3 rounded-md text-start outline-hidden hover:text-primary focus-visible:ring-[3px] focus-visible:ring-ring/50"
 										data-seek={chapter.seconds}
 									>
 										<span class="w-14 shrink-0 text-muted-foreground tabular-nums">{chapter.time}</span>

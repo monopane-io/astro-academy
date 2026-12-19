@@ -242,6 +242,37 @@ async function keyboard(page: Page, path: string, look: string): Promise<Finding
 	return findings;
 }
 
+/**
+ * Windows contrast themes (forced colours) remove a box-shadow, so the ring
+ * alone shows nothing: the first Tab stop's outline must be drawn (WCAG 2.4.7).
+ * Every control shares the one focus style.
+ */
+async function forcedColours(page: Page, path: string, look: string): Promise<Finding[]> {
+	await page.emulateMedia({ forcedColors: "active" });
+	await page.evaluate(() => {
+		// Tab from the top of the page, as keyboard() does.
+		const start = document.createElement("div");
+		start.tabIndex = -1;
+		start.id = "forced-start";
+		start.style.position = "absolute";
+		document.body.prepend(start);
+		window.scrollTo(0, 0);
+		start.focus();
+	});
+	await page.keyboard.press("Tab");
+	const outline = await page.evaluate(() => {
+		const el = document.activeElement;
+		if (!el || el === document.body) return null;
+		const s = getComputedStyle(el);
+		return { style: s.outlineStyle, width: Number.parseFloat(s.outlineWidth) };
+	});
+	await page.evaluate(() => document.getElementById("forced-start")?.remove());
+	await page.emulateMedia({ forcedColors: "none" });
+	return outline && (outline.style === "none" || outline.width === 0)
+		? [{ page: path, look, problem: "focus not drawn in forced colours" }]
+		: [];
+}
+
 /** One page in every look: axe's findings, and any ID or API word it shows. */
 async function check(
 	page: Page,
@@ -266,6 +297,7 @@ async function check(
 		findings.push(...(await plainWords(page, path, look.name)));
 		await page.emulateMedia({ colorScheme: "light" });
 		if (keys) findings.push(...(await keyboard(page, path, look.name)));
+		if (keys) findings.push(...(await forcedColours(page, path, look.name)));
 		for (const scheme of SCHEMES) {
 			await page.emulateMedia({ colorScheme: scheme });
 			// A frame holds someone else's page (a video service's player, a course's

@@ -300,7 +300,7 @@
 
 	/* One focus style everywhere: a soft ring, as on the controls. */
 	:focus-visible {
-		@apply rounded-sm outline-none ring-[3px] ring-ring/50;
+		@apply rounded-sm outline-hidden ring-[3px] ring-ring/50;
 	}
 
 	/* Printing a certificate: the certificate and nothing around it. */

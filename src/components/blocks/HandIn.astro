@@ -33,7 +33,7 @@ const { handIn, action, preview = false, lang } = Astro.props;
 const { t } = Astro.locals;
 const latest = handIn.latest;
 const summary =
-	"flex cursor-pointer list-none items-center gap-2 py-3 font-medium text-sm outline-none hover:text-primary focus-visible:ring-[3px] focus-visible:ring-ring/50 rounded-md [&::-webkit-details-marker]:hidden";
+	"flex cursor-pointer list-none items-center gap-2 py-3 font-medium text-sm outline-hidden hover:text-primary focus-visible:ring-[3px] focus-visible:ring-ring/50 rounded-md [&::-webkit-details-marker]:hidden";
 const tone = (entry: HandInEntry) =>
 	entry.status === "passed" ? "success" : entry.status === "not_passed" ? "destructive" : "neutral";
 ---
