@@ -63,20 +63,8 @@ const columns = (first: string) => [
 				<Table label="Completions by course" columns={columns("Course")}>
 					<TableFilters
 						slot="toolbar"
-						filters={
-							data.filters.companies.length > 0
-								? [
-										{
-											name: "company",
-											label: "Client company",
-											value: data.filters.company,
-											anyLabel: "Every company",
-											options: data.filters.companies,
-										},
-									]
-								: []
-						}
 						inputs={[
+							{ name: "company", label: "Client company", value: data.filters.company, type: "text", placeholder: "Client company" },
 							{ name: "department", label: "Department", value: data.filters.department, type: "text", placeholder: "Department" },
 							{ name: "location", label: "Location", value: data.filters.location, type: "text", placeholder: "Location" },
 						]}

@@ -10,8 +10,8 @@ import { coursePreviewPage, lessonPreviewPage } from "../../src/lib/admin/previe
 import { completionsCsv } from "../../src/lib/admin/reports";
 import { importView, settingsPage } from "../../src/lib/admin/settings";
 import { findPerson, reportCsv, rulesPage } from "../../src/lib/admin/training";
-import { quizAttempts } from "../../src/lib/admin/users";
-import { linesIn, workPage } from "../../src/lib/admin/work";
+import { quizAttempts, usersPage } from "../../src/lib/admin/users";
+import { linesIn, workFacts, workPage } from "../../src/lib/admin/work";
 import { adminPage, list, location, monopane, refusal } from "./admin-harness";
 
 /**
@@ -439,6 +439,36 @@ describe("a person's work details", () => {
 			}),
 		);
 
+	it("show their company, a link to its people, and save it with its parent company", async () => {
+		const calls = monopane(
+			{ "GET /users/usr_ann": { ...ann, managerId: null }, "PATCH /users/usr_ann": ann },
+			["project.users.write"],
+		);
+		await save("", { company: "Acme Retail", parentCompany: "Acme" });
+		expect(calls.find((call) => call.method === "PATCH")?.body).toMatchObject({
+			company: "Acme Retail",
+			parentCompany: "Acme",
+		});
+		const { adminApi } = await import("../../src/lib/admin/api");
+		const api = adminApi(adminPage("/admin").locals.config, { token: "t", expires: 0 });
+		const work = await workFacts(api, {
+			...ann,
+			externalId: "x",
+			displayName: "Ann",
+			managerId: null,
+			company: "Acme Retail",
+			parentCompany: "Acme",
+		});
+		expect(work.facts).toEqual([
+			{ name: "Company", value: "Acme Retail" },
+			{ name: "Parent company", value: "Acme" },
+		]);
+		expect(work.company).toEqual({
+			name: "Acme Retail",
+			href: "/admin/users?company=Acme%20Retail",
+		});
+	});
+
 	it("save the language of the academy's emails to them, one the academy offers or none", async () => {
 		const calls = monopane(
 			{ "GET /users/usr_ann": { ...ann, managerId: null }, "PATCH /users/usr_ann": ann },
@@ -493,6 +523,64 @@ describe("a person's work details", () => {
 		);
 		await save("");
 		expect(calls.find((call) => call.method === "PATCH")?.body).toMatchObject({ managerId: null });
+	});
+});
+
+describe("a client company's people", () => {
+	it("are the people of that name, linked to its reports, its sign-in of the same name and its admins", async () => {
+		const calls = monopane(
+			{
+				"GET /courses": list([]),
+				"GET /users": list([]),
+				"GET /sso/connections": list([
+					{ id: "ssc_other", name: "Other" },
+					{ id: "ssc_acme", name: "acme" },
+				]),
+				"GET /admin-roles": list([
+					{
+						userId: "usr_kai",
+						role: "recipient",
+						company: "Acme",
+						displayName: "Kai",
+						email: null,
+					},
+					{
+						userId: "usr_lee",
+						role: "recipient",
+						company: "Other",
+						displayName: "Lee",
+						email: null,
+					},
+					{ userId: "usr_max", role: "admin", company: null, displayName: "Max", email: null },
+					{
+						userId: "usr_old",
+						role: "recipient",
+						company: "Acme",
+						displayName: "Old",
+						email: null,
+						deactivated: true,
+					},
+				]),
+			},
+			["project.sso.read", "project.admin_roles.read"],
+		);
+		const result = await usersPage(adminPage("/admin/users?company=Acme"));
+		expect(calls.find((call) => call.path === "/users")?.query.get("company")).toBe("Acme");
+		expect(result.data?.company).toEqual({
+			name: "Acme",
+			clearHref: "/admin/users",
+			reportsHref: "/admin/reports?company=Acme",
+			signInHref: "/admin/users/single-sign-on/ssc_acme",
+			admins: [{ name: "Kai", href: "/admin/users/usr_kai" }],
+		});
+	});
+
+	it("leave out the sign-in and admins for someone who may not see them", async () => {
+		const calls = monopane({ "GET /courses": list([]), "GET /users": list([]) });
+		const result = await usersPage(adminPage("/admin/users?company=Acme"));
+		expect(calls.some((call) => call.path === "/sso/connections")).toBe(false);
+		expect(calls.some((call) => call.path === "/admin-roles")).toBe(false);
+		expect(result.data?.company).toMatchObject({ signInHref: null, admins: [] });
 	});
 });
 

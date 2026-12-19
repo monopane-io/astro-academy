@@ -8,7 +8,8 @@
  */
 import type { MyPoints } from "../monopane";
 import { type PageContext, type PageResult, pointsLine } from "../pages";
-import { AdminRequestFailed, type Page } from "./api";
+import type { ApiAdminRole } from "./admins";
+import { type AdminApi, AdminRequestFailed, type Page } from "./api";
 import { personHandIns } from "./grading";
 import { personSessions } from "./live-sessions";
 import {
@@ -24,6 +25,7 @@ import {
 } from "./pages";
 import { addedWhenTheySignIn, canAddAhead, canInvite, enrollable, personAction } from "./people";
 import { plainReference } from "./plain-words";
+import { connectionPath } from "./sso";
 import { type WorkFacts, type WorkUser, managerNamed, nameOf, workFacts } from "./work";
 
 interface ApiUser extends WorkUser {
@@ -106,8 +108,8 @@ export interface UsersData {
 	location: string;
 	/** Narrowed to whoever reports to this person: their name and how to see everyone again. */
 	team: { name: string; clearHref: string } | null;
-	/** Narrowed to a client company's people: its name and how to see everyone again. */
-	company: { name: string; clearHref: string } | null;
+	/** Narrowed to a client company's people: its page, with its reports, sign-in and admins. */
+	company: CompanyLinks | null;
 	/** Narrowed to the people a dispatch made: its name and how to see everyone again. */
 	dispatch: { name: string; clearHref: string } | null;
 	/** The courses to narrow the list to. */
@@ -146,7 +148,7 @@ interface Narrowing {
 	department?: string;
 	location?: string;
 	manager?: string;
-	/** A client company: one of the academy's single sign-on connections (Reports, "See who"). */
+	/** A client company: the people whose company or parent company has this name. */
 	company?: string;
 	/** A dispatch: the people its LMS sent. */
 	dispatch?: string;
@@ -164,6 +166,47 @@ const STATUS_LABELS = {
 	dropped: "Dropped",
 } as const;
 const stateLabel = (status: keyof typeof STATUS_LABELS) => STATUS_LABELS[status] ?? "In progress";
+
+/** A client company's page (its people) and what reaches it: its reports, its sign-in, its admins. */
+export interface CompanyLinks {
+	name: string;
+	/** The people list without the company. */
+	clearHref: string;
+	reportsHref: string;
+	/** Its single sign-on connection, the one of the same name; null without one or for someone who may not see them. */
+	signInHref: string | null;
+	/** The Recipients given this company: its training leads. */
+	admins: { name: string; href: string }[];
+}
+
+/** What a company's page links to, read as far as this person may: its sign-in and its admins. */
+async function companyLinks(api: AdminApi, name: string): Promise<Omit<CompanyLinks, "clearHref">> {
+	const may = await permissionsOf(api);
+	// As Monopane's company filter matches: the exact name, the case of A to Z ignored.
+	const folded = (value: string) => value.replace(/[A-Z]/g, (letter) => letter.toLowerCase());
+	const same = (other: string | null | undefined) =>
+		other !== null && other !== undefined && folded(other.trim()) === folded(name);
+	const [connections, roles] = await Promise.all([
+		may.has("project.sso.read")
+			? api.get<Page<{ id: string; name: string }>>("/sso/connections").then((list) => list.data)
+			: [],
+		may.has("project.admin_roles.read")
+			? api.get<Page<ApiAdminRole>>("/admin-roles").then((list) => list.data)
+			: [],
+	]);
+	const connection = connections.find((known) => same(known.name));
+	return {
+		name,
+		reportsHref: `/admin/reports?company=${encodeURIComponent(name)}`,
+		signInHref: connection ? connectionPath(connection.id) : null,
+		admins: roles
+			.filter((role) => same(role.company) && !role.deactivated)
+			.map((role) => ({
+				name: role.displayName || role.email || "A person with no name",
+				href: `/admin/users/${role.userId}`,
+			})),
+	};
+}
 
 /** The address of the users page for a search, filters, an order and a place in the list. */
 function usersHref(narrowing: Narrowing, sort: Sort, after?: string): string {
@@ -196,7 +239,7 @@ export function usersPage(context: PageContext): Promise<PageResult<UsersData>> 
 		const department = (asked.get("department") ?? "").trim().slice(0, 200);
 		const location = (asked.get("location") ?? "").trim().slice(0, 200);
 		const askedManager = (asked.get("manager") ?? "").trim().slice(0, 100);
-		const askedCompany = (asked.get("company") ?? "").trim().slice(0, 100);
+		const askedCompany = (asked.get("company") ?? "").trim().slice(0, 200);
 		const askedDispatch = (asked.get("dispatch") ?? "").trim().slice(0, 100);
 		const read = (narrowing: Narrowing) =>
 			api.get<Page<ApiUser>>("/users", {
@@ -208,15 +251,16 @@ export function usersPage(context: PageContext): Promise<PageResult<UsersData>> 
 				department: narrowing.department || undefined,
 				location: narrowing.location || undefined,
 				managerId: narrowing.manager || undefined,
-				connectionId: narrowing.company || undefined,
+				company: narrowing.company || undefined,
 				dispatchId: narrowing.dispatch || undefined,
 				sort: sort === "-createdAt" ? undefined : sort,
 			});
-		// With no course, team, company or dispatch in the address there is nothing to
+		// With no course, team or dispatch in the address there is nothing to
 		// check first, so the list starts with the rest; a filter that may be
 		// gone waits for its check, so Monopane is never sent one it refuses.
+		// A company is a name, never refused.
 		const early =
-			askedCourse || askedManager || askedCompany || askedDispatch
+			askedCourse || askedManager || askedDispatch
 				? null
 				: read({
 						search,
@@ -225,26 +269,15 @@ export function usersPage(context: PageContext): Promise<PageResult<UsersData>> 
 						department,
 						location,
 						manager: "",
-						company: "",
+						company: askedCompany,
 						dispatch: "",
 					});
 		early?.catch(() => {});
-		const [courses, may, managerName, companyName, dispatchName] = await Promise.all([
+		const [courses, may, managerName, companyParts, dispatchName] = await Promise.all([
 			api.all<ApiCourse>("/courses"),
 			permissionsOf(api),
 			managerNamed(api, askedManager),
-			askedCompany
-				? api
-						.get<{ name: string }>(`/sso/connections/${encodeURIComponent(askedCompany)}`)
-						.then((connection) => connection.name)
-						// A company that is gone, or one this person may not see, is no filter.
-						.catch((failure) => {
-							if (failure instanceof AdminRequestFailed && [403, 404].includes(failure.status)) {
-								return null;
-							}
-							throw failure;
-						})
-				: Promise.resolve(null),
+			askedCompany ? companyLinks(api, askedCompany) : Promise.resolve(null),
 			askedDispatch
 				? api
 						.get<{ name: string }>(`/dispatches/${encodeURIComponent(askedDispatch)}`)
@@ -259,9 +292,9 @@ export function usersPage(context: PageContext): Promise<PageResult<UsersData>> 
 				: Promise.resolve(null),
 		]);
 		const course = courses.some((known) => known.id === askedCourse) ? askedCourse : "";
-		// A team whose manager, or a company, is no longer here is no filter: Monopane refuses it.
+		// A team whose manager is no longer here is no filter: Monopane refuses it.
 		const manager = managerName ? askedManager : "";
-		const company = companyName ? askedCompany : "";
+		const company = askedCompany;
 		const dispatch = dispatchName ? askedDispatch : "";
 		const narrowing = { search, course, status, department, location, manager, company, dispatch };
 		const narrowed = Boolean(
@@ -292,9 +325,10 @@ export function usersPage(context: PageContext): Promise<PageResult<UsersData>> 
 						clearHref: usersHref({ ...narrowing, manager: "" }, sort),
 					}
 				: null,
-			company: company
-				? { name: companyName ?? "", clearHref: usersHref({ ...narrowing, company: "" }, sort) }
-				: null,
+			company:
+				company && companyParts
+					? { ...companyParts, clearHref: usersHref({ ...narrowing, company: "" }, sort) }
+					: null,
 			dispatch: dispatch
 				? { name: dispatchName ?? "", clearHref: usersHref({ ...narrowing, dispatch: "" }, sort) }
 				: null,

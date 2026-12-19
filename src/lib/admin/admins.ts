@@ -48,7 +48,7 @@ const ROLE_LABEL = Object.fromEntries(ROLES.map((role) => [role.value, role.labe
 >;
 export const isRole = (value: string): value is Role => ROLES.some((role) => role.value === value);
 
-interface ApiAdminRole {
+export interface ApiAdminRole {
 	userId: string;
 	role: Role;
 	/** A recipient's company: they see only its dispatches. */

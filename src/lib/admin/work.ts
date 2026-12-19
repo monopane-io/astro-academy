@@ -39,6 +39,9 @@ export interface WorkUser {
 	costCenter?: string | null;
 	startDate?: string | null;
 	managerId?: string | null;
+	/** The client company they belong to, and the top company of its group. */
+	company?: string | null;
+	parentCompany?: string | null;
 	/** The language they read: the language of Monopane's emails to them. */
 	language?: string | null;
 }
@@ -51,6 +54,8 @@ export const WORK_FIELDS = [
 	{ key: "employeeNumber", label: "Employee number" },
 	{ key: "costCenter", label: "Cost center" },
 	{ key: "startDate", label: "Start date" },
+	{ key: "company", label: "Company" },
+	{ key: "parentCompany", label: "Parent company" },
 ] as const;
 type WorkKey = (typeof WORK_FIELDS)[number]["key"];
 
@@ -65,6 +70,8 @@ const FIELD_NAMES: Record<string, string> = {
 	costCenter: "cost center",
 	startDate: "start date",
 	managerId: "manager",
+	company: "company",
+	parentCompany: "parent company",
 };
 
 const longDate = (day: string) =>
@@ -78,6 +85,8 @@ export const nameOf = (user: Pick<WorkUser, "displayName" | "email" | "externalI
 export interface WorkFacts {
 	/** The fields that are set, in words. */
 	facts: { name: string; value: string }[];
+	/** Their company's page (its people, reports, sign-in and admins), when they have one. */
+	company: { name: string; href: string } | null;
 	/** Their manager's page, when they have one. */
 	manager: { name: string; href: string } | null;
 	/** How many report to them ("12", "100 or more"), the people list and the reports narrowed to them. */
@@ -106,6 +115,9 @@ export async function workFacts(api: AdminApi, user: WorkUser): Promise<WorkFact
 	const count = reports.data.length;
 	return {
 		facts,
+		company: user.company
+			? { name: user.company, href: `/admin/users?company=${encodeURIComponent(user.company)}` }
+			: null,
 		manager: manager ? { name: nameOf(manager), href: `/admin/users/${manager.id}` } : null,
 		team:
 			count > 0
@@ -198,6 +210,8 @@ export function workPage(context: PageContext): Promise<PageResult<WorkFormData>
 			employeeNumber: user.employeeNumber ?? "",
 			costCenter: user.costCenter ?? "",
 			startDate: user.startDate ?? "",
+			company: user.company ?? "",
+			parentCompany: user.parentCompany ?? "",
 			manager: shownManager,
 			language: user.language ?? "",
 		};
@@ -301,7 +315,7 @@ function refusalOf(error: ImportRow["error"]): string {
 		default: {
 			// The rest name a column: say it as the page does.
 			const message = (error?.message ?? "Cannot be done.").replace(
-				/\b(externalId|displayName|email|department|title|location|employeeNumber|costCenter|startDate|managerId)\b/g,
+				/\b(externalId|displayName|email|department|title|location|employeeNumber|costCenter|startDate|managerId|company|parentCompany)\b/g,
 				(name) => (name === "externalId" ? "reference" : (FIELD_NAMES[name] ?? name)),
 			);
 			const sentence = `${message.charAt(0).toUpperCase()}${message.slice(1)}`;

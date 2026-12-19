@@ -49,7 +49,26 @@ const seesSso = await mayChange(Astro, "project.sso.read");
 	{
 		data.company && (
 			<p class="mb-4 text-muted-foreground text-sm" data-company-of={data.company.name}>
-				Showing the people of {data.company.name}.{" "}
+				Showing the people of {data.company.name}, everyone whose company or parent company it is.{" "}
+				<TextLink href={data.company.reportsHref} data-company-reports>Its reports</TextLink>
+				{data.company.signInHref && (
+					<>
+						{" · "}
+						<TextLink href={data.company.signInHref} data-company-sign-in>Its single sign-on</TextLink>
+					</>
+				)}
+				{data.company.admins.length > 0 && (
+					<>
+						{" · Its admins: "}
+						{data.company.admins.map((admin, index) => (
+							<>
+								{index > 0 && ", "}
+								<TextLink href={admin.href} data-company-admin>{admin.name}</TextLink>
+							</>
+						))}
+					</>
+				)}
+				{" · "}
 				<TextLink href={data.company.clearHref}>Show everyone</TextLink>
 			</p>
 		)

@@ -400,12 +400,26 @@ describe("reads that need not wait", () => {
 		expect(asked?.query.get("courseId")).toBeNull();
 	});
 
-	it("Reports reads the counts with the companies", async () => {
-		monopane({ "GET /sso/connections": list([]), "GET /completions": { courses: [], paths: [] } }, [
-			"project.sso.read",
-		]);
+	it("Reports reads the counts at once", async () => {
+		monopane({ "GET /completions": { courses: [], paths: [] } });
 		const count = rounds();
 		await reportsPage(adminPage("/admin/reports"));
+		expect(count()).toBe(1);
+	});
+
+	it("People reads a company's people with its sign-in and admins", async () => {
+		const calls = monopane(
+			{
+				"GET /courses": list([]),
+				"GET /users": list([person("usr_1")]),
+				"GET /sso/connections": list([{ id: "ssc_acme", name: "Acme" }]),
+				"GET /admin-roles": list([]),
+			},
+			["project.sso.read", "project.admin_roles.read"],
+		);
+		const count = rounds();
+		await usersPage(adminPage("/admin/users?company=Acme"));
+		expect(calls.find((call) => call.path === "/users")?.query.get("company")).toBe("Acme");
 		expect(count()).toBe(2);
 	});
 

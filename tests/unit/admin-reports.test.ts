@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { reportsPage, trendsPage } from "../../src/lib/admin/reports";
-import { adminPage, list, monopane, refusal } from "./admin-harness";
+import { adminPage, monopane, refusal } from "./admin-harness";
 
 /**
  * Reports narrowed to who the people are, and the trends (#602), against a
@@ -22,53 +22,46 @@ const REPORT = {
 	courses: [{ courseId: "crs_1", title: "Safety", ...counts }],
 	paths: [{ pathId: "pth_1", title: "Starters", ...counts }],
 };
-const COMPANIES = list([{ id: "ssc_acme", name: "Acme" }]);
-
 describe("the Completions tab", () => {
 	it("asks for the counts alone, narrowed, and keeps the narrowing in its links", async () => {
-		const calls = monopane(
-			{
-				"GET /completions": REPORT,
-				"GET /sso/connections": COMPANIES,
-				"GET /users/usr_lee": { id: "usr_lee", displayName: "Lee", email: null, externalId: "x" },
-			},
-			["project.sso.read"],
-		);
+		const calls = monopane({
+			"GET /completions": REPORT,
+			"GET /users/usr_lee": { id: "usr_lee", displayName: "Lee", email: null, externalId: "x" },
+		});
 		const result = await reportsPage(
-			adminPage("/admin/reports?company=ssc_acme&department=Sales&manager=usr_lee"),
+			adminPage("/admin/reports?company=Acme&department=Sales&manager=usr_lee"),
 		);
 		const asked = calls.find((call) => call.path === "/completions")?.query;
+		// A client company is a name: the people whose company or parent company it is.
 		expect(Object.fromEntries(asked ?? [])).toEqual({
 			limit: "0",
-			connectionId: "ssc_acme",
+			company: "Acme",
 			department: "Sales",
 			managerId: "usr_lee",
 		});
 		expect(result.data?.filters).toMatchObject({
-			companies: [{ value: "ssc_acme", label: "Acme" }],
-			company: "ssc_acme",
+			company: "Acme",
 			team: { name: "Lee" },
 			keep: { manager: "usr_lee" },
 			clearHref: "/admin/reports",
 		});
 		expect(result.data?.csvHref).toBe(
-			"/admin/reports/completions.csv?company=ssc_acme&department=Sales&manager=usr_lee",
+			"/admin/reports/completions.csv?company=Acme&department=Sales&manager=usr_lee",
 		);
 		expect(result.data?.courses[0]?.peopleHref).toBe(
-			"/admin/users?course=crs_1&company=ssc_acme&department=Sales&manager=usr_lee",
+			"/admin/users?course=crs_1&company=Acme&department=Sales&manager=usr_lee",
 		);
 	});
 
-	it("drops a company it cannot see and a manager who is gone, rather than refuse the page", async () => {
+	it("drops a manager who is gone, rather than refuse the page", async () => {
 		const calls = monopane({
 			"GET /completions": REPORT,
 			"GET /users/usr_gone": refusal(404, "User not found"),
 		});
-		const result = await reportsPage(adminPage("/admin/reports?company=ssc_acme&manager=usr_gone"));
+		const result = await reportsPage(adminPage("/admin/reports?manager=usr_gone"));
 		const asked = calls.find((call) => call.path === "/completions")?.query;
 		expect(Object.fromEntries(asked ?? [])).toEqual({ limit: "0" });
-		expect(calls.some((call) => call.path === "/sso/connections")).toBe(false);
-		expect(result.data?.filters).toMatchObject({ companies: [], team: null, clearHref: null });
+		expect(result.data?.filters).toMatchObject({ team: null, clearHref: null });
 	});
 });
 

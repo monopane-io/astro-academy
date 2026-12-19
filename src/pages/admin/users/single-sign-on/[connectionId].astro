@@ -36,6 +36,7 @@ const here = Astro.url.pathname;
 			{connection.stateLabel}
 		</Badge>
 		<Fragment slot="actions">
+			<Button href={data.peopleHref} variant="secondary" data-admin-sso-people>This company's people</Button>
 			<Button href={data.reportsHref} variant="secondary" data-admin-sso-reports>Reports for this company</Button>
 			{
 				canManage && (

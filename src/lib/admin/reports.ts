@@ -10,7 +10,7 @@
  */
 import type { PageContext, PageResult } from "../pages";
 import type { AdminApi } from "./api";
-import { type AdminPage, download, errorMessage, mayChange, minutesLeft, signedIn } from "./pages";
+import { type AdminPage, download, errorMessage, minutesLeft, signedIn } from "./pages";
 import { managerNamed } from "./work";
 
 interface Counts {
@@ -55,8 +55,7 @@ interface Who {
 
 /** What the filters of a report show. */
 export interface WhoFilters {
-	/** The client companies to choose from: the academy's single sign-on, when there is one. */
-	companies: { value: string; label: string }[];
+	/** A client company, as typed: the people whose company or parent company it is. */
 	company: string;
 	department: string;
 	location: string;
@@ -75,10 +74,9 @@ export function withQuery(path: string, values: Record<string, string>): string 
 }
 
 /**
- * The narrowing asked for, kept only where Monopane knows it: a company of
- * this academy's single sign-on (for someone who may see those), a manager
- * who is still here. Two reads, at once. `other` is the rest of the page's
- * address (the range, the course), which its links keep.
+ * The narrowing asked for, a team kept only while its manager is still here
+ * (one read). `other` is the rest of the page's address (the range, the
+ * course), which its links keep.
  */
 async function whoOf(
 	context: PageContext,
@@ -88,19 +86,9 @@ async function whoOf(
 ): Promise<{ who: Who; filters: WhoFilters }> {
 	const asked = context.url.searchParams;
 	const text = (name: string, max: number) => (asked.get(name) ?? "").trim().slice(0, max);
-	const [connections, teamName] = await Promise.all([
-		mayChange(context, "project.sso.read").then((seesCompanies) =>
-			seesCompanies
-				? api
-						.get<{ data: { id: string; name: string }[] }>("/sso/connections")
-						.then((list) => list.data)
-				: [],
-		),
-		managerNamed(api, text("manager", 100)),
-	]);
-	const askedCompany = text("company", 100);
+	const teamName = await managerNamed(api, text("manager", 100));
 	const who: Who = {
-		company: connections.some((known) => known.id === askedCompany) ? askedCompany : "",
+		company: text("company", 200),
 		department: text("department", 200),
 		location: text("location", 200),
 		manager: teamName ? text("manager", 100) : "",
@@ -109,9 +97,6 @@ async function whoOf(
 	return {
 		who,
 		filters: {
-			companies: connections
-				.map((known) => ({ value: known.id, label: known.name }))
-				.sort((a, b) => a.label.localeCompare(b.label)),
 			company: who.company,
 			department: who.department,
 			location: who.location,
@@ -127,7 +112,7 @@ async function whoOf(
 
 /** The narrowing as Monopane's reports take it. */
 const whoQuery = (who: Who) => ({
-	connectionId: who.company || undefined,
+	company: who.company || undefined,
 	department: who.department || undefined,
 	location: who.location || undefined,
 	managerId: who.manager || undefined,
@@ -164,19 +149,18 @@ export function reportsPage(context: PageContext): Promise<PageResult<ReportsDat
 	return signedIn(context, async (api, session) => {
 		const asked = context.url.searchParams;
 		const text = (name: string, max: number) => (asked.get(name) ?? "").trim().slice(0, max);
-		// The counts alone: no enrolment is read row by row. With no team or
-		// company in the address there is nothing to check first, so they start
-		// with the filters' reads.
+		// The counts alone: no enrolment is read row by row. With no team in
+		// the address there is nothing to check first, so they start with the
+		// filters' read.
 		const counts = (who: Who) => api.get<ApiReport>("/completions", { limit: 0, ...whoQuery(who) });
-		const early =
-			text("company", 100) || text("manager", 100)
-				? null
-				: counts({
-						company: "",
-						department: text("department", 200),
-						location: text("location", 200),
-						manager: "",
-					});
+		const early = text("manager", 100)
+			? null
+			: counts({
+					company: text("company", 200),
+					department: text("department", 200),
+					location: text("location", 200),
+					manager: "",
+				});
 		early?.catch(() => {});
 		const { who, filters } = await whoOf(context, api, "/admin/reports");
 		const report = await (early ?? counts(who));

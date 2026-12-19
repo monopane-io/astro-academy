@@ -1282,9 +1282,20 @@ test("an admin updates work details from a file, checked first, and a manager se
 	await expect(heading).toHaveText("Work details");
 	await expect(page.getByLabel("Manager's email address")).toHaveValue(boss);
 	await page.getByLabel("Job title").fill("Senior engineer");
+	const company = `Client ${stamp}`;
+	await page.getByLabel(/^Company/).fill(company);
 	await page.getByRole("button", { name: "Save", exact: true }).click();
 	await expect(page.locator("[data-admin-done]")).toHaveText("Work details saved");
 	await expect(page.locator("[data-admin-user-work]")).toContainText("Senior engineer");
+
+	// --- Their company: its people, and its reports narrowed to it (#1060) ----
+	await expect(page.locator("[data-admin-user-work]")).toContainText(company);
+	await page.locator("[data-admin-user-company]").click();
+	await expect(page.locator("[data-company-of]")).toHaveAttribute("data-company-of", company);
+	await expect(page.locator("[data-admin-user]")).toHaveCount(1);
+	await page.locator("[data-company-reports]").click();
+	await expect(heading).toHaveText("Reports");
+	await expect(page.getByLabel("Client company")).toHaveValue(company);
 
 	// --- The manager signs in and sees their team, and no one else's ---------
 	const context = await browser.newContext();

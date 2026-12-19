@@ -413,8 +413,9 @@ let quiz = "";
 // kind (and one with a picture), and a new question's.
 const RESULTS: string[] = [];
 let tourQuiz: { courseId: string; path: string; id: string } | null = null;
-// The reports narrowed to a client company and to a manager's team (#602):
-// the same kinds of page as the reports, so checked by address after the walks.
+// The reports narrowed to a client company and to a manager's team (#602),
+// and the company's people with its sign-in and reports (#1060): the same
+// kinds of page as the reports and People, so checked by address after the walks.
 let narrowedReports: string[] = [];
 test.beforeAll(async ({ request }) => {
 	if (!OWNER[0] || !KEY) return;
@@ -522,6 +523,7 @@ test.beforeAll(async ({ request }) => {
 			externalId: `wcag-${STAMP}`,
 			email: `head-office-${STAMP}@example.com`,
 			displayName: "Head office person",
+			company: "Head office",
 		})
 	).id;
 	await api(request, "POST", "/assignments", {
@@ -537,9 +539,10 @@ test.beforeAll(async ({ request }) => {
 		managerId: userId,
 	});
 	narrowedReports = [
-		`/admin/reports?company=${connectionId}&department=Sales`,
+		"/admin/reports?company=Head%20office&department=Sales",
 		`/admin/reports?manager=${userId}`,
-		`/admin/reports/trends?range=12m&manager=${userId}&company=${connectionId}`,
+		`/admin/reports/trends?range=12m&manager=${userId}&company=Head%20office`,
+		"/admin/users?company=Head%20office",
 	];
 	// A post in the course's discussion, and its author blocked: Learners, Discussions has rows.
 	await api(request, "PATCH", `/courses/${course?.id}`, { discussion: "open" });

@@ -103,7 +103,14 @@ const facts = [
 					data.work.facts.length > 0 ? (
 						<Facts title="Work" stacked items={data.work.facts} />
 					) : (
-						<p class="text-muted-foreground text-sm">No work details yet: department, job title, manager and the like.</p>
+						<p class="text-muted-foreground text-sm">No work details yet: department, job title, company, manager and the like.</p>
+					)
+				}
+				{
+					data.work.company && (
+						<Button href={data.work.company.href} variant="secondary" data-admin-user-company>
+							{`Their company: ${data.work.company.name}`}
+						</Button>
 					)
 				}
 				{

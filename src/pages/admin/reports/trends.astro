@@ -29,17 +29,6 @@ const filters = [
 		anyLabel: "Every course and path",
 		options: data.targets,
 	},
-	...(data.filters.companies.length > 0
-		? [
-				{
-					name: "company",
-					label: "Client company",
-					value: data.filters.company,
-					anyLabel: "Every company",
-					options: data.filters.companies,
-				},
-			]
-		: []),
 ];
 ---
 
@@ -64,6 +53,7 @@ const filters = [
 		<TableFilters
 			filters={filters}
 			inputs={[
+				{ name: "company", label: "Client company", value: data.filters.company, type: "text", placeholder: "Client company" },
 				{ name: "department", label: "Department", value: data.filters.department, type: "text", placeholder: "Department" },
 				{ name: "location", label: "Location", value: data.filters.location, type: "text", placeholder: "Location" },
 			]}

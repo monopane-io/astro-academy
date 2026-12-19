@@ -43,6 +43,22 @@ const back = `/admin/users/${data.userId}`;
 				<Field label="Cost center" name="costCenter" value={values.costCenter} optional autocomplete="off" />
 				<Field label="Start date" name="startDate" type="date" value={values.startDate} optional />
 				<Field
+					label="Company"
+					name="company"
+					value={values.company}
+					optional
+					autocomplete="off"
+					hint="The client company they belong to, as its other people have it. Required training and reports can follow it."
+				/>
+				<Field
+					label="Parent company"
+					name="parentCompany"
+					value={values.parentCompany}
+					optional
+					autocomplete="off"
+					hint="The top company of their company's group, when it has one: its training reaches every company under it."
+				/>
+				<Field
 					label="Manager's email address"
 					name="manager"
 					type="email"
