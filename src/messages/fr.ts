@@ -417,7 +417,6 @@ export default {
 		one: "Vous avez gagné {count} point.",
 		other: "Vous avez gagné {count} points.",
 	},
-	"certificate.check": "Tout le monde peut vérifier ce certificat à l’adresse {link}",
 	"certificate.keepCopy":
 		"Pour en garder une copie, utilisez la commande Imprimer de votre navigateur et choisissez « Enregistrer au format PDF ».",
 	"certificate.notFinished": "Pas encore terminé",
@@ -518,6 +517,9 @@ export default {
 	"credentialShare.linkedIn": "Ajouter à LinkedIn",
 	"credentialShare.download": "Télécharger",
 	"credentialShare.verify": "Vérifier",
+	"credentialShare.copy": "Copier le lien",
+	"credentialShare.copied": "Lien copié",
+	"credentialShare.open": "Ouvrir la page publique",
 	"checklist.progress": "{done} sur {total} faits",
 	"checklist.done": "Fait",
 	"checklist.toDo": "À faire",

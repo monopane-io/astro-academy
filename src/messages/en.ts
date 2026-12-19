@@ -399,7 +399,6 @@ export default {
 	"certificate.pageTitle": "{title}: certificate",
 	"certificate.completed": "You completed {title}",
 	"certificate.earned": { one: "You earned {count} point.", other: "You earned {count} points." },
-	"certificate.check": "Anyone can check this certificate at {link}",
 	"certificate.keepCopy":
 		'To keep a copy, use your browser\'s Print command and choose "Save as PDF".',
 	"certificate.notFinished": "Not finished yet",
@@ -496,6 +495,9 @@ export default {
 	"credentialShare.linkedIn": "Add to LinkedIn",
 	"credentialShare.download": "Download",
 	"credentialShare.verify": "Verify",
+	"credentialShare.copy": "Copy link",
+	"credentialShare.copied": "Link copied",
+	"credentialShare.open": "Open the public page",
 	"checklist.progress": "{done} of {total} done",
 	"checklist.done": "Done",
 	"checklist.toDo": "To do",

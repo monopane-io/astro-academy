@@ -555,9 +555,10 @@ the conversation as it is written),
 the Quiz's layout, a row of five choices for a rating, a line saying whether
 the answers keep the person's name, then a thank-you; "Change your answers"
 only when they do), `Certificate`, `CredentialShare` (under
-a valid credential's facts: add it to LinkedIn, download it as a signed Open
-Badge, have the file checked elsewhere; three quiet buttons, since reading the
-page is what the page is for).
+a valid credential's facts and under the certificate on the course and path
+completion pages: add it to LinkedIn, download it as a signed Open Badge, have
+the file checked elsewhere, and, with script, copy the public address; quiet
+buttons, since reading the page is what the page is for).
 
 ### Bring your own header
 

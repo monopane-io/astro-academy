@@ -395,6 +395,12 @@ test("the user flow, from sign-in to a verified credential", async ({ page, brow
 	await page.reload();
 	await expect(page.locator("[data-credential-code]")).toHaveText(code);
 
+	// The certificate carries the share actions, not a raw address.
+	await expect(
+		page.locator("[data-credential-share]").getByRole("link", { name: "Add to LinkedIn" }),
+	).toBeVisible();
+	await expect(page.getByRole("button", { name: "Copy link" })).toBeVisible();
+
 	// The certificate names the user and the course.
 	await expect(page.locator("[data-credential]")).toContainText("Ada Lovelace");
 	await expect(page.locator("[data-credential]")).toContainText("A tour of this academy");

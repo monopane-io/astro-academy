@@ -1342,13 +1342,76 @@ async function buy<T>(
 	return refused;
 }
 
+/** What a certificate page shows of a credential: the same issuer name and share links as its public page. */
+interface CertificatePage {
+	code: string;
+	issuedOn: string;
+	issuedBy: string;
+	/** The credential's public page: always there, signed badge or not. */
+	publicPath: string;
+	share: {
+		linkedInHref: string;
+		downloadHref: string;
+		verifyHref: string;
+		copyHref: string;
+	} | null;
+}
+
+/** The public page's address of a credential, from where it is shown. */
+function credentialAddress(context: PageContext, code: string): string {
+	return new URL(`/credentials/${code}`, context.url).href;
+}
+
+function shareLinks(
+	context: PageContext,
+	credential: { code: string; issuedAt: string; expiresAt?: string | null },
+	name: string,
+	issuedBy: string,
+) {
+	return {
+		linkedInHref: linkedInUrl({
+			name,
+			organization: issuedBy,
+			issuedAt: credential.issuedAt,
+			expiresAt: credential.expiresAt,
+			url: credentialAddress(context, credential.code),
+			code: credential.code,
+		}),
+		downloadHref: `/credentials/${credential.code}/open-badge.jwt`,
+		verifyHref: BADGE_VERIFIER_URL,
+	};
+}
+
+async function certificateOf(
+	context: PageContext,
+	credential: Credential,
+	name: string,
+): Promise<CertificatePage> {
+	// The issuer is the project's name, as on the credential's public page.
+	const result = await verify(credential.code).catch(() => null);
+	const issuedBy = result?.projectName || context.locals.config.siteName;
+	const signed = (credential as { openBadgeUrl?: string | null }).openBadgeUrl;
+	return {
+		code: credential.code,
+		issuedOn: longDate(credential.issuedAt, context.locals.lang),
+		issuedBy,
+		publicPath: `/credentials/${credential.code}`,
+		share: signed
+			? {
+					...shareLinks(context, credential, name, issuedBy),
+					copyHref: credentialAddress(context, credential.code),
+				}
+			: null,
+	};
+}
+
 export interface PathCompletePage {
 	path: { title: string; href: string };
 	userName: string;
 	/** Required courses completed and in total, until the path is completed. */
 	progress: LessonState | null;
 	/** Null until the path is completed. */
-	certificate: { code: string; issuedOn: string; verifyPath: string; verifyUrl: string } | null;
+	certificate: CertificatePage | null;
 	/** The points the path earned, while the academy has points on; else null. */
 	earned: number | null;
 }
@@ -1370,7 +1433,6 @@ export async function pathCompletePage(
 		enrollment.status === "completed" && context.locals.settings.features.certificates
 			? await issuePathCredential(enrollment.id)
 			: null;
-	const verifyPath = credential ? `/credentials/${credential.code}` : "";
 	const { points } = context.locals;
 	return page({
 		path: { title: path.title, href: here },
@@ -1379,14 +1441,7 @@ export async function pathCompletePage(
 		progress: enrollment.progress
 			? { done: enrollment.progress.completed, total: enrollment.progress.total }
 			: null,
-		certificate: credential
-			? {
-					code: credential.code,
-					issuedOn: longDate(credential.issuedAt, context.locals.lang),
-					verifyPath,
-					verifyUrl: new URL(verifyPath, context.url).href,
-				}
-			: null,
+		certificate: credential ? await certificateOf(context, credential, path.title) : null,
 	});
 }
 
@@ -4208,7 +4263,7 @@ export interface CompletePage {
 	/** Activities done and to do, until the course is completed, when known. */
 	progress: LessonState | null;
 	/** Null until the course is completed. */
-	certificate: { code: string; issuedOn: string; verifyPath: string; verifyUrl: string } | null;
+	certificate: CertificatePage | null;
 	/** The points the course earned, while the academy has points on; else null. */
 	earned: number | null;
 }
@@ -4233,7 +4288,6 @@ export async function completePage(context: PageContext): Promise<PageResult<Com
 				: null,
 			completed ? enrollmentSurvey(enrollment.id).catch(() => null) : null,
 		]);
-	const verifyPath = credential ? `/credentials/${credential.code}` : "";
 
 	// The survey's answers. Kept only once: an anonymous answer cannot be changed.
 	let surveyError: string | null = null;
@@ -4274,14 +4328,7 @@ export async function completePage(context: PageContext): Promise<PageResult<Com
 		progress: enrollment.progress
 			? { done: enrollment.progress.completed, total: enrollment.progress.total }
 			: null,
-		certificate: credential
-			? {
-					code: credential.code,
-					issuedOn: longDate(credential.issuedAt, context.locals.lang),
-					verifyPath,
-					verifyUrl: new URL(verifyPath, context.url).href,
-				}
-			: null,
+		certificate: credential ? await certificateOf(context, credential, course.title) : null,
 	});
 }
 
@@ -4332,7 +4379,6 @@ export async function credentialPage(context: PageContext): Promise<PageResult<C
 			? (await listPublishedCourses()).find((c) => c.id === credential.courseId)
 			: null;
 	const shownTitle = course?.title ?? courseTitle;
-	const pagePath = `/credentials/${credential.code}`;
 	// Monopane says whether the credential can be had as a signed badge. One
 	// that cannot (an older API, a credential outside production) has no link.
 	const signed = (credential as { openBadgeUrl?: string | null }).openBadgeUrl
@@ -4356,20 +4402,7 @@ export async function credentialPage(context: PageContext): Promise<PageResult<C
 				date: issuedOn,
 			}),
 			image: badge?.image ?? null,
-			share: signed
-				? {
-						linkedInHref: linkedInUrl({
-							name: courseTitle,
-							organization: issuedBy,
-							issuedAt: credential.issuedAt,
-							expiresAt: credential.expiresAt,
-							url: new URL(pagePath, context.url).href,
-							code: credential.code,
-						}),
-						downloadHref: `${pagePath}/open-badge.jwt`,
-						verifyHref: BADGE_VERIFIER_URL,
-					}
-				: null,
+			share: signed ? shareLinks(context, credential, courseTitle, issuedBy) : null,
 		},
 	});
 }

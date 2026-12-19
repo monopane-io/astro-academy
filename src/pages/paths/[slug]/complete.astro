@@ -1,19 +1,18 @@
 ---
 import Certificate from "../../../components/blocks/Certificate.astro";
+import CredentialShare from "../../../components/blocks/CredentialShare.astro";
 import Message from "../../../components/blocks/Message.astro";
 import PageIntro from "../../../components/blocks/PageIntro.astro";
 import Button from "../../../components/ui/Button.astro";
 import ProgressRing from "../../../components/ui/ProgressRing.astro";
 import TextLink from "../../../components/ui/TextLink.astro";
 import Base from "../../../layouts/Base.astro";
-import { around } from "../../../lib/i18n";
 import { pathCompletePage } from "../../../lib/pages";
 
-const { config, t } = Astro.locals;
+const { t } = Astro.locals;
 const { response, data } = await pathCompletePage(Astro);
 if (response) return response;
 const { path, certificate, progress } = data;
-const [checkBefore, checkAfter] = around(t, "certificate.check", "link");
 const progressLine =
 	progress && progress.total > 0
 		? t("pathComplete.progress", { done: progress.done, count: progress.total })
@@ -32,20 +31,22 @@ const progressLine =
 				/>
 				<div class="mt-8">
 					<Certificate
-						issuer={config.siteName}
+						issuer={certificate.issuedBy}
 						name={data.userName}
 						course={path.title}
 						issuedOn={certificate.issuedOn}
 						code={certificate.code}
 					/>
 				</div>
-				<p class="no-print mt-8">
-					{checkBefore}
-					<TextLink class="break-all" href={certificate.verifyPath}>
-						{certificate.verifyUrl}
-					</TextLink>
-					{checkAfter}
-				</p>
+				{
+					certificate.share ? (
+						<CredentialShare class="no-print mt-8" {...certificate.share} />
+					) : (
+						<TextLink class="no-print mt-8 inline-block" href={certificate.publicPath}>
+							{t("credentialShare.open")}
+						</TextLink>
+					)
+				}
 				<p class="no-print mt-2 text-muted-foreground text-sm">
 					{t("certificate.keepCopy")}
 				</p>

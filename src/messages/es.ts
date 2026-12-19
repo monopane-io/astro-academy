@@ -409,7 +409,6 @@ export default {
 	"certificate.pageTitle": "{title}: certificado",
 	"certificate.completed": "Has completado {title}",
 	"certificate.earned": { one: "Has ganado {count} punto.", other: "Has ganado {count} puntos." },
-	"certificate.check": "Cualquiera puede comprobar este certificado en {link}",
 	"certificate.keepCopy":
 		"Para guardar una copia, usa la opción Imprimir de tu navegador y elige «Guardar como PDF».",
 	"certificate.notFinished": "Aún no has terminado",
@@ -508,6 +507,9 @@ export default {
 	"credentialShare.linkedIn": "Añadir a LinkedIn",
 	"credentialShare.download": "Descargar",
 	"credentialShare.verify": "Verificar",
+	"credentialShare.copy": "Copiar enlace",
+	"credentialShare.copied": "Enlace copiado",
+	"credentialShare.open": "Abrir la página pública",
 	"checklist.progress": "{done} de {total} hechos",
 	"checklist.done": "Hecho",
 	"checklist.toDo": "Pendiente",

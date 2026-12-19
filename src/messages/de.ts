@@ -414,7 +414,6 @@ export default {
 		one: "Sie haben {count} Punkt erhalten.",
 		other: "Sie haben {count} Punkte erhalten.",
 	},
-	"certificate.check": "Jeder kann dieses Zertifikat hier prüfen: {link}",
 	"certificate.keepCopy":
 		"Um eine Kopie zu behalten, nutzen Sie den Befehl „Drucken“ Ihres Browsers und wählen „Als PDF speichern“.",
 	"certificate.notFinished": "Noch nicht abgeschlossen",
@@ -514,6 +513,9 @@ export default {
 	"credentialShare.linkedIn": "Zu LinkedIn hinzufügen",
 	"credentialShare.download": "Herunterladen",
 	"credentialShare.verify": "Prüfen",
+	"credentialShare.copy": "Link kopieren",
+	"credentialShare.copied": "Link kopiert",
+	"credentialShare.open": "Öffentliche Seite öffnen",
 	"checklist.progress": "{done} von {total} erledigt",
 	"checklist.done": "Erledigt",
 	"checklist.toDo": "Offen",
