@@ -25,12 +25,14 @@ async function signIn(page: Page, name: string) {
 	await expect(page).toHaveURL(/\/$/);
 }
 
-test("a user's header on a phone is one menu button and a drawer", async ({ page }) => {
+test("a user's phone header has an avatar menu and a drawer", async ({ page }) => {
 	await signIn(page, "Mary Jackson");
 
-	// One button in the bar; no second menu, and nothing wider than the window.
+	// The bar: the avatar's menu beside the one menu button, and nothing wider than the window.
 	const bar = page.getByRole("banner");
 	await expect(bar.getByRole("button")).toHaveCount(1);
+	await expect(bar.locator("summary:visible")).toHaveCount(1);
+	await expect(bar.locator("summary:visible")).toContainText("Mary Jackson");
 	await expect(page.locator("[data-signed-in-as]")).toBeHidden();
 	expect(
 		await page.evaluate(
@@ -71,6 +73,7 @@ test("a user's header on a phone is one menu button and a drawer", async ({ page
 	await drawer(page).getByRole("button", { name: "Sign out" }).click();
 	await expect(page).toHaveURL(/\/signed-out$/);
 	await expect(page.getByRole("heading", { level: 1 })).toHaveText("You are signed out");
+	await expect(bar.getByRole("link", { name: "Sign in" })).toBeVisible();
 	await openMenu(page);
 	await expect(drawer(page).getByRole("link", { name: "Sign in" })).toBeVisible();
 	await expect(bar.getByRole("link", { name: "My learning" })).toHaveCount(0);

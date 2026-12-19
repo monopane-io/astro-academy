@@ -565,8 +565,8 @@ lessons included), and what the academy needs from any header is data:
 (Courses, My learning, Leaderboard when it is on, My team for a manager,
 Admin for an admin, each with
 `current`), the signed-in user, Sign in (shown while no one is signed in)
-and Sign out (shown while someone is), and the company's links and call to
-action from the settings. The starter's own `SiteHeader` renders exactly that.
+and Sign out (shown while someone is), the company's links and call to
+action from the settings, and the languages offered (the drawer lists them on a phone). The starter's own `SiteHeader` renders exactly that.
 
 To wear the company's header instead:
 

@@ -15,9 +15,9 @@ import MenuItem from "../ui/MenuItem.astro";
  * In a wide window: the academy's name, its pages, the company's own links
  * (the settings' navigation: its website's header, copied by Import brand),
  * its call to action, and the signed-in user's account behind an avatar that
- * opens a menu. In a narrow one: the name and one menu button, which slides
- * in a drawer with the pages and the company's links at the top and the
- * account at the bottom. The company's links show from a large window up,
+ * opens a menu. In a narrow one: the name, Sign in or the user's avatar (opening
+ * their menu), and one menu button, which slides in a drawer with the pages,
+ * the company's links, the languages and the account. The company's links show from a large window up,
  * where they fit beside the academy's own.
  *
  * With a header colour in the brand (a logo made for a coloured bar), the
@@ -37,7 +37,7 @@ const { brand, admin, settings, t } = Astro.locals;
 const filled = Boolean(brand?.headerColor);
 const floating = settings?.header.style === "floating";
 const ground = filled ? "bg-background" : "bg-background/85 backdrop-blur";
-const { name, pages, user, signIn, signOut, company } = academyNav(Astro);
+const { name, pages, user, signIn, signOut, company, languages } = academyNav(Astro);
 const { links: companyLinks, action } = company;
 const navLink =
 	"flex items-center justify-center rounded-md px-2.5 py-1.5 font-semibold text-muted-foreground text-sm transition-colors hover:bg-muted hover:text-foreground aria-[current=page]:bg-muted aria-[current=page]:text-foreground";
@@ -138,7 +138,30 @@ const drawerLink =
 		</div>
 
 		{/* A narrow window: one button, and everything in a drawer. */}
-		<div class="sm:hidden">
+		<div class="flex items-center gap-2 sm:hidden">
+			{
+				user ? (
+					<Menu label={t("siteHeader.accountMenu", { name: user.name })}>
+						<Fragment slot="trigger">
+							<Avatar name={user.name} size="sm" />
+							<span class="sr-only">{user.name}</span>
+						</Fragment>
+						<div class="flex items-center gap-3 border-border border-b px-2 py-2.5">
+							<AvatarLabel name={user.name} detail={user.email} />
+						</div>
+						<div class="flex flex-col pt-1">
+							<MenuItem action={signOut} stay={false}>
+								<Icon name="log-out" class="text-muted-foreground" />
+								{t("siteHeader.signOut")}
+							</MenuItem>
+						</div>
+					</Menu>
+				) : (
+					<Button variant={admin ? "ghost" : "primary"} size="sm" href={signIn.href} data-astro-prefetch="false">
+						{signIn.label}
+					</Button>
+				)
+			}
 			<Drawer id="site-menu" label={t("siteHeader.menu")}>
 				<div class="flex flex-col gap-5 px-4 pt-4">
 					<a class="flex items-center gap-2 font-bold text-lg tracking-tight" href="/">
@@ -176,6 +199,29 @@ const drawerLink =
 									{action.label}
 								</Button>
 							)}
+						</nav>
+					)
+				}
+				{
+					languages.length > 0 && (
+						<nav aria-label={t("languages.label")} class="mx-4 mt-3 border-border border-t pt-3" data-drawer-languages>
+							<ul class="flex flex-col">
+								{languages.map((language) => (
+									<li class="py-px">
+										<a
+											class={drawerLink}
+											href={language.href}
+											lang={language.tag}
+											hreflang={language.tag}
+											aria-current={language.current ? "true" : undefined}
+											data-astro-reload
+											data-astro-prefetch="false"
+										>
+											{language.name}
+										</a>
+									</li>
+								))}
+							</ul>
 						</nav>
 					)
 				}
