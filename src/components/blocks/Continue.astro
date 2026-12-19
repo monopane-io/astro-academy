@@ -8,7 +8,7 @@ import LearningRow from "./LearningRow.astro";
  * (CurrentCourse), with the page's main Continue; these are secondary.
  */
 interface Props {
-	courses: { title: string; href: string }[];
+	courses: { title: string; href: string; started: boolean; required: string | null }[];
 }
 
 const { courses } = Astro.props;
@@ -20,9 +20,9 @@ const { t } = Astro.locals;
 	<ul class="mt-4 grid gap-3 sm:grid-cols-2">
 		{
 			courses.map((course) => (
-				<LearningRow title={course.title} href={course.href}>
+				<LearningRow title={course.title} href={course.href} meta={course.required}>
 					<Button slot="action" variant="secondary" href={course.href}>
-						{t("continue.button")}
+						{course.started ? t("continue.button") : t("continue.start")}
 					</Button>
 				</LearningRow>
 			))

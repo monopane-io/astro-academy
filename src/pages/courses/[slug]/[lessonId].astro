@@ -43,6 +43,7 @@ const [completedBefore, completedAfter] = around(t, "lessonView.completed", "lin
 					}
 				</PageIntro>
 			</div>
+			{data.required && <p class="mt-4 font-medium" data-course-required>{data.required}</p>}
 			{data.notYetIn && <Alert variant="info" class="mt-6" data-lesson-not-translated>{t("lessonView.notYetIn", { language: data.notYetIn })}</Alert>}
 			<Objectives class="mt-8" title={t("lessonView.inThisLesson")} items={lesson.objectives} lang={lesson.lang} />
 

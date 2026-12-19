@@ -62,6 +62,7 @@ const lessonReads = (course: string, lesson: string) => [
 	`courses/${course}/lessons`,
 	`courses/${course}/lessons/${lesson}/activities`,
 	`courses/${course}/modules`,
+	"users/usr_1/assignments",
 ];
 
 /**
@@ -152,6 +153,7 @@ it.each([
 		[
 			["api-keys/current", "branding", "course-ratings", "courses", "paths", "points-settings"],
 			[
+				"users/usr_1/assignments",
 				"users/usr_1/enrollments",
 				"users/usr_1/path-enrollments",
 				"users/usr_1/tutor/conversations",
@@ -184,7 +186,7 @@ it("asks for a lesson's user reads beside the look on a copy that has shown it",
 	try {
 		expect(await roundsOf("/courses/safety/lsn_1", true)).toEqual([
 			["branding", ...ABOUT_USER],
-			["enrollments/enr_1/progress"],
+			["enrollments/enr_1/progress", "users/usr_1/assignments"],
 		]);
 	} finally {
 		clock.mockRestore();

@@ -745,9 +745,13 @@ export interface HomePage {
 		progress: LessonState;
 		/** Everything open is done and the next lesson opens later: when. */
 		opensNext: string | null;
+		/** Nothing done yet: the button says Start. */
+		started: boolean;
+		/** "Required training. Due 3 March 2026", when the academy requires it. */
+		required: string | null;
 	} | null;
-	/** The other courses the signed-in user is part-way through. */
-	continuing: { title: string; href: string }[];
+	/** The other courses the signed-in user is part-way through, required training first. */
+	continuing: { title: string; href: string; started: boolean; required: string | null }[];
 	/** Every course as a step on a path, with where the signed-in user stands on each. */
 	path: { title: string; href: string; state: "todo" | "started" | "done" }[];
 	/** "3 courses", or for a signed-in user "1 of 3 courses completed". */
@@ -838,7 +842,7 @@ export async function homePage(context: PageContext): Promise<PageResult<HomePag
 			on ? listPublishedPaths() : Promise.resolve([]),
 			user && on ? listPathEnrollments(user.userId) : Promise.resolve([]),
 		]);
-	const [tags, published, enrollments, pathsIfNoTopic, hitsWanted, ratings, tutor] =
+	const [tags, published, enrollments, pathsIfNoTopic, hitsWanted, ratings, tutor, assignments] =
 		await Promise.all([
 			features.catalog ? publishedTags() : Promise.resolve([]),
 			listPublishedCourses(),
@@ -849,6 +853,7 @@ export async function homePage(context: PageContext): Promise<PageResult<HomePag
 			user && tutorHere
 				? tutorView(user.userId, context.url, tutorProblem, {}, context.locals.t).catch(() => null)
 				: null,
+			assignmentsOf(user?.userId),
 		]);
 	const tag = wanted && tags.includes(wanted) ? wanted : null;
 	const courses = tag ? published.filter((course) => course.tags.includes(tag)) : published;
@@ -884,10 +889,26 @@ export async function homePage(context: PageContext): Promise<PageResult<HomePag
 			: list;
 	// The course in the header: the one in progress worked on last. One with no
 	// progress yet counts from when its enrollment changed.
+	// Required training comes first, the overdue before the rest (as My learning lists it).
 	const lastTouched = (e: (typeof enrollments)[number]) => String(e.lastActivityAt ?? e.updatedAt);
+	const requiredOf = new Map<string, Assignment>();
+	for (const assignment of openAssignments(assignments)) {
+		if (assignment.courseId && !requiredOf.has(assignment.courseId)) {
+			requiredOf.set(assignment.courseId, assignment);
+		}
+	}
+	const order = [...requiredOf.keys()];
+	const rank = (e: (typeof enrollments)[number]) => {
+		const at = order.indexOf(e.courseId);
+		return at === -1 ? order.length : at;
+	};
+	const requiredLine = (courseId: string) => {
+		const assignment = requiredOf.get(courseId);
+		return assignment ? requiredText(assignment, context.locals) : null;
+	};
 	const inProgress = enrollments
 		.filter((e) => e.status === "active" && courses.some((c) => c.id === e.courseId))
-		.sort((a, b) => lastTouched(b).localeCompare(lastTouched(a)))[0];
+		.sort((a, b) => rank(a) - rank(b) || lastTouched(b).localeCompare(lastTouched(a)))[0];
 	const currentCourse = inProgress && courses.find((c) => c.id === inProgress.courseId);
 	const [[paths, pathEnrollments], currentStanding] = await Promise.all([
 		wanted === null ? pathsIfNoTopic : pathsFor(withPaths),
@@ -903,6 +924,8 @@ export async function homePage(context: PageContext): Promise<PageResult<HomePag
 					nextHref: currentStanding.nextHref ?? `/courses/${currentCourse.slug}`,
 					progress: currentStanding.progress,
 					opensNext: currentStanding.opensNext,
+					started: currentStanding.progress.done > 0,
+					required: requiredLine(currentCourse.id),
 				}
 			: null;
 	return page({
@@ -922,9 +945,22 @@ export async function homePage(context: PageContext): Promise<PageResult<HomePag
 		// A search shows its results only.
 		continuing: found
 			? []
-			: cards
-					.filter((card) => card.enrolled === "active" && card.href !== current?.href)
-					.map((card) => ({ title: card.title, href: card.href })),
+			: enrollments
+					.filter((e) => e.status === "active")
+					.sort((a, b) => rank(a) - rank(b))
+					.flatMap((e) => {
+						const course = courses.find((c) => c.id === e.courseId);
+						const card = course && cards.find((c) => c.href === `/courses/${course.slug}`);
+						if (!card || card.href === current?.href) return [];
+						return [
+							{
+								title: card.title,
+								href: card.href,
+								started: (e.progress?.completed ?? 0) > 0,
+								required: requiredLine(e.courseId),
+							},
+						];
+					}),
 		filters:
 			tags.length === 0
 				? []
@@ -1390,6 +1426,8 @@ async function coursesBefore(course: Course, userId: string | null): Promise<Cou
 }
 
 export interface CoursePage {
+	/** "Required training. Due 3 March 2026", when the academy requires it of the user. */
+	required: string | null;
 	/** Where an admin edits this, when one is signed in. Null for everyone else. */
 	editHref: string | null;
 	course: CourseCard;
@@ -1501,6 +1539,7 @@ export async function coursePage(context: PageContext): Promise<PageResult<Cours
 	const course = await getPublishedCourse(context.params.slug ?? "");
 	if (!course) return notFound(context);
 	const here = `/courses/${course.slug}`;
+	const assignmentsRead = assignmentsOf(user?.userId);
 	const paidFor = isPaid(course);
 	// With selling off, a course with a price is not on sale here. A free
 	// course may still be sold as seats for an organization's own LMS.
@@ -1598,6 +1637,7 @@ export async function coursePage(context: PageContext): Promise<PageResult<Cours
 	const next = nextLesson(lessons, states, openings);
 
 	return page({
+		required: requiredFor(await assignmentsRead, course.id, context.locals),
 		course: {
 			...courseCard(course, context.locals, enrollment ? { status: enrollment.status } : undefined),
 			rating: ratings.get(course.id) ?? null,
@@ -2357,6 +2397,8 @@ interface CheckRefused {
 }
 
 export interface LessonPage {
+	/** As on the course page. */
+	required: string | null;
 	/** Where an admin edits this, when one is signed in. Null for everyone else. */
 	editHref: string | null;
 	/** `lang`: the language of the course's title as read, for its `lang`, or null. */
@@ -2745,6 +2787,7 @@ export async function lessonPage(context: PageContext): Promise<PageResult<Lesso
 	const course = await getPublishedCourse(context.params.slug ?? "");
 	if (!course) return notFound(context);
 	const coursePath = `/courses/${course.slug}`;
+	const assignmentsRead = assignmentsOf(user?.userId);
 
 	// The outline and the user's enrollment are read at once, and with them
 	// the lesson's and the course's activities, for the page to find kept
@@ -2869,6 +2912,7 @@ export async function lessonPage(context: PageContext): Promise<PageResult<Lesso
 		const link = (item: Lesson | undefined) =>
 			item ? { title: item.title, href: `${coursePath}/${item.id}` } : null;
 		return page({
+			required: requiredFor(await assignmentsRead, course.id, context.locals),
 			course: { title: course.title, href: coursePath, lang: courseLang(course) },
 			lesson: {
 				title: lesson.title,
@@ -3105,6 +3149,7 @@ export async function lessonPage(context: PageContext): Promise<PageResult<Lesso
 		item ? { title: item.title, href: `${coursePath}/${item.id}` } : null;
 
 	return page({
+		required: requiredFor(await assignmentsRead, course.id, context.locals),
 		course: { title: course.title, href: coursePath, lang: courseLang(course) },
 		lesson: {
 			title: lesson.title,
@@ -3840,6 +3885,35 @@ function remindedLine(sent: number, skipped: number, t: Translate): string {
 	return notSent ? t("teamPage.remindedAndNot", { reminded, notSent }) : reminded;
 }
 
+/** The required training still to do: what is overdue or expired first, then the soonest due. */
+function openAssignments(assignments: Assignment[]) {
+	const open = assignments.filter(
+		(a): a is Assignment & { state: TrainingItem["state"] } =>
+			a.state === "assigned" || a.state === "overdue" || a.state === "expired",
+	);
+	const late = (a: Assignment) => (a.state === "assigned" ? 1 : 0);
+	return open.sort((a, b) => late(a) - late(b) || a.dueAt.localeCompare(b.dueAt));
+}
+
+/** "Required training. Due 3 March 2026", on a course that is required of the user. */
+function requiredText(assignment: Assignment, words: Words): string {
+	const { t, lang } = words;
+	return t("required.line", {
+		due: dueText(assignment.state, longDate(assignment.dueAt, lang), t),
+	});
+}
+
+/** The user's assignments, read with the page's first reads (none when the key may not read them). */
+function assignmentsOf(userId: string | undefined): Promise<Assignment[]> {
+	return userId ? listMyAssignments(userId).catch((): Assignment[] => []) : Promise.resolve([]);
+}
+
+/** The line for one course, or null when it is not required of the user. */
+function requiredFor(assignments: Assignment[], courseId: string, words: Words) {
+	const assignment = openAssignments(assignments).find((a) => a.courseId === courseId);
+	return assignment ? requiredText(assignment, words) : null;
+}
+
 const TRAINING_KINDS = {
 	renewal: "trainingItem.renewal",
 	recompletion: "trainingItem.again",
@@ -3858,13 +3932,7 @@ function trainingItems(
 	words: Words,
 ): TrainingItem[] {
 	const { t, lang } = words;
-	const open = assignments.filter(
-		(a): a is Assignment & { state: TrainingItem["state"] } =>
-			a.state === "assigned" || a.state === "overdue" || a.state === "expired",
-	);
-	const late = (a: Assignment) => (a.state === "assigned" ? 1 : 0);
-	open.sort((a, b) => late(a) - late(b) || a.dueAt.localeCompare(b.dueAt));
-	return open.flatMap((assignment): TrainingItem[] => {
+	return openAssignments(assignments).flatMap((assignment): TrainingItem[] => {
 		const course = courses.find((c) => c.id === assignment.courseId);
 		const path = paths.find((p) => p.id === assignment.pathId);
 		if (!course && !path) return [];

@@ -73,6 +73,7 @@ const lowerFirst = (text: string) =>
 			)
 		}
 	</PageIntro>
+	{data.required && <p class="mt-4 font-medium" data-course-required>{data.required}</p>}
 	{
 		course.audience && (
 			<p class="mt-4 text-muted-foreground" data-course-audience>

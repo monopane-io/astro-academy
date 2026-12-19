@@ -363,6 +363,9 @@ export default {
 		one: "{done} von {count} Aktivität erledigt",
 		other: "{done} von {count} Aktivitäten erledigt",
 	},
+	"currentCourse.start": "Starten",
+	"currentCourse.next": "Als Nächstes",
+	"continue.start": "Starten",
 	"currentCourse.continue": "Weiter",
 	// A course, a learning path, completing them, credentials and selling (pages and blocks, lib/selling.ts)
 	"selling.everyMonth": "monatlich",
@@ -982,6 +985,7 @@ export default {
 		other: "Erinnerung an {count} Personen gesendet.",
 	},
 	"teamPage.remindedAndNot": "{reminded} {notSent}",
+	"required.line": "Pflichtschulung. {due}",
 	"trainingItem.renewal": "Auffrischung",
 	"trainingItem.again": "Erneut erforderlich",
 	"trainingItem.continue": "Weiter",

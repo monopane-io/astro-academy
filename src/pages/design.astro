@@ -151,6 +151,7 @@ const forSale = (
 	prices: NonNullable<CoursePage["sale"]>["prices"] | null,
 	withPaths: CoursePage["withPaths"] = [],
 ): CoursePage => ({
+	required: null,
 	editHref: null,
 	course: tile("A course", null, null),
 	languages: [],
@@ -768,7 +769,7 @@ const handInSample = (status: "waiting" | "not_passed" | "passed"): HandInView =
 	<Section title="The course in the home page's header" description="Ours, on the shadcn/ui card (CurrentCourse): what a signed-in user worked on last, with the page's one Continue. Beside the name from md up, under it on a phone.">
 		<div class="max-w-sm">
 			<CurrentCourse
-				course={{ title: "A tour of this academy", href: "#", nextHref: "#", progress: { done: 3, total: 6 } }}
+				course={{ title: "A tour of this academy", href: "#", nextHref: "#", progress: { done: 3, total: 6 }, started: true, required: "Required training. Due 3 March 2027" }}
 			/>
 		</div>
 	</Section>

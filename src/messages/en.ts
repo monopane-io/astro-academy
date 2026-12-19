@@ -351,6 +351,9 @@ export default {
 		one: "{done} of {count} activity done",
 		other: "{done} of {count} activities done",
 	},
+	"currentCourse.start": "Start",
+	"currentCourse.next": "Up next",
+	"continue.start": "Start",
 	"currentCourse.continue": "Continue",
 	// A course, a learning path, completing them, credentials and selling (pages and blocks, lib/selling.ts)
 	"selling.everyMonth": "every month",
@@ -937,6 +940,7 @@ export default {
 		other: "Reminder sent to {count} people.",
 	},
 	"teamPage.remindedAndNot": "{reminded} {notSent}",
+	"required.line": "Required training. {due}",
 	"trainingItem.renewal": "Renewal",
 	"trainingItem.again": "Required again",
 	"trainingItem.continue": "Continue",

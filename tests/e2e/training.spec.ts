@@ -124,6 +124,13 @@ test("a user sees required training first and confirms an acknowledgement; an ad
 	await expect(rows.nth(1).locator("[data-state]")).toHaveText("To do");
 	await expect(rows.nth(1)).toContainText(/Due \d+ \w+ \d{4}/);
 
+	// The course itself says it is required, and since when.
+	await user.goto(`/courses/${safety.slug}`);
+	await expect(user.locator("[data-course-required]")).toHaveText(
+		"Required training. Overdue since 1 January 2026",
+	);
+	await user.goto("/my-learning");
+
 	// --- The acknowledgement -------------------------------------------------
 	await rows.nth(1).getByRole("link", { name: "Start" }).click();
 	await expect(user).toHaveURL(new RegExp(`/courses/${policy.slug}`));
