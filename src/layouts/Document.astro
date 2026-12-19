@@ -444,6 +444,10 @@ const theme = themeColors(brand);
 					menu.querySelector("summary")?.focus();
 				}
 			});
+			// The field a refusal names (Field's `error`) takes focus, also when the router swaps the page in.
+			document.addEventListener("astro:page-load", () => {
+				document.querySelector<HTMLElement>("[autofocus][aria-invalid=true]")?.focus();
+			});
 		</script>
 	</body>
 </html>

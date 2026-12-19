@@ -11,13 +11,15 @@ interface Props {
 	which: "work" | "group" | "directory";
 	values: Record<string, string | undefined>;
 	groups: { value: string; label: string }[];
+	/** A refusal by field name (`handle`'s `errors`). */
+	errors?: Record<string, string>;
 }
 
-const { which, values, groups } = Astro.props;
+const { which, values, groups, errors } = Astro.props;
 ---
 
 {which === "work" && <div data-who="work" class="flex-col gap-7 ps-7">
-<Field label="Work detail" name="workField" as="select" narrow>
+<Field label="Work detail" name="workField" as="select" narrow error={errors?.workField}>
 	<option value="department" selected={values.workField === "department"}>Department</option>
 	<option value="location" selected={values.workField === "location"}>Location</option>
 	<option value="title" selected={values.workField === "title"}>Job title</option>
@@ -26,15 +28,15 @@ const { which, values, groups } = Astro.props;
 	<option value="company" selected={values.workField === "company"}>Company</option>
 	<option value="parentCompany" selected={values.workField === "parentCompany"}>Parent company (and every company under it)</option>
 </Field>
-<Field label="Work detail value" name="workValue" value={values.workValue} narrow hint="Finance, or for a manager their email address." />
+<Field label="Work detail value" name="workValue" value={values.workValue} narrow error={errors?.workValue} hint="Finance, or for a manager their email address." />
 </div>}
 {which === "group" && <div data-who="group" class="flex-col gap-7 ps-7">
-<Field label="Group field" name="groupKey" value={values.groupKey} narrow hint="The name of the field in your users' data: team." />
-<Field label="Group value" name="groupValue" value={values.groupValue} narrow hint="Finance" />
+<Field label="Group field" name="groupKey" value={values.groupKey} narrow error={errors?.groupKey} hint="The name of the field in your users' data: team." />
+<Field label="Group value" name="groupValue" value={values.groupValue} narrow error={errors?.groupValue} hint="Finance" />
 </div>}
 {which === "directory" && groups.length > 0 && (
 	<div data-who="directory" class="ps-7">
-	<Field label="Directory group" name="directoryGroup" as="select" hint="Kept by your company directory: people it adds are assigned, people it removes lose what is open.">
+	<Field label="Directory group" name="directoryGroup" as="select" error={errors?.directoryGroup} hint="Kept by your company directory: people it adds are assigned, people it removes lose what is open.">
 		{
 			groups.map((group) => (
 				<option value={group.value} selected={values.directoryGroup === group.value}>

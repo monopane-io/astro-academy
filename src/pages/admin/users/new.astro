@@ -26,7 +26,7 @@ const { values } = data;
 		data.canAdd ? (
 			<FormCard do="add-person" data-add-person>
 				<Field label="Name" name="name" value={values.name} optional autocomplete="off" />
-				<Field label="Email address" name="email" type="email" value={values.email} required autocomplete="off" />
+				<Field label="Email address" name="email" type="email" value={values.email} error={data.errors?.email} required autocomplete="off" />
 				<Field
 					label="Enrol in"
 					name="target"

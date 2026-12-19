@@ -276,8 +276,14 @@ test("a user sees required training first and confirms an acknowledgement; an ad
 	await page.getByLabel("Course or path").selectOption({ label: third.title });
 	await page.getByLabel("By work details").check();
 	await page.getByLabel("Work detail", { exact: true }).selectOption({ label: "Department" });
-	await page.getByLabel("Work detail value").fill(`Dept ${stamp}`);
+	// Sent without its value: the refusal is beside that field, which takes focus (#1078).
 	await page.getByLabel("Due within (days)").fill("30");
+	await page.getByRole("button", { name: "Make rule" }).click();
+	await expect(page.locator("[id$='-error']")).toContainText("Give the department");
+	await expect(page.locator("[data-admin-error]")).toHaveCount(0);
+	await expect(page.getByLabel("Work detail value")).toBeFocused();
+	await expect(page.getByLabel("Work detail value")).toHaveAttribute("aria-invalid", "true");
+	await page.getByLabel("Work detail value").fill(`Dept ${stamp}`);
 	await page.getByLabel("Count from each person's start date").check();
 	await page.getByRole("button", { name: "Make rule" }).click();
 	await expect(page).toHaveURL(/\/admin\/training\/rules/);

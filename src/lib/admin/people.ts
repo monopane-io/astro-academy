@@ -21,7 +21,7 @@ import { normaliseEmail, normaliseName, referenceForEmail } from "../auth/types"
 import type { AuthMode } from "../config";
 import { offeredLanguages } from "../i18n";
 import type { PageContext, PageResult } from "../pages";
-import { type AdminApi, AdminRequestFailed, type Page } from "./api";
+import { type AdminApi, AdminRequestFailed, FieldRefused, type Page } from "./api";
 import { type AdminPage, go, handle, minutesLeft, permissionsOf, signedIn, text } from "./pages";
 import { type FileProblem, LARGEST_FILE, MOST_PEOPLE_AT_ONCE, readPeopleFile } from "./people-file";
 
@@ -272,7 +272,7 @@ export function newPersonPage(context: PageContext): Promise<PageResult<NewPerso
 		const result = await handle(context, async (form) => {
 			if (!adding.canAdd) throw new AdminRequestFailed(403, adding.whyNot);
 			const email = normaliseEmail(text(form, "email"));
-			if (!email) throw new AdminRequestFailed(400, "Enter a valid email address.");
+			if (!email) throw new FieldRefused("email", "Enter a valid email address.");
 			const name = text(form, "name").replace(/\s+/g, " ").slice(0, 500) || null;
 			const target = targetOf(text(form, "target"));
 			const reference = referenceForEmail(signInMode(context), email) as string;
@@ -314,6 +314,7 @@ export function newPersonPage(context: PageContext): Promise<PageResult<NewPerso
 			whyNot: adding.whyNot,
 			canInvite: canInvite(context),
 			error: result.error,
+			errors: result.errors,
 			minutesLeft: minutesLeft(session.expires),
 		};
 	});

@@ -10,7 +10,7 @@
 import { forgetContent } from "../monopane";
 import type { PageContext, PageResult } from "../pages";
 import { recentChanges } from "../release-notes";
-import { type AdminApi, AdminRequestFailed, AdminSignedOut, adminApi } from "./api";
+import { type AdminApi, AdminRequestFailed, AdminSignedOut, FieldRefused, adminApi } from "./api";
 import { waitingCount } from "./grading";
 import { plainReference } from "./plain-words";
 import type { AdminSession } from "./session";
@@ -109,6 +109,8 @@ export interface AdminPage {
 	/** What stays on the page until dismissed: addresses not found, a rule that reaches nobody. */
 	keep?: string;
 	error?: string;
+	/** A refusal about one field, by its name: drawn under that field. */
+	errors?: Record<string, string>;
 	minutesLeft: number;
 }
 
@@ -149,19 +151,26 @@ const formValues = (form: FormData): Record<string, string> =>
 
 /**
  * Deal with a form if one was sent. Returns the redirect on success; when
- * Monopane refuses, the reason and what was typed, for the page to show.
+ * Monopane refuses, the reason and what was typed, for the page to show: a
+ * refusal about one field (`FieldRefused`) as `errors`, under that field, and
+ * any other as `error`, above the page.
  */
 export async function handle(
 	context: PageContext,
 	/** Answers with a redirect, or with `{}` for the page to answer the post itself. */
 	act: (form: FormData) => Promise<Response | Record<string, never>>,
-): Promise<Response | { error?: string; typed?: Record<string, string> }> {
+): Promise<
+	Response | { error?: string; errors?: Record<string, string>; typed?: Record<string, string> }
+> {
 	if (context.request.method !== "POST") return {};
 	const form = await context.request.formData();
 	try {
 		return await act(form);
 	} catch (failure) {
 		if (!(failure instanceof AdminRequestFailed)) throw failure;
+		if (failure instanceof FieldRefused) {
+			return { errors: { [failure.name]: failure.message }, typed: formValues(form) };
+		}
 		return { error: failure.message, typed: formValues(form) };
 	}
 }

@@ -39,6 +39,17 @@ export class AdminRequestFailed extends Error {
 	}
 }
 
+/** A refusal about one field of a form: the page shows it beside that field (`handle`). */
+export class FieldRefused extends AdminRequestFailed {
+	constructor(
+		/** The field's `name`. */
+		readonly name: string,
+		message: string,
+	) {
+		super(400, message);
+	}
+}
+
 /** The refused values in an error reply, where Monopane names them (`details.fields`). */
 export function refusedFields(details: unknown): { field: string; message: string }[] {
 	const fields = (details as { fields?: unknown } | null | undefined)?.fields;

@@ -74,11 +74,11 @@ const canWrite = await mayChange(Astro, "project.content.write");
 					: []),
 			]}
 		>
-			<TrainingAudienceFields slot="after-work" which="work" values={values} groups={data.groups} />
-			<TrainingAudienceFields slot="after-group" which="group" values={values} groups={data.groups} />
-			<TrainingAudienceFields slot="after-directory" which="directory" values={values} groups={data.groups} />
+			<TrainingAudienceFields slot="after-work" which="work" values={values} groups={data.groups} errors={data.errors} />
+			<TrainingAudienceFields slot="after-group" which="group" values={values} groups={data.groups} errors={data.errors} />
+			<TrainingAudienceFields slot="after-directory" which="directory" values={values} groups={data.groups} errors={data.errors} />
 		</RadioGroup>
-		<Field label="Due within (days)" name="dueDays" type="number" min="0" max="3650" value={values.dueDays} required narrow hint="Counted from the day each person is assigned, or from their start date below." />
+		<Field label="Due within (days)" name="dueDays" type="number" min="0" max="3650" value={values.dueDays} error={data.errors?.dueDays} required narrow hint="Counted from the day each person is assigned, or from their start date below." />
 		<Checkbox label="Count from each person's start date: within this many days of starting" name="fromStart" checked={values.fromStart === "on"} />
 		<Field
 			label="Repeat every (months)"
@@ -87,6 +87,7 @@ const canWrite = await mayChange(Astro, "project.content.write");
 			min="1"
 			max="120"
 			value={values.recurrenceMonths}
+			error={data.errors?.recurrenceMonths}
 			optional
 			narrow
 			hint="For training taken again, such as every 12 months."

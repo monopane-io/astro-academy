@@ -14,7 +14,7 @@
  * a form post with a `do` field, answered with a redirect.
  */
 import type { PageContext, PageResult } from "../pages";
-import { type AdminApi, AdminRequestFailed, type Page, usersById } from "./api";
+import { type AdminApi, AdminRequestFailed, FieldRefused, type Page, usersById } from "./api";
 import { optional } from "./content";
 import {
 	type AdminPage,
@@ -264,7 +264,7 @@ function whole(form: FormData, name: string, label: string): number | undefined 
 	if (!value) return undefined;
 	const number = Number(value);
 	if (!Number.isInteger(number) || number < 0) {
-		throw new AdminRequestFailed(400, `${label} must be a whole number.`);
+		throw new FieldRefused(name, `${label} must be a whole number.`);
 	}
 	return number;
 }
@@ -292,10 +292,10 @@ async function audienceFromForm(
 	if (who === "work") {
 		const field = text(form, "workField") as WorkField;
 		const value = text(form, "workValue");
-		if (!(field in WORK_FIELDS)) throw new AdminRequestFailed(400, "Choose a work detail.");
+		if (!(field in WORK_FIELDS)) throw new FieldRefused("workField", "Choose a work detail.");
 		if (!value) {
-			throw new AdminRequestFailed(
-				400,
+			throw new FieldRefused(
+				"workValue",
 				field === "managerId"
 					? "Give the manager's email address."
 					: `Give the ${WORK_FIELDS[field]}, such as Finance.`,
@@ -304,28 +304,32 @@ async function audienceFromForm(
 		if (field === "managerId") {
 			const manager = await findPerson(api, value);
 			if (!manager)
-				throw new AdminRequestFailed(400, `No user has the address or reference ${value}.`);
+				throw new FieldRefused("workValue", `No user has the address or reference ${value}.`);
 			return { audience: { kind: "hr", field, value: manager.id } };
 		}
 		return { audience: { kind: "hr", field, value } };
 	}
 	if (who === "directory") {
 		const groupId = text(form, "directoryGroup");
-		if (!groupId) throw new AdminRequestFailed(400, "Choose a directory group.");
+		if (!groupId) throw new FieldRefused("directoryGroup", "Choose a directory group.");
 		return { audience: { kind: "group", groupId } };
 	}
 	if (who === "group") {
 		const key = text(form, "groupKey");
 		const value = text(form, "groupValue");
-		if (!key || !value) throw new AdminRequestFailed(400, "Name the group: a field and its value.");
+		if (!key || !value)
+			throw new FieldRefused(
+				key ? "groupValue" : "groupKey",
+				"Name the group: a field and its value.",
+			);
 		return { audience: { kind: "metadata", key, value } };
 	}
 	const named = text(form, "people")
 		.split(/[\r\n,]+/)
 		.map((line) => line.trim())
 		.filter(Boolean);
-	if (named.length === 0) throw new AdminRequestFailed(400, "Name at least one person.");
-	if (named.length > 200) throw new AdminRequestFailed(400, "Name at most 200 people at once.");
+	if (named.length === 0) throw new FieldRefused("people", "Name at least one person.");
+	if (named.length > 200) throw new FieldRefused("people", "Name at most 200 people at once.");
 	const found = await findPeople(api, named);
 	const userIds: string[] = [];
 	const unknown: string[] = [];
@@ -854,11 +858,11 @@ export function assignPage(context: PageContext): Promise<PageResult<AssignData>
 		const result = await handle(context, async (form) => {
 			const target = targetOf(text(form, "target"));
 			const due = text(form, "dueAt");
-			if (!/^\d{4}-\d{2}-\d{2}$/.test(due)) throw new AdminRequestFailed(400, "Choose a due date.");
+			if (!/^\d{4}-\d{2}-\d{2}$/.test(due)) throw new FieldRefused("dueAt", "Choose a due date.");
 			const who = await audienceFromForm(api, form);
 			if ("unknown" in who && who.userIds.length === 0) {
-				throw new AdminRequestFailed(
-					400,
+				throw new FieldRefused(
+					"people",
 					`No user has the address or reference ${who.unknown.join(", ")}.`,
 				);
 			}
@@ -891,6 +895,7 @@ export function assignPage(context: PageContext): Promise<PageResult<AssignData>
 				target: context.url.searchParams.get("target") ?? "",
 			},
 			error: result.error,
+			errors: result.errors,
 			minutesLeft: minutesLeft(session.expires),
 		};
 	});
@@ -979,7 +984,7 @@ export function newRulePage(context: PageContext): Promise<PageResult<NewRuleDat
 			const target = targetOf(text(form, "target"));
 			const dueDays = whole(form, "dueDays", "Due within");
 			if (dueDays === undefined)
-				throw new AdminRequestFailed(400, "Say within how many days it is due.");
+				throw new FieldRefused("dueDays", "Say within how many days it is due.");
 			const choice = text(form, "who");
 			if (!["all", "group", "directory", "work"].includes(choice))
 				throw new AdminRequestFailed(400, "Choose who the rule reaches.");
@@ -1011,6 +1016,7 @@ export function newRulePage(context: PageContext): Promise<PageResult<NewRuleDat
 			groups: groupOptions(await directoryGroups(api)),
 			values: result.typed ?? { dueDays: "30" },
 			error: result.error,
+			errors: result.errors,
 			minutesLeft: minutesLeft(session.expires),
 		};
 	});

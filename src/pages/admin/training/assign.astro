@@ -70,13 +70,13 @@ const canWrite = await mayChange(Astro, "project.content.write");
 			]}
 		>
 			<div slot="after-people" data-who="people" class="ps-7">
-				<Field label="Email addresses or references" name="people" as="textarea" rows={4} value={values.people} hint="One per line, or separated by commas." />
+				<Field label="Email addresses or references" name="people" as="textarea" rows={4} value={values.people} error={data.errors?.people} hint="One per line, or separated by commas." />
 			</div>
-			<TrainingAudienceFields slot="after-work" which="work" values={values} groups={data.groups} />
-			<TrainingAudienceFields slot="after-group" which="group" values={values} groups={data.groups} />
-			<TrainingAudienceFields slot="after-directory" which="directory" values={values} groups={data.groups} />
+			<TrainingAudienceFields slot="after-work" which="work" values={values} groups={data.groups} errors={data.errors} />
+			<TrainingAudienceFields slot="after-group" which="group" values={values} groups={data.groups} errors={data.errors} />
+			<TrainingAudienceFields slot="after-directory" which="directory" values={values} groups={data.groups} errors={data.errors} />
 		</RadioGroup>
-		<Field label="Due by the end of" name="dueAt" type="date" value={values.dueAt} required />
+		<Field label="Due by the end of" name="dueAt" type="date" value={values.dueAt} error={data.errors?.dueAt} required />
 		<Field
 			label="Repeat every (months)"
 			name="recurrenceMonths"
@@ -84,6 +84,7 @@ const canWrite = await mayChange(Astro, "project.content.write");
 			min="1"
 			max="120"
 			value={values.recurrenceMonths}
+			error={data.errors?.recurrenceMonths}
 			optional
 			narrow
 			hint="For training taken again, such as every 12 months. A completion holds that long; the renewal opens 30 days before."

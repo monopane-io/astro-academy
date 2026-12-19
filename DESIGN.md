@@ -346,6 +346,7 @@ layer and add it here and on `/design`.
   toolbar.
 - `Message`: a page that says one thing.
 - `Notice`: the result of the last change, from `done` or `error`.
+  A refusal about one field is thrown as `FieldRefused(name, message)`: `handle` returns it as `errors`, the page gives `Field` `error={data.errors?.name}`, and the field shows it, is marked invalid and takes focus; `error` stays for what concerns the whole form.
 - `Facts`: names and values. `Feed`: what happened, newest first.
 - `Split`: two thirds and one third. `Stats`: a row of numbers. `Trend`: a
   number over time, one bar a week or month drawn on the server, read out
