@@ -1554,6 +1554,12 @@ test("removing an admin asks first, and a page with nothing to show says so (#58
 	await expect(page.locator("[data-admin-done]")).toHaveText("No longer an admin");
 	await expect(row).toHaveCount(0);
 
+	// An address nobody has is added as a person, and made an admin, in one step.
+	const fresh = `new.admin.${stamp}@example.com`;
+	await page.getByLabel("Their email address").fill(fresh);
+	await page.getByRole("button", { name: "Add admin" }).click();
+	await expect(page.locator(`[data-admin-local-admin="${fresh}"]`)).toHaveCount(1);
+
 	// A path with no courses, seen by a viewer.
 	const path = await toApi<{ id: string }>(page.request, "/paths", {
 		title: `Empty path ${stamp}`,

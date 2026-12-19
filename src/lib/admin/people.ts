@@ -50,7 +50,7 @@ const usersPath = "/admin/users";
 // --- What this person may do, and what this site can do --------------------------
 
 /** The sign-in this site runs: the adapter's mode, whatever AUTH_MODE asked for. */
-function signInMode(context: PageContext): AuthMode {
+export function signInMode(context: PageContext): AuthMode {
 	return getAuthAdapter(context.locals.config, env.MAGIC_LINKS).mode;
 }
 

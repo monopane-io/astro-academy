@@ -19,7 +19,7 @@ import { peopleTabs } from "../../../lib/admin/sso";
 
 const { response, data } = await adminsPage(Astro);
 if (response) return response;
-const { admins, canManage, values } = data;
+const { admins, addsPeople, canManage, values } = data;
 ---
 
 <Admin title="Admins" minutesLeft={data.minutesLeft}>
@@ -51,7 +51,7 @@ const { admins, canManage, values } = data;
 						<ItemRow
 							title={admin.name}
 							href={admin.href}
-							meta={[admin.email, admin.company, admin.deactivated ? "deactivated: cannot sign in" : null].filter(Boolean).join(" · ")}
+							meta={[admin.email !== admin.name ? admin.email : null, admin.company, admin.deactivated ? "deactivated: cannot sign in" : null].filter(Boolean).join(" · ")}
 							data-admin-local-admin={admin.email ?? admin.name}
 						>
 							<Badge slot="status" variant={admin.role === "admin" ? "primary" : "neutral"}>
@@ -94,12 +94,12 @@ const { admins, canManage, values } = data;
 	{canManage && <Section
 		title="Add an admin"
 		id="new-admin"
-		description="They must be a person of the academy already. You can give a role up to your own."
+		description={`${addsPeople ? "Anyone with a work email address: they are added as a person if they are new." : "They must have signed in to the academy once."} You can give a role up to your own.`}
 	>
 		<FormCard do="add-admin">
 			<Field label="Their email address" name="email" type="email" value={values.email} required autocomplete="off" />
 			<RadioGroup label="Role" name="role" value={values.role} options={[...ROLES]} />
-			<Field label="Company" name="company" value={values.company} hint="Only for Recipient: the company whose dispatches alone they see. Leave it empty for every dispatch." autocomplete="off" />
+			<Field label="Company" name="company" value={values.company} hint="Only for Recipient: a client's training lead sees that company's dispatches, its people and their training. Leave it empty for every dispatch." autocomplete="off" />
 			<Button slot="actions" variant="primary" type="submit">Add admin</Button>
 		</FormCard>
 	</Section>}

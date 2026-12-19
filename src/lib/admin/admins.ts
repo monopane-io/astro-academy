@@ -9,6 +9,7 @@
  * anything else; the page shows the forms only to someone it lets change
  * them.
  */
+import { normaliseEmail, referenceForEmail } from "../auth/types";
 import type { PageContext, PageResult } from "../pages";
 import { AdminRequestFailed } from "./api";
 import {
@@ -21,6 +22,7 @@ import {
 	signedIn,
 	text,
 } from "./pages";
+import { canAddAhead, signInMode } from "./people";
 import { personByEmail } from "./work";
 
 export const ADMINS_PATH = "/admin/users/admins";
@@ -36,7 +38,7 @@ export const ROLES = [
 	{
 		value: "recipient",
 		label: "Recipient",
-		hint: "A viewer who may also download the packages of courses sent to other learning systems: for a client collecting their own. Only an admin gives it. With a company, they see only that company's packages and nothing else.",
+		hint: "A viewer who may also download the packages of courses sent to other learning systems: for a client collecting their own. Only an admin gives it. With a company, they see only that company's packages, its people and their training.",
 	},
 ] as const;
 type Role = (typeof ROLES)[number]["value"];
@@ -70,6 +72,8 @@ export interface AdminRow {
 export interface AdminsData extends AdminPage {
 	admins: AdminRow[];
 	canManage: boolean;
+	/** A new person can be added from the form. */
+	addsPeople: boolean;
 	values: Record<string, string>;
 }
 
@@ -78,20 +82,37 @@ export function adminsPage(context: PageContext): Promise<PageResult<AdminsData>
 		const result = await handle(context, async (form) => {
 			const action = text(form, "do");
 			if (action === "add-admin") {
-				const email = text(form, "email").toLowerCase();
+				const email = normaliseEmail(text(form, "email"));
 				const role = text(form, "role");
-				if (!email) throw new AdminRequestFailed(400, "Enter the person's email address.");
+				if (!email) throw new AdminRequestFailed(400, "Enter a valid email address.");
 				if (!isRole(role)) throw new AdminRequestFailed(400, "Choose a role.");
 				// A recipient's company keeps them to its dispatches; no other role has one.
 				const company = role === "recipient" ? text(form, "company") : "";
-				const person = await personByEmail(api, email);
-				if (!person) {
-					throw new AdminRequestFailed(
-						404,
-						"Nobody in the academy has that email address. Add them under People first.",
-					);
+				let personId = (await personByEmail(api, email))?.id;
+				if (!personId) {
+					// A new person is added here, as People, Add a person does.
+					if (!canAddAhead(context)) {
+						throw new AdminRequestFailed(
+							404,
+							"Nobody in the academy has that email address, and this site adds people when they first sign in. Ask them to sign in once, then add them here.",
+						);
+					}
+					const externalId = referenceForEmail(signInMode(context), email) as string;
+					try {
+						const made = await api.send<{ id: string }>("POST", "/users", { externalId, email });
+						personId = made.id;
+					} catch (failure) {
+						if (!(failure instanceof AdminRequestFailed) || failure.status !== 409) throw failure;
+						// Here already under that reference: go on with them.
+						const found = await api.get<{ data: { id: string }[] }>("/users", {
+							externalId,
+							limit: 1,
+						});
+						if (!found.data[0]) throw failure;
+						personId = found.data[0].id;
+					}
 				}
-				await api.send("PUT", `/users/${encodeURIComponent(person.id)}/admin-role`, {
+				await api.send("PUT", `/users/${encodeURIComponent(personId)}/admin-role`, {
 					role,
 					...(company ? { company } : {}),
 				});
@@ -127,6 +148,7 @@ export function adminsPage(context: PageContext): Promise<PageResult<AdminsData>
 				deactivated: entry.deactivated,
 			})),
 			canManage,
+			addsPeople: canAddAhead(context),
 			values: result.typed ?? { role: "editor" },
 			done: result.error ? undefined : doneMessage(context),
 			error: result.error,
