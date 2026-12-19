@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { isRole } from "../../src/lib/admin/admins";
+import { adminsPage, isRole } from "../../src/lib/admin/admins";
 import type { AdminApi } from "../../src/lib/admin/api";
 import { activityPage, courseOutlinePage, useModulePage } from "../../src/lib/admin/content";
 import { crmPage, crmPeoplePage } from "../../src/lib/admin/crm";
@@ -523,6 +523,71 @@ describe("a person's work details", () => {
 		);
 		await save("");
 		expect(calls.find((call) => call.method === "PATCH")?.body).toMatchObject({ managerId: null });
+	});
+});
+
+describe("a client's training lead on People, Admins", () => {
+	const KAI = {
+		userId: "usr_kai",
+		role: "recipient",
+		company: "Acme",
+		displayName: "Kai",
+		email: null,
+	};
+	const stand = () =>
+		monopane(
+			{
+				"GET /admin-roles": list([KAI]),
+				"GET /companies": list(["Acme", "Globex"]),
+				"PUT /users/usr_kai/admin-role": KAI,
+			},
+			["project.admin_roles.manage"],
+		);
+
+	it("chooses the company from the academy's, and refuses one it does not have", async () => {
+		const calls = stand();
+		const page = await adminsPage(adminPage("/admin/users/admins?change=usr_kai"));
+		expect(page.data?.companies).toEqual(["Acme", "Globex"]);
+		expect(page.data?.change?.userId).toBe("usr_kai");
+
+		const refused = await adminsPage(
+			adminPage("/admin/users/admins", {
+				form: {
+					do: "change-role",
+					user: "usr_kai",
+					role: "recipient",
+					company: "acme ltd",
+					current: "Acme",
+				},
+			}),
+		);
+		expect(refused.data?.error).toBe("Choose one of the academy's companies.");
+		// The change form stays open with what was sent; the add form keeps its own.
+		expect(refused.data?.change?.userId).toBe("usr_kai");
+		expect(refused.data?.changeValues.company).toBe("acme ltd");
+		expect(refused.data?.values).toEqual({ role: "editor" });
+		expect(sent(calls, "PUT")).toEqual([]);
+	});
+
+	it("changes the company on the row, clears it, and drops it for another role", async () => {
+		const calls = stand();
+		for (const [role, company] of [
+			["recipient", "Globex"],
+			["recipient", ""],
+			["viewer", "Globex"],
+		]) {
+			const done = await adminsPage(
+				adminPage("/admin/users/admins", {
+					form: { do: "change-role", user: "usr_kai", role, company, current: "Acme" },
+				}),
+			);
+			expect(location(done)).toMatch(/^\/admin\/users\/admins\?done=/);
+		}
+		expect(calls.filter((call) => call.method === "PUT").map((call) => call.body)).toEqual([
+			{ role: "recipient", company: "Globex" },
+			{ role: "recipient", company: null },
+			{ role: "viewer" },
+		]);
 	});
 });
 

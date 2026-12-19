@@ -12,6 +12,8 @@ import Alert from "../../../components/ui/Alert.astro";
 import Badge from "../../../components/ui/Badge.astro";
 import Button from "../../../components/ui/Button.astro";
 import Field from "../../../components/ui/Field.astro";
+import Menu from "../../../components/ui/Menu.astro";
+import MenuItem from "../../../components/ui/MenuItem.astro";
 import RadioGroup from "../../../components/ui/RadioGroup.astro";
 import Admin from "../../../layouts/Admin.astro";
 import { ROLES, adminsPage } from "../../../lib/admin/admins";
@@ -19,7 +21,12 @@ import { peopleTabs } from "../../../lib/admin/sso";
 
 const { response, data } = await adminsPage(Astro);
 if (response) return response;
-const { admins, addsPeople, canManage, values } = data;
+const { admins, addsPeople, canManage, values, companies, change, changeValues } = data;
+// Only a Recipient is given a company: the box hides while another role is chosen (no script).
+const companyBox = "[form:not(:has(input[name=role][value=recipient]:checked))_&]:hidden";
+const companyHint = companies.length
+	? "A client's training lead sees only that company's dispatches, its people and their training. None: every dispatch."
+	: "The academy has no client companies yet: give a person a company on their page, or a dispatch one, first.";
 ---
 
 <Admin title="Admins" minutesLeft={data.minutesLeft}>
@@ -58,16 +65,10 @@ const { admins, addsPeople, canManage, values } = data;
 								{admin.roleLabel}
 							</Badge>
 							{canManage && (
-								<form slot="actions" method="post" class="flex flex-wrap items-end gap-2">
-									<input type="hidden" name="user" value={admin.userId} />
-									<Field label={`Role of ${admin.name}`} name="role" as="select" class="sm:w-auto">
-										{ROLES.map((role) => (
-											<option value={role.value} selected={role.value === admin.role}>{role.label}</option>
-										))}
-									</Field>
-									<Button type="submit" variant="secondary" size="sm" name="do" value="change-role">Change</Button>
-									<Button variant="ghost" size="sm" data-dialog-open={`confirm-remove-admin-${admin.userId}`}>Remove</Button>
-								</form>
+								<Menu slot="actions" label={`Actions for ${admin.name}`}>
+									<MenuItem href={`?change=${admin.userId}#change-admin`}>Change role</MenuItem>
+									<DeleteAction part="item" do="remove-admin" of={admin.userId} label="Remove" />
+								</Menu>
 							)}
 						</ItemRow>
 					))}
@@ -91,6 +92,23 @@ const { admins, addsPeople, canManage, values } = data;
 		}
 	</Section>
 
+
+	{change && (
+		<Section title={`Change the role of ${change.name}`} id="change-admin">
+			<FormCard do="change-role" fields={{ user: change.userId, current: change.company ?? "" }}>
+				<RadioGroup label="Role" name="role" value={changeValues.role ?? change.role} options={[...ROLES]} />
+				<Field label="Company" name="company" scope="change" as="select" hint={companyHint} class={companyBox}>
+					<option value="">None</option>
+					{[...new Set([...(change.company ? [change.company] : []), ...companies])].map((name) => (
+						<option value={name} selected={name === (changeValues.company ?? change.company)}>{name}</option>
+					))}
+				</Field>
+				<Button slot="actions" variant="ghost" href="/admin/users/admins">Cancel</Button>
+				<Button slot="actions" variant="primary" type="submit">Save</Button>
+			</FormCard>
+		</Section>
+	)}
+
 	{canManage && <Section
 		title="Add an admin"
 		id="new-admin"
@@ -99,7 +117,10 @@ const { admins, addsPeople, canManage, values } = data;
 		<FormCard do="add-admin">
 			<Field label="Their email address" name="email" type="email" value={values.email} required autocomplete="off" />
 			<RadioGroup label="Role" name="role" value={values.role} options={[...ROLES]} />
-			<Field label="Company" name="company" value={values.company} hint="Only for Recipient: a client's training lead sees that company's dispatches, its people and their training. Leave it empty for every dispatch." autocomplete="off" />
+			<Field label="Company" name="company" as="select" hint={companyHint} class={companyBox}>
+				<option value="">None</option>
+				{companies.map((name) => <option value={name} selected={name === values.company}>{name}</option>)}
+			</Field>
 			<Button slot="actions" variant="primary" type="submit">Add admin</Button>
 		</FormCard>
 	</Section>}

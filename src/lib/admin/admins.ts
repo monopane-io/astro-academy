@@ -5,6 +5,10 @@
  * email: Monopane emails them a code, or sends them through their
  * company's sign-in when it has one. The site never signs them in itself.
  *
+ * A Recipient's company is one the academy has (`GET /companies`: its
+ * people's and its dispatches'), chosen, never typed, so it matches what
+ * they see. A row's Change role opens a form of its own, company included.
+ *
  * Monopane decides who may give which role (up to their own) and refuses
  * anything else; the page shows the forms only to someone it lets change
  * them.
@@ -72,6 +76,12 @@ export interface AdminRow {
 export interface AdminsData extends AdminPage {
 	admins: AdminRow[];
 	canManage: boolean;
+	/** The academy's client companies, to give a Recipient one. */
+	companies: string[];
+	/** The admin whose role is being changed (`?change=`), shown in a form of its own. */
+	change: AdminRow | null;
+	/** What was sent in that form, when Monopane refused it. */
+	changeValues: Record<string, string>;
 	/** A new person can be added from the form. */
 	addsPeople: boolean;
 	values: Record<string, string>;
@@ -79,6 +89,16 @@ export interface AdminsData extends AdminPage {
 
 export function adminsPage(context: PageContext): Promise<PageResult<AdminsData>> {
 	return signedIn(context, async (api, session) => {
+		const companies = () => api.get<{ data: string[] }>("/companies").then((list) => list.data);
+		/** A recipient's company, one the academy has (or the one they have now); "" for none or another role. */
+		const companyOf = async (form: FormData, role: string): Promise<string> => {
+			const company = text(form, "company");
+			if (role !== "recipient" || !company) return "";
+			if (company !== text(form, "current") && !(await companies()).includes(company)) {
+				throw new AdminRequestFailed(400, "Choose one of the academy's companies.");
+			}
+			return company;
+		};
 		const result = await handle(context, async (form) => {
 			const action = text(form, "do");
 			if (action === "add-admin") {
@@ -86,8 +106,7 @@ export function adminsPage(context: PageContext): Promise<PageResult<AdminsData>
 				const role = text(form, "role");
 				if (!email) throw new AdminRequestFailed(400, "Enter a valid email address.");
 				if (!isRole(role)) throw new AdminRequestFailed(400, "Choose a role.");
-				// A recipient's company keeps them to its dispatches; no other role has one.
-				const company = role === "recipient" ? text(form, "company") : "";
+				const company = await companyOf(form, role);
 				let personId = (await personByEmail(api, email))?.id;
 				if (!personId) {
 					// A new person is added here, as People, Add a person does.
@@ -122,7 +141,10 @@ export function adminsPage(context: PageContext): Promise<PageResult<AdminsData>
 			if (action === "change-role") {
 				const role = text(form, "role");
 				if (!isRole(role)) throw new AdminRequestFailed(400, "Choose a role.");
-				await api.send("PUT", `/users/${userId}/admin-role`, { role });
+				const company = await companyOf(form, role);
+				// A recipient with none is a recipient of the whole academy.
+				const body = role === "recipient" ? { role, company: company || null } : { role };
+				await api.send("PUT", `/users/${userId}/admin-role`, body);
 				return go(context, ADMINS_PATH, "Role changed");
 			}
 			if (action === "remove-admin" && text(form, "confirm") === "yes") {
@@ -136,20 +158,26 @@ export function adminsPage(context: PageContext): Promise<PageResult<AdminsData>
 			api.get<{ data: ApiAdminRole[] }>("/admin-roles"),
 			mayChange(context, "project.admin_roles.manage"),
 		]);
+		const admins = list.data.map((entry) => ({
+			userId: entry.userId,
+			name: entry.displayName || entry.email || "A person with no name",
+			email: entry.email,
+			href: `/admin/users/${entry.userId}`,
+			role: entry.role,
+			roleLabel: ROLE_LABEL[entry.role] ?? "Viewer",
+			company: entry.company ?? null,
+			deactivated: entry.deactivated,
+		}));
+		const changing = result.typed?.do === "change-role";
+		const changeOf = changing ? result.typed?.user : context.url.searchParams.get("change");
 		return {
-			admins: list.data.map((entry) => ({
-				userId: entry.userId,
-				name: entry.displayName || entry.email || "A person with no name",
-				email: entry.email,
-				href: `/admin/users/${entry.userId}`,
-				role: entry.role,
-				roleLabel: ROLE_LABEL[entry.role] ?? "Viewer",
-				company: entry.company ?? null,
-				deactivated: entry.deactivated,
-			})),
+			admins,
 			canManage,
+			companies: canManage ? await companies() : [],
+			change: canManage ? (admins.find((admin) => admin.userId === changeOf) ?? null) : null,
+			changeValues: changing ? (result.typed ?? {}) : {},
 			addsPeople: canAddAhead(context),
-			values: result.typed ?? { role: "editor" },
+			values: (!changing && result.typed) || { role: "editor" },
 			done: result.error ? undefined : doneMessage(context),
 			error: result.error,
 			minutesLeft: minutesLeft(session.expires),

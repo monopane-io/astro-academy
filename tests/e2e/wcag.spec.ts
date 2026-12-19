@@ -819,8 +819,11 @@ test.describe("the admin area, as local admins who have no Monopane account", ()
 		for (const person of everyone) {
 			await owner.goto("/admin/users/admins");
 			await owner.getByLabel("Their email address").fill(person.email);
-			if (person.company) await owner.getByLabel("Company", { exact: true }).fill(person.company);
 			await owner.getByRole("radio", { name: new RegExp(`^${person.role}`) }).check();
+			// One of the academy's companies, chosen: here the dispatch's (#1076).
+			if (person.company) {
+				await owner.getByLabel("Company", { exact: true }).selectOption(person.company);
+			}
 			await owner.getByRole("button", { name: "Add admin" }).click();
 			await expect(owner.locator(`[data-admin-local-admin="${person.email}"]`)).toBeVisible();
 		}

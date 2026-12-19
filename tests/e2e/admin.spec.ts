@@ -1558,9 +1558,22 @@ test("removing an admin asks first, and a page with nothing to show says so (#58
 	await page.getByRole("button", { name: "Add admin" }).click();
 	const row = page.locator(`[data-admin-local-admin="${email}"]`);
 	const ask = page.getByRole("alertdialog", { name: "Remove Sam Example as an admin?" });
+	const menu = row.getByLabel("Actions for Sam Example", { exact: true });
+	// The company is asked only of a Recipient (#1076).
+	await expect(page.getByLabel("Company", { exact: true })).toBeHidden();
+	// A row's role changes in a form of its own, from its menu.
+	await menu.click();
+	await row.getByRole("link", { name: "Change role" }).click();
+	const change = page.getByRole("region", { name: "Change the role of Sam Example" });
+	await change.getByRole("radio", { name: /^Viewer/ }).check();
+	await change.getByRole("button", { name: "Save" }).click();
+	await expect(page.locator("[data-admin-done]")).toHaveText("Role changed");
+	await expect(row).toContainText("Viewer");
+	await menu.click();
 	await row.getByRole("button", { name: "Remove" }).click();
 	await ask.getByRole("button", { name: "Cancel" }).click();
 	await expect(row).toHaveCount(1);
+	await menu.click();
 	await row.getByRole("button", { name: "Remove" }).click();
 	await ask.getByRole("button", { name: "Remove", exact: true }).click();
 	await expect(page.locator("[data-admin-done]")).toHaveText("No longer an admin");
