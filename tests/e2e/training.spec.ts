@@ -6,8 +6,10 @@ import { type Page, expect, test } from "@playwright/test";
  * to a user who has signed in, one due next week and one past its due date.
  * The user sees them first on "My learning", the overdue one first, and
  * confirms the acknowledgement, which completes its course. Then an admin
- * reads the report, excuses the overdue one with a reason, assigns a course
- * by email address, makes and deletes a rule, and downloads the report.
+ * finds overdue training from the Overview, opens the people behind the
+ * report's overdue count, reminds the person, excuses the overdue one with a
+ * reason, assigns a course by email address, makes and deletes a rule, and
+ * downloads the report.
  *
  * The user's part needs the API settings (MONOPANE_API_URL,
  * MONOPANE_SETUP_API_KEY, MONOPANE_PROJECT_ID); the admin's part also
@@ -153,13 +155,30 @@ test("a user sees required training first and confirms an acknowledgement; an ad
 	const adminContext = await browser.newContext();
 	const page = await adminContext.newPage();
 	await signInAsAdmin(page);
+	await expect(page.locator("[data-admin-overdue]")).toContainText("overdue");
 	await page.getByRole("link", { name: "Required training", exact: true }).first().click();
 	await expect(page).toHaveURL(/\/admin\/training$/);
 	await expect(page.getByRole("heading", { level: 1 })).toHaveText("Required training");
 	const policyRow = page.locator(`[data-training-row="${policy.title}"]`);
-	await expect(policyRow.locator("[data-on-time]")).toHaveText("1");
+	await expect(policyRow.locator("[data-count=onTime]")).toHaveText("1");
 	const safetyRow = page.locator(`[data-training-row="${safety.title}"]`);
-	await expect(safetyRow.locator("[data-overdue]")).toHaveText("1");
+	await expect(safetyRow.locator("[data-count=overdue]")).toHaveText("1");
+	await expect(page.locator("[data-remind-overdue]")).toBeVisible();
+
+	// The overdue count opens the people behind it, each saying when last reminded.
+	await safetyRow.getByRole("link", { name: `1 overdue: ${safety.title}` }).click();
+	await expect(page).toHaveURL(/\/admin\/training\/assignments\?state=overdue&target=course/);
+	const overdueRow = page.locator(`[data-admin-assignment="${safety.title}"]`);
+	await expect(overdueRow).toHaveCount(1);
+	await expect(overdueRow.locator("[data-reminded]")).toHaveText("Not reminded yet");
+	await overdueRow.getByRole("link", { name: "Katherine Johnson" }).click();
+	await expect(page).toHaveURL(new RegExp(`/admin/training/assignments/${lateId}$`));
+	await expect(page.locator("[data-assignment-facts]")).toContainText("Not reminded yet");
+	// Reminded (sent, or not where this Monopane sends no email).
+	await page.locator("[data-remind]").click();
+	await expect(page.locator("[data-admin-done]")).toContainText(
+		/Reminded 1 person|Nobody was emailed/,
+	);
 
 	// The report as CSV: a header line, and a row per person and course.
 	const csv = await page.request.get("/admin/training/report.csv");
@@ -180,7 +199,7 @@ test("a user sees required training first and confirms an acknowledgement; an ad
 		"Trained at the previous site",
 	);
 	await page.goto("/admin/training");
-	await expect(safetyRow.locator("[data-excused]")).toHaveText("1");
+	await expect(safetyRow.locator("[data-count=excused]")).toHaveText("1");
 
 	// Assigning by email address, from the form.
 	const third = await course(`Security awareness ${stamp}`, {

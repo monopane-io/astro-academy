@@ -10,12 +10,11 @@
  * back and nothing more.
  */
 import type { PageContext, PageResult } from "../pages";
-import type { AdminApi, Page } from "./api";
+import type { Page } from "./api";
 import {
 	type AdminPage,
 	doneMessage,
 	found,
-	go,
 	handle,
 	longDate,
 	minutesLeft,
@@ -27,6 +26,7 @@ import {
 	type ApiSummary,
 	type ReportData,
 	STATE_LABEL,
+	remind,
 	reportTotals,
 	stateTone,
 } from "./training";
@@ -37,24 +37,6 @@ const PAGE_SIZE = 50;
 
 interface ApiUser extends WorkUser {
 	company?: string | null;
-}
-interface ApiReminders {
-	sent: number;
-	skipped: number;
-}
-
-/** Reminds `userIds` of all they have to do, or, without them, everyone overdue. */
-async function remind(context: PageContext, api: AdminApi, back: string, userIds?: string[]) {
-	const result = await api.send<ApiReminders>(
-		"POST",
-		"/users/reminders",
-		userIds ? { userIds } : {},
-	);
-	const message =
-		result.sent === 0
-			? "Nobody was emailed: they were reminded today already, or have nothing to remind of"
-			: `Reminded ${result.sent} ${result.sent === 1 ? "person" : "people"}`;
-	return go(context, back, message);
 }
 
 export interface CompanyData extends AdminPage {

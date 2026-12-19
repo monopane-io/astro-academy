@@ -16,6 +16,7 @@ import { plainReference } from "./plain-words";
 import type { AdminSession } from "./session";
 import { ADMIN_HOME } from "./sign-in";
 import { type State, stateOf } from "./state";
+import type { ApiSummary } from "./training";
 
 const page = <T>(data: T): PageResult<T> => ({ data });
 const respond = <T>(response: Response): PageResult<T> => ({ response });
@@ -129,7 +130,10 @@ export const longDate = (iso: string) =>
 
 /** After a form: back to `path`, saying what was done. */
 export const go = (context: PageContext, path: string, message: string, anchor = "") =>
-	context.redirect(`${path}?done=${encodeURIComponent(message)}${anchor ? `#${anchor}` : ""}`, 303);
+	context.redirect(
+		`${path}${path.includes("?") ? "&" : "?"}done=${encodeURIComponent(message)}${anchor ? `#${anchor}` : ""}`,
+		303,
+	);
 
 /** What a form held, to draw it again when it was refused. */
 const formValues = (form: FormData): Record<string, string> =>
@@ -445,6 +449,8 @@ export interface OverviewData {
 	} | null;
 	/** Nothing is sent to the CRM until someone acts: a line linking to CRM. */
 	crmStopped: boolean;
+	/** Required training overdue or expired now: a line linking to the report. */
+	overdue: number;
 	/** How much work waits to be graded ("3", "100+"); null when none. */
 	waiting: string | null;
 	minutesLeft: number;
@@ -456,13 +462,17 @@ const RECENT_USERS = 5;
 export function overviewPage(context: PageContext): Promise<PageResult<OverviewData>> {
 	return signedIn(context, async (api, session) => {
 		if (companyOnly(await context.locals.adminMay)) return context.redirect("/admin/company");
-		const [courses, users, totals, crm] = await Promise.all([
+		const [courses, users, totals, crm, training] = await Promise.all([
 			api.all<ApiCourse>("/courses"),
 			api.get<Listed<ApiUser>>("/users", { limit: RECENT_USERS }),
 			api.get<ApiProjectStats>("/stats"),
 			// Not found while the academy has no CRM connected.
 			api
 				.get<{ state: string }>("/crm-connection")
+				.catch(() => null),
+			// The report's summary alone; the Overview shows without it.
+			api
+				.get<{ summary: ApiSummary[] }>("/compliance", { limit: 1 })
 				.catch(() => null),
 		]);
 		// Each course's counts come with the totals: one request, however many courses.
@@ -545,6 +555,7 @@ export function overviewPage(context: PageContext): Promise<PageResult<OverviewD
 					}
 				: null,
 			crmStopped: crm !== null && crm.state !== "active",
+			overdue: (training?.summary ?? []).reduce((sum, row) => sum + row.overdue + row.expired, 0),
 			waiting: (await context.locals.adminWaiting) ?? null,
 			minutesLeft: minutesLeft(session.expires),
 		};

@@ -22,6 +22,7 @@ const title = `${data.person}: ${data.title}`;
 const canManage = await mayChange(Astro, "project.assignments.manage");
 // Only owners and admins excuse (#483): the project lists it for them alone.
 const canExcuse = await mayChange(Astro, "project.assignments.excuse");
+const canRemind = await mayChange(Astro, "project.team.remind");
 ---
 
 <Admin title={title} minutesLeft={data.minutesLeft}>
@@ -35,6 +36,14 @@ const canExcuse = await mayChange(Astro, "project.assignments.excuse");
 		description={`Required of ${data.person}.`}
 	>
 		<Badge slot="status" variant={data.tone} data-state={data.state}>{data.stateLabel}</Badge>
+		{
+			data.open && canRemind && (
+				<form slot="actions" method="post">
+					<input type="hidden" name="do" value="remind" />
+					<Button type="submit" data-remind>Remind {data.person}</Button>
+				</form>
+			)
+		}
 		{
 			canManage && data.current && (
 				<Menu slot="actions" label="Actions for this assignment">

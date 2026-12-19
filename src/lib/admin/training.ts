@@ -5,6 +5,9 @@
  * join and leave; the report says, for each, who is on time, late, overdue,
  * excused or expired, now or as of a past date, and downloads as CSV.
  *
+ * Each count of the report opens the assignments behind it, and Remind
+ * emails people overdue a reminder, from the report or one assignment.
+ *
  * Every call is made with the signed-in admin's token, so Monopane decides
  * what this person may do: anyone who edits courses assigns; only an owner
  * or admin excuses someone. As elsewhere in the admin area, every change is
@@ -52,6 +55,8 @@ export interface ApiAssignment {
 	validUntil: string | null;
 	excusedAt: string | null;
 	excusedReason: string | null;
+	/** When its user was last reminded of it. Newer than some Monopanes. */
+	lastRemindedAt?: string | null;
 	createdAt: string;
 }
 interface ApiRule {
@@ -391,6 +396,35 @@ export async function findPeople(api: AdminApi, names: string[]): Promise<Map<st
 	return found;
 }
 
+// --- Reminding ----------------------------------------------------------------
+
+/** Reminds `userIds` of all they have to do, or, without them, everyone overdue. */
+export async function remind(
+	context: PageContext,
+	api: AdminApi,
+	back: string,
+	userIds?: string[],
+): Promise<Response> {
+	const result = await api.send<{ sent: number; skipped: number }>(
+		"POST",
+		"/users/reminders",
+		userIds ? { userIds } : {},
+	);
+	const message =
+		result.sent === 0
+			? "Nobody was emailed: they were reminded today already, have nothing to remind of, or reminders are off"
+			: `Reminded ${result.sent} ${result.sent === 1 ? "person" : "people"}`;
+	return go(context, back, message);
+}
+
+/** "Last reminded on 3 March 2027", or that they never were; nothing from a Monopane that does not say. */
+const remindedText = (a: ApiAssignment) =>
+	a.lastRemindedAt === undefined
+		? null
+		: a.lastRemindedAt
+			? `Last reminded on ${longDate(a.lastRemindedAt)}`
+			: "Not reminded yet";
+
 // --- The report ----------------------------------------------------------------
 
 export interface ReportRow {
@@ -407,6 +441,11 @@ export interface ReportRow {
 	olderVersion: number;
 	/** The assignments behind the row; null when its course or path was deleted. */
 	href: string | null;
+	/**
+	 * The assignments behind each count, by the count's name; none while the
+	 * report is grouped or of a past date, which the list cannot show.
+	 */
+	links: Partial<Record<"total" | "onTime" | "late" | "overdue" | "excused" | "expired", string>>;
 }
 
 export interface ReportData extends AdminPage {
@@ -417,6 +456,8 @@ export interface ReportData extends AdminPage {
 	totals: { label: string; value: number; hint?: string }[];
 	rows: ReportRow[];
 	csvHref: string;
+	/** Someone is overdue now: Remind is offered. */
+	overdue: boolean;
 }
 
 export function reportPage(context: PageContext): Promise<PageResult<ReportData>> {
@@ -426,10 +467,17 @@ export function reportPage(context: PageContext): Promise<PageResult<ReportData>
 			? (asked.get("asOf") as string)
 			: "";
 		const group = (asked.get("group") ?? "").trim().slice(0, 100);
+		const sent = await handle(context, async (form) => {
+			if (text(form, "do") !== "remind") throw new AdminRequestFailed(400, "Nothing to do.");
+			// Back to the report as it was grouped (Remind is offered only for now).
+			const back = group ? `${trainingPath}?group=${encodeURIComponent(group)}` : trainingPath;
+			return remind(context, api, back);
+		});
+		if (sent instanceof Response) return sent;
 		// A date is the report at the end of that day, or now for today.
 		const end = asOfValue ? new Date(`${asOfValue}T23:59:59Z`) : null;
 		const asOf = end && end.getTime() < Date.now() ? end.toISOString() : undefined;
-		let error = errorMessage(context);
+		let error = sent.error ?? errorMessage(context);
 		let report: ApiReport = { asOf: new Date().toISOString(), summary: [] };
 		try {
 			report = await api.get<ApiReport>("/compliance", {
@@ -444,11 +492,12 @@ export function reportPage(context: PageContext): Promise<PageResult<ReportData>
 		const query = new URLSearchParams();
 		if (asOf) query.set("asOf", asOf);
 		if (group) query.set("group", group);
+		const totals = reportTotals(report.summary);
 		return {
 			asOf: longDate(report.asOf),
 			asOfValue,
 			group,
-			totals: reportTotals(report.summary),
+			totals,
 			rows: report.summary.map((row) => ({
 				title: row.title ?? "A course that was deleted",
 				group: group ? (row.group ?? "Not set") : null,
@@ -463,13 +512,34 @@ export function reportPage(context: PageContext): Promise<PageResult<ReportData>
 				href: row.title
 					? assignmentsHref("", row.courseId ? `course:${row.courseId}` : `path:${row.pathId}`)
 					: null,
+				links: row.title && !asOf && !group ? countLinks(row) : {},
 			})),
 			csvHref: `${trainingPath}/report.csv${query.size > 0 ? `?${query}` : ""}`,
+			overdue: !asOf && (totals.find((total) => total.label === "Overdue")?.value ?? 0) > 0,
 			done: doneMessage(context),
 			error,
 			minutesLeft: minutesLeft(session.expires),
 		};
 	});
+}
+
+/** Where each count of a row opens the assignments behind it: a count of none, nowhere. */
+function countLinks(row: ApiSummary): ReportRow["links"] {
+	const target = row.courseId ? `course:${row.courseId}` : `path:${row.pathId}`;
+	const counts = {
+		total: [row.total, ""],
+		// The list says which completions were late.
+		onTime: [row.completedOnTime, "completed"],
+		late: [row.completedLate, "completed"],
+		overdue: [row.overdue, "overdue"],
+		excused: [row.excused, "excused"],
+		expired: [row.expired, "expired"],
+	} as const;
+	return Object.fromEntries(
+		Object.entries(counts)
+			.filter(([, [count]]) => count > 0)
+			.map(([name, [, state]]) => [name, assignmentsHref(state, target)]),
+	);
 }
 
 /** The report's summary in four numbers: assigned, completed, overdue, excused. */
@@ -519,6 +589,8 @@ export interface AssignmentRow {
 	tone: "neutral" | "success" | "destructive";
 	/** "Due 31 December 2026", "Completed on ...". */
 	when: string;
+	/** When an open one's person was last reminded of it. */
+	reminded: string | null;
 	kind: string | null;
 	href: string;
 }
@@ -536,6 +608,9 @@ export interface AssignmentsData extends AdminPage {
 
 const PAGE_SIZE = 50;
 const KIND: Record<string, string> = { renewal: "Renewal", recompletion: "Required again" };
+
+/** Still to do: it can get a new due date, be excused, and be reminded of. */
+const isOpen = (a: ApiAssignment) => !a.completedAt && !a.excusedAt && a.state !== "withdrawn";
 
 function whenText(a: ApiAssignment): string {
 	if (a.completedAt) {
@@ -593,6 +668,7 @@ export function assignmentsPage(context: PageContext): Promise<PageResult<Assign
 				stateLabel: STATE_LABEL[a.state] ?? a.state,
 				tone: stateTone(a.state),
 				when: whenText(a),
+				reminded: isOpen(a) ? remindedText(a) : null,
 				kind: KIND[a.kind] ?? null,
 				href: `${assignmentsPath}/${a.id}`,
 			})),
@@ -651,6 +727,10 @@ export function assignmentPage(context: PageContext): Promise<PageResult<Assignm
 				await api.send("PATCH", base, { excused: true, excusedReason: reason });
 				return go(context, here, "Excused");
 			}
+			if (action === "remind") {
+				const { userId } = await api.get<ApiAssignment>(base);
+				return remind(context, api, here, [userId]);
+			}
 			if (action === "withdraw" && text(form, "confirm") === "yes") {
 				await api.send("DELETE", base);
 				return go(context, assignmentsPath, "Assignment withdrawn");
@@ -694,8 +774,9 @@ export function assignmentPage(context: PageContext): Promise<PageResult<Assignm
 					]
 				: []),
 		];
-		const open =
-			!assignment.completedAt && !assignment.excusedAt && assignment.state !== "withdrawn";
+		const open = isOpen(assignment);
+		const reminded = open ? remindedText(assignment) : null;
+		if (reminded) facts.push({ name: "Reminders", value: reminded });
 		return {
 			id: assignment.id,
 			person: nameOf(user),

@@ -8,6 +8,7 @@ import TableFilters from "../../../components/blocks/TableFilters.astro";
 import Tabs from "../../../components/blocks/Tabs.astro";
 import Alert from "../../../components/ui/Alert.astro";
 import Button from "../../../components/ui/Button.astro";
+import TextLink from "../../../components/ui/TextLink.astro";
 import Admin from "../../../layouts/Admin.astro";
 import { mayChange } from "../../../lib/admin/pages";
 import { reportPage, trainingTabs } from "../../../lib/admin/training";
@@ -17,6 +18,17 @@ const { response, data } = await reportPage(Astro);
 if (response) return response;
 const grouped = data.group !== "";
 const canManage = await mayChange(Astro, "project.assignments.manage");
+const canRemind = await mayChange(Astro, "project.team.remind");
+/** A row's counts, each a link to the assignments behind it when there are any. */
+const counts = (row: (typeof data.rows)[number]) =>
+	[
+		{ key: "total", label: "assigned", value: row.total },
+		{ key: "onTime", label: "completed on time", value: row.onTime },
+		{ key: "late", label: "completed late", value: row.late, hide: true },
+		{ key: "overdue", label: "overdue", value: row.overdue },
+		{ key: "excused", label: "excused", value: row.excused, hide: true },
+		{ key: "expired", label: "expired", value: row.expired, hide: true },
+	] as const;
 ---
 
 <Admin title="Required training" minutesLeft={data.minutesLeft}>
@@ -26,6 +38,14 @@ const canManage = await mayChange(Astro, "project.assignments.manage");
 		description={`The courses and paths people must take, and where each person stands, as of ${data.asOf}.`}
 	>
 		<Button slot="actions" variant="secondary" href={data.csvHref} data-training-csv>Download CSV</Button>
+		{
+			canRemind && data.overdue && (
+				<form slot="actions" method="post">
+					<input type="hidden" name="do" value="remind" />
+					<Button variant="secondary" type="submit" data-remind-overdue>Remind everyone overdue</Button>
+				</form>
+			)
+		}
 		{canManage && <Button slot="actions" variant="primary" href="/admin/training/assign">Assign training</Button>}
 	</PageHeader>
 	<Tabs label="Required training" items={trainingTabs("report")} />
@@ -82,12 +102,23 @@ const canManage = await mayChange(Astro, "project.assignments.manage");
 							</span>
 						)}
 					</td>
-					<td class="text-end tabular-nums">{row.total}</td>
-					<td class="text-end tabular-nums" data-on-time>{row.onTime}</td>
-					<td class="hidden text-end tabular-nums md:table-cell">{row.late}</td>
-					<td class="text-end tabular-nums" data-overdue>{row.overdue}</td>
-					<td class="hidden text-end tabular-nums md:table-cell" data-excused>{row.excused}</td>
-					<td class="hidden text-end tabular-nums md:table-cell">{row.expired}</td>
+					{counts(row).map((count) => {
+						const href = row.links[count.key];
+						return (
+							<td
+								class={`text-end tabular-nums${"hide" in count ? " hidden md:table-cell" : ""}`}
+								data-count={count.key}
+							>
+								{href ? (
+									<TextLink href={href} aria-label={`${count.value} ${count.label}: ${row.title}`}>
+										{count.value}
+									</TextLink>
+								) : (
+									count.value
+								)}
+							</td>
+						);
+					})}
 				</tr>
 			))
 		}

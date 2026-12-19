@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { assignmentsPage, reportPage } from "../../src/lib/admin/training";
-import { adminPage, list, monopane } from "./admin-harness";
+import { overviewPage } from "../../src/lib/admin/pages";
+import { assignmentPage, assignmentsPage, reportPage } from "../../src/lib/admin/training";
+import { adminPage, list, location, monopane } from "./admin-harness";
 
 vi.mock("cloudflare:workers", () => ({ env: {} }));
 afterEach(() => vi.unstubAllGlobals());
@@ -43,5 +44,106 @@ describe("the training report", () => {
 		});
 		const result = await reportPage(adminPage("/admin/training"));
 		expect(result.data?.rows[0]?.href).toBeNull();
+	});
+});
+
+describe("overdue training (#1057)", () => {
+	const row = {
+		courseId: "crs_1",
+		pathId: null,
+		title: "Safety",
+		group: null,
+		total: 4,
+		assigned: 0,
+		completedOnTime: 1,
+		completedLate: 0,
+		overdue: 2,
+		excused: 1,
+		expired: 0,
+		olderVersion: 0,
+	};
+	const assignment = {
+		id: "asg_1",
+		userId: "usr_ann",
+		courseId: "crs_1",
+		pathId: null,
+		title: "Safety",
+		kind: "initial",
+		cycle: 1,
+		state: "overdue",
+		dueAt: "2026-01-01T00:00:00.000Z",
+		dueChanges: [],
+		completedAt: null,
+		completedOnTime: null,
+		excusedAt: null,
+		recurrenceMonths: null,
+		lastRemindedAt: "2026-12-10T09:00:00.000Z",
+		createdAt: "2025-12-01T00:00:00.000Z",
+	};
+
+	it("links each count of the report to the assignments behind it, but none while grouped", async () => {
+		monopane({ "GET /compliance": { asOf: "2026-12-18T00:00:00Z", summary: [row] } });
+		const result = await reportPage(adminPage("/admin/training"));
+		expect(result.data?.rows[0]?.links).toEqual({
+			total: "/admin/training/assignments?target=course%3Acrs_1",
+			onTime: "/admin/training/assignments?state=completed&target=course%3Acrs_1",
+			overdue: "/admin/training/assignments?state=overdue&target=course%3Acrs_1",
+			excused: "/admin/training/assignments?state=excused&target=course%3Acrs_1",
+		});
+		expect(result.data?.overdue).toBe(true);
+
+		monopane({ "GET /compliance": { asOf: "2026-12-18T00:00:00Z", summary: [row] } });
+		const grouped = await reportPage(adminPage("/admin/training?group=department"));
+		expect(grouped.data?.rows[0]?.links).toEqual({});
+	});
+
+	it("reminds everyone overdue from the report, and one person from their assignment", async () => {
+		const calls = monopane({ "POST /users/reminders": { sent: 3, skipped: 0 } });
+		const all = await reportPage(adminPage("/admin/training", { form: { do: "remind" } }));
+		expect(calls.find((call) => call.method === "POST")?.body).toEqual({});
+		expect(decodeURIComponent(location(all) ?? "")).toContain("Reminded 3 people");
+		monopane({ "POST /users/reminders": { sent: 1, skipped: 0 } });
+		const grouped = await reportPage(
+			adminPage("/admin/training?group=department", { form: { do: "remind" } }),
+		);
+		expect(location(grouped)).toMatch(/^\/admin\/training\?group=department&done=/);
+
+		const one = monopane({
+			"GET /assignments/asg_1": assignment,
+			"POST /users/reminders": { sent: 0, skipped: 1 },
+		});
+		const sent = await assignmentPage(
+			adminPage("/admin/training/assignments/asg_1", {
+				form: { do: "remind" },
+				params: { assignmentId: "asg_1" },
+			}),
+		);
+		expect(one.find((call) => call.method === "POST")?.body).toEqual({ userIds: ["usr_ann"] });
+		expect(decodeURIComponent(location(sent) ?? "")).toContain("Nobody was emailed");
+	});
+
+	it("says when an open assignment's person was last reminded", async () => {
+		monopane({
+			"GET /assignments/asg_1": assignment,
+			"GET /users": list([{ id: "usr_ann", externalId: "ann", displayName: "Ann", email: null }]),
+		});
+		const page = await assignmentPage(
+			adminPage("/admin/training/assignments/asg_1", { params: { assignmentId: "asg_1" } }),
+		);
+		expect(page.data?.facts).toContainEqual({
+			name: "Reminders",
+			value: "Last reminded on 10 December 2026",
+		});
+	});
+
+	it("tells the Overview how much training is overdue", async () => {
+		monopane({
+			"GET /courses": list([]),
+			"GET /users": list([]),
+			"GET /stats": { totalUsers: 0, totalEnrollments: 0, completedEnrollments: 0 },
+			"GET /compliance": { summary: [{ ...row, expired: 1 }] },
+		});
+		const result = await overviewPage(adminPage("/admin"));
+		expect(result.data?.overdue).toBe(3);
 	});
 });
