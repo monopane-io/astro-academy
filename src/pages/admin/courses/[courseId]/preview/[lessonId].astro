@@ -38,7 +38,7 @@ const { course, lesson } = data;
 	}
 
 	{data.activities.length === 0 && <Alert variant="info" class="mt-8">This lesson has nothing in it yet.</Alert>}
-	{data.activities.map((activity) => <Activity activity={activity} action={data.action} preview />)}
+	{data.activities.map((activity, i) => <Activity first={i === 0} activity={activity} action={data.action} preview />)}
 
 	<LessonNav previous={data.previous} following={data.following} courseHref={course.href} />
 </Lesson>

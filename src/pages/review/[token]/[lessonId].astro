@@ -37,8 +37,8 @@ if (!data) Astro.response.status = 410;
 				)}
 			</PageIntro>
 			<Objectives class="mt-8" title={t("lessonView.inThisLesson")} items={data.lesson.objectives} />
-			{data.activities.map((activity) => (
-				<Activity activity={activity} action={data.action} preview />
+			{data.activities.map((activity, i) => (
+				<Activity first={i === 0} activity={activity} action={data.action} preview />
 			))}
 			<LessonNav previous={data.previous} following={data.following} courseHref={data.course.href} />
 		</Lesson>

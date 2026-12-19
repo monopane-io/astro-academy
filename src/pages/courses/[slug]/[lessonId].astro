@@ -63,7 +63,7 @@ const lessonDone = data.activities.length > 0 && left.length === 0;
 				)
 			}
 			{!data.locked && data.activities.length === 0 && <Alert variant="info" class="mt-8">{t("lessonView.empty")}</Alert>}
-			{data.activities.map((activity) => <Activity activity={activity} action={data.action} lang={activity.lang ?? course.lang} />)}
+			{data.activities.map((activity, i) => <Activity first={i === 0} activity={activity} action={data.action} lang={activity.lang ?? course.lang} />)}
 
 			{
 				data.courseCompleted ? (

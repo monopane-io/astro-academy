@@ -1,6 +1,7 @@
 ---
 import type { LessonPage } from "../../lib/pages";
 import { surface } from "../../lib/ui";
+import Icon from "../ui/Icon.astro";
 import LessonOutlineList from "./LessonOutlineList.astro";
 
 /**
@@ -17,11 +18,14 @@ interface Props {
 const { course, outline } = Astro.props;
 ---
 
-<p class="mb-4 text-sm">
-	<a class="text-muted-foreground hover:text-primary" href={course.href} lang={course.lang}>{course.title}</a>
+<p class="no-print mb-4 text-sm">
+	<a class="inline-flex items-center gap-1 text-muted-foreground hover:text-primary" href={course.href} lang={course.lang}><Icon name="chevron-left" size="sm" />{course.title}</a>
 </p>
-<details class:list={[surface, "lg:hidden"]} data-outline="folded">
-	<summary class="cursor-pointer px-4 py-3 font-semibold text-sm">{Astro.locals.t("lessonOutline.contents")}</summary>
+<details class:list={[surface, "group/disclosure lg:hidden"]} data-outline="folded">
+	<summary class="flex cursor-pointer list-none items-center gap-2 px-4 py-3 font-semibold text-sm rounded-md outline-hidden hover:text-primary focus-visible:ring-[3px] focus-visible:ring-ring/50 [&::-webkit-details-marker]:hidden">
+		<Icon name="chevron-right" size="sm" class="transition group-open/disclosure:rotate-90 rtl:group-open/disclosure:-rotate-90" />
+		{Astro.locals.t("lessonOutline.contents")}
+	</summary>
 	<div class="px-4 pb-3">
 		<LessonOutlineList outline={outline} />
 	</div>

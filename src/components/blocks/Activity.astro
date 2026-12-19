@@ -37,15 +37,17 @@ interface Props {
 	preview?: boolean;
 	/** The language the course is written in, when it says. */
 	lang?: string | null;
+	/** The first activity of a lesson: no rule above it. */
+	first?: boolean;
 }
 
-const { activity, action, preview = false, lang } = Astro.props;
+const { activity, action, preview = false, lang, first = false } = Astro.props;
 const { t } = Astro.locals;
 const tone = activity.done ? "success" : "neutral";
 const doneState = activity.done ? t("activity.done") : t("activity.notDone");
 ---
 
-<section class="mt-10 flex flex-col gap-4 border-border border-t pt-10" id={activity.id} data-activity={activity.type}>
+<section class:list={["flex flex-col gap-4", first ? "mt-8" : "mt-10 border-border border-t pt-10"]} id={activity.id} data-activity={activity.type}>
 	{activity.type === "quiz" && <Quiz quiz={activity} action={action} preview={preview} lang={lang} />}
 
 	{
