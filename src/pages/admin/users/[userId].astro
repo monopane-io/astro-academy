@@ -14,7 +14,6 @@ import Button from "../../../components/ui/Button.astro";
 import Field from "../../../components/ui/Field.astro";
 import Menu from "../../../components/ui/Menu.astro";
 import MenuItem from "../../../components/ui/MenuItem.astro";
-import Progress from "../../../components/ui/Progress.astro";
 import TextLink from "../../../components/ui/TextLink.astro";
 import Admin from "../../../layouts/Admin.astro";
 import { STATUS_TONES } from "../../../lib/admin/grading";
@@ -98,7 +97,7 @@ const facts = [
 					</p>
 				)
 			}
-			<div id="work" class="flex flex-col gap-3" data-admin-user-work>
+			<div id="work" class="flex flex-col items-start gap-3" data-admin-user-work>
 				{
 					data.work.facts.length > 0 ? (
 						<Facts title="Work" stacked items={data.work.facts} />
@@ -109,7 +108,7 @@ const facts = [
 				{
 					data.work.company && (
 						<Button href={data.work.company.href} variant="secondary" data-admin-user-company>
-							{`Their company: ${data.work.company.name}`}
+							{`Open ${data.work.company.name}`}
 						</Button>
 					)
 				}
@@ -158,7 +157,6 @@ const facts = [
 					columns={[
 						{ label: "Course", sortHref: data.sort.course.href, sorted: data.sort.course.sorted },
 						{ label: "Status" },
-						{ label: "Progress", hide: true },
 						{ label: "Enrolled", align: "right", hide: true, sortHref: data.sort.enrolled.href, sorted: data.sort.enrolled.sorted },
 						...(data.canChange ? [{ label: "", align: "right" as const }] : []),
 					]}
@@ -174,19 +172,11 @@ const facts = [
 						<tr data-admin-enrollment={enrollment.courseTitle}>
 							<td>
 								<a class="font-medium hover:text-primary" href={enrollment.courseHref}>{enrollment.courseTitle}</a>
-								<span class="block text-muted-foreground text-xs md:hidden">{enrollment.progressLabel}</span>
+								<span class="block text-muted-foreground text-xs">{enrollment.progressLabel}</span>
 								{enrollment.imported && <span class="block text-muted-foreground text-xs" data-imported>{enrollment.imported}</span>}
 							</td>
 							<td>
 								<Badge variant={enrollment.completed ? "success" : "neutral"} data-state>{enrollment.status}</Badge>
-							</td>
-							<td class="hidden md:table-cell">
-								<span class="flex items-center gap-3">
-									{enrollment.activitiesTotal !== null && (
-										<Progress class="w-20" value={enrollment.activitiesDone} max={enrollment.activitiesTotal} aria-label={`Progress in ${enrollment.courseTitle}`} />
-									)}
-									<span class="whitespace-nowrap text-muted-foreground tabular-nums">{enrollment.progressLabel}</span>
-								</span>
 							</td>
 							<td class="hidden whitespace-nowrap text-end text-muted-foreground md:table-cell">
 								{enrollment.enrolledOn}
