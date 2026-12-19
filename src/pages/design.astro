@@ -659,9 +659,12 @@ const handInSample = (status: "waiting" | "not_passed" | "passed"): HandInView =
 				</FieldGroup>
 			</Card>
 			<Card title="Who a training reaches">
-				<FieldGroup>
-					<TrainingAudienceFields values={{}} groups={[{ value: "finance", label: "Finance" }]} />
-				</FieldGroup>
+				<form>
+					<FieldGroup>
+						<RadioGroup label="Who" name="who" value="work" options={[{ value: "work", label: "By work details" }, { value: "group", label: "A group" }, { value: "directory", label: "A directory group" }]} />
+						<TrainingAudienceFields values={{}} groups={[{ value: "finance", label: "Finance" }]} />
+					</FieldGroup>
+				</form>
 			</Card>
 		</div>
 	</Section>

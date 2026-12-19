@@ -210,6 +210,11 @@ test("a user sees required training first and confirms an acknowledgement; an ad
 	await page.getByRole("link", { name: "Assign training" }).click();
 	await page.getByLabel("Course or path").selectOption({ label: third.title });
 	await page.getByLabel("These people").check();
+	await expect(page.getByLabel("Group field")).toBeHidden();
+	await page.getByLabel("A group").check();
+	await expect(page.getByLabel("Group field")).toBeVisible();
+	await expect(page.getByLabel("Email addresses or references")).toBeHidden();
+	await page.getByLabel("These people").check();
 	await page.getByLabel("Email addresses or references").fill(email);
 	await page.getByLabel("Due by the end of").fill("2099-06-30");
 	await page.getByRole("button", { name: "Assign", exact: true }).click();

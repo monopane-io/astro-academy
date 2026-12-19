@@ -65,8 +65,8 @@ const canWrite = await mayChange(Astro, "project.content.write");
 			value={values.who ?? "all"}
 			options={[
 				{ value: "all", label: "Everyone", hint: "Every user of the academy, and each new one." },
-				{ value: "work", label: "By work details", hint: "Everyone in a department, a location, a job title or a cost center, or who reports to one manager." },
-				{ value: "group", label: "A group", hint: "Everyone with a field set to a value, such as department: Finance." },
+				{ value: "work", label: "By work details", hint: "Everyone in a department, location, job title, cost center or company, or who reports to one manager." },
+				{ value: "group", label: "A group", hint: "Everyone with a field of your own data set to a value, such as team: Finance." },
 				...(data.groups.length > 0
 					? [{ value: "directory", label: "A directory group", hint: "Everyone your company directory has in a group, such as Finance." }]
 					: []),

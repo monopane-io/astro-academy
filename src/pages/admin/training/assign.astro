@@ -60,15 +60,17 @@ const canWrite = await mayChange(Astro, "project.content.write");
 			value={values.who ?? "people"}
 			options={[
 				{ value: "people", label: "These people", hint: "Named one per line below." },
-				{ value: "work", label: "By work details", hint: "Everyone in a department, a location, a job title or a cost center, or who reports to one manager." },
-				{ value: "group", label: "A group", hint: "Everyone with a field set to a value, such as department: Finance." },
+				{ value: "all", label: "Everyone", hint: "Every user of the academy now. To include people who join later, make a rule." },
+				{ value: "work", label: "By work details", hint: "Everyone in a department, location, job title, cost center or company, or who reports to one manager." },
+				{ value: "group", label: "A group", hint: "Everyone with a field of your own data set to a value, such as team: Finance." },
 				...(data.groups.length > 0
 					? [{ value: "directory", label: "A directory group", hint: "Everyone your company directory has in a group, such as Finance." }]
 					: []),
-				{ value: "all", label: "Everyone", hint: "Every user of the academy now. To include people who join later, make a rule." },
 			]}
 		/>
-		<Field label="Email addresses or references" name="people" as="textarea" rows={4} value={values.people} optional />
+		<div data-who="people">
+			<Field label="Email addresses or references" name="people" as="textarea" rows={4} value={values.people} optional />
+		</div>
 		<TrainingAudienceFields values={values} groups={data.groups} />
 		<Field label="Due by the end of" name="dueAt" type="date" value={values.dueAt} required />
 		<Field

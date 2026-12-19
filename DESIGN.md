@@ -363,7 +363,7 @@ next one is on its way.
 `FormCard` (`upload` when it sends a file, as the list of people does),
 `DeleteAction`, `ScheduleFields` (the publish and unpublish times of a course, module, lesson or path, inside its `FormCard`), `LtiRegistrationFields` (what an LMS gives you for an LTI 1.3
 registration, inside a `FormCard`), `TrainingAudienceFields` (the work detail,
-group and directory group fields that say who a training reaches), `Checklist`,
+group and directory group fields that say who a training reaches; each shows only while its `who` radio value, `work`, `group` or `directory`, is checked in the same form), `Checklist`,
 `CourseHeader` (with "Preview as a learner"),
 `LessonHeader`, `PathHeader`, `Prices` (a course's or path's prices on its
 admin page: the list, the form that adds one, the question before archiving

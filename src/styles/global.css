@@ -276,6 +276,20 @@
 		scroll-padding-bottom: 8rem;
 	}
 
+	/* A form's "Who" choice: the fields of the other choices are hidden
+	   (the training forms; CSS only, so it works without script). */
+	[data-who] {
+		display: none;
+	}
+	form:has(input[name="who"][value="people"]:checked) [data-who="people"],
+	form:has(input[name="who"][value="directory"]:checked) [data-who="directory"] {
+		display: block;
+	}
+	form:has(input[name="who"][value="work"]:checked) [data-who="work"],
+	form:has(input[name="who"][value="group"]:checked) [data-who="group"] {
+		display: flex;
+	}
+
 	body {
 		@apply bg-background font-sans text-foreground antialiased;
 	}
