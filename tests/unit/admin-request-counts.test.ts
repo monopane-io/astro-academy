@@ -234,6 +234,9 @@ describe("a page of many rows", () => {
 			"GET /courses": list(enrollments.map((e) => ({ id: e.courseId, title: e.courseId }))),
 			"GET /users/usr_ann/path-enrollments": list([]),
 			"GET /paths": list([]),
+			"GET /users/usr_ann/assignments": list([
+				{ id: "asg_1", title: "Safety", state: "overdue", dueAt: "2027-01-01T00:00:00Z" },
+			]),
 			"GET /progress": list(
 				enrollments.map((e) => ({
 					enrollmentId: e.id,
@@ -263,10 +266,11 @@ describe("a page of many rows", () => {
 			adminPage("/admin/users/usr_ann", { params: { userId: "usr_ann" } }),
 		);
 		expect(result.data?.enrollments).toHaveLength(MANY);
+		expect(result.data?.required).toHaveLength(1);
 		expect(result.data?.quizzes).toHaveLength(MANY);
 		expect(result.data?.quizzes[0]?.usedLabel).toBe("1 of 3 used");
 		expect(calls.find((call) => call.path === "/activities")?.query.get("type")).toBe("quiz");
-		expect(calls.length).toBeLessThan(16);
+		expect(calls.length).toBeLessThan(17);
 	});
 
 	it("Assignments reads every person on the page in one request", async () => {

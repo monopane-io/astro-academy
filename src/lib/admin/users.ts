@@ -26,6 +26,7 @@ import {
 import { addedWhenTheySignIn, canAddAhead, canInvite, enrollable, personAction } from "./people";
 import { plainReference } from "./plain-words";
 import { connectionPath } from "./sso";
+import { type ApiAssignment, STATE_LABEL } from "./training";
 import { type WorkFacts, type WorkUser, managerNamed, nameOf, workFacts } from "./work";
 
 interface ApiUser extends WorkUser {
@@ -447,6 +448,8 @@ export interface UserData {
 	/** What they can be enrolled in. */
 	targets: { value: string; label: string }[];
 	paths: UserPath[];
+	/** The training required of them, each with its state and due date. */
+	required: { title: string; href: string; state: string; status: string; due: string }[];
 	/** The enrolments shown: narrowed to `status`, in `sort` order. */
 	enrollments: UserEnrollment[];
 	/** All the user's enrolments, before the filter. */
@@ -575,6 +578,7 @@ export function userPage(context: PageContext): Promise<PageResult<UserData>> {
 			submissions,
 			points,
 			sessions,
+			assignments,
 			crmRecordUrl,
 		] = await Promise.all([
 			api.all<ApiEnrollment>(`/users/${userId}/enrollments`, { include: "progress" }),
@@ -590,6 +594,10 @@ export function userPage(context: PageContext): Promise<PageResult<UserData>> {
 				.get<MyPoints>(`/users/${userId}/points`)
 				.catch(() => null),
 			personSessions(api, userId),
+			// Nothing for an admin who may not read assignments, or an older Monopane.
+			api
+				.all<ApiAssignment>(`/users/${userId}/assignments`)
+				.catch(() => []),
 			// Nothing while the academy has no CRM connected.
 			api
 				.get<{ data: { recordUrl: string | null }[] }>("/crm-connection/people", { userId })
@@ -719,6 +727,13 @@ export function userPage(context: PageContext): Promise<PageResult<UserData>> {
 					completedOn: enrollment.completedAt ? longDate(enrollment.completedAt) : null,
 				}))
 				.sort((a, b) => a.title.localeCompare(b.title)),
+			required: assignments.map((a) => ({
+				title: a.title ?? "A course that was deleted",
+				href: `/admin/training/assignments/${a.id}`,
+				state: a.state,
+				status: STATE_LABEL[a.state] ?? a.state,
+				due: longDate(a.dueAt),
+			})),
 			enrollments: shown,
 			enrollmentCount: rows.length,
 			status,

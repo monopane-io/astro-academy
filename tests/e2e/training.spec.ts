@@ -172,6 +172,10 @@ test("a user sees required training first and confirms an acknowledgement; an ad
 	await expect(safetyRow.locator("[data-count=overdue]")).toHaveText("1");
 	await expect(page.locator("[data-remind-overdue]")).toHaveCount(0);
 
+	// The person's page lists the training required of them.
+	await page.goto(`/admin/users/${userId}`);
+	await expect(page.locator(`[data-admin-required="${safety.title}"]`)).toBeVisible();
+
 	// The overview's notice opens the people overdue, who can all be reminded after a question.
 	await page.goto("/admin");
 	await page.locator("[data-admin-overdue]").getByRole("link").click();

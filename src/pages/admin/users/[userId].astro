@@ -18,6 +18,7 @@ import TextLink from "../../../components/ui/TextLink.astro";
 import Admin from "../../../layouts/Admin.astro";
 import { STATUS_TONES } from "../../../lib/admin/grading";
 import { mayChange } from "../../../lib/admin/pages";
+import { stateTone } from "../../../lib/admin/training";
 import { ENROLLMENT_STATES, userPage } from "../../../lib/admin/users";
 
 const { response, data } = await userPage(Astro);
@@ -135,6 +136,26 @@ const facts = [
 				}
 			</div>
 		</div>
+
+	{
+		data.required.length > 0 && (
+			<Section title="Required training" id="required">
+				<Table label="Required training" columns={[{ label: "Training" }, { label: "Status" }, { label: "Due", align: "right" }]}>
+					{data.required.map((item) => (
+						<tr data-admin-required={item.title}>
+							<td>
+								<a class="font-medium hover:text-primary" href={item.href}>{item.title}</a>
+							</td>
+							<td>
+								<Badge variant={stateTone(item.state)}>{item.status}</Badge>
+							</td>
+							<td class="whitespace-nowrap text-end text-muted-foreground">{item.due}</td>
+						</tr>
+					))}
+				</Table>
+			</Section>
+		)
+	}
 
 	<Section title="Courses" id="courses">
 		{
