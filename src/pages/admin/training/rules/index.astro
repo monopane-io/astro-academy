@@ -62,6 +62,7 @@ const canManage = await mayChange(Astro, "project.assignments.manage");
 							)}
 							<span class="block text-muted-foreground text-sm">{rule.who}</span>
 							<span class="block text-sm text-muted-foreground" data-rule-reach>{rule.reach}</span>
+							<span class="block text-muted-foreground text-sm md:hidden">{rule.title}</span>
 						</td>
 						<td class="hidden md:table-cell">{rule.title}</td>
 						<td class="whitespace-nowrap">{rule.due}</td>

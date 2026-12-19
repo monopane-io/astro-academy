@@ -81,7 +81,7 @@ const offLink =
 			{ label: "Person" },
 			{ label: "Course", hide: true },
 			{ label: "Status" },
-			{ label: "When", align: "right", hide: true },
+			{ label: "When", align: "right" },
 			...(canRemind && data.remindersOn ? [{ label: "" }] : []),
 		]}
 	>
@@ -111,7 +111,7 @@ const offLink =
 							{row.stateLabel}
 						</Badge>
 					</td>
-					<td class="hidden whitespace-nowrap text-end text-muted-foreground text-sm md:table-cell">
+					<td class="whitespace-nowrap text-end text-muted-foreground text-sm">
 						{row.when}
 						{row.reminded && <span class="block text-xs" data-reminded>{row.reminded}</span>}
 					</td>

@@ -48,7 +48,9 @@ const counts = (row: (typeof data.rows)[number]) =>
 		)
 	}
 
-	<Stats items={data.totals} data-training-totals />
+	<div class="mb-6">
+		<Stats items={data.totals} data-training-totals />
+	</div>
 
 	<Table
 		label="Training report"
