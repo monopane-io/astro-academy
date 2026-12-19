@@ -10,6 +10,7 @@ import Table from "../../../components/blocks/Table.astro";
 import Tabs from "../../../components/blocks/Tabs.astro";
 import Alert from "../../../components/ui/Alert.astro";
 import Button from "../../../components/ui/Button.astro";
+import Progress from "../../../components/ui/Progress.astro";
 import Admin from "../../../layouts/Admin.astro";
 import { feedbackPage, reportsTabs } from "../../../lib/admin/surveys";
 
@@ -72,14 +73,25 @@ const { course } = data;
 							{course.count === 1 ? "1 person has" : `${course.count} people have`} answered. What they said shows once three or more have.
 						</Alert>
 					) : (
-						<Stats
-							data-feedback-stats
-							items={[
-								{ label: "Answers", value: course.count },
-								{ label: "Average rating", value: course.average ?? "", hint: "Out of 5" },
-								...course.scores.map((s) => ({ label: `Rated ${s.score}`, value: s.count })),
-							]}
-						/>
+						<div class="flex flex-col gap-6" data-feedback-stats>
+							<Stats
+								items={[
+									{ label: "Answers", value: course.count },
+									{ label: "Average rating", value: course.average ?? "No ratings", hint: course.average ? "Out of 5" : undefined },
+								]}
+							/>
+							{course.scores.some((s) => s.count > 0) && (
+								<ul class="flex flex-col gap-2" aria-label="Answers by rating" data-feedback-ratings>
+									{course.scores.map((s) => (
+										<li class="flex items-center gap-3 text-sm">
+											<span class="w-16 shrink-0">Rated {s.score}</span>
+											<Progress class="flex-1" value={s.count} max={Math.max(...course.scores.map((r) => r.count))} aria-label={`Rated ${s.score}`} />
+											<span class="w-10 shrink-0 text-end tabular-nums">{s.count}</span>
+										</li>
+								))}
+								</ul>
+							)}
+						</div>
 					)}
 				</Section>
 

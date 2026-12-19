@@ -333,7 +333,7 @@ function courseView(result: ApiCourseResult, names: Map<string, string>): Feedba
 		title: result.title,
 		count: result.count,
 		withheld: result.withheld,
-		average: result.withheld ? null : average(result.average),
+		average: result.withheld || result.average === null ? null : average(result.average),
 		scores: (result.distribution ?? []).map((count, i) => ({ score: i + 1, count })).reverse(),
 		months: result.months.map((month) => ({
 			month: monthName(month.month),

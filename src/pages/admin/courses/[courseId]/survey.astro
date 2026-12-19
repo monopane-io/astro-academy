@@ -11,7 +11,7 @@ import RadioGroup from "../../../../components/ui/RadioGroup.astro";
 import TextLink from "../../../../components/ui/TextLink.astro";
 import Admin from "../../../../layouts/Admin.astro";
 import { mayChange } from "../../../../lib/admin/pages";
-import { courseSurveyPage } from "../../../../lib/admin/surveys";
+import { FEEDBACK_PATH, courseSurveyPage } from "../../../../lib/admin/surveys";
 
 const { response, data } = await courseSurveyPage(Astro);
 if (response) return response;
@@ -29,7 +29,9 @@ const modes = [
 
 	<p class="mb-8 max-w-prose text-muted-foreground text-sm">
 		What a person is asked once they complete this course. The academy's survey is set in{" "}
-		<TextLink href={data.academyHref}>Settings, Course survey</TextLink>.
+		<TextLink href={data.academyHref}>Settings, Course survey</TextLink>.{" "}
+		What people answered is in{" "}
+		<TextLink href={`${FEEDBACK_PATH}?course=${encodeURIComponent(Astro.params.courseId ?? "")}`}>Course feedback</TextLink>.
 	</p>
 
 	{
