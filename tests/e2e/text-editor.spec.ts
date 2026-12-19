@@ -173,7 +173,7 @@ test("an admin writes a reading without Markdown, and a user sees it as written"
 	expect(markdown).toMatch(new RegExp(`^${VIDEO.replace(/[.?]/g, "\\$&")}$`, "m"));
 	expect(markdown).toMatch(/^> \[!TIP\]\n> Mind this\.$/m);
 	await page.getByRole("button", { name: "Add reading" }).click();
-	await expect(done).toHaveText("Reading added as a draft");
+	await expect(done).toHaveText("Reading added as a draft.");
 
 	// --- Opened and saved again, nothing changes ---------------------------------
 	await page.getByRole("link", { name: "Welcome" }).click();
@@ -182,7 +182,7 @@ test("an admin writes a reading without Markdown, and a user sees it as written"
 	const stored = await box.inputValue();
 	expect(stored).toBe(markdown);
 	await page.getByRole("button", { name: "Save reading" }).click();
-	await expect(done).toHaveText("Reading saved");
+	await expect(done).toHaveText("Reading saved.");
 	await page.getByRole("link", { name: "Welcome" }).click();
 	await expect(box).toHaveValue(stored);
 	const readingUrl = page.url().split("?")[0] ?? "";
@@ -214,7 +214,7 @@ test("an admin writes a reading without Markdown, and a user sees it as written"
 	await expect(plainBox).toHaveValue(stored);
 	await plainBox.fill(`${stored}\n\nWritten *without* script.`);
 	await noScript.getByRole("button", { name: "Save reading" }).click();
-	await expect(noScript.locator("[data-admin-done]")).toHaveText("Reading saved");
+	await expect(noScript.locator("[data-admin-done]")).toHaveText("Reading saved.");
 	await plain.close();
 
 	// --- A quiz question's explanation, written in the editor ----------------------
@@ -232,12 +232,12 @@ test("an admin writes a reading without Markdown, and a user sees it as written"
 	await page.keyboard.press("Control+B");
 	await page.keyboard.type("Day one");
 	await page.getByRole("button", { name: "Add quiz" }).click();
-	await expect(done).toHaveText("Quiz added as a draft");
+	await expect(done).toHaveText("Quiz added as a draft.");
 	await page.locator("[data-admin-question] a").first().click();
 	await expect(page.locator("textarea[name=explanation]")).toHaveValue("The lesson is **Day one**");
 	// Saving the question keeps its explanation.
 	await page.getByRole("button", { name: "Save question" }).click();
-	await expect(done).toHaveText("Question saved");
+	await expect(done).toHaveText("Question saved.");
 	await page.locator("[data-admin-question] a").first().click();
 	await expect(explanation.locator("strong")).toHaveText("Day one");
 
@@ -245,7 +245,7 @@ test("an admin writes a reading without Markdown, and a user sees it as written"
 	await page.goto(courseUrl);
 	await page.getByRole("button", { name: "Publish everything" }).click();
 	await page.getByRole("alertdialog").getByRole("button", { name: "Publish everything" }).click();
-	await expect(done).toHaveText("The course and everything in it is published");
+	await expect(done).toHaveText("The course and everything in it is published.");
 	const userContext = await browser.newContext();
 	const user = await userContext.newPage();
 	await user.goto(`/sign-in?next=${encodeURIComponent(`/courses/${slug}`)}`);
@@ -315,7 +315,7 @@ test("Enter on the dialog's Cancel cancels, and text typed after Plain text is w
 	await expect(box).toBeVisible();
 	await box.fill("Written in the editor.\n\nTyped as text.");
 	await page.getByRole("button", { name: "Add reading" }).click();
-	await expect(done).toHaveText("Reading added as a draft");
+	await expect(done).toHaveText("Reading added as a draft.");
 	await page.getByRole("link", { name: "Notes" }).click();
 	await expect(box).toHaveValue("Written in the editor.\n\nTyped as text.");
 	// The editor again, for whoever uses this browser next.

@@ -152,7 +152,9 @@ Where things go, every time:
   `PaymentStatus` above them says how a payment stands on the way back. A
   price is never a badge. With more than one price, the first has the page's
   one primary button.
-- A change that worked is a `Toast`. A change that was refused is an `Alert`
+- A change that worked is a `Toast`: a sentence with its full stop, one line on a
+  desktop and two at most on a phone, read out by a screen reader once the page is in,
+  and closing it returns focus to where it was. A change that was refused is an `Alert`
   that stays until the person has dealt with it. `Notice` does both.
 - Status is a `Badge`. Progress through steps is the track.
 
@@ -220,8 +222,9 @@ Fix what you find before you describe the work. Then run `npm run check`,
   as they are done. Lessons in a course, courses in a path, set-up steps, and
   the ring and bar in the same colour. Anything that shows progress through
   steps uses it. Nothing borrows it as decoration.
-- **Motion.** A page swaps in place with a thin bar across the top. The
-  drawer slides, a toast fades, a skeleton pulses. Nothing else moves, and
+- **Motion.** A page swaps in place with a thin bar across the top, the new
+  one replacing the old at once (no crossfade). The
+  drawer slides, a toast fades out in 200ms, a skeleton pulses. Nothing else moves, and
   everything stops for a person who asks for reduced motion. A drawer, dialog
   or menu opens in 250ms or less and leaves in 200 or less. The top bar
   claims no amount for a wait of unknown length: it moves without creeping

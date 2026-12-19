@@ -86,7 +86,7 @@ test("an admin uploads a cover, a picture and a PDF, and deletes one from Files"
 		test.skip(process.env.SCORM_TEST !== "required", "This Monopane has no file storage");
 	}
 	await expect(done).toHaveText(
-		"Reading added as a draft, with the picture at the end of its text",
+		"Reading added as a draft, with the picture at the end of its text.",
 	);
 	await expect(heading).toHaveText("Exposure");
 	await inMarkdown(page);
@@ -112,7 +112,7 @@ test("an admin uploads a cover, a picture and a PDF, and deletes one from Files"
 		buffer: PDF,
 	});
 	await page.getByRole("button", { name: "Save reading" }).click();
-	await expect(done).toHaveText("Reading saved, with the PDF at the end of its text");
+	await expect(done).toHaveText("Reading saved, with the PDF at the end of its text.");
 	await inMarkdown(page);
 	const document =
 		/\[Week 1 worksheet \(PDF\)\]\((https?:\/\/[^)]+\/f\/[0-9a-f]{32}\/Week-1-worksheet\.pdf)\)$/;
@@ -144,7 +144,7 @@ test("an admin uploads a cover, a picture and a PDF, and deletes one from Files"
 		buffer: PNG,
 	});
 	await page.getByRole("button", { name: "Save course" }).click();
-	await expect(done).toHaveText("Course saved, with its new cover picture");
+	await expect(done).toHaveText("Course saved, with its new cover picture.");
 	const cover = page.locator("[data-admin-cover]");
 	await expect(cover).toHaveAttribute("src", /--content\.[^/]+\/f\/[0-9a-f]{32}\/cover\.png$/);
 	await expect
@@ -152,13 +152,13 @@ test("an admin uploads a cover, a picture and a PDF, and deletes one from Files"
 		.toBe(2);
 	// Saving the form again keeps it: its address is the uploaded one.
 	await page.getByRole("button", { name: "Save course" }).click();
-	await expect(done).toHaveText("Course saved");
+	await expect(done).toHaveText("Course saved.");
 	await expect(page.locator("[data-admin-cover]")).toHaveCount(1);
 	// What it keeps in view when cropped goes in its address, and the content
 	// address answers it smaller, cropped there, in AVIF or WebP (#960).
 	await page.getByLabel("What the cover keeps in view when it is cropped").selectOption("The top");
 	await page.getByRole("button", { name: "Save course" }).click();
-	await expect(done).toHaveText("Course saved");
+	await expect(done).toHaveText("Course saved.");
 	await expect(cover).toHaveAttribute("src", /\/cover\.png\?focus=0\.5,0$/);
 	await expect(page.getByLabel("What the cover keeps in view when it is cropped")).toHaveValue(
 		"0.5,0",
@@ -185,7 +185,7 @@ test("an admin uploads a cover, a picture and a PDF, and deletes one from Files"
 		.getByRole("alertdialog", { name: "Delete Week-1-worksheet.pdf?" })
 		.getByRole("button", { name: "Delete", exact: true })
 		.click();
-	await expect(done).toHaveText("File deleted");
+	await expect(done).toHaveText("File deleted.");
 	await expect(rows.filter({ hasText: title })).toHaveCount(2);
 	// Asked past the tab's cache, which keeps a file an hour.
 	expect((await tab.goto(`${pdfUrl}?after-deleting`))?.status()).toBe(404);
@@ -195,7 +195,7 @@ test("an admin uploads a cover, a picture and a PDF, and deletes one from Files"
 	await page.goto(courseUrl);
 	await page.getByRole("button", { name: "Publish everything" }).click();
 	await page.getByRole("alertdialog").getByRole("button", { name: "Publish everything" }).click();
-	await expect(done).toHaveText("The course and everything in it is published");
+	await expect(done).toHaveText("The course and everything in it is published.");
 	const userContext = await browser.newContext();
 	const user = await userContext.newPage();
 	await user.goto(`/sign-in?next=${encodeURIComponent(`/courses/${slug}`)}`);
@@ -244,7 +244,7 @@ test("an admin makes and changes a question of each kind, one with a picture", a
 	await page.getByLabel("First question", { exact: true }).fill("Water is wet.");
 	await page.getByLabel("Right answers, one per line").fill("True");
 	await page.getByRole("button", { name: "Add quiz" }).click();
-	await expect(done).toHaveText("Quiz added as a draft");
+	await expect(done).toHaveText("Quiz added as a draft.");
 	await expect(rows).toHaveCount(1);
 	await expect(rows.first()).toContainText("One right answer");
 	const quizUrl = page.url().split("?")[0] ?? "";
@@ -258,7 +258,7 @@ test("an admin makes and changes a question of each kind, one with a picture", a
 		await page.getByLabel("Right answers, one per line").fill(answers);
 		await more?.();
 		await page.getByRole("button", { name: "Add question" }).click();
-		await expect(done).toHaveText("Question added");
+		await expect(done).toHaveText("Question added.");
 	};
 
 	// Matching, with a picture: refused without saying what it shows.
@@ -282,7 +282,7 @@ test("an admin makes and changes a question of each kind, one with a picture", a
 	if (await unavailable.count()) {
 		test.skip(process.env.SCORM_TEST !== "required", "This Monopane has no file storage");
 	}
-	await expect(done).toHaveText("Question added");
+	await expect(done).toHaveText("Question added.");
 
 	await add("ordering", "Put the steps in order.", "Plug it in\nSwitch it on\nLog in");
 	await add("numeric", "How many sides has a square?", "4", async () => {
@@ -306,12 +306,12 @@ test("an admin makes and changes a question of each kind, one with a picture", a
 	await expect(page.getByLabel("Remove the picture")).not.toBeChecked();
 	await page.getByLabel("Question", { exact: true }).fill("Match each code.");
 	await page.getByRole("button", { name: "Save question" }).click();
-	await expect(done).toHaveText("Question saved");
+	await expect(done).toHaveText("Question saved.");
 	await rows.nth(3).getByRole("link").first().click();
 	await expect(page.getByLabel("The right number")).toHaveValue("4");
 	await page.getByLabel("How far off still counts as right").fill("0,5");
 	await page.getByRole("button", { name: "Save question" }).click();
-	await expect(done).toHaveText("Question saved");
+	await expect(done).toHaveText("Question saved.");
 	await rows.nth(3).getByRole("link").first().click();
 	await expect(page.getByLabel("How far off still counts as right")).toHaveValue("0.5");
 	await expect(page.getByLabel("Unit")).toHaveValue("sides");

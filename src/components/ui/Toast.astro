@@ -19,7 +19,7 @@ const rest = Astro.props;
 	{...rest}
 >
 	<Icon name="circle-check" class="text-success" />
-	<span class="flex-1"><slot /></span>
+	<span class="flex-1" data-toast-words><slot /></span>
 	<button
 		class="cursor-pointer rounded-xs opacity-70 outline-hidden hover:opacity-100 focus-visible:ring-[3px] focus-visible:ring-ring/50"
 		type="button"

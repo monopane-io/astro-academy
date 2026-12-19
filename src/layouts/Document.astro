@@ -417,10 +417,28 @@ const theme = themeColors(brand);
 				}
 			});
 
-			// A toast's close button takes the toast away at once.
+			// A toast's close button takes the toast away at once,
+			// and focus goes back to where it was.
+			let before: Element | null = null;
+			document.addEventListener("focusin", (event) => {
+				if (event.target instanceof Element && !event.target.closest("[data-dismiss]")) before = event.target;
+			});
 			document.addEventListener("click", (event) => {
 				const button = event.target instanceof Element ? event.target.closest("[data-dismiss]") : null;
-				button?.parentElement?.remove();
+				if (!button) return;
+				button.parentElement?.remove();
+				if (before instanceof HTMLElement && before.isConnected) before.focus();
+			});
+			// A toast arrives with the page, which a screen reader does not read
+			// out; its words are put into its live region once the page is in.
+			document.addEventListener("astro:page-load", () => {
+				for (const words of document.querySelectorAll("[data-toast-words]")) {
+					const html = words.innerHTML;
+					words.innerHTML = "";
+					setTimeout(() => {
+						words.innerHTML = html;
+					}, 150);
+				}
 			});
 
 			// A menu (a <details data-menu>) closes when something outside it is

@@ -121,7 +121,7 @@ test.describe("single sign-on in the admin area", () => {
 		await page.getByRole("button", { name: "Make a set-up link" }).click();
 		const shown = page.locator("[data-admin-sso-shown=link]");
 		await expect(shown).toBeVisible();
-		await expect(page.getByText("Set-up link made: copy it below")).toBeVisible();
+		await expect(page.getByText("Set-up link made.")).toBeVisible();
 		await expect(page.getByText("Connection added")).toHaveCount(0);
 		await expect(shown.getByLabel("Set-up link")).toHaveValue(/\/sso\/setup\/msu_/);
 		await page.goto(connectionPage);

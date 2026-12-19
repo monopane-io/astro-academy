@@ -70,14 +70,14 @@ test("an admin uploads a SCORM package, and a user plays it in the lesson", asyn
 		buffer: scormPackage(),
 	});
 	await page.getByRole("button", { name: "Upload package" }).click();
-	await expect(done).toHaveText("Package uploaded: SCORM 1.2");
+	await expect(done).toHaveText("Package uploaded: SCORM 1.2.");
 	await expect(page.locator("[data-admin-package]")).toContainText("Hello, SCORM");
 	await expect(page.locator("[data-admin-package]")).toContainText("index.html");
 
 	await page.goto(courseUrl);
 	await page.getByRole("button", { name: "Publish everything" }).click();
 	await page.getByRole("alertdialog").getByRole("button", { name: "Publish everything" }).click();
-	await expect(done).toHaveText("The course and everything in it is published");
+	await expect(done).toHaveText("The course and everything in it is published.");
 
 	// A course of one package: its page shows the package and replaces it,
 	// with no lesson page to open.
@@ -92,7 +92,7 @@ test("an admin uploads a SCORM package, and a user plays it in the lesson", asyn
 		buffer: scormPackage(),
 	});
 	await own.getByRole("button", { name: "Replace package" }).click();
-	await expect(done).toHaveText("Package uploaded: SCORM 1.2");
+	await expect(done).toHaveText("Package uploaded: SCORM 1.2.");
 	expect(page.url().split("?")[0]).toBe(courseUrl);
 
 	// --- A user plays it ------------------------------------------------------

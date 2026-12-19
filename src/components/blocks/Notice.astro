@@ -16,7 +16,9 @@ interface Props {
 	link?: { href: string; label: string };
 }
 
-const { done, error, keep, link } = Astro.props;
+const { error, keep, link } = Astro.props;
+// Every toast is a sentence, with its full stop.
+const done = Astro.props.done?.replace(/([^.!?:])$/, "$1.");
 const dismissed = new URL(Astro.url);
 dismissed.searchParams.delete("keep");
 dismissed.searchParams.delete("done");

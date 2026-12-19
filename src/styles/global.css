@@ -612,13 +612,14 @@ html:has(.drawer:popover-open) {
 }
 
 /*
- * Moving between pages: the new page fades in quickly over the old one. The
+ * Moving between pages: the new page replaces the old at once, never the two
+ * half-transparent together. The
  * bar across the top stays where it is, and so do the course contents from
  * one lesson to the next (src/layouts/Lesson.astro).
  */
 ::view-transition-old(root),
 ::view-transition-new(root) {
-	animation-duration: 140ms;
+	animation: none;
 }
 
 /*
@@ -674,7 +675,7 @@ main[data-refreshing] {
 		translate: 0 0.5rem;
 	}
 	6%,
-	88% {
+	96% {
 		opacity: 1;
 		translate: 0 0;
 	}
@@ -700,7 +701,7 @@ main[data-refreshing] {
 
 	@keyframes toast {
 		0%,
-		88% {
+		96% {
 			opacity: 1;
 		}
 		100% {

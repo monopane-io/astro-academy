@@ -560,7 +560,7 @@ export function connectionPage(context: PageContext): Promise<PageResult<Connect
 			peopleHref: `/admin/users?company=${encodeURIComponent(connection.name)}`,
 			reportsHref: `/admin/reports?company=${encodeURIComponent(connection.name)}`,
 			values: { ...storedValues(connection), ...typed },
-			done: shown?.kind === "link" ? "Set-up link made: copy it below" : doneMessage(context),
+			done: shown?.kind === "link" ? "Set-up link made." : doneMessage(context),
 			error,
 			minutesLeft: minutesLeft(session.expires),
 		};

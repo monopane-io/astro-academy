@@ -234,8 +234,19 @@ test("an admin builds a course in the editor, and a user takes it", async ({ pag
 	await page.getByLabel("Topics").fill("Onboarding, Basics");
 	await page.getByLabel("How long it takes, in minutes").fill("15");
 	await page.getByRole("button", { name: "Save course" }).click();
-	await expect(done).toHaveText("Course saved");
+	await expect(done).toHaveText("Course saved.");
 	await expect(page.getByLabel("Topics")).toHaveValue("Onboarding, Basics");
+	// A toast leaves in 200ms or less, and closing it puts focus back where it was.
+	// (The last 4% of the toast's animation is its fade, so its seconds times 40 are the milliseconds.)
+	const leaveMs = await done.evaluate(
+		(el) =>
+			Math.max(...getComputedStyle(el).animationDuration.split(",").map(Number.parseFloat)) * 40,
+	);
+	expect(leaveMs).toBeLessThanOrEqual(200);
+	await page.getByLabel("Topics").focus();
+	await done.getByRole("button", { name: "Dismiss" }).click();
+	await expect(done).toHaveCount(0);
+	await expect(page.getByLabel("Topics")).toBeFocused();
 	// What Monopane refuses is said, and what was typed is still there.
 	await page.getByLabel("Or a link to a picture").evaluate((input: HTMLInputElement) => {
 		input.removeAttribute("pattern");
@@ -254,7 +265,7 @@ test("an admin builds a course in the editor, and a user takes it", async ({ pag
 	const criteria = page.getByLabel("What a person had to do");
 	await criteria.fill("Finish **every** lesson.");
 	await page.getByRole("button", { name: "Save badge" }).click();
-	await expect(done).toHaveText("Badge saved");
+	await expect(done).toHaveText("Badge saved.");
 	await expect(criteria).toHaveValue("Finish **every** lesson.");
 	await expect(page.getByLabel("Title")).toHaveValue(title);
 	// A refused badge keeps what was typed in it, and the details as stored.
@@ -274,7 +285,7 @@ test("an admin builds a course in the editor, and a user takes it", async ({ pag
 	await expect(heading).toHaveText(title);
 	await page.getByLabel("New module").fill("Week one");
 	await page.getByRole("button", { name: "Add module" }).click();
-	await expect(done).toHaveText("Module added");
+	await expect(done).toHaveText("Module added.");
 	await page.getByLabel("New lesson", { exact: true }).fill("Day one");
 	await page.getByLabel("Module", { exact: true }).selectOption({ label: "Week one" });
 	await page.getByRole("button", { name: "Add lesson" }).click();
@@ -292,14 +303,14 @@ test("an admin builds a course in the editor, and a user takes it", async ({ pag
 	await page.getByRole("button", { name: "Plain text" }).click();
 	await page.locator("textarea[name=content]").fill("# Hello\n\nThis is **your** first day.");
 	await page.getByRole("button", { name: "Add reading" }).click();
-	await expect(done).toHaveText("Reading added as a draft");
+	await expect(done).toHaveText("Reading added as a draft.");
 	await expect(page).toHaveURL(new RegExp(`${lessonId}\\?done=`));
 
 	await addActivity("Link");
 	await page.getByLabel("Title").fill("The handbook");
 	await page.getByLabel("Address of the link").fill("https://example.com/handbook");
 	await page.getByRole("button", { name: "Add link" }).click();
-	await expect(done).toHaveText("Link added as a draft");
+	await expect(done).toHaveText("Link added as a draft.");
 
 	await addActivity("Quiz");
 	await page.getByLabel("Title").fill("Check in");
@@ -315,7 +326,7 @@ test("an admin builds a course in the editor, and a user takes it", async ({ pag
 	await expect(page.getByLabel("Choices, one per line")).toHaveValue("Day one\nDay two");
 	await page.getByLabel("Right answers, one per line").fill("Day one");
 	await page.getByRole("button", { name: "Add quiz" }).click();
-	await expect(done).toHaveText("Quiz added as a draft");
+	await expect(done).toHaveText("Quiz added as a draft.");
 	// A new quiz stays open, for its other questions.
 	await expect(heading).toHaveText("Check in");
 	await expect(page.locator("[data-admin-question]")).toHaveCount(1);
@@ -326,12 +337,12 @@ test("an admin builds a course in the editor, and a user takes it", async ({ pag
 	await page.getByLabel("Question", { exact: true }).fill("A course is made of ___.");
 	await page.getByLabel("Right answers, one per line").fill("lessons\nlesson");
 	await page.getByRole("button", { name: "Add question" }).click();
-	await expect(done).toHaveText("Question added");
+	await expect(done).toHaveText("Question added.");
 	await expect(page.locator("[data-admin-question]")).toHaveCount(2);
 	// One attempt only: the admin gives it back further down.
 	await page.getByLabel("Attempts allowed").fill("1");
 	await page.getByRole("button", { name: "Save quiz" }).click();
-	await expect(done).toHaveText("Quiz saved");
+	await expect(done).toHaveText("Quiz saved.");
 	await expect(page.getByLabel("Attempts allowed")).toHaveValue("1");
 	await expect(page.locator("[data-admin-question]")).toHaveCount(2);
 
@@ -345,9 +356,9 @@ test("an admin builds a course in the editor, and a user takes it", async ({ pag
 	);
 	await page.getByLabel("Title").fill("Welcome");
 	await page.getByRole("button", { name: "Save reading" }).click();
-	await expect(done).toHaveText("Reading saved");
+	await expect(done).toHaveText("Reading saved.");
 	await rowAction("The handbook", "Move up");
-	await expect(done).toHaveText("Activity moved");
+	await expect(done).toHaveText("Activity moved.");
 	// The first row's Move up is off for now: still reached, saying why (#1105).
 	await page
 		.locator("[data-admin-activity]")
@@ -388,7 +399,7 @@ test("an admin builds a course in the editor, and a user takes it", async ({ pag
 	await expect(draftsLeft.filter({ hasText: "Day one" })).toHaveCount(1);
 	await page.getByRole("button", { name: "Publish everything" }).click();
 	await publishAll.getByRole("button", { name: "Publish everything" }).click();
-	await expect(done).toHaveText("The course and everything in it is published");
+	await expect(done).toHaveText("The course and everything in it is published.");
 	await expect(draftsLeft).toHaveCount(0);
 	await expect(page.locator("[data-course-state]")).toHaveText("Published");
 	await expect(page.locator("[data-admin-lesson='Day one'] [data-state]")).toHaveText("Published");
@@ -485,7 +496,7 @@ test("an admin builds a course in the editor, and a user takes it", async ({ pag
 	await expect(attempts.locator("[data-attempts-used]")).toHaveText("1 of 1 used");
 	await expect(attempts).toContainText("None left");
 	await attempts.getByRole("button", { name: "Reset attempts at Check in" }).click();
-	await expect(done).toHaveText("Attempts reset for Check in");
+	await expect(done).toHaveText("Attempts reset for Check in.");
 	await expect(attempts.locator("[data-attempts-used]")).toHaveText("0 of 1 used");
 	await expect(attempts.getByRole("button")).toHaveCount(0);
 	// The user's next try is the first again, with no wait, and passes.
@@ -544,7 +555,7 @@ test("an admin builds a course in the editor, and a user takes it", async ({ pag
 		.getByRole("alertdialog", { name: `Move ${title} back to draft?` })
 		.getByRole("button", { name: "Move back to draft" })
 		.click();
-	await expect(done).toHaveText("Course moved back to draft");
+	await expect(done).toHaveText("Course moved back to draft.");
 	await expect(page.locator("[data-course-state]")).toHaveText("Draft");
 	await page.getByRole("link", { name: "Details", exact: true }).click();
 	// The page is swapped in place; the menu to press is the new page's.
@@ -563,7 +574,7 @@ test("an admin builds a course in the editor, and a user takes it", async ({ pag
 	await openDelete();
 	await confirm.getByRole("button", { name: "Delete", exact: true }).click();
 	await expect(page).toHaveURL(/\/admin\/courses\?done=/);
-	await expect(done).toHaveText("Course moved to the trash");
+	await expect(done).toHaveText("Course moved to the trash.");
 	await expect(page.locator(`[data-admin-course="${slug}"]`)).toHaveCount(0);
 	// It waits in the Trash, and comes back from there as it was (#957).
 	await page.goto("/admin/trash");
@@ -593,7 +604,7 @@ test("an admin builds a course in the editor, and a user takes it", async ({ pag
 	await page.setViewportSize({ width: 1280, height: 720 });
 	await page.getByLabel(`Actions for ${title}`, { exact: true }).click();
 	await page.getByRole("button", { name: "Restore", exact: true }).click();
-	await expect(done).toHaveText("Restored");
+	await expect(done).toHaveText("Restored.");
 	await expect(page.locator(`[data-admin-trash="${title}"]`)).toHaveCount(0);
 	await page.goto("/admin/courses");
 	await expect(page.locator(`[data-admin-course="${slug}"]`)).toHaveCount(1);
@@ -630,18 +641,18 @@ test("an admin makes a learning path, orders its courses and publishes it", asyn
 	for (const course of ["A tour of this academy", "Taking a path"]) {
 		await page.getByLabel("Course to add").selectOption({ label: course });
 		await page.getByRole("button", { name: "Add course" }).click();
-		await expect(done).toHaveText("Course added");
+		await expect(done).toHaveText("Course added.");
 	}
 	await expect(rows).toHaveCount(2);
 	await rowAction("Taking a path", "Move up");
-	await expect(done).toHaveText("Course moved");
+	await expect(done).toHaveText("Course moved.");
 	await expect(rows.first()).toHaveAttribute("data-admin-path-course", "Taking a path");
 	await rowAction("Taking a path", "Make optional");
-	await expect(done).toHaveText("The course is now optional");
+	await expect(done).toHaveText("The course is now optional.");
 	await expect(rows.first().locator("[data-state]")).toHaveText("Optional");
 
 	await page.getByRole("button", { name: "Publish path" }).click();
-	await expect(done).toHaveText("Path published");
+	await expect(done).toHaveText("Path published.");
 	await expect(page.locator("[data-path-state]")).toHaveText("Published");
 
 	// A visitor sees it, in that order, the optional course marked.
@@ -662,7 +673,7 @@ test("an admin makes a learning path, orders its courses and publishes it", asyn
 		.getByRole("alertdialog", { name: `Delete ${title}?` })
 		.getByRole("button", { name: "Delete", exact: true })
 		.click();
-	await expect(done).toHaveText("Path moved to the trash");
+	await expect(done).toHaveText("Path moved to the trash.");
 	await expect(page.locator(`[data-admin-path="${slug}"]`)).toHaveCount(0);
 	await page.goto("/courses/taking-a-path");
 	await expect(page.getByRole("heading", { level: 1 })).toHaveText("Taking a path");
@@ -725,7 +736,7 @@ test("an admin sends a course to another LMS, downloads its package and turns it
 		.getByRole("alertdialog", { name: `Delete the dispatch to ${name}?` })
 		.getByRole("button", { name: "Delete", exact: true })
 		.click();
-	await expect(done).toHaveText("Dispatch deleted");
+	await expect(done).toHaveText("Dispatch deleted.");
 	await expect(row).toHaveCount(0);
 });
 
@@ -995,7 +1006,7 @@ test("an admin uses a module of another course, takes it out again, and sets wha
 		.getByLabel("Module", { exact: true })
 		.selectOption({ label: `${module} (Safety at work ${stamp})` });
 	await page.getByRole("button", { name: "Use in this course" }).click();
-	await expect(done).toHaveText("Module added at the end of this course");
+	await expect(done).toHaveText("Module added at the end of this course.");
 	await expect(page.locator("[data-module-shared]")).toHaveText(`Also in Safety at work ${stamp}`);
 
 	// Taken out here, it stays in its own course.
@@ -1016,7 +1027,7 @@ test("an admin uses a module of another course, takes it out again, and sets wha
 	await page.getByLabel("Within a number of months").check();
 	await page.getByLabel(/^Months/).fill("6");
 	await page.getByRole("button", { name: "Save", exact: true }).click();
-	await expect(done).toHaveText("Saved");
+	await expect(done).toHaveText("Saved.");
 	await page.reload();
 	await expect(page.getByLabel("Within a number of months")).toBeChecked();
 	await expect(page.getByLabel(/^Months/)).toHaveValue("6");
@@ -1068,16 +1079,16 @@ test("an admin adds people, uploads a list, enrols and drops them, and ends acce
 	await page.getByLabel(`Actions for ${TOUR}`, { exact: true }).click();
 	await page.getByRole("button", { name: "Drop from course", exact: true }).click();
 	await drop.getByRole("button", { name: "Drop", exact: true }).click();
-	await expect(done).toHaveText(`Dropped from ${TOUR}`);
+	await expect(done).toHaveText(`Dropped from ${TOUR}.`);
 	await expect(tour.locator("[data-state]")).toHaveText("Dropped");
 	await page.getByLabel(`Actions for ${TOUR}`, { exact: true }).click();
 	await page.getByRole("button", { name: "Enrol again", exact: true }).click();
-	await expect(done).toHaveText(`Enrolled again in ${TOUR}`);
+	await expect(done).toHaveText(`Enrolled again in ${TOUR}.`);
 	await expect(tour.locator("[data-state]")).toHaveText("In progress");
 	// And a path, from the same form.
 	await page.getByLabel("Enrol in").selectOption({ label: "Academy basics (path)" });
 	await page.getByRole("button", { name: "Enrol", exact: true }).click();
-	await expect(done).toHaveText("Enrolled");
+	await expect(done).toHaveText("Enrolled.");
 	await expect(page.locator('[data-admin-path-enrollment="Academy basics"]')).toBeVisible();
 
 	// --- They sign in for the first time and find what they were given --------
@@ -1101,14 +1112,14 @@ test("an admin adds people, uploads a list, enrols and drops them, and ends acce
 	const end = page.getByRole("alertdialog", { name: "End Ada Lovelace's access?" });
 	await expect(end).toContainText("Their progress and certificates are kept");
 	await end.getByRole("button", { name: "End access", exact: true }).click();
-	await expect(done).toHaveText("Ada Lovelace can no longer sign in");
+	await expect(done).toHaveText("Ada Lovelace can no longer sign in.");
 	await expect(page.locator("[data-person-state]")).toHaveText("Deactivated");
 	const refused = await signInAs(ada);
 	await expect(refused.user).toHaveURL(/\/signed-out\?ended$/);
 	await expect(refused.user.getByRole("heading", { level: 1 })).toHaveText("Your access has ended");
 	await refused.context.close();
 	await page.getByRole("button", { name: "Let them sign in again" }).click();
-	await expect(done).toHaveText("Ada Lovelace can sign in again");
+	await expect(done).toHaveText("Ada Lovelace can sign in again.");
 	await expect(page.locator("[data-person-state]")).toHaveCount(0);
 
 	// --- A list from a spreadsheet: a bad file adds nobody, and says where -----
@@ -1320,7 +1331,7 @@ test("an admin updates work details from a file, checked first, and a manager se
 	const company = `Client ${stamp}`;
 	await page.getByLabel(/^Company/).fill(company);
 	await page.getByRole("button", { name: "Save", exact: true }).click();
-	await expect(page.locator("[data-admin-done]")).toHaveText("Work details saved");
+	await expect(page.locator("[data-admin-done]")).toHaveText("Work details saved.");
 	await expect(page.locator("[data-admin-user-work]")).toContainText("Senior engineer");
 
 	// --- Their company: its people, and its reports narrowed to it (#1060) ----
@@ -1601,7 +1612,7 @@ test("removing an admin asks first, and a page with nothing to show says so (#58
 	const change = page.getByRole("region", { name: "Change the role of Sam Example" });
 	await change.getByRole("radio", { name: /^Viewer/ }).check();
 	await change.getByRole("button", { name: "Save" }).click();
-	await expect(page.locator("[data-admin-done]")).toHaveText("Role changed");
+	await expect(page.locator("[data-admin-done]")).toHaveText("Role changed.");
 	await expect(row).toContainText("Viewer");
 	await menu.click();
 	await row.getByRole("button", { name: "Remove" }).click();
@@ -1610,7 +1621,7 @@ test("removing an admin asks first, and a page with nothing to show says so (#58
 	await menu.click();
 	await row.getByRole("button", { name: "Remove" }).click();
 	await ask.getByRole("button", { name: "Remove", exact: true }).click();
-	await expect(page.locator("[data-admin-done]")).toHaveText("No longer an admin");
+	await expect(page.locator("[data-admin-done]")).toHaveText("No longer an admin.");
 	await expect(row).toHaveCount(0);
 
 	// An address nobody has is added as a person, and made an admin, in one step.

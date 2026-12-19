@@ -610,7 +610,7 @@ async function outlineAction(
 			}
 			// One request: the course and every draft in it (archived items stay archived).
 			await api.send("POST", `${base}/publish`);
-			return go(context, here, "The course and everything in it is published");
+			return go(context, here, "The course and everything in it is published.");
 		}
 		case "add-module": {
 			await api.send("POST", `${base}/modules`, { title: text(form, "title") });
