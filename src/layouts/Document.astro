@@ -398,6 +398,45 @@ const theme = themeColors(brand);
 					if (!(event.target instanceof Node) || !menu.contains(event.target)) menu.open = false;
 				}
 			});
+			// An open menu's panel is placed against the window, so no table or card
+			// that hides what overflows it cuts the panel off; upward when there is
+			// no room below. Without script it hangs below its button.
+			const placeMenu = (menu: HTMLDetailsElement) => {
+				const panel = menu.querySelector<HTMLElement>(":scope > [data-menu-panel]");
+				const button = menu.querySelector("summary")?.getBoundingClientRect();
+				if (!panel || !button) return;
+				// Measured unstyled, a panel scrolling inside itself would lose its place.
+				const scrolled = panel.scrollTop;
+				panel.style.cssText = "";
+				if (!menu.open) return;
+				const { left, width, height } = panel.getBoundingClientRect();
+				const gap = 4;
+				const below = innerHeight - button.bottom;
+				const up = below < height + gap && button.top > below;
+				// Taller than the room on its side, it scrolls inside itself.
+				const room = (up ? button.top : below) - 2 * gap;
+				const top = up ? Math.max(gap, button.top - gap - height) : button.bottom + gap;
+				const x = Math.min(Math.max(gap, left), innerWidth - width - gap);
+				panel.style.cssText = `position: fixed; margin: 0; inset: ${top}px auto auto ${x}px; max-height: ${room}px; overflow-y: auto`;
+				// Fixed is measured from an ancestor that is transformed or blurred (a sticky header), if any.
+				const at = panel.getBoundingClientRect();
+				panel.style.inset = `${2 * top - at.top}px auto auto ${2 * x - at.left}px`;
+				panel.scrollTop = scrolled;
+			};
+			document.addEventListener(
+				"toggle",
+				(event) => {
+					if (event.target instanceof HTMLDetailsElement && event.target.matches("[data-menu]")) placeMenu(event.target);
+				},
+				true,
+			);
+			const placeOpenMenus = (event: Event) => {
+				// A panel scrolling inside itself stays where it is.
+				if (event.target instanceof Element && event.target.closest("[data-menu-panel]")) return;
+				for (const menu of document.querySelectorAll<HTMLDetailsElement>("details[data-menu][open]")) placeMenu(menu);
+			};
+			document.addEventListener("scroll", placeOpenMenus, { capture: true, passive: true });
+			window.addEventListener("resize", placeOpenMenus);
 			document.addEventListener("keydown", (event) => {
 				if (event.key !== "Escape") return;
 				for (const menu of document.querySelectorAll<HTMLDetailsElement>("details[data-menu][open]")) {

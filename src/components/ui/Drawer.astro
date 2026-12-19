@@ -1,5 +1,6 @@
 ---
 import Icon from "./Icon.astro";
+import Tooltip from "./Tooltip.astro";
 
 /**
  * Navigation for a narrow window: one button, which slides a panel in from
@@ -17,6 +18,7 @@ interface Props {
 const { id, label } = Astro.props;
 ---
 
+<Tooltip text={label} side="bottom">
 <button
 	class="inline-flex cursor-pointer items-center justify-center rounded-lg p-2 text-foreground outline-hidden hover:bg-muted focus-visible:ring-[3px] focus-visible:ring-ring/50"
 	type="button"
@@ -25,6 +27,7 @@ const { id, label } = Astro.props;
 >
 	<Icon name="menu" class="size-6" />
 </button>
+</Tooltip>
 <div id={id} popover class="drawer" data-drawer>
 	<div class="flex h-dvh w-full max-w-74 flex-col overflow-auto bg-card text-foreground shadow-xl" data-drawer-panel>
 		<slot />

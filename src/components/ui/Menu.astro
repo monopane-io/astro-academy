@@ -1,10 +1,14 @@
 ---
 import Icon, { type IconName } from "./Icon.astro";
+import Tooltip from "./Tooltip.astro";
 
 /**
  * A small menu behind a button, for the less frequent actions on a row or a
  * page: move, unpublish, delete. It is a <details>, so it opens without any
- * script; the admin layout adds closing it on Escape or a click elsewhere.
+ * script; the admin layout adds closing it on Escape or a click elsewhere,
+ * and places it against the window, so no table or card around it cuts it
+ * off, opening upward when there is no room below. A button showing only
+ * its icon shows its name on hover and focus.
  * Put <MenuItem>s, or forms holding one, in the slot. The `trigger` slot
  * replaces what is on the button (an avatar and a name, for an account menu); its words are then the button's name, and `label` names the menu's group.
  */
@@ -21,8 +25,11 @@ interface Props {
 
 const { label, text, icon = "ellipsis", align = "end" } = Astro.props;
 const custom = Astro.slots.has("trigger");
+// Only an icon: its name appears beside it, before it so a table never cuts it off.
+const Named = text || custom ? Fragment : Tooltip;
 ---
 
+<Named text={label} side="start">
 <details class="group/menu relative" data-menu>
 	<summary
 		class:list={[
@@ -55,8 +62,10 @@ const custom = Astro.slots.has("trigger");
 			align === "start" ? "start-0" : "end-0",
 		]}
 		role="group"
+		data-menu-panel
 		aria-label={text || custom ? label : undefined}
 	>
 		<slot />
 	</div>
 </details>
+</Named>

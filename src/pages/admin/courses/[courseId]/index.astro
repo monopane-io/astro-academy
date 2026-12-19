@@ -185,13 +185,13 @@ const packageFields = (pkg: { lessonId: string; activityId: string }) => ({
 							)}
 							<MenuItem
 								fields={{ do: "move-module", id: section.module.id, direction: "up" }}
-								disabled={section.module.first}
+								disabled={section.module.first} reason="it is first"
 							>
 								Move up
 							</MenuItem>
 							<MenuItem
 								fields={{ do: "move-module", id: section.module.id, direction: "down" }}
-								disabled={section.module.last}
+								disabled={section.module.last} reason="it is last"
 							>
 								Move down
 							</MenuItem>
@@ -243,10 +243,10 @@ const packageFields = (pkg: { lessonId: string; activityId: string }) => ({
 									) : (
 										<MenuItem disabled>{ADMIN_TAKES_DOWN}</MenuItem>
 									)}
-									<MenuItem fields={{ do: "move-lesson", id: lesson.id, direction: "up" }} disabled={lesson.first}>
+									<MenuItem fields={{ do: "move-lesson", id: lesson.id, direction: "up" }} disabled={lesson.first} reason="it is first">
 										Move up
 									</MenuItem>
-									<MenuItem fields={{ do: "move-lesson", id: lesson.id, direction: "down" }} disabled={lesson.last}>
+									<MenuItem fields={{ do: "move-lesson", id: lesson.id, direction: "down" }} disabled={lesson.last} reason="it is last">
 										Move down
 									</MenuItem>
 								</Menu>

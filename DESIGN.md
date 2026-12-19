@@ -126,7 +126,10 @@ Where things go, every time:
 
 - The one primary action is in the page header on an admin page, and directly
   under the introduction on a user page.
-- Actions on a row are in a `Menu` at the end of the row.
+- Actions on a row are in a `Menu` at the end of the row. Its "…" shows its
+  name on hover and focus, and its panel is never cut off by the table.
+  A control whose words would repeat on every row names what it acts on
+  ("Remove Sam Example").
 - Deleting is the last line of a menu, in red, and asks once more in a
   `Dialog` that names what will go with it (`DeleteAction`). Anything else
   that cannot be taken back, such as a refund, asks the same way, with its
@@ -227,7 +230,9 @@ Fix what you find before you describe the work. Then run `npm run check`,
   editor with unsaved changes warns before the person leaves it. Anything
   done by dragging has a single-pointer way too (WCAG 2.5.7), as
   `PackageOrder` has Move up and Move down. An item the person may not use
-  yet is `aria-disabled` and stays focusable.
+  yet is `aria-disabled`, stays focusable and says why beside its words: a
+  `MenuItem` with `disabled` and a `reason` ("Move up (it is first)"), never
+  a native `disabled`, which the keyboard and a screen reader skip.
 - **Heights are minimums.** A control is `min-h-*`, not a fixed `h-*`, so a
   label in a taller script (Thai, Hindi) is not cut.
 

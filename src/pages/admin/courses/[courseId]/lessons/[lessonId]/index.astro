@@ -100,13 +100,13 @@ const { course, lesson } = data;
 								)}
 								<MenuItem
 									fields={{ do: "move-activity", id: activity.id, direction: "up" }}
-									disabled={activity.first}
+									disabled={activity.first} reason="it is first"
 								>
 									Move up
 								</MenuItem>
 								<MenuItem
 									fields={{ do: "move-activity", id: activity.id, direction: "down" }}
-									disabled={activity.last}
+									disabled={activity.last} reason="it is last"
 								>
 									Move down
 								</MenuItem>

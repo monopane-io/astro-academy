@@ -11,7 +11,10 @@ interface Props {
 	/** Where the form is sent; the page itself when left out. */
 	action?: string;
 	destructive?: boolean;
+	/** Shown but not for now: it stays focusable, does nothing and says `reason` beside its words. */
 	disabled?: boolean;
+	/** Why it cannot be used now: "it is first". */
+	reason?: string;
 	/** The id of a <Dialog> this line opens, instead of sending a form. */
 	dialog?: string;
 	/** Keep the page where it is after the form is sent. */
@@ -24,23 +27,29 @@ const {
 	fields = {},
 	destructive = false,
 	disabled = false,
+	reason,
 	stay = true,
 	dialog,
 } = Astro.props;
 const item = cx(
-	"flex w-full cursor-pointer items-center gap-2 rounded-sm px-2 py-1.5 text-start text-sm hover:bg-muted disabled:cursor-default disabled:opacity-45 disabled:hover:bg-transparent",
+	"flex w-full cursor-pointer items-center gap-2 rounded-sm px-2 py-1.5 text-start text-sm hover:bg-muted aria-disabled:cursor-default aria-disabled:text-muted-foreground aria-disabled:hover:bg-transparent",
 	"outline-hidden focus-visible:bg-muted",
 	destructive && "text-destructive hover:bg-destructive/10",
 );
 ---
 
 {
-	href ? (
+	disabled ? (
+		<button class={item} type="button" aria-disabled="true">
+			<slot />
+			{reason && ` (${reason})`}
+		</button>
+	) : href ? (
 		<a class={item} href={href}>
 			<slot />
 		</a>
 	) : dialog ? (
-		<button class={item} type="button" data-dialog-open={dialog} disabled={disabled}>
+		<button class={item} type="button" data-dialog-open={dialog}>
 			<slot />
 		</button>
 	) : (
@@ -48,7 +57,7 @@ const item = cx(
 			{Object.entries(fields).map(([name, value]) => (
 				<input type="hidden" name={name} value={value} />
 			))}
-			<button class={item} type="submit" disabled={disabled}>
+			<button class={item} type="submit">
 				<slot />
 			</button>
 		</form>

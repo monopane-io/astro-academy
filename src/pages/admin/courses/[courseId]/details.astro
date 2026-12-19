@@ -202,10 +202,10 @@ const shown = (value: string | undefined) => value || "Not stated";
 					data-admin-prerequisite={item.title}
 				>
 					{canChange && <Menu slot="actions" label={`Actions for ${item.title}`}>
-						<MenuItem fields={{ do: "move-prerequisite", id: item.id, direction: "up" }} disabled={item.first}>
+						<MenuItem fields={{ do: "move-prerequisite", id: item.id, direction: "up" }} disabled={item.first} reason="it is first">
 							Move up
 						</MenuItem>
-						<MenuItem fields={{ do: "move-prerequisite", id: item.id, direction: "down" }} disabled={item.last}>
+						<MenuItem fields={{ do: "move-prerequisite", id: item.id, direction: "down" }} disabled={item.last} reason="it is last">
 							Move down
 						</MenuItem>
 						<MenuItem fields={{ do: "remove-prerequisite", id: item.id }}>Remove</MenuItem>

@@ -59,10 +59,10 @@ const { path } = data;
 						</Badge>
 					)}
 					{canChange && <Menu slot="actions" label={`Actions for ${course.title}`}>
-						<MenuItem fields={{ do: "move-course", id: course.id, direction: "up" }} disabled={course.first}>
+						<MenuItem fields={{ do: "move-course", id: course.id, direction: "up" }} disabled={course.first} reason="it is first">
 							Move up
 						</MenuItem>
-						<MenuItem fields={{ do: "move-course", id: course.id, direction: "down" }} disabled={course.last}>
+						<MenuItem fields={{ do: "move-course", id: course.id, direction: "down" }} disabled={course.last} reason="it is last">
 							Move down
 						</MenuItem>
 						<MenuItem fields={{ do: "toggle-required", id: course.id }}>

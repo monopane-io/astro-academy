@@ -66,8 +66,8 @@ const companyHint = companies.length
 							</Badge>
 							{canManage && (
 								<Menu slot="actions" label={`Actions for ${admin.name}`}>
-									<MenuItem href={`?change=${admin.userId}#change-admin`}>Change role</MenuItem>
-									<DeleteAction part="item" do="remove-admin" of={admin.userId} label="Remove" />
+									<MenuItem href={`?change=${admin.userId}#change-admin`}>Change role of {admin.name}</MenuItem>
+									<DeleteAction part="item" do="remove-admin" of={admin.userId} label={`Remove ${admin.name}`} />
 								</Menu>
 							)}
 						</ItemRow>

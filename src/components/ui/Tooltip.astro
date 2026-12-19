@@ -2,22 +2,38 @@
 /**
  * A few words that appear over something when the pointer or the keyboard is
  * on it. It is for the eye only and is not read out: the control it explains
- * must carry a label of its own.
+ * must carry a label of its own. It hides while what it holds is open (a menu).
  */
 interface Props {
 	text: string;
+	/** Where the words appear: above, below (a button at the top of the window), or before it (a button at the end of a row, which a table would cut off above). */
+	side?: "top" | "bottom" | "start";
 }
 
-const { text } = Astro.props;
+const { text, side = "top" } = Astro.props;
+const place = {
+	top: [
+		"bottom-full start-1/2 mb-1.5 -translate-x-1/2 rtl:translate-x-1/2",
+		"top-full start-1/2 -mt-1 -translate-x-1/2 rtl:translate-x-1/2",
+	],
+	bottom: [
+		"top-full start-1/2 mt-1.5 -translate-x-1/2 rtl:translate-x-1/2",
+		"bottom-full start-1/2 -mb-1 -translate-x-1/2 rtl:translate-x-1/2",
+	],
+	start: ["end-full top-1/2 me-1.5 -translate-y-1/2", "start-full top-1/2 -ms-1 -translate-y-1/2"],
+}[side];
 ---
 
 <span class="group/tip relative inline-flex">
 	<slot />
 	<span
-		class="-translate-x-1/2 rtl:translate-x-1/2 pointer-events-none invisible absolute bottom-full start-1/2 z-50 mb-1.5 w-max max-w-56 text-balance rounded-md bg-foreground px-3 py-1.5 text-background text-xs opacity-0 transition-opacity delay-150 group-focus-within/tip:visible group-focus-within/tip:opacity-100 group-hover/tip:visible group-hover/tip:opacity-100"
+		class:list={[
+			"pointer-events-none invisible absolute z-50 w-max max-w-56 text-balance rounded-md bg-foreground px-3 py-1.5 text-background text-xs opacity-0 transition-opacity delay-150 group-focus-within/tip:visible group-focus-within/tip:opacity-100 group-hover/tip:visible group-hover/tip:opacity-100 group-has-[[open]]/tip:hidden",
+			place[0],
+		]}
 		aria-hidden="true"
 	>
 		{text}
-		<span class="-translate-x-1/2 rtl:translate-x-1/2 absolute top-full start-1/2 -mt-1 size-2.5 rotate-45 rounded-[2px] bg-foreground" />
+		<span class:list={["absolute size-2.5 rotate-45 rounded-[2px] bg-foreground", place[1]]} />
 	</span>
 </span>

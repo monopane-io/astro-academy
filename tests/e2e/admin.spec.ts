@@ -348,6 +348,17 @@ test("an admin builds a course in the editor, and a user takes it", async ({ pag
 	await expect(done).toHaveText("Reading saved");
 	await rowAction("The handbook", "Move up");
 	await expect(done).toHaveText("Activity moved");
+	// The first row's Move up is off for now: still reached, saying why (#1105).
+	await page
+		.locator("[data-admin-activity]")
+		.first()
+		.getByLabel(/^Actions for /)
+		.click();
+	const off = page.getByRole("button", { name: "Move up (it is first)" });
+	await off.focus();
+	await expect(off).toBeFocused();
+	await expect(off).toHaveAttribute("aria-disabled", "true");
+	await page.keyboard.press("Escape");
 	await expect(page.locator("[data-admin-activity]").first()).toHaveAttribute(
 		"data-admin-activity",
 		"Link",
@@ -557,6 +568,30 @@ test("an admin builds a course in the editor, and a user takes it", async ({ pag
 	await expect(page.locator(`[data-admin-course="${slug}"]`)).toHaveCount(0);
 	// It waits in the Trash, and comes back from there as it was (#957).
 	await page.goto("/admin/trash");
+	// The last row's menu is never cut off by its table, at a desktop's width
+	// or a phone's, and the "…" shows its name on focus (#1105).
+	for (const size of [
+		{ width: 1280, height: 720 },
+		{ width: 390, height: 844 },
+	]) {
+		await page.setViewportSize(size);
+		const last = page.locator("tbody details[data-menu]").last();
+		await last.locator("summary").focus();
+		await expect(last.locator("xpath=..").getByText(/^Actions for /)).toBeVisible();
+		await last.locator("summary").click();
+		const items = last.locator("[data-menu-panel] button");
+		await expect(items.first()).toBeVisible();
+		for (const item of await items.all()) {
+			const hit = await item.evaluate((element) => {
+				const box = element.getBoundingClientRect();
+				const at = document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2);
+				return box.top >= 0 && box.bottom <= innerHeight && !!at && element.contains(at);
+			});
+			expect(hit).toBe(true);
+		}
+		await page.keyboard.press("Escape");
+	}
+	await page.setViewportSize({ width: 1280, height: 720 });
 	await page.getByLabel(`Actions for ${title}`, { exact: true }).click();
 	await page.getByRole("button", { name: "Restore", exact: true }).click();
 	await expect(done).toHaveText("Restored");
