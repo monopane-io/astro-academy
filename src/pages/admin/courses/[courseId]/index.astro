@@ -13,6 +13,7 @@ import Alert from "../../../../components/ui/Alert.astro";
 import Badge from "../../../../components/ui/Badge.astro";
 import Button from "../../../../components/ui/Button.astro";
 import Dialog from "../../../../components/ui/Dialog.astro";
+import Field from "../../../../components/ui/Field.astro";
 import Input from "../../../../components/ui/Input.astro";
 import Menu from "../../../../components/ui/Menu.astro";
 import MenuItem from "../../../../components/ui/MenuItem.astro";
@@ -27,6 +28,7 @@ if (response) return response;
 const canChange = await mayChange(Astro, "project.content.write");
 const canPrice = await mayChange(Astro, "project.offers.manage");
 const { course, prices } = data;
+const modules = data.sections.flatMap((section) => (section.module ? [section.module] : []));
 const review = await submitsForReview(Astro);
 const packageFields = (pkg: { lessonId: string; activityId: string }) => ({
 	lessonId: pkg.lessonId,
@@ -251,28 +253,12 @@ const packageFields = (pkg: { lessonId: string; activityId: string }) => ({
 							)}
 						</ItemRow>
 					))}
-					{canChange && <li class="px-4 py-3 sm:px-5">
-						<form class="flex flex-wrap gap-2" method="post">
-							<input type="hidden" name="do" value="add-lesson" />
-							<input type="hidden" name="moduleId" value={section.module?.id ?? ""} />
-							<Input
-								class="min-w-0 flex-1"
-								name="title"
-								required
-								maxlength="500"
-								placeholder="Title of a new lesson"
-								aria-label={section.module ? `New lesson in ${section.module.title}` : "New lesson"}
-							/>
-							<Button type="submit">Add lesson</Button>
-						</form>
-						<TextLink
-							class="mt-2 inline-block text-sm"
-							href={`/admin/courses/scorm?as=lesson&course=${course.id}${section.module ? `&module=${section.module.id}` : ""}`}
-						>
-							{section.module ? `Add a lesson to ${section.module.title} from a SCORM package` : "Add a lesson from a SCORM package"}
-						</TextLink>
-					</li>}
 				</ItemList>
+				{canChange && section.module && (
+					<TextLink class="mt-2 inline-block text-sm" href={`/admin/courses/scorm?as=lesson&course=${course.id}&module=${section.module.id}`}>
+						Add a lesson to {section.module.title} from a SCORM package
+					</TextLink>
+				)}
 				{section.package && (
 					<div class="mt-4 flex flex-col gap-4" data-module-package={section.module?.title}>
 						<p class="text-muted-foreground text-sm">
@@ -287,6 +273,30 @@ const packageFields = (pkg: { lessonId: string; activityId: string }) => ({
 			</Section>
 		))
 	}
+
+	{canChange && <Section title="Add a lesson" id="add-lesson">
+		<form class="flex max-w-form flex-wrap gap-2" method="post">
+			<input type="hidden" name="do" value="add-lesson" />
+			<Input
+				class="min-w-0 flex-1"
+				name="title"
+				required
+				maxlength="500"
+				placeholder="Title of a new lesson"
+				aria-label="New lesson"
+			/>
+			{modules.length > 0 && (
+				<Field label="Module" name="moduleId" as="select">
+					<option value="">Not in a module</option>
+					{modules.map((m) => <option value={m.id}>{m.title}</option>)}
+				</Field>
+			)}
+			<Button type="submit">Add lesson</Button>
+		</form>
+		<p class="mt-4">
+			<TextLink href={`/admin/courses/scorm?as=lesson&course=${course.id}`}>Add a lesson from a SCORM package</TextLink>
+		</p>
+	</Section>}
 
 	{canChange && <Section
 		title="Modules"

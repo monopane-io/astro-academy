@@ -63,7 +63,7 @@ test("an admin uploads a cover, a picture and a PDF, and deletes one from Files"
 		"page",
 	);
 	await page.getByLabel("New lesson").fill("Light");
-	await page.getByRole("button", { name: "Add lesson" }).last().click();
+	await page.getByRole("button", { name: "Add lesson" }).click();
 	await expect(page).toHaveURL(/\/lessons\/lsn_/);
 	const lessonId = page.url().split("?")[0]?.split("/").pop() ?? "";
 
@@ -235,7 +235,7 @@ test("an admin makes and changes a question of each kind, one with a picture", a
 	await page.getByLabel("What it covers").fill("Every kind.");
 	await page.getByRole("button", { name: "Create course" }).click();
 	await page.getByLabel("New lesson").fill("Check");
-	await page.getByRole("button", { name: "Add lesson" }).last().click();
+	await page.getByRole("button", { name: "Add lesson" }).click();
 	await expect(page).toHaveURL(/\/lessons\/lsn_/);
 
 	// The first question: true or false, its two choices filled in.

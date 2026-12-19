@@ -46,7 +46,7 @@ test("an admin uploads a SCORM package, and a user plays it in the lesson", asyn
 		"page",
 	);
 	await page.getByLabel("New lesson").fill("The package");
-	await page.getByRole("button", { name: "Add lesson" }).last().click();
+	await page.getByRole("button", { name: "Add lesson" }).click();
 	await expect(page).toHaveURL(/\/lessons\/lsn_/);
 	const lessonId = page.url().split("?")[0]?.split("/").pop() ?? "";
 

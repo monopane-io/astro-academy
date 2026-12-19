@@ -189,6 +189,7 @@ test("an admin puts a price on the course from its admin page, and archives one"
 	const form = section.locator("[data-price-add]");
 	await expect(section.locator("[data-prices-none]")).toBeVisible();
 	await expect(section.locator("[data-prices-read-only]")).toHaveCount(0);
+	await section.locator("[data-price-add-details] summary").click();
 
 	// An amount it cannot read is refused in plain words, and what was typed stays.
 	await form.getByLabel("Name").fill("Lifetime access");
@@ -198,6 +199,8 @@ test("an admin puts a price on the course from its admin page, and archives one"
 	await expect(form.getByLabel("Name")).toHaveValue("Lifetime access");
 
 	const add = async (name: string, amount: string, interval: string) => {
+		if (!(await form.isVisible()))
+			await section.locator("[data-price-add-details] summary").click();
 		await form.getByLabel("Name").fill(name);
 		await form.getByLabel("Amount").fill(amount);
 		await form.getByLabel("Currency").selectOption("usd");
@@ -702,6 +705,7 @@ test("an admin makes a price for an organization's own LMS from the course's Pri
 	test.skip(!EMAIL || !PASSWORD, "MONOPANE_ADMIN_EMAIL and MONOPANE_ADMIN_PASSWORD are not set");
 	await adminSignIn(page, `/admin/courses/${courseId}`);
 	const form = page.locator("[data-price-add]");
+	await page.locator("[data-price-add-details] summary").click();
 	await form.getByLabel("Name").fill("Form LMS seats");
 	await form.getByLabel("Amount").fill("30");
 	await form.getByLabel("Sold").selectOption("lms");

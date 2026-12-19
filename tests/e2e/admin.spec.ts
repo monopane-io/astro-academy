@@ -275,8 +275,9 @@ test("an admin builds a course in the editor, and a user takes it", async ({ pag
 	await page.getByLabel("New module").fill("Week one");
 	await page.getByRole("button", { name: "Add module" }).click();
 	await expect(done).toHaveText("Module added");
-	await page.getByLabel("New lesson in Week one").fill("Day one");
-	await page.getByRole("button", { name: "Add lesson" }).last().click();
+	await page.getByLabel("New lesson", { exact: true }).fill("Day one");
+	await page.getByLabel("Module", { exact: true }).selectOption({ label: "Week one" });
+	await page.getByRole("button", { name: "Add lesson" }).click();
 	await expect(page).toHaveURL(/\/lessons\/lsn_/);
 	await expect(heading).toHaveText("Day one");
 	const lessonUrl = page.url().split("?")[0] ?? "";
