@@ -23,7 +23,7 @@ const { course } = data;
 <Admin title={course ? `${course.title}: feedback` : "Course feedback"} minutesLeft={data.minutesLeft}>
 	<Notice error={data.error} />
 	<PageHeader
-		title="Reports"
+		title="Course feedback"
 		description="What people said in the survey after each course, over the last twelve months. Anything fewer than three people answered shows only its count, so no answer can be traced to a person."
 	>
 		<Button slot="actions" variant="secondary" href={data.csvHref} data-feedback-csv>Download CSV</Button>

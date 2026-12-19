@@ -201,7 +201,8 @@ Fix what you find before you describe the work. Then run `npm run check`,
   beside it: a transparent outline that forced colours draws. Never use
   `outline-none` on a control that takes focus.
 - **Where you are.** The current page in any navigation is `bg-muted
-  text-foreground`. Tabs use a line in `primary`.
+  text-foreground`, hover only half of it (`bg-muted/50`). The admin menu adds
+  a bar in `primary`; tabs use a line in `primary`.
 - **Colour means something.** `brand` is the one main action. `primary` is
   progress, links and the current thing: text in `primary` is always a link;
   progress and the current tab use it for bars and lines only. `success` and `destructive` are

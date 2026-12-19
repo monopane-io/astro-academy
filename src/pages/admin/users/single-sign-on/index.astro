@@ -23,7 +23,7 @@ const { connections, shared, canManage, values } = data;
 <Admin title="Single sign-on" minutesLeft={data.minutesLeft}>
 	<Notice done={data.done} error={data.error} />
 	<PageHeader
-		title="People"
+		title="Single sign-on"
 		description="The people of a client company sign in through their company's own sign-in (its identity provider), by SAML or OpenID Connect. Add one connection per company, with the email domains it serves: those people are sent there, and never get a sign-in email."
 	/>
 	<Tabs label="People" items={peopleTabs(Astro.url.pathname)} />
