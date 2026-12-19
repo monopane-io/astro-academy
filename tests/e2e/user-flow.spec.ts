@@ -376,6 +376,9 @@ test("the user flow, from sign-in to a verified credential", async ({ page, brow
 	await page.getByRole("link", { name: "Next: Your credential" }).click();
 	await page.getByRole("button", { name: "Mark as read" }).click();
 	await expect(page.locator("[data-course-complete]")).toBeVisible();
+	await expect(page.locator("[data-course-complete] [data-button=primary]")).toHaveText(
+		"See your certificate",
+	);
 
 	// --- Completion and the credential ---------------------------------------
 	await page.getByRole("link", { name: "See your certificate" }).click();

@@ -7,9 +7,12 @@ interface Props {
 	previous?: { href: string; title: string } | null;
 	following?: { href: string; title: string } | null;
 	courseHref: string;
+	/** The lesson is finished: the way on is the page's one primary button. */
+	primary?: boolean;
 }
 
-const { previous, following, courseHref } = Astro.props;
+const { previous, following, courseHref, primary = false } = Astro.props;
+const onward = primary ? "primary" : "secondary";
 const { t } = Astro.locals;
 ---
 
@@ -26,12 +29,12 @@ const { t } = Astro.locals;
 	}
 	{
 		following ? (
-			<Button variant="secondary" size="sm" href={following.href} class="max-w-full" data-lesson-next>
+			<Button variant={onward} size="sm" href={following.href} class="max-w-full" data-lesson-next>
 				<span class="truncate">{t("lessonNav.next", { title: following.title })}</span>
 				<Icon name="arrow-right" />
 			</Button>
 		) : (
-			<Button variant="secondary" size="sm" href={courseHref} data-lesson-next>
+			<Button variant={onward} size="sm" href={courseHref} data-lesson-next>
 				{t("lessonNav.backToCourse")}
 			</Button>
 		)

@@ -84,7 +84,7 @@ const choice =
 									question.correct ? "text-success" : "text-destructive",
 								]}
 							>
-								{` (${question.correct ? t("quiz.correct") : t("quiz.notCorrect")})`}
+								{` (${question.correct ? t("quiz.correct") : question.given.every((value) => value.trim() === "") ? t("quiz.notAnswered") : t("quiz.notCorrect")})`}
 							</span>
 						)}
 					</legend>
