@@ -142,7 +142,7 @@ const { connection, canManage, setup, provider, shown, links, directory, groups,
 					{links.length > 0 && (
 						<ItemList>
 							{links.map((link) => (
-								<ItemRow title={link.line} data-admin-sso-link={link.stateLabel}>
+								<ItemRow title={link.line} wrap data-admin-sso-link={link.stateLabel}>
 									<Badge slot="status" variant={link.stateVariant}>{link.stateLabel}</Badge>
 									{link.pending && (
 										<form method="post" slot="actions">

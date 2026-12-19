@@ -120,9 +120,11 @@ export const text = (form: FormData, name: string): string => {
 	return typeof value === "string" ? value.trim() : "";
 };
 
-/** What the last form did, shown once at the top of the page. */
+/** What the last form did, shown once at the top of the page. A page that answers a post itself never shows the one in its address: that was the earlier form's. */
 export const doneMessage = (context: PageContext) =>
-	context.url.searchParams.get("done")?.slice(0, 200);
+	context.request.method === "POST"
+		? undefined
+		: context.url.searchParams.get("done")?.slice(0, 200);
 
 /** What a form left on the page for the admin to read and dismiss (`go`'s `keep`). */
 export const keepMessage = (context: PageContext) =>
