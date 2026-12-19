@@ -6,6 +6,7 @@ import Alert from "../ui/Alert.astro";
 import Badge from "../ui/Badge.astro";
 import Button from "../ui/Button.astro";
 import TextLink from "../ui/TextLink.astro";
+import Toast from "../ui/Toast.astro";
 import ActivityHeader from "./ActivityHeader.astro";
 import DeleteAction from "./DeleteAction.astro";
 
@@ -47,6 +48,13 @@ const details = (line: { place: string; host: string | null }, places?: string |
 	[line.place, line.host && t("liveSession.withHost", { host: line.host }), places]
 		.filter(Boolean)
 		.join(", ");
+const doneKey = Astro.url.searchParams.get("done")?.split(":");
+const done =
+	doneKey?.[1] === live.id && doneKey[0] === "live-registered"
+		? t("liveSession.doneRegistered")
+		: doneKey?.[1] === live.id && doneKey[0] === "live-cancelled"
+			? t("liveSession.doneCancelled")
+			: null;
 const leaving = mine?.state === "waitlisted";
 ---
 
@@ -57,6 +65,7 @@ const leaving = mine?.state === "waitlisted";
 	lang={lang}
 />
 {live.html && <div class="reading" lang={lang} set:html={live.html} />}
+{done && <Toast data-live-done>{done}</Toast>}
 {live.problem && <Alert variant="error" role="alert" data-live-problem>{live.problem}</Alert>}
 
 {
@@ -64,15 +73,16 @@ const leaving = mine?.state === "waitlisted";
 		<div class={`flex flex-col gap-4 p-5 ${surface}`} data-my-session={mine.state}>
 			<div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
 				<h3 class="text-subheading">{mine.session.when}</h3>
-				<Badge variant={tone[mine.state]} data-my-session-state>{mine.label}</Badge>
+				{mine.state !== "registered" && <Badge variant={tone[mine.state]} data-my-session-state>{mine.label}</Badge>}
 			</div>
 			<p class="text-muted-foreground text-sm">{details(mine.session)}</p>
+			{mine.joinOpens && <p class="text-muted-foreground text-sm" data-join-opens>{mine.joinOpens}</p>}
 			{mine.session.cancelled && <Alert variant="info" data-session-cancelled>{mine.session.cancelled}</Alert>}
 			<div class="flex flex-wrap items-center gap-3">
 				{mine.joinUrl && (
 					<Button
-						variant={mine.joinNow ? "primary" : "secondary"}
-						size={mine.joinNow ? "lg" : "md"}
+						variant="primary"
+						size="lg"
 						href={mine.joinUrl}
 						target="_blank"
 						rel="noopener noreferrer"

@@ -108,7 +108,8 @@ describe("liveSessionView", () => {
 		const own = registration({ session: session({ joinUrl: "https://meet.example.com/1" }) });
 		const shown = view([session(), session({ id: "lvs_2" })], [own]);
 		expect(shown.mine?.state).toBe("registered");
-		expect(shown.mine?.joinUrl).toBe("https://meet.example.com/1");
+		expect(shown.mine?.joinUrl).toBeNull();
+		expect(shown.mine?.joinOpens).toBe("Join appears 15 minutes before the start.");
 		expect(shown.mine?.joinNow).toBe(false);
 		expect(shown.mine?.calendarHref).toBe("/courses/live/lsn_1/sessions/lvs_1.ics");
 		expect(shown.times.map((time) => [time.id, time.action])).toEqual([["lvs_2", "change"]]);

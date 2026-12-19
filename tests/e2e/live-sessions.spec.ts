@@ -116,10 +116,11 @@ test("an admin schedules a session, three people register, one waits, and attend
 	const mine = ada.page.locator("[data-my-session]");
 	await expect(mine).toHaveAttribute("data-my-session", "registered");
 	await expect(mine).toContainText("London time");
-	await expect(mine.getByRole("link", { name: "Join" })).toHaveAttribute(
-		"href",
-		"https://meet.example.com/workshop",
-	);
+	await expect(ada.page.locator("[data-live-done]")).toHaveText(/registration is saved/);
+	await expect(ada.page.getByText("You have a place")).toHaveCount(1);
+	// The room is not open days ahead: a line says when Join appears instead of the link.
+	await expect(mine.getByRole("link", { name: "Join" })).toHaveCount(0);
+	await expect(mine.locator("[data-join-opens]")).toContainText("15 minutes before");
 	// The calendar file comes through the site; Monopane's address is never in the page.
 	const calendar = mine.getByRole("link", { name: "Add to calendar" });
 	const calendarHref = (await calendar.getAttribute("href")) as string;

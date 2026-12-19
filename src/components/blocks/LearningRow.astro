@@ -26,7 +26,7 @@ const { title, href, meta, state, tone = "neutral", ...rest } = Astro.props;
 			<a class="hover:text-primary" href={href}>{title}</a>
 			{state && <Badge variant={tone} data-state>{state}</Badge>}
 		</h3>
-		{meta && <p class="mt-1 text-muted-foreground text-sm tabular-nums">{meta}</p>}
+		{meta && <p class="mt-1 text-muted-foreground text-sm">{meta}</p>}
 	</div>
 	<slot name="action" />
 </li>

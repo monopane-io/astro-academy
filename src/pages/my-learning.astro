@@ -95,15 +95,10 @@ const primary = () => {
 						tone={item.cancelled ? "destructive" : "neutral"}
 						data-coming-session
 					>
-						{item.calendarHref && (
-							<Button slot="action" variant="ghost" size="lg" href={item.calendarHref} download data-add-to-calendar>
-								{t("myLearning.addToCalendar")}
-							</Button>
-						)}
 						{item.join && (
 							<Button
 								slot="action"
-								variant="secondary"
+								variant={primary()}
 								size="lg"
 								href={item.join.href}
 								target="_blank"
@@ -111,6 +106,11 @@ const primary = () => {
 								data-join
 							>
 								{t("myLearning.join")}
+							</Button>
+						)}
+						{item.calendarHref && (
+							<Button slot="action" variant="secondary" size="lg" href={item.calendarHref} download data-add-to-calendar>
+								{t("myLearning.addToCalendar")}
 							</Button>
 						)}
 					</LearningRow>

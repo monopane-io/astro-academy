@@ -3048,7 +3048,10 @@ export async function lessonPage(context: PageContext): Promise<PageResult<Lesso
 		const activity = activities.find((item) => item.id === activityId);
 		if ((activity?.type as string) !== "live_session") return notFound(context);
 		const refused = await liveSessionAction(enrollment.id, form, context.locals.t);
-		if (!refused) return respond(context.redirect(`${here}#${activityId}`, 303));
+		if (!refused) {
+			const done = form.get("do") === "live-cancel" ? "live-cancelled" : "live-registered";
+			return respond(context.redirect(`${here}?done=${done}:${activityId}#${activityId}`, 303));
+		}
 		liveRefused = { activityId, text: refused };
 	} else if (form && isTutorForm(form)) {
 		const place = { courseId: course.id, lessonId: lesson.id };
@@ -3599,7 +3602,10 @@ export async function myLearningPage(context: PageContext): Promise<PageResult<M
 							? t("myLearningPage.waitlisted", { position: registration.waitlistPosition ?? 1 })
 							: null,
 				cancelled: session.status === "cancelled",
-				join: holds && session.joinUrl ? { href: session.joinUrl, now: joinNow(session) } : null,
+				join:
+					holds && session.joinUrl && joinNow(session)
+						? { href: session.joinUrl, now: joinNow(session) }
+						: null,
 				calendarHref:
 					holds && Date.parse(session.startsAt) > Date.now()
 						? `${lessonHref}/sessions/${session.id}.ics`

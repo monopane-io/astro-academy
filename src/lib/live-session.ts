@@ -140,6 +140,8 @@ export interface LiveSessionView {
 		joinUrl: string | null;
 		/** "Join" is the main button now. */
 		joinNow: boolean;
+		/** Before the room opens: the line saying when Join appears. */
+		joinOpens: string | null;
 		calendarHref: string | null;
 		/** Before the start: the place can still be cancelled or changed. */
 		open: boolean;
@@ -266,8 +268,16 @@ export function liveSessionView(
 				status === "waitlisted"
 					? t("liveSession.waitlisted", { position: own.waitlistPosition ?? 1 })
 					: t(LABELS[status]),
-			joinUrl: holds && !ended && session.status === "scheduled" ? (session.joinUrl ?? null) : null,
+			joinUrl: holds && joinNow(session, now) ? (session.joinUrl ?? null) : null,
 			joinNow: holds && joinNow(session, now),
+			joinOpens:
+				holds &&
+				!ended &&
+				!joinNow(session, now) &&
+				session.status === "scheduled" &&
+				session.joinUrl
+					? t("liveSession.joinOpens", { minutes: JOIN_EARLY_MS / 60_000 })
+					: null,
 			calendarHref:
 				holds && !line.started && session.status === "scheduled"
 					? `${here}/sessions/${session.id}.ics`
