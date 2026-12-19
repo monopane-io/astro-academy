@@ -43,6 +43,10 @@ export function handInAllows(config: Config | undefined): { text: boolean; files
 export const maxScoreOf = (config: Config | undefined): number | null =>
 	typeof config?.maxScore === "number" ? config.maxScore : null;
 
+/** The points that pass: the pass mark, or all of them when none is set. */
+export const passMarkOf = (config: Config | undefined): number | null =>
+	typeof config?.passMark === "number" ? config.passMark : maxScoreOf(config);
+
 export interface HandInEntry {
 	id: string;
 	number: number;
@@ -71,6 +75,7 @@ export function handInEntry(
 	maxScore: number | null,
 	base: string,
 	{ t, lang }: Words,
+	passMark: number | null = null,
 ): HandInEntry {
 	const result = item.result;
 	return {
@@ -90,9 +95,10 @@ export function handInEntry(
 					headline: result.headline ?? (result.passed ? t("handIn.passed") : t("handIn.notPassed")),
 					points:
 						maxScore !== null && typeof result.score === "number"
-							? t("handIn.points", {
+							? t(!result.passed && passMark !== null ? "handIn.pointsToPass" : "handIn.points", {
 									points: Math.round(result.score * maxScore * 100) / 100,
 									max: maxScore,
+									pass: passMark ?? 0,
 								})
 							: null,
 					note: result.note ?? "",

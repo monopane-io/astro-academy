@@ -52,7 +52,8 @@ const tone = (entry: HandInEntry) =>
 			{latest.grade ? (
 				<Alert variant={latest.grade.passed ? "success" : "error"} role="status">
 					<span data-hand-in-headline>{latest.grade.headline}</span>
-					{latest.grade.points && <span class="font-medium"> {latest.grade.points}</span>}
+					{latest.grade.points && <span class="font-medium">{/[.!?:]$/.test(latest.grade.headline) ? " " : ": "}{latest.grade.points}</span>}
+					{!latest.grade.passed && handIn.open && <span class="block font-normal">{t("handIn.again")}</span>}
 				</Alert>
 			) : (
 				<Alert variant="info" role="status" data-hand-in-waiting>
@@ -99,7 +100,8 @@ const tone = (entry: HandInEntry) =>
 					rows={8}
 					value={handIn.typed}
 					maxlength="20000"
-					optional={handIn.allows.files}
+					hint={handIn.allows.files ? t("handIn.either") : undefined}
+					error={handIn.refusal ?? undefined}
 				/>
 			)}
 			{handIn.allows.files && (
@@ -110,7 +112,7 @@ const tone = (entry: HandInEntry) =>
 					type="file"
 					accept={handIn.accept}
 					multiple
-					optional={handIn.allows.text}
+					error={handIn.allows.text ? undefined : (handIn.refusal ?? undefined)}
 					hint={t("handIn.filesHint", { most: HAND_IN_FILES, total: HAND_IN_TOTAL_MB })}
 				/>
 			)}

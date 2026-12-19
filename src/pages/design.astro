@@ -335,13 +335,14 @@ const handInSample = (status: "waiting" | "not_passed" | "passed"): HandInView =
 				: {
 						passed: status === "passed",
 						headline: status === "passed" ? "Ready to run" : "Not passed yet",
-						points: status === "passed" ? "9 of 10 points" : "5 of 10 points",
+						points: status === "passed" ? "9 of 10 points" : "5 of 10 points, 7 to pass",
 						note: "Two people is a start. Who else could you ask, and when?",
 					},
 	},
 	earlier: [],
 	open: status !== "passed",
 	problem: null,
+	refusal: null,
 	typed: "",
 });
 ---

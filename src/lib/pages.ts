@@ -60,6 +60,7 @@ import {
 	handInFormTooLarge,
 	handInFromForm,
 	maxScoreOf,
+	passMarkOf,
 } from "./hand-in";
 import type { MessageKey, Translate, Words } from "./i18n";
 import {
@@ -2271,7 +2272,9 @@ export interface HandInView extends ActivityBase {
 	open: boolean;
 	/** Why handing in just now did not go through, or why the work cannot be read. Plain text. */
 	problem: string | null;
-	/** What was typed before a refusal, to fill the box again. */
+	/** Why handing in just now was refused, shown beside the answer field. Plain text. */
+	refusal: string | null;
+	/** What fills the box: what was typed before a refusal, or the last answer after a grade that did not pass. */
 	typed: string;
 }
 
@@ -2669,7 +2672,7 @@ export function activityView(
 		const ordered = list ? [...list] : [];
 		if (current > 0) ordered.unshift(...ordered.splice(current, 1));
 		const [latest, ...earlier] = ordered.map((item) =>
-			handInEntry(item, maxScore, live.here, words),
+			handInEntry(item, maxScore, live.here, words, passMarkOf(config)),
 		);
 		const passed = latest?.status === "passed";
 		const refused = handIns.problem?.activityId === activity.id ? handIns.problem : null;
@@ -2685,10 +2688,17 @@ export function activityView(
 			earlier,
 			// In a preview the form is drawn and sends nothing, as a quiz's.
 			open: !passed && (preview || list !== undefined),
-			problem:
-				refused?.text ??
-				(preview ? t("handIn.preview") : list === undefined ? t("handIn.unread") : null),
-			typed: refused?.typed ?? "",
+			// A refusal shows beside the answer field; with no form to show it in, it is the box above.
+			problem: preview
+				? t("handIn.preview")
+				: list === undefined
+					? (refused?.text ?? t("handIn.unread"))
+					: passed
+						? (refused?.text ?? null)
+						: null,
+			refusal: refused?.text ?? null,
+			// After a refusal, what was typed; after a grade that did not pass, the last answer to revise.
+			typed: refused?.typed ?? (latest?.status === "not_passed" ? (latest.text ?? "") : ""),
 		};
 	}
 	// `acknowledgement` is newer than the SDK's types (required training).

@@ -50,6 +50,11 @@ describe("a hand-in on the lesson", () => {
 		});
 	});
 
+	it("says what passes when the work did not", () => {
+		const entry = handInEntry(graded, 10, "/courses/a/lsn_1", ENGLISH, 7);
+		expect(entry.grade?.points).toBe("5 of 10 points, 7 to pass");
+	});
+
 	it("has no points when graded passed or not", () => {
 		const entry = handInEntry(
 			{

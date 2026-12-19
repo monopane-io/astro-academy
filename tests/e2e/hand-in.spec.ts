@@ -105,9 +105,7 @@ test("a learner hands in, an admin grades it from Grading, and a pass completes 
 	await handIn(user, "Five customers.", [
 		{ name: "drawing.svg", mimeType: "image/svg+xml", buffer: SVG },
 	]);
-	await expect(work.locator("[data-hand-in-problem]")).toContainText(
-		"drawing.svg cannot be handed in",
-	);
+	await expect(work.getByRole("alert")).toContainText("drawing.svg cannot be handed in");
 	await expect(work.locator("[data-state]")).toHaveText("Not handed in");
 	await expect(work.getByLabel("Your answer")).toHaveValue("Five customers.");
 
@@ -197,6 +195,7 @@ test("a learner hands in, an admin grades it from Grading, and a pass completes 
 	await user.reload();
 	await expect(work.locator("[data-state]")).toHaveText("Not passed yet");
 	await expect(work.locator("[data-hand-in-latest=not_passed]")).toContainText("5 of 10 points");
+	await expect(work.getByLabel("Your answer")).not.toHaveValue("");
 	await expect(work.locator("[data-hand-in-feedback]")).toContainText(
 		"Say <b>when</b> you will ask.",
 	);
