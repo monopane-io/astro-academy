@@ -73,6 +73,9 @@ const here = Astro.url.pathname;
 					{shown.kind === "link" ? (
 						<>
 							<Field label="Set-up link" name="shownLink" value={shown.url} readonly code />
+							<div>
+								<Button variant="secondary" type="button" data-copy={shown.url} data-copied-text="Copied" data-copy-failed-text="Not copied">Copy link</Button>
+							</div>
 							<p class="text-muted-foreground text-sm">
 								Send it to {connection.name}'s IT administrator. It works until {shown.until}, for
 								this company only.
@@ -83,7 +86,15 @@ const here = Astro.url.pathname;
 							{shown.baseUrl && (
 								<Field label="SCIM base URL" name="shownBaseUrl" value={shown.baseUrl} readonly code />
 							)}
+							{shown.baseUrl && (
+								<div>
+								<Button variant="secondary" type="button" data-copy={shown.baseUrl} data-copied-text="Copied" data-copy-failed-text="Not copied">Copy base URL</Button>
+							</div>
+							)}
 							<Field label="Secret Token" name="shownSecret" value={shown.value} readonly code />
+							<div>
+								<Button variant="secondary" type="button" data-copy={shown.value} data-copied-text="Copied" data-copy-failed-text="Not copied">Copy secret</Button>
+							</div>
 							<p class="text-muted-foreground text-sm">
 								Give both to {connection.name}'s IT administrator. Their directory sends the secret
 								with every change.
@@ -126,20 +137,12 @@ const here = Astro.url.pathname;
 		)
 	}
 
-	<Section
-		title="For their IT administrator"
-		id="setup"
-		description="What their identity provider asks for about this academy. Send it to them, or send a set-up link below and they copy it themselves."
-	>
-		<Facts items={setup} stacked class="max-w-form" data-admin-sso-setup />
-	</Section>
-
 	{
 		links && (
 			<Section
 				title="Set-up link"
 				id="setup-link"
-				description="A link for their IT administrator to set up their side without an account: copy what is above, give theirs, try a sign-in, turn on directory sync if they want it, and finish. It works for seven days, for this company only, and never changes its name, its domains or whether it is on."
+				description="A link for their IT administrator to set up their side without an account: copy what is shown below, give theirs, try a sign-in, turn on directory sync if they want it, and finish. It works for seven days, for this company only, and never changes its name, its domains or whether it is on."
 			>
 				<div class="flex max-w-form flex-col gap-6">
 					<form method="post">
@@ -166,6 +169,14 @@ const here = Astro.url.pathname;
 			</Section>
 		)
 	}
+
+	<Section
+		title="For their IT administrator"
+		id="setup"
+		description="What their identity provider asks for about this academy. Send it to them, or send a set-up link above and they copy it themselves."
+	>
+		<Facts items={setup} stacked class="max-w-form" data-admin-sso-setup />
+	</Section>
 
 	<Section title="Their identity provider" id="provider">
 		<div class="flex max-w-form flex-col gap-6">
@@ -356,3 +367,18 @@ const here = Astro.url.pathname;
 		)
 	}
 </Admin>
+
+<script>
+	// "Copy": what is shown once, to paste where it is sent.
+	document.addEventListener("click", (event) => {
+		const button = (event.target as Element | null)?.closest<HTMLButtonElement>("[data-copy]");
+		if (!button?.dataset.copy) return;
+		const say = (words: string | undefined) => {
+			if (words) button.textContent = words;
+		};
+		navigator.clipboard.writeText(button.dataset.copy).then(
+			() => say(button.dataset.copiedText),
+			() => say(button.dataset.copyFailedText),
+		);
+	});
+</script>
