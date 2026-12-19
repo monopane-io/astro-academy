@@ -100,7 +100,7 @@ describe("a page of many rows", () => {
 			adminPage("/admin/courses/crs_1", { params: { courseId: "crs_1" } }),
 		);
 		expect(result.data?.sections[0]?.lessons).toHaveLength(MANY);
-		expect(result.data?.hasDrafts).toBe(true);
+		expect(result.data?.drafts).toHaveLength(1);
 		expect(calls.length).toBeLessThan(11);
 	});
 

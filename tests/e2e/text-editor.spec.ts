@@ -244,6 +244,7 @@ test("an admin writes a reading without Markdown, and a user sees it as written"
 	// --- A user sees it as it was written ------------------------------------------
 	await page.goto(courseUrl);
 	await page.getByRole("button", { name: "Publish everything" }).click();
+	await page.getByRole("alertdialog").getByRole("button", { name: "Publish everything" }).click();
 	await expect(done).toHaveText("The course and everything in it is published");
 	const userContext = await browser.newContext();
 	const user = await userContext.newPage();

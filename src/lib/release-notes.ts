@@ -20,6 +20,13 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: readonly ReleaseNote[] = [
 	{
+		date: "2026-12-18",
+		changes: [
+			"A course's Publish everything lists what it will publish and asks first, and Before you publish names each part still a draft, with a link to it.",
+			"Saving a part learners already see says so: the change shows on the site straight away. Moving a published course back to draft is in the course's menu now, and asks first.",
+		],
+	},
+	{
 		date: "2026-12-17",
 		changes: [
 			"Settings, Signing in: choose who can see the academy. Everyone, as before, or only people signed in: every page asks them to sign in first, then takes them where they were going.",

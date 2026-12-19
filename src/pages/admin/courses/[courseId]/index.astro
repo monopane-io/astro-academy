@@ -12,6 +12,7 @@ import Split from "../../../../components/blocks/Split.astro";
 import Alert from "../../../../components/ui/Alert.astro";
 import Badge from "../../../../components/ui/Badge.astro";
 import Button from "../../../../components/ui/Button.astro";
+import Dialog from "../../../../components/ui/Dialog.astro";
 import Input from "../../../../components/ui/Input.astro";
 import Menu from "../../../../components/ui/Menu.astro";
 import MenuItem from "../../../../components/ui/MenuItem.astro";
@@ -54,30 +55,56 @@ const packageFields = (pkg: { lessonId: string; activityId: string }) => ({
 						</Button>
 					</form>
 					)
-				) : data.hasDrafts ? (
-					<form method="post">
-						<input type="hidden" name="do" value="publish-all" />
-						<Button variant="primary" type="submit">
-							Publish everything
-						</Button>
-					</form>
-				) : (
-					<form method="post">
-						<input type="hidden" name="do" value="toggle-course" />
-						<input type="hidden" name="status" value="published" />
-						<Button type="submit">Move back to draft</Button>
-					</form>
+				) : data.drafts.length > 0 && (
+					<Button variant="primary" data-dialog-open="confirm-publish-all">
+						Publish everything
+					</Button>
 				)
 			}
 		</Fragment>}
 		{
-			canChange && !review && data.hasDrafts && (
+			canChange && !review && (course.published ? (
+				<DeleteAction slot="menu" part="item" do="toggle-course" label="Move course back to draft" />
+			) : data.drafts.length > 0 && (
 				<MenuItem slot="menu" fields={{ do: "toggle-course", status: course.state }}>
-					{course.published ? "Move course back to draft" : "Publish course only"}
+					Publish course only
 				</MenuItem>
-			)
+			))
 		}
 	</CourseHeader>
+	{
+		canChange && !review && data.drafts.length > 0 && (
+			<Dialog id="confirm-publish-all" title={`Publish everything in ${course.title}?`} alert>
+				<p>Each of these is published, and learners see it:</p>
+				<ul class="mt-2 list-disc ps-5" data-publish-list>
+					{data.drafts.map((draft) => <li>{draft.title} ({draft.kind})</li>)}
+				</ul>
+				<Fragment slot="actions">
+					<form method="dialog">
+						<Button type="submit" class="w-full">Cancel</Button>
+					</form>
+					<form method="post">
+						<input type="hidden" name="do" value="publish-all" />
+						<input type="hidden" name="confirm" value="yes" />
+						<Button variant="primary" type="submit" class="w-full">Publish everything</Button>
+					</form>
+				</Fragment>
+			</Dialog>
+		)
+	}
+	{
+		canChange && !review && course.published && (
+			<DeleteAction
+				part="dialog"
+				do="toggle-course"
+				fields={{ status: "published" }}
+				question={`Move ${course.title} back to draft?`}
+				consequence="Learners no longer see the course or anything in it until it is published again. What they have done is kept."
+				confirm="Move back to draft"
+				undoable
+			/>
+		)
+	}
 
 	<Split>
 		<Facts

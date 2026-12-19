@@ -76,6 +76,7 @@ test("an admin uploads a SCORM package, and a user plays it in the lesson", asyn
 
 	await page.goto(courseUrl);
 	await page.getByRole("button", { name: "Publish everything" }).click();
+	await page.getByRole("alertdialog").getByRole("button", { name: "Publish everything" }).click();
 	await expect(done).toHaveText("The course and everything in it is published");
 
 	// A course of one package: its page shows the package and replaces it,

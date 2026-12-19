@@ -360,10 +360,22 @@ test("an admin builds a course in the editor, and a user takes it", async ({ pag
 	// --- Publish everything ---------------------------------------------------
 	await page.goto(courseUrl);
 	await expect(page.locator("[data-admin-lesson='Day one'] [data-state]")).toHaveText("Draft");
-	// Monopane's checks before publishing: the drafts counted in one row.
-	const draftsLeft = page.locator("[data-course-check]").filter({ hasText: "still a draft" });
-	await expect(draftsLeft).toHaveCount(1);
+	// Monopane's checks before publishing name each draft and link to it.
+	const draftsLeft = page.locator("[data-course-check]").filter({ hasText: "Not published yet" });
+	await expect(draftsLeft.filter({ hasText: "Day one" })).toHaveCount(1);
+	await expect(draftsLeft.filter({ hasText: "Day one" }).getByRole("link")).toHaveAttribute(
+		"href",
+		/\/lessons\//,
+	);
+	// Publishing everything asks first, listing what goes out; Cancel sends nothing.
+	const publishAll = page.getByRole("alertdialog", { name: /^Publish everything in / });
 	await page.getByRole("button", { name: "Publish everything" }).click();
+	await expect(publishAll.locator("[data-publish-list]")).toContainText("Day one (lesson)");
+	await publishAll.getByRole("button", { name: "Cancel" }).click();
+	await expect(publishAll).toBeHidden();
+	await expect(draftsLeft.filter({ hasText: "Day one" })).toHaveCount(1);
+	await page.getByRole("button", { name: "Publish everything" }).click();
+	await publishAll.getByRole("button", { name: "Publish everything" }).click();
 	await expect(done).toHaveText("The course and everything in it is published");
 	await expect(draftsLeft).toHaveCount(0);
 	await expect(page.locator("[data-course-state]")).toHaveText("Published");
@@ -514,7 +526,13 @@ test("an admin builds a course in the editor, and a user takes it", async ({ pag
 	);
 
 	// --- Take it down, then delete it -----------------------------------------
-	await page.getByRole("button", { name: "Move back to draft" }).click();
+	// Taking it down is in the course's menu, and asks first.
+	await page.getByLabel(`More actions for ${title}`, { exact: true }).click();
+	await page.getByRole("button", { name: "Move course back to draft", exact: true }).click();
+	await page
+		.getByRole("alertdialog", { name: `Move ${title} back to draft?` })
+		.getByRole("button", { name: "Move back to draft" })
+		.click();
 	await expect(done).toHaveText("Course moved back to draft");
 	await expect(page.locator("[data-course-state]")).toHaveText("Draft");
 	await page.getByRole("link", { name: "Details", exact: true }).click();

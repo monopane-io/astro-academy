@@ -562,8 +562,8 @@ export interface CourseOutlineData extends AdminPage {
 	sections: EditorSection[];
 	enrolled: number;
 	completed: number;
-	/** True when something in the course is still a draft. */
-	hasDrafts: boolean;
+	/** What Publish everything publishes: each draft or part in review, the course included. */
+	drafts: { title: string; kind: string }[];
 	/** What to look at before publishing: none when there is nothing to fix or finish. */
 	checks: CheckRow[];
 	/** The course is one SCORM package: its facts and Replace package on this page. */
@@ -595,11 +595,19 @@ async function outlineAction(
 	if (pkg) return pkg;
 	switch (text(form, "do")) {
 		case "toggle-course": {
+			// Taking a published course down is asked in a dialog first.
+			if (text(form, "status") === "published" && text(form, "confirm") !== "yes") {
+				throw new AdminRequestFailed(400, "Confirm moving the course back to draft.");
+			}
 			const status = flip(text(form, "status"), await submitsForReview(context));
 			await api.send("PATCH", base, { status });
 			return go(context, here, toggledMessage("Course", status));
 		}
 		case "publish-all": {
+			// Asked in a dialog that lists what goes out.
+			if (text(form, "confirm") !== "yes") {
+				throw new AdminRequestFailed(400, "Confirm publishing everything in the course.");
+			}
 			// One request: the course and every draft in it (archived items stay archived).
 			await api.send("POST", `${base}/publish`);
 			return go(context, here, "The course and everything in it is published");
@@ -689,6 +697,7 @@ export interface CheckRow {
 }
 
 const CHECK_WORDS: Record<string, string> = {
+	draft: "Not published yet, so learners do not see it.",
 	no_description: "The course has no description.",
 	no_cover: "The course has no cover picture.",
 	module_not_published:
@@ -702,9 +711,24 @@ const CHECK_WORDS: Record<string, string> = {
 
 const plural = (count: number, one: string, many: string) => `${count} ${count === 1 ? one : many}`;
 
+/** What a save says, and that learners see it at once when they do. */
+const live = (message: string, shown: boolean) =>
+	shown ? `${message}. Learners see the change now.` : message;
+
+/** Whether learners see a lesson: it, its module and its course published. */
+async function lessonShown(
+	context: PageContext,
+	api: AdminApi,
+	courseId: string,
+	lessonId: string,
+) {
+	const read = await readLesson(context, api, courseId, lessonId);
+	return !(read instanceof Response) && read.head.viewHref !== null;
+}
+
 /**
- * Monopane's findings in plain words: the drafts counted in one row, each
- * other finding linked to where it is fixed, and one row for each language
+ * Monopane's findings in plain words, each draft and other finding linked to
+ * where it is changed, and one row for each language
  * with parts not translated or changed since they were.
  */
 function checkRows(courseId: string, findings: ApiCheck[]): CheckRow[] {
@@ -718,8 +742,6 @@ function checkRows(courseId: string, findings: ApiCheck[]): CheckRow[] {
 					? lessonPath(courseId, finding.id)
 					: activityPath(courseId, finding.lessonId ?? "", finding.id);
 	const rows: CheckRow[] = [];
-	const drafts = findings.filter((finding) => finding.code === "draft").length;
-	if (drafts > 0) rows.push({ title: `${plural(drafts, "part is", "parts are")} still a draft` });
 	const languages = new Map<string, { untranslated: number; changed: number }>();
 	for (const finding of findings) {
 		const words = CHECK_WORDS[finding.code];
@@ -849,7 +871,9 @@ export function courseOutlinePage(context: PageContext): Promise<PageResult<Cour
 			sections,
 			enrolled: stats.totalEnrollments,
 			completed: stats.completedEnrollments,
-			hasDrafts: findings.some((finding) => finding.code === "draft"),
+			drafts: findings
+				.filter((finding) => finding.code === "draft")
+				.map(({ title, kind }) => ({ title, kind })),
 			checks: checkRows(courseId, findings),
 			package: whole,
 			prices,
@@ -951,7 +975,7 @@ export function courseDetailsPage(context: PageContext): Promise<PageResult<Cour
 				}
 				return go(context, `${coursePath(courseId)}/details`, message, "prerequisites");
 			}
-			await api.send("PATCH", base, {
+			const saved = await api.send<ApiCourse>("PATCH", base, {
 				expectedUpdatedAt: optional(form, "expectedUpdatedAt"),
 				title: text(form, "title"),
 				slug: text(form, "slug"),
@@ -978,10 +1002,14 @@ export function courseDetailsPage(context: PageContext): Promise<PageResult<Cour
 				return go(
 					context,
 					`${coursePath(courseId)}/details`,
-					"Course saved, with its new cover picture",
+					live("Course saved, with its new cover picture", saved.status === "published"),
 				);
 			}
-			return go(context, `${coursePath(courseId)}/details`, "Course saved");
+			return go(
+				context,
+				`${coursePath(courseId)}/details`,
+				live("Course saved", saved.status === "published"),
+			);
 		});
 		if (result instanceof Response) return result;
 
@@ -1417,7 +1445,11 @@ export function lessonDetailsPage(context: PageContext): Promise<PageResult<Less
 				...releaseFromForm(form),
 				...scheduleFromForm(form),
 			});
-			return go(context, `${lessonPath(courseId, lessonId)}/details`, "Lesson saved");
+			return go(
+				context,
+				`${lessonPath(courseId, lessonId)}/details`,
+				live("Lesson saved", await lessonShown(context, api, courseId, lessonId)),
+			);
 		});
 		if (result instanceof Response) return result;
 
@@ -2033,16 +2065,21 @@ export function activityPage(context: PageContext): Promise<PageResult<ActivityD
 					? { ...config, content: withFile(String(config.content ?? ""), added) }
 					: config,
 			});
+			const shown =
+				activity.status === "published" && (await lessonShown(context, api, courseId, lessonId));
 			if (added) {
 				return go(
 					context,
 					activityPath(courseId, lessonId, activityId),
-					`Reading saved, with the ${added.kind === "pdf" ? "PDF" : "picture"} at the end of its text`,
+					live(
+						`Reading saved, with the ${added.kind === "pdf" ? "PDF" : "picture"} at the end of its text`,
+						shown,
+					),
 				);
 			}
 			return activity.type === "quiz"
-				? go(context, activityPath(courseId, lessonId, activityId), "Quiz saved")
-				: go(context, lessonHref, `${TYPE_LABELS[activity.type]} saved`, activityId);
+				? go(context, activityPath(courseId, lessonId, activityId), live("Quiz saved", shown))
+				: go(context, lessonHref, live(`${TYPE_LABELS[activity.type]} saved`, shown), activityId);
 		});
 		if (result instanceof Response) return result;
 
@@ -2241,7 +2278,9 @@ export function questionPage(context: PageContext): Promise<PageResult<QuestionD
 				type: "quiz",
 				config: { ...quiz.config, questions },
 			});
-			return go(context, quizHref, making ? "Question added" : "Question saved");
+			const shown =
+				quiz.status === "published" && (await lessonShown(context, api, courseId, lessonId));
+			return go(context, quizHref, live(making ? "Question added" : "Question saved", shown));
 		});
 		if (result instanceof Response) return result;
 

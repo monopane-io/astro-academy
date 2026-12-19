@@ -544,12 +544,39 @@ describe("Publish everything", () => {
 		const result = await courseOutlinePage(
 			adminPage("/admin/courses/crs_1", {
 				params: { courseId: "crs_1" },
-				form: { do: "publish-all" },
+				form: { do: "publish-all", confirm: "yes" },
 			}),
 		);
 		expect(location(result)).toMatch(/^\/admin\/courses\/crs_1\?done=/);
 		expect(sent(calls, "POST")).toEqual(["/courses/crs_1/publish"]);
 		expect(sent(calls, "PATCH")).toEqual([]);
+	});
+
+	it("publishes nothing, and takes nothing down, unless it was confirmed in its dialog", async () => {
+		const forms: Record<string, string>[] = [
+			{ do: "publish-all" },
+			{ do: "toggle-course", status: "published" },
+		];
+		for (const form of forms) {
+			const calls = monopane(answers, EDITOR);
+			const result = await courseOutlinePage(
+				adminPage("/admin/courses/crs_1", { params: { courseId: "crs_1" }, form }),
+			);
+			expect(result.data?.error).toMatch(/^Confirm /);
+			expect([...sent(calls, "POST"), ...sent(calls, "PATCH")]).toEqual([]);
+		}
+	});
+
+	it("takes the course down once confirmed", async () => {
+		const calls = monopane({ ...answers, "PATCH /courses/crs_1": {} }, EDITOR);
+		const result = await courseOutlinePage(
+			adminPage("/admin/courses/crs_1", {
+				params: { courseId: "crs_1" },
+				form: { do: "toggle-course", status: "published", confirm: "yes" },
+			}),
+		);
+		expect(decodeURIComponent(location(result) ?? "")).toContain("Course moved back to draft");
+		expect(calls.find((call) => call.method === "PATCH")?.body).toEqual({ status: "draft" });
 	});
 
 	it("is offered for a draft activity in a course otherwise published", async () => {
@@ -575,7 +602,7 @@ describe("Publish everything", () => {
 		const result = await courseOutlinePage(
 			adminPage("/admin/courses/crs_1", { params: { courseId: "crs_1" } }),
 		);
-		expect(result.data?.hasDrafts).toBe(true);
+		expect(result.data?.drafts).toEqual([{ title: "A", kind: "activity" }]);
 	});
 
 	it("is not offered for a course whose only unpublished parts are archived", async () => {
@@ -583,7 +610,7 @@ describe("Publish everything", () => {
 		const result = await courseOutlinePage(
 			adminPage("/admin/courses/crs_1", { params: { courseId: "crs_1" } }),
 		);
-		expect(result.data?.hasDrafts).toBe(false);
+		expect(result.data?.drafts).toEqual([]);
 	});
 
 	it("lists what to look at before publishing, in plain words", async () => {
@@ -642,7 +669,16 @@ describe("Publish everything", () => {
 			adminPage("/admin/courses/crs_1", { params: { courseId: "crs_1" } }),
 		);
 		expect(result.data?.checks).toEqual([
-			{ title: "2 parts are still a draft" },
+			{
+				title: "One",
+				meta: "Not published yet, so learners do not see it.",
+				href: "/admin/courses/crs_1/lessons/lsn_1",
+			},
+			{
+				title: "A",
+				meta: "Not published yet, so learners do not see it.",
+				href: "/admin/courses/crs_1/lessons/lsn_1/activities/act_1",
+			},
 			{
 				title: "Course",
 				meta: "The course has no cover picture.",
@@ -659,6 +695,48 @@ describe("Publish everything", () => {
 				href: "/admin/courses/crs_1/translations/fr",
 			},
 		]);
+	});
+});
+
+describe("a saved activity", () => {
+	const reading = {
+		id: "act_1",
+		type: "reading",
+		title: "Read",
+		status: "published",
+		position: 0,
+		config: { content: "Text" },
+	};
+	const save = (status: string) => {
+		const calls = monopane({
+			"GET /courses/crs_1": { id: "crs_1", title: "Course", slug: "course", status },
+			"GET /courses/crs_1/lessons/lsn_1": {
+				id: "lsn_1",
+				title: "Lesson",
+				status: "published",
+				moduleId: null,
+			},
+			"GET /courses/crs_1/modules": list([]),
+			"GET /courses/crs_1/lessons/lsn_1/activities": list([reading]),
+			"PATCH /courses/crs_1/lessons/lsn_1/activities/act_1": reading,
+		});
+		return activityPage(
+			adminPage("/admin/courses/crs_1/lessons/lsn_1/activities/act_1", {
+				params: { courseId: "crs_1", lessonId: "lsn_1", activityId: "act_1" },
+				form: { title: "Read", content: "New text" },
+			}),
+		).then((result) => ({
+			calls,
+			done: new URL(location(result) ?? "", "http://x").searchParams.get("done"),
+		}));
+	};
+
+	it("says learners see the change now when they do", async () => {
+		expect((await save("published")).done).toBe("Reading saved. Learners see the change now.");
+	});
+
+	it("says only that it was saved while the course is a draft", async () => {
+		expect((await save("draft")).done).toBe("Reading saved");
 	});
 });
 

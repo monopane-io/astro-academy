@@ -194,6 +194,7 @@ test("an admin uploads a cover, a picture and a PDF, and deletes one from Files"
 	// --- A user sees the picture in the lesson ---------------------------------
 	await page.goto(courseUrl);
 	await page.getByRole("button", { name: "Publish everything" }).click();
+	await page.getByRole("alertdialog").getByRole("button", { name: "Publish everything" }).click();
 	await expect(done).toHaveText("The course and everything in it is published");
 	const userContext = await browser.newContext();
 	const user = await userContext.newPage();
