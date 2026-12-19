@@ -32,9 +32,9 @@ const {
 	dialog,
 } = Astro.props;
 const item = cx(
-	"flex w-full cursor-pointer items-center gap-2 rounded-sm px-2 py-1.5 text-start text-sm hover:bg-muted aria-disabled:cursor-default aria-disabled:text-muted-foreground aria-disabled:hover:bg-transparent",
+	"flex w-full cursor-pointer items-center gap-2 rounded-sm px-2 py-1.5 text-start text-sm hover:bg-muted active:bg-border aria-disabled:cursor-default aria-disabled:text-muted-foreground aria-disabled:hover:bg-transparent",
 	"outline-hidden focus-visible:bg-muted",
-	destructive && "text-destructive hover:bg-destructive/10",
+	destructive && "text-destructive hover:bg-destructive/10 active:bg-destructive/20",
 );
 ---
 

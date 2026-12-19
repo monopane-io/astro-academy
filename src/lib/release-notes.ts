@@ -20,6 +20,13 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: readonly ReleaseNote[] = [
 	{
+		date: "2026-12-19",
+		changes: [
+			"Removing asks in a dialog everywhere: disconnecting the CRM, removing a company's single sign-on and turning its directory sync off. A published lesson's Move back to draft is in its menu now, and asks first.",
+			"On a company's single sign-on page, each Save says what it saves.",
+		],
+	},
+	{
 		date: "2026-12-18",
 		changes: [
 			"A course's Publish everything lists what it will publish and asks first, and Before you publish names each part still a draft, with a link to it.",

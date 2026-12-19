@@ -1,4 +1,5 @@
 ---
+import DeleteAction from "../../../../components/blocks/DeleteAction.astro";
 import Facts from "../../../../components/blocks/Facts.astro";
 import FormCard from "../../../../components/blocks/FormCard.astro";
 import ItemList from "../../../../components/blocks/ItemList.astro";
@@ -17,9 +18,7 @@ import { PEOPLE_PATH, connectionPage } from "../../../../lib/admin/sso";
 
 const { response, data } = await connectionPage(Astro);
 if (response) return response;
-const { connection, canManage, setup, provider, shown, links, directory, groups, confirm, values } =
-	data;
-const here = Astro.url.pathname;
+const { connection, canManage, setup, provider, shown, links, directory, groups, values } = data;
 ---
 
 <Admin title={connection.name} minutesLeft={data.minutesLeft}>
@@ -47,7 +46,7 @@ const here = Astro.url.pathname;
 								{connection.enabled ? "Turn off" : "Turn on"}
 							</Button>
 						</form>
-						<Button href={data.removeHref} variant="ghost" data-admin-sso-remove-link>Remove</Button>
+						<Button type="button" variant="ghost" data-dialog-open="confirm-remove-connection" data-admin-sso-remove-link>Remove</Button>
 					</>
 				)
 			}
@@ -107,33 +106,24 @@ const here = Astro.url.pathname;
 	}
 
 	{
-		confirm === "remove" && (
-			<Card title={`Remove ${connection.name}?`} class="mb-8 max-w-form" id="confirm" data-admin-sso-confirm="remove">
-				<p class="text-muted-foreground text-sm">
-					Their people sign in the academy's own way again, and any sign-in through their company
-					that has started ends. The people it added stay.
-				</p>
-				<form method="post" slot="footer" class="flex w-full flex-wrap justify-end gap-2">
-					<input type="hidden" name="do" value="remove-connection" />
-					<Button href={here}>Cancel</Button>
-					<Button variant="destructive" type="submit">Remove</Button>
-				</form>
-			</Card>
-		)
-	}
-	{
-		confirm === "directory-off" && (
-			<Card title="Turn directory sync off?" class="mb-8 max-w-form" id="confirm" data-admin-sso-confirm="directory-off">
-				<p class="text-muted-foreground text-sm">
-					Its secret stops working at once, and its groups and what they give are forgotten. The
-					people it added, and their enrolments, stay as they are.
-				</p>
-				<form method="post" slot="footer" class="flex w-full flex-wrap justify-end gap-2">
-					<input type="hidden" name="do" value="directory-off" />
-					<Button href={here}>Cancel</Button>
-					<Button variant="destructive" type="submit">Turn off</Button>
-				</form>
-			</Card>
+		canManage && (
+			<>
+				<DeleteAction
+					part="dialog"
+					do="remove-connection"
+					question={`Remove ${connection.name}?`}
+					consequence="Their people sign in the academy's own way again, and any sign-in through their company that has started ends. The people it added stay."
+					confirm="Remove"
+				/>
+				<DeleteAction
+					part="dialog"
+					do="directory-off"
+					question="Turn directory sync off?"
+					consequence="Its secret stops working at once, and its groups and what they give are forgotten. The people it added, and their enrolments, stay as they are."
+					confirm="Turn off"
+					undoable
+				/>
+			</>
 		)
 	}
 
@@ -249,7 +239,7 @@ const here = Astro.url.pathname;
 								/>
 							</>
 						)}
-						<Button slot="actions" variant="primary" type="submit">Save</Button>
+						<Button slot="actions" variant="primary" type="submit">Save identity provider</Button>
 					</FormCard>
 				)
 			}
@@ -271,7 +261,7 @@ const here = Astro.url.pathname;
 						autocomplete="off"
 						spellcheck="false"
 					/>
-					<Button slot="actions" variant="secondary" type="submit">Save</Button>
+					<Button slot="actions" variant="secondary" type="submit">Save company and domains</Button>
 				</FormCard>
 			</Section>
 		)
@@ -291,7 +281,7 @@ const here = Astro.url.pathname;
 									<input type="hidden" name="do" value="directory-new-secret" />
 									<Button type="submit" variant="secondary">Make a new secret</Button>
 								</form>
-								<Button href={data.directoryOffHref} variant="ghost">Turn off directory sync</Button>
+								<Button type="button" variant="ghost" data-dialog-open="confirm-directory-off">Turn off directory sync</Button>
 							</>
 						) : (
 							<form method="post">
@@ -347,7 +337,7 @@ const here = Astro.url.pathname;
 								)}
 							</fieldset>
 						))}
-						<Button slot="actions" variant="primary" type="submit">Save</Button>
+						<Button slot="actions" variant="secondary" type="submit">Save what each group gives</Button>
 					</FormCard>
 				) : (
 					<ItemList>

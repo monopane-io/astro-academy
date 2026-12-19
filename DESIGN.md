@@ -78,7 +78,8 @@ Rules that follow from this:
 - A page lays nothing out itself. If two pages need the same arrangement, it
   is a block.
 - Colours are theme colours only (`bg-card`, `text-muted-foreground`,
-  `border-border`, `bg-brand`, `text-destructive`). Never a fixed colour, and
+  `border-border` (cards, dividers), `border-control` (the edge of a field, box or
+  switch, 3:1), `bg-brand`, `text-destructive`). Never a fixed colour, and
   never an arbitrary value where a token exists.
 - Icons come from `Icon`. Add a name to its list; never write an `<svg>` in a
   page or a block, but for `Trend`'s chart, which draws a number over time.

@@ -69,11 +69,14 @@ async function crmPageFresh(page: Page) {
 	await expect(page.getByRole("heading", { level: 1 })).toHaveText("CRM");
 	const disconnect = page.locator("[data-crm-disconnect-link]");
 	if (await disconnect.count()) {
-		await disconnect.click();
-		await page
-			.locator("[data-crm-disconnect]")
-			.getByRole("button", { name: /^Disconnect / })
-			.click();
+		// The page may still be swapping in, which closes a dialog opened on it: open it again.
+		await expect(async () => {
+			await disconnect.click();
+			await page
+				.getByRole("alertdialog", { name: /^Disconnect / })
+				.getByRole("button", { name: /^Disconnect / })
+				.click({ timeout: 5_000 });
+		}).toPass({ timeout: 30_000 });
 		await expect(page.locator('[data-crm-status="none"]')).toBeVisible();
 	}
 }

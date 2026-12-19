@@ -345,10 +345,6 @@ export interface ConnectionData extends AdminPage {
 		refused: string | null;
 	};
 	groups: GroupRow[];
-	/** Something to confirm before it is done, asked for by a link. */
-	confirm: "remove" | "directory-off" | null;
-	removeHref: string;
-	directoryOffHref: string;
 	/** The company's page, its people (by the connection's name), and its reports. */
 	peopleHref: string;
 	reportsHref: string;
@@ -481,7 +477,6 @@ export function connectionPage(context: PageContext): Promise<PageResult<Connect
 			: [[], [], []];
 
 		const state = STATE[connection.status];
-		const query = context.url.searchParams.get("confirm");
 		return {
 			connection: {
 				id: connection.id,
@@ -562,10 +557,6 @@ export function connectionPage(context: PageContext): Promise<PageResult<Connect
 					],
 				};
 			}),
-			confirm:
-				canManage && (query === "remove" || query === "directory-off") && !shown ? query : null,
-			removeHref: `${path}?confirm=remove#confirm`,
-			directoryOffHref: `${path}?confirm=directory-off#confirm`,
 			peopleHref: `/admin/users?company=${encodeURIComponent(connection.name)}`,
 			reportsHref: `/admin/reports?company=${encodeURIComponent(connection.name)}`,
 			values: { ...storedValues(connection), ...typed },

@@ -273,6 +273,68 @@ async function forcedColours(page: Page, path: string, look: string): Promise<Fi
 		: [];
 }
 
+/**
+ * WCAG 1.4.11: the edge of a field, box or switch against what is behind it
+ * (a card or the page) must be 3:1, which `--color-border` is not by design.
+ */
+async function controlEdges(page: Page, path: string, look: string): Promise<Finding[]> {
+	const bad = await page.evaluate(() => {
+		const canvas = document.createElement("canvas").getContext("2d", { willReadFrequently: true });
+		if (!canvas) return [];
+		const rgb = (css: string) => {
+			canvas.clearRect(0, 0, 1, 1);
+			canvas.fillStyle = "#000";
+			canvas.fillStyle = css;
+			canvas.fillRect(0, 0, 1, 1);
+			return Array.from(canvas.getImageData(0, 0, 1, 1).data) as number[];
+		};
+		const lum = ([r, g, b]: number[]) => {
+			const f = (v: number) => {
+				const x = v / 255;
+				return x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4;
+			};
+			return 0.2126 * f(r as number) + 0.7152 * f(g as number) + 0.0722 * f(b as number);
+		};
+		const behind = (el: Element) => {
+			for (let n: Element | null = el.parentElement; n; n = n.parentElement) {
+				const c = rgb(getComputedStyle(n).backgroundColor);
+				if (c[3] === 255) return c;
+			}
+			return [255, 255, 255, 255];
+		};
+		const found: string[] = [];
+		const controls = document.querySelectorAll(
+			"input:not([type=hidden]):not([type=submit]):not([type=button]):not([type=file]), select, textarea",
+		);
+		for (const el of controls) {
+			const input = el as HTMLInputElement;
+			const box = input.getBoundingClientRect();
+			let edge = el as Element;
+			let colour = getComputedStyle(el).borderTopColor;
+			// A switch is a hidden checkbox; its track is the span after it.
+			if (input.getAttribute("role") === "switch") {
+				if (!el.nextElementSibling) continue;
+				edge = el.nextElementSibling;
+				colour = getComputedStyle(edge).backgroundColor;
+			} else if (box.width === 0 || getComputedStyle(el).borderTopWidth === "0px") continue;
+			if (getComputedStyle(el).visibility === "hidden") continue;
+			// Ticked, a box or switch is shown by its brand fill, not by its edge.
+			if (input.checked) continue;
+			const a = lum(rgb(colour));
+			const b = lum(behind(edge));
+			const ratio = (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+			if (ratio < 3)
+				found.push(`${el.tagName.toLowerCase()}[name=${input.name}] ${ratio.toFixed(2)}:1`);
+		}
+		return found;
+	});
+	return bad.map((problem) => ({
+		page: path,
+		look,
+		problem: `control edge below 3:1: ${problem}`,
+	}));
+}
+
 /** One page in every look: axe's findings, and any ID or API word it shows. */
 async function check(
 	page: Page,
@@ -300,6 +362,7 @@ async function check(
 		if (keys) findings.push(...(await forcedColours(page, path, look.name)));
 		for (const scheme of SCHEMES) {
 			await page.emulateMedia({ colorScheme: scheme });
+			findings.push(...(await controlEdges(page, path, `${look.name} ${scheme}`)));
 			// A frame holds someone else's page (a video service's player, a course's
 			// package): what is in it is theirs, not the admin area's. Only what
 			// fails comes back: what passes is most of axe's answer, and slow to
@@ -730,8 +793,12 @@ test.describe("the admin area, to WCAG 2.2 AA and in plain words", () => {
 			"/admin/courses?q=leaves",
 		]);
 		const owner = await signIn(browser, OWNER);
-		await owner.goto("/admin/crm?disconnect");
-		await owner.getByRole("button", { name: "Disconnect HubSpot" }).click();
+		await owner.goto("/admin/crm");
+		await owner.locator("[data-crm-disconnect-link]").click();
+		await owner
+			.getByRole("alertdialog")
+			.getByRole("button", { name: "Disconnect HubSpot" })
+			.click();
 		await expect(owner.locator("[data-crm-status]")).toHaveAttribute("data-crm-status", "none");
 		await owner.context().close();
 		findings.push(...(await check(page, "/admin/crm", LOOKS, false)));

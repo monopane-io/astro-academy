@@ -148,8 +148,6 @@ export interface CrmData extends AdminPage {
 	shared: { name: string; account: string; sandbox: boolean } | null;
 	/** CRM connections are not available on this server yet. */
 	unavailable: boolean;
-	/** The disconnect question is open (`?disconnect`). */
-	disconnecting: boolean;
 	/** What coming back from the CRM means, when the admin just did. */
 	cameBack: { text: string; ok: boolean } | null;
 }
@@ -417,7 +415,6 @@ export function crmPage(context: PageContext): Promise<PageResult<CrmData>> {
 				sandbox: shared.sandbox,
 			},
 			unavailable,
-			disconnecting: canChange && connection !== null && context.url.searchParams.has("disconnect"),
 			cameBack: error
 				? null
 				: cameBackNote(

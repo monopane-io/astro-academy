@@ -79,7 +79,7 @@ const dialogId = `${id}-dialog`;
 
 <div class="flex w-full flex-col" data-text-editor={id}>
 	<div
-		class="flex flex-wrap items-center rounded-t-md border border-border border-b-0 bg-muted/60 p-1"
+		class="flex flex-wrap items-center rounded-t-md border border-control border-b-0 bg-muted/60 p-1"
 		role="toolbar"
 		aria-label={t("textEditor.toolbar")}
 		aria-controls={`${id}-visual`}
@@ -126,7 +126,7 @@ const dialogId = `${id}-dialog`;
 	<div
 		id={`${id}-visual`}
 		class={cx(
-			"reading reading-editor w-full max-w-none rounded-b-md border border-border bg-card px-3 py-2 text-foreground shadow-xs outline-hidden",
+			"reading reading-editor w-full max-w-none rounded-b-md border border-control bg-card px-3 py-2 text-foreground shadow-xs outline-hidden",
 			"focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 aria-invalid:border-destructive",
 			tall ? "min-h-64" : "min-h-24",
 		)}

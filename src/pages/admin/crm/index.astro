@@ -1,4 +1,5 @@
 ---
+import DeleteAction from "../../../components/blocks/DeleteAction.astro";
 import Facts from "../../../components/blocks/Facts.astro";
 import FormCard from "../../../components/blocks/FormCard.astro";
 import Notice from "../../../components/blocks/Notice.astro";
@@ -13,7 +14,7 @@ import Field from "../../../components/ui/Field.astro";
 import RadioGroup from "../../../components/ui/RadioGroup.astro";
 import TextLink from "../../../components/ui/TextLink.astro";
 import Admin from "../../../layouts/Admin.astro";
-import { CRM_PATH, crmPage } from "../../../lib/admin/crm";
+import { crmPage } from "../../../lib/admin/crm";
 
 const { response, data } = await crmPage(Astro);
 if (response) return response;
@@ -44,24 +45,23 @@ const { connection, canChange } = data;
 	}
 
 	{
-		data.disconnecting && (
-			<Card title={`Disconnect ${connection?.name}?`} class="mb-8 max-w-form" id="disconnect" data-crm-disconnect>
-				<p class="text-muted-foreground text-sm">
-					{connection?.organization && connection.group
+		canChange && connection && (
+			<DeleteAction
+				part="dialog"
+				do="disconnect"
+				question={`Disconnect ${connection.name}?`}
+				consequence={
+					connection.organization && connection.group
 						? `Nothing more is sent from this academy to your organization's ${connection.name}; it stays connected for the others. What was sent stays there, as your record. In HubSpot, the group "${connection.group}" stays, and its properties count in the totals until you delete them under Settings, Properties.`
-						: connection?.organization
+						: connection.organization
 						? `Nothing more is sent from this academy to your organization's ${connection.name}; it stays connected for the others. What was sent stays there, as your record.${connection.provider === "hubspot" ? ' In HubSpot, the academy\'s own property group ("Academy: <its name> (<key>)") stays, and counts in the totals until you delete it under Settings, Properties.' : ""}`
-						: connection?.provider === "salesforce"
+						: connection.provider === "salesforce"
 						? "Nothing more is sent to Salesforce. What was sent stays there, as your record: to remove it, delete the fields named Academy, the object Academy Enrollment and the permission set Academy (Monopane) in Salesforce's Setup."
-						: 'Nothing more is sent to HubSpot. What was sent stays there, as your record: to remove it, delete the properties in the group "Academy" under Settings, Properties in HubSpot.'}
-				</p>
-				<form method="post" slot="footer" class="flex w-full flex-wrap justify-end gap-2">
-					<input type="hidden" name="do" value="disconnect" />
-					<input type="hidden" name="confirm" value="yes" />
-					<Button href={CRM_PATH}>Cancel</Button>
-					<Button variant="destructive" type="submit">Disconnect {connection?.name}</Button>
-				</form>
-			</Card>
+						: 'Nothing more is sent to HubSpot. What was sent stays there, as your record: to remove it, delete the properties in the group "Academy" under Settings, Properties in HubSpot.'
+				}
+				confirm={`Disconnect ${connection.name}`}
+				undoable
+			/>
 		)
 	}
 
@@ -172,11 +172,9 @@ const { connection, canChange } = data;
 						</div>
 						{canChange && (
 							<div slot="footer" class="flex w-full flex-wrap justify-end gap-2">
-								{!data.disconnecting && (
-									<Button href={`${CRM_PATH}?disconnect`} data-crm-disconnect-link>
-										Disconnect
-									</Button>
-								)}
+								<Button type="button" variant="ghost" data-dialog-open="confirm-disconnect" data-crm-disconnect-link>
+									Disconnect
+								</Button>
 								{connection.state === "needs_reconnect" ? (
 									!connection.organization && (
 									<form method="post" data-astro-reload class="flex flex-col gap-4">

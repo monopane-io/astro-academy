@@ -46,12 +46,12 @@ const review = await submitsForReview(Astro);
 			)
 		}
 		{
-			canChange && canToggle(lesson.state, review) && (
+			canChange && !lesson.published && canToggle(lesson.state, review) && (
 				<form method="post" action={lesson.href}>
 					<input type="hidden" name="do" value="toggle-lesson" />
 					<input type="hidden" name="status" value={lesson.state} />
-					<Button type="submit" variant={lesson.published ? "secondary" : "primary"}>
-						{toggleLabel(lesson.state, review, "Publish lesson", "Move back to draft")}
+					<Button type="submit" variant="primary">
+						{toggleLabel(lesson.state, review, "Publish lesson")}
 					</Button>
 				</form>
 			)
@@ -59,13 +59,14 @@ const review = await submitsForReview(Astro);
 		{
 			canChange && (
 				<Menu label={`More actions for ${lesson.title}`}>
+					{lesson.published && canToggle(lesson.state, review) && (
+						<DeleteAction part="item" do="toggle-lesson" of={lesson.id} action={lesson.href} label="Move lesson back to draft" />
+					)}
 					<DeleteAction part="item"
 						do="delete-lesson"
 						action={lesson.detailsHref}
 						label="Delete lesson"
 						name={lesson.title}
-						consequence="Its activities go with it. It goes to the Trash, where it can be restored for 30 days."
-			undoable
 					/>
 				</Menu>
 			)
@@ -73,13 +74,29 @@ const review = await submitsForReview(Astro);
 	</Fragment>
 </PageHeader>
 {
+	canChange && lesson.published && canToggle(lesson.state, review) && (
+		<DeleteAction
+			part="dialog"
+			do="toggle-lesson"
+			of={lesson.id}
+			action={lesson.href}
+			fields={{ status: lesson.state }}
+			question={`Move ${lesson.title} back to draft?`}
+			consequence="Users no longer see the lesson until it is published again. What they have done is kept."
+			confirm="Move back to draft"
+			undoable
+		/>
+	)
+}
+{
 	canChange && (
 		<DeleteAction part="dialog"
 			do="delete-lesson"
 			action={lesson.detailsHref}
 			label="Delete lesson"
 			name={lesson.title}
-			consequence="Its activities go with it."
+			consequence="Its activities go with it. It goes to the Trash, where it can be restored for 30 days."
+			undoable
 		/>
 	)
 }

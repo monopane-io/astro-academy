@@ -55,6 +55,9 @@
 	--color-foreground: oklch(from var(--brand) 0.22 min(c, calc(var(--brand-tint) * 3)) h); /* text */
 	--color-muted-foreground: oklch(from var(--brand) 0.51 min(c, calc(var(--brand-tint) * 4)) h);
 	--color-border: oklch(from var(--brand) 0.915 min(c, calc(var(--brand-tint) * 1.5)) h);
+	/* The edge of a field, box or switch: 3:1 against the card and the page (WCAG 1.4.11),
+	   which --color-border, for cards and dividers, is not. */
+	--color-control: oklch(from var(--brand) 0.6 min(c, calc(var(--brand-tint) * 2)) h);
 	/* A quiet surface: a row under the pointer, the bar behind tabs. */
 	--color-muted: oklch(from var(--brand) 0.962 min(c, calc(var(--brand-tint) * 1.2)) h);
 	/* The outline of whatever the keyboard is on. */
@@ -112,6 +115,7 @@
 			from var(--brand-dark) 0.72 min(c, calc(var(--brand-tint) * 3)) h
 		);
 		--color-border: oklch(from var(--brand-dark) 0.32 min(c, calc(var(--brand-tint) * 2.5)) h);
+		--color-control: oklch(from var(--brand-dark) 0.68 min(c, calc(var(--brand-tint) * 2)) h);
 		--color-muted: oklch(from var(--brand-dark) 0.27 min(c, calc(var(--brand-tint) * 2.5)) h);
 		/* Light enough to stand out on the dark page. A grey brand (black, slate)
 		   turns over to near-white, as a black button does in dark mode, rather
@@ -136,6 +140,7 @@
 	--color-foreground: oklch(from var(--brand-dark) 0.95 min(c, var(--brand-tint)) h);
 	--color-muted-foreground: oklch(from var(--brand-dark) 0.72 min(c, calc(var(--brand-tint) * 3)) h);
 	--color-border: oklch(from var(--brand-dark) 0.32 min(c, calc(var(--brand-tint) * 2.5)) h);
+	--color-control: oklch(from var(--brand-dark) 0.68 min(c, calc(var(--brand-tint) * 2)) h);
 	--color-muted: oklch(from var(--brand-dark) 0.27 min(c, calc(var(--brand-tint) * 2.5)) h);
 	/* Light enough to stand out on the dark page. A grey brand (black, slate)
 	   turns over to near-white, as a black button does in dark mode, rather

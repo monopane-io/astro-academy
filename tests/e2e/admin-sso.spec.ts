@@ -233,10 +233,10 @@ test.describe("single sign-on in the admin area", () => {
 
 		// --- Directory sync off, after asking -------------------------------------
 		await page.goto(connectionPage);
-		await page.getByRole("link", { name: "Turn off directory sync" }).click();
+		await page.getByRole("button", { name: "Turn off directory sync" }).click();
 		await page
-			.locator("[data-admin-sso-confirm=directory-off]")
-			.getByRole("button", { name: "Turn off" })
+			.getByRole("alertdialog", { name: "Turn directory sync off?" })
+			.getByRole("button", { name: "Turn off", exact: true })
 			.click();
 		await expect(page.locator("[data-admin-sso-directory=off]")).toBeVisible();
 		expect(
@@ -263,10 +263,10 @@ test.describe("single sign-on in the admin area", () => {
 		await expect(page.locator("[data-state=active]")).toHaveText("On");
 		await expect(page.locator("[data-admin-sso-provider]")).toContainText("Kept, and never shown");
 		// Removed, after asking.
-		await page.getByRole("link", { name: "Remove", exact: true }).click();
+		await page.getByRole("button", { name: "Remove", exact: true }).click();
 		await page
-			.locator("[data-admin-sso-confirm=remove]")
-			.getByRole("button", { name: "Remove" })
+			.getByRole("alertdialog", { name: /^Remove / })
+			.getByRole("button", { name: "Remove", exact: true })
 			.click();
 		await expect(page).toHaveURL(/\/admin\/users\/single-sign-on\?done=/);
 		await expect(page.locator(`[data-admin-sso-connection="Globex ${run}"]`)).toHaveCount(0);
@@ -288,10 +288,11 @@ test.describe("single sign-on in the admin area", () => {
 	test.afterAll(async ({ browser }) => {
 		if (!connectionPage) return;
 		const page = await signIn(browser, OWNER);
-		await page.goto(`${connectionPage}?confirm=remove`);
+		await page.goto(connectionPage);
+		await page.getByRole("button", { name: "Remove", exact: true }).click();
 		await page
-			.locator("[data-admin-sso-confirm=remove]")
-			.getByRole("button", { name: "Remove" })
+			.getByRole("alertdialog", { name: /^Remove / })
+			.getByRole("button", { name: "Remove", exact: true })
 			.click();
 		await expect(page).toHaveURL(/\/admin\/users\/single-sign-on\?done=/);
 	});

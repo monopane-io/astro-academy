@@ -32,11 +32,12 @@ const button = variants(
 	`inline-flex shrink-0 cursor-pointer items-center justify-center gap-2 whitespace-nowrap rounded-md border font-medium text-sm transition-[color,background-color,border-color,box-shadow,opacity] disabled:pointer-events-none disabled:opacity-50 [&_svg:not([class*='size-'])]:size-4 ${focusRing} ${busy}`,
 	{
 		variant: {
-			primary: "border-transparent bg-brand text-brand-foreground hover:bg-brand/90",
-			secondary: "border-border bg-card text-foreground shadow-xs hover:bg-muted",
-			ghost: "border-transparent text-foreground hover:bg-muted",
+			primary:
+				"border-transparent bg-brand text-brand-foreground hover:bg-brand/90 active:bg-brand/80",
+			secondary: "border-border bg-card text-foreground shadow-xs hover:bg-muted active:bg-border",
+			ghost: "border-transparent text-foreground hover:bg-muted active:bg-border",
 			destructive:
-				"border-transparent bg-destructive text-destructive-foreground hover:bg-destructive/90",
+				"border-transparent bg-destructive text-destructive-foreground hover:bg-destructive/90 active:bg-destructive/80",
 		},
 		size: {
 			sm: "h-8 gap-1.5 px-3",
