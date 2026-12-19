@@ -1285,7 +1285,7 @@ describe.each([
 		const page = await shown({}, { notFound: 2, noEmail: 1 });
 		expect(page).toMatchObject({ stateLabel: "Nobody matched", lastSent: "Nobody so far" });
 		expect(page?.note).toContain("The counts below say why");
-		expect(page?.note).toContain("Add people who are not in your CRM");
+		expect(page?.note).toContain('Turn on "Add people who are not in your CRM"');
 		expect((await shown({}, { noEmail: 1 }))?.note).not.toContain("Add people");
 	});
 

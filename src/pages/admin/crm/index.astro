@@ -112,14 +112,20 @@ const { connection, canChange } = data;
 							Not connected
 						</Badge>
 						<p class="text-muted-foreground text-sm">
-							A Salesforce administrator connects: Monopane adds its fields to Contacts, Leads and
-							Accounts, an object with a record per enrolment and a permission set, which needs
-							Customize Application, and the app is approved for your org there. It puts the fields
-							on your page layouts in a section named Academy, with a list of each person's
-							enrolments on Contacts and Leads; a Lightning page that places its own fields needs the
-							section added in the Lightning App Builder. Monopane then matches people to their
-							Contact, else their Lead, by email address.
+							A Salesforce administrator connects it; Monopane then matches people to their Contact,
+							else their Lead, by email address.
 						</p>
+						<details class="mt-2 text-sm" data-crm-salesforce-needs>
+							<summary class="cursor-pointer">What Salesforce needs</summary>
+							<p class="mt-2 text-muted-foreground">
+								Monopane adds its fields to Contacts, Leads and Accounts, an object with a record per
+								enrolment and a permission set, which needs Customize Application, and the app is
+								approved for your org there. It puts the fields on your page layouts in a section
+								named Academy, with a list of each person's enrolments on Contacts and Leads; a
+								Lightning page that places its own fields needs the section added in the Lightning
+								App Builder.
+							</p>
+						</details>
 						{/* The browser sends it, so it can follow on to Salesforce's page. */}
 						<form method="post" data-astro-reload slot="footer" class="flex w-full flex-col gap-4">
 							<input type="hidden" name="do" value="connect" />
@@ -144,7 +150,7 @@ const { connection, canChange } = data;
 			</div>
 		) : (
 			<>
-				<div class="contents" data-crm-live>
+				<div class="contents" data-crm-live role="status">
 					{connection.problem && (
 						<Alert class="mb-6 max-w-form" variant="info" data-crm-problem>
 							{connection.problem}
@@ -168,7 +174,12 @@ const { connection, canChange } = data;
 									Your organization's connection, shared by its academies.
 								</p>
 							)}
-							{connection.note && <p class="mt-2" data-crm-note>{connection.note}</p>}
+							{connection.note && (
+								<p class="mt-2" data-crm-note>
+									{connection.note}{" "}
+									{canChange && connection.note.includes("Turn on") && <TextLink href="#settings">Go to the settings</TextLink>}
+								</p>
+							)}
 						</div>
 						{canChange && (
 							<div slot="footer" class="flex w-full flex-wrap justify-end gap-2">
@@ -238,8 +249,8 @@ const { connection, canChange } = data;
 							/>
 							<p class="-mt-2 text-muted-foreground text-sm">
 								{connection.provider === "salesforce"
-									? "Off, someone with no Contact or Lead is counted and skipped. On, they are added as a Lead, never a Contact, with their email address and name, and their client company's name (else their email address's domain) as its Company."
-									: "Off, someone with no contact is counted and skipped. On, they are added as a contact with their email address and name."}
+									? "On, someone with no Contact or Lead is added as a Lead, with their email address, name and company."
+									: "On, someone with no contact is added as a contact, with their email address and name."}
 							</p>
 							{connection.provider === "salesforce" && (
 								<>
@@ -454,7 +465,7 @@ const { connection, canChange } = data;
 		const next = new DOMParser()
 			.parseFromString(await page.text(), "text/html")
 			.querySelector("[data-crm-live]");
-		if (next && live() === here && next.innerHTML !== here.innerHTML) here.replaceWith(next);
+		if (next && live() === here && next.innerHTML !== here.innerHTML) here.replaceChildren(...next.childNodes);
 	}
 	if (live()) setInterval(follow, EVERY);
 </script>

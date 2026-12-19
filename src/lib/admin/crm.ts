@@ -171,7 +171,13 @@ function standing(
 			lastSent,
 		};
 	}
-	if ((counts.due ?? counts.pending) > 0) return { stateLabel: "Sending", note: null, lastSent };
+	if ((counts.due ?? counts.pending) > 0) {
+		return {
+			stateLabel: "Sending",
+			note: `Sending to ${name}. The counts below change as it goes, and this page follows.`,
+			lastSent,
+		};
+	}
 	if (counts.sent + counts.notFound + counts.noEmail + counts.failed === 0) {
 		return {
 			stateLabel: "Nobody to send",
@@ -191,7 +197,7 @@ function standing(
 			stateLabel: "Nobody matched",
 			note: `Nobody was matched to a contact in ${name}. The counts below say why.${
 				counts.notFound > 0 && !settings.createContacts
-					? ' To have them added, an owner or admin turns on "Add people who are not in your CRM" in the settings below.'
+					? ' Turn on "Add people who are not in your CRM" in the settings below to have them added.'
 					: ""
 			}`,
 			lastSent: sentOn("Nobody so far"),
