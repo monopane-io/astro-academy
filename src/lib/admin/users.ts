@@ -632,7 +632,7 @@ export function userPage(context: PageContext): Promise<PageResult<UserData>> {
 		};
 		const titles = new Map(courses.map((course) => [course.id, course.title]));
 		const events: { at: string; text: string; icon: UserData["activity"][number]["icon"] }[] = [
-			{ at: user.createdAt, text: "Signed in for the first time", icon: "user-plus" },
+			{ at: user.createdAt, text: "Added", icon: "user-plus" },
 		];
 		const rows = enrollments.map((enrollment) => {
 			const course = titles.get(enrollment.courseId) ?? "a course that has been deleted";
@@ -678,7 +678,7 @@ export function userPage(context: PageContext): Promise<PageResult<UserData>> {
 				activitiesDone: enrollment.progress?.completed ?? done,
 				activitiesTotal: enrollment.progress?.total ?? null,
 				progressLabel: enrollment.progress
-					? `${enrollment.progress.completed} of ${enrollment.progress.total}`
+					? `${enrollment.progress.completed} of ${enrollment.progress.total} activities`
 					: `${done} done`,
 				apiStatus: enrollment.status,
 				enrolledAt: enrollment.enrolledAt,

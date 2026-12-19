@@ -139,21 +139,6 @@ const facts = [
 
 	<Section title="Courses" id="courses">
 		{
-			data.canChange && data.targets.length > 0 && (
-				<form method="post" action="#courses" class="mb-6 flex flex-wrap items-end gap-3" data-enrol-form>
-					<input type="hidden" name="do" value="enrol" />
-					<Field label="Enrol in" name="target" as="select" class="sm:w-auto" required>
-						<option value="">Choose a course or path</option>
-						{data.targets.map((target) => <option value={target.value}>{target.label}</option>)}
-					</Field>
-					<Button type="submit" variant="secondary">Enrol</Button>
-					<p class="basis-full text-muted-foreground text-sm">
-						Enrolling here lets them in past a course's price and past the courses it needs first (marked “has courses before it”).
-					</p>
-				</form>
-			)
-		}
-		{
 			data.enrollmentCount === 0 ? (
 				<Empty
 					title="Not enrolled in anything yet"
@@ -161,7 +146,7 @@ const facts = [
 						!data.canChange
 							? undefined
 							: data.targets.length > 0
-								? "Choose a course or path above to enrol them."
+								? "Choose a course or path below to enrol them."
 								: "There is no published course or path to enrol them in yet."
 					}
 				>
@@ -232,6 +217,21 @@ const facts = [
 						<Empty slot="empty" bare icon="book" title="No course in this state" description="Choose another status, or clear the filter." />
 					)}
 				</Table>
+			)
+		}
+		{
+			data.canChange && data.targets.length > 0 && (
+				<form method="post" action="#courses" class="mt-6 flex flex-wrap items-end gap-3" data-enrol-form>
+					<input type="hidden" name="do" value="enrol" />
+					<Field label="Enrol in" name="target" as="select" class="sm:w-auto" required>
+						<option value="">Choose a course or path</option>
+						{data.targets.map((target) => <option value={target.value}>{target.label}</option>)}
+					</Field>
+					<Button type="submit" variant="secondary">Enrol</Button>
+					<p class="basis-full text-muted-foreground text-sm">
+						Enrolling here lets them in past a course's price and past the courses it needs first (marked “has courses before it”).
+					</p>
+				</form>
 			)
 		}
 		{
