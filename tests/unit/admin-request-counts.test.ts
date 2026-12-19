@@ -400,8 +400,10 @@ describe("reads that need not wait", () => {
 	it("People checks a course before narrowing to it", async () => {
 		const calls = monopane({ "GET /courses": list([]), "GET /users": list([]) });
 		await usersPage(adminPage("/admin/users?course=crs_gone"));
-		const asked = calls.find((call) => call.path === "/users");
-		expect(asked?.query.get("courseId")).toBeNull();
+		const reads = calls.filter((call) => call.path === "/users");
+		// The list read and the read of the values the filters offer: neither carries the gone course.
+		expect(reads).toHaveLength(2);
+		expect(reads.every((call) => call.query.get("courseId") === null)).toBe(true);
 	});
 
 	it("Reports reads the counts at once", async () => {

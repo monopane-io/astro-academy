@@ -25,7 +25,7 @@ const seesSso = await mayChange(Astro, "project.sso.read");
 	<Notice done={data.done} />
 	<PageHeader
 		title="People"
-		description="Everyone who can sign in to the academy, and how each is doing. Open someone to enrol them, drop a course or end their access."
+		description="Everyone who can sign in to the academy, and when they joined. Open someone to enrol them, drop a course or end their access."
 	>
 		{
 			data.canUpdate && (
@@ -99,8 +99,8 @@ const seesSso = await mayChange(Astro, "project.sso.read");
 				{ name: "status", label: "Enrolment", value: data.status, anyLabel: "Any enrolment", options: ENROLLMENT_STATES },
 			]}
 			inputs={[
-				{ name: "department", label: "Department", value: data.department, type: "text", placeholder: "e.g. Sales" },
-				{ name: "location", label: "Location", value: data.location, type: "text", placeholder: "e.g. Toronto" },
+				{ name: "department", label: "Department", value: data.department, type: "text", placeholder: "e.g. Sales", suggestions: data.values.department },
+				{ name: "location", label: "Location", value: data.location, type: "text", placeholder: "e.g. Toronto", suggestions: data.values.location },
 			]}
 			keep={data.keep}
 			clearHref={data.clearHref}

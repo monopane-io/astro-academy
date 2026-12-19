@@ -28,7 +28,12 @@ interface Props {
 		/** The field's name, shown beside it. */
 		label: string;
 		value: string;
-		type: "date" | "text";
+		type: "date" | "text" | "select";
+		/** For "text": the values that exist, offered as the field is typed in. */
+		suggestions?: string[];
+		/** For "select": its choices, after "anyLabel". */
+		options?: { value: string; label: string }[];
+		anyLabel?: string;
 		placeholder?: string;
 	}[];
 	keep?: Record<string, string>;
@@ -73,14 +78,33 @@ const { search, filters = [], inputs = [], keep = {}, clearHref, ...rest } = Ast
 		inputs.map((input) => (
 			<label class="flex items-center gap-2 text-muted-foreground text-sm">
 				{input.label}
-				<Input
-					class="w-auto"
-					type={input.type}
-					name={input.name}
-					value={input.value}
-					placeholder={input.type === "text" ? input.placeholder : undefined}
-					data-table-input={input.name}
-				/>
+				{input.type === "select" ? (
+					<Input as="select" class="w-auto" name={input.name} data-table-input={input.name}>
+						<option value="" selected={input.value === ""}>
+							{input.anyLabel}
+						</option>
+						{(input.options ?? []).map((option) => (
+							<option value={option.value} selected={option.value === input.value}>
+								{option.label}
+							</option>
+						))}
+					</Input>
+				) : (
+					<Input
+						class="w-auto"
+						type={input.type}
+						name={input.name}
+						value={input.value}
+						placeholder={input.placeholder}
+						list={input.suggestions?.length ? `${input.name}-values` : undefined}
+						data-table-input={input.name}
+					/>
+				)}
+				{input.suggestions?.length ? (
+					<datalist id={`${input.name}-values`}>
+						{input.suggestions.map((value) => <option value={value} />)}
+					</datalist>
+				) : null}
 			</label>
 		))
 	}

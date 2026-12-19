@@ -212,6 +212,10 @@ Fix what you find before you describe the work. Then run `npm run check`,
   progress and the current tab use it for bars and lines only. `success` and `destructive` are
   outcomes only. `mark` is the demo notice and a certificate's code.
   Everything else is the greys.
+  A link in a table cell is `primary` at rest, so a row that opens looks like it
+  (`Table` sets it); a row has no hover background of its own. A filter offers
+  the values that exist (a `select`, or a `datalist` on a text field), under a
+  visible label.
 - **The track.** The site's one picture: steps joined by a line that fills in
   as they are done. Lessons in a course, courses in a path, set-up steps, and
   the ring and bar in the same colour. Anything that shows progress through

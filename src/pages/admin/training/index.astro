@@ -12,6 +12,7 @@ import TextLink from "../../../components/ui/TextLink.astro";
 import Admin from "../../../layouts/Admin.astro";
 import { mayChange } from "../../../lib/admin/pages";
 import { reportPage, trainingTabs } from "../../../lib/admin/training";
+import { WORK_FIELDS } from "../../../lib/admin/work";
 
 /** The report: where each required course and path stands, now or on a past date. */
 const { response, data } = await reportPage(Astro);
@@ -68,7 +69,7 @@ const counts = (row: (typeof data.rows)[number]) =>
 			slot="toolbar"
 			inputs={[
 				{ name: "asOf", label: "As of", value: data.asOfValue, type: "date" },
-				{ name: "group", label: "Group by user field", value: data.group, type: "text", placeholder: "e.g. department" },
+				{ name: "group", label: "Group by", value: data.group, type: "select", anyLabel: "No grouping", options: WORK_FIELDS.map((field) => ({ value: field.key, label: field.label })) },
 			]}
 			clearHref={data.asOfValue || grouped ? "/admin/training" : null}
 		/>

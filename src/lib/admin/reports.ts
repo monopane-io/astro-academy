@@ -11,7 +11,7 @@
 import type { PageContext, PageResult } from "../pages";
 import type { AdminApi } from "./api";
 import { type AdminPage, download, errorMessage, minutesLeft, signedIn } from "./pages";
-import { managerNamed } from "./work";
+import { managerNamed, workValues } from "./work";
 
 interface Counts {
 	title: string;
@@ -61,6 +61,8 @@ export interface WhoFilters {
 	location: string;
 	/** Reached from a manager's page: whose team, and the same report without it. */
 	team: { name: string; clearHref: string } | null;
+	/** The values the academy's people have, for each filter to offer. */
+	values: Awaited<ReturnType<typeof workValues>>;
 	/** What the form keeps that it does not show (the team). */
 	keep: Record<string, string>;
 	/** The report with no filter, when one is in use. */
@@ -86,7 +88,10 @@ async function whoOf(
 ): Promise<{ who: Who; filters: WhoFilters }> {
 	const asked = context.url.searchParams;
 	const text = (name: string, max: number) => (asked.get(name) ?? "").trim().slice(0, max);
-	const teamName = await managerNamed(api, text("manager", 100));
+	const [teamName, values] = await Promise.all([
+		managerNamed(api, text("manager", 100)),
+		workValues(api),
+	]);
 	const who: Who = {
 		company: text("company", 200),
 		department: text("department", 200),
@@ -100,6 +105,7 @@ async function whoOf(
 			company: who.company,
 			department: who.department,
 			location: who.location,
+			values,
 			team:
 				who.manager && teamName
 					? { name: teamName, clearHref: withQuery(path, { ...other, ...who, manager: "" }) }

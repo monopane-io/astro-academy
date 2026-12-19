@@ -27,7 +27,7 @@ import { addedWhenTheySignIn, canAddAhead, canInvite, enrollable, personAction }
 import { plainReference } from "./plain-words";
 import { connectionPath } from "./sso";
 import { type ApiAssignment, STATE_LABEL } from "./training";
-import { type WorkFacts, type WorkUser, managerNamed, nameOf, workFacts } from "./work";
+import { type WorkFacts, type WorkUser, managerNamed, nameOf, workFacts, workValues } from "./work";
 
 interface ApiUser extends WorkUser {
 	/** When they were deactivated; null while active. Older Monopanes leave it out. */
@@ -107,6 +107,8 @@ export interface UsersData {
 	/** The department and location the list is narrowed to, as typed; empty for none. */
 	department: string;
 	location: string;
+	/** The departments and locations the academy's people have, for the filters to offer. */
+	values: { department: string[]; location: string[] };
 	/** Narrowed to whoever reports to this person: their name and how to see everyone again. */
 	team: { name: string; clearHref: string } | null;
 	/** Narrowed to a client company's people: its page, with its reports, sign-in and admins. */
@@ -274,7 +276,7 @@ export function usersPage(context: PageContext): Promise<PageResult<UsersData>> 
 						dispatch: "",
 					});
 		early?.catch(() => {});
-		const [courses, may, managerName, companyParts, dispatchName] = await Promise.all([
+		const [courses, may, managerName, companyParts, dispatchName, values] = await Promise.all([
 			api.all<ApiCourse>("/courses"),
 			permissionsOf(api),
 			managerNamed(api, askedManager),
@@ -291,6 +293,7 @@ export function usersPage(context: PageContext): Promise<PageResult<UsersData>> 
 							throw failure;
 						})
 				: Promise.resolve(null),
+			workValues(api),
 		]);
 		const course = courses.some((known) => known.id === askedCourse) ? askedCourse : "";
 		// A team whose manager is no longer here is no filter: Monopane refuses it.
@@ -320,6 +323,7 @@ export function usersPage(context: PageContext): Promise<PageResult<UsersData>> 
 			status,
 			department,
 			location,
+			values,
 			team: manager
 				? {
 						name: managerName ?? "",

@@ -449,6 +449,28 @@ export function detailsPage(context: PageContext): Promise<PageResult<DetailsDat
 
 // --- The people list ----------------------------------------------------------------
 
+/** The company, department and location values the academy's people have, each sorted, for a filter to offer. */
+export async function workValues(api: AdminApi) {
+	// Suggestions only: a read that fails leaves the fields to be typed in.
+	// One page of people, so a big academy costs one read, not one per hundred.
+	const people = await api
+		.get<{ data: WorkUser[] }>("/users", { limit: 100 })
+		.then((page) => page.data)
+		.catch((failure) => {
+			if (failure instanceof AdminRequestFailed) return [];
+			throw failure;
+		});
+	const distinct = (pick: (user: WorkUser) => string | null | undefined) =>
+		[...new Set(people.map(pick).filter((value): value is string => Boolean(value)))].sort((a, b) =>
+			a.localeCompare(b),
+		);
+	return {
+		company: distinct((user) => user.company),
+		department: distinct((user) => user.department),
+		location: distinct((user) => user.location),
+	};
+}
+
 /** The person a list is narrowed to the team of, by name; null when it is not. */
 export async function managerNamed(api: AdminApi, managerId: string): Promise<string | null> {
 	if (!managerId) return null;

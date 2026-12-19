@@ -33,7 +33,7 @@ const columns = (first: string) => [
 	<Notice error={data.error} />
 	<PageHeader
 		title="Reports"
-		description="How many people are enrolled in each course and path, and how many completed it. Completion counts everyone who has not dropped out. Narrow it to a client company, a department, a location or a manager's team."
+		description="How many people are enrolled in each course and path, and how many completed it. Completion counts everyone who has not dropped out. Narrow it to a client company, a department or a location."
 	>
 		<Button slot="actions" variant="secondary" href={data.csvHref} data-completions-csv>Download CSV</Button>
 	</PageHeader>
@@ -64,9 +64,9 @@ const columns = (first: string) => [
 					<TableFilters
 						slot="toolbar"
 						inputs={[
-							{ name: "company", label: "Client company", value: data.filters.company, type: "text", placeholder: "e.g. Acme Corp" },
-							{ name: "department", label: "Department", value: data.filters.department, type: "text", placeholder: "e.g. Sales" },
-							{ name: "location", label: "Location", value: data.filters.location, type: "text", placeholder: "e.g. Toronto" },
+							{ name: "company", label: "Client company", value: data.filters.company, type: "text", placeholder: "e.g. Acme Corp", suggestions: data.filters.values.company },
+							{ name: "department", label: "Department", value: data.filters.department, type: "text", placeholder: "e.g. Sales", suggestions: data.filters.values.department },
+							{ name: "location", label: "Location", value: data.filters.location, type: "text", placeholder: "e.g. Toronto", suggestions: data.filters.values.location },
 						]}
 						keep={data.filters.keep}
 						clearHref={data.filters.clearHref}
