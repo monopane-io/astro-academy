@@ -22,10 +22,10 @@ interface Props {
 		anyLabel: string;
 		options: { value: string; label: string }[];
 	}[];
-	/** Other fields of the same form: a date ("As of"), a word ("Group by"). */
+	/** Other fields of the same form: a date ("As of"), a word ("Group by"), each with its label shown. A placeholder is an example, never the label. */
 	inputs?: {
 		name: string;
-		/** Read out as the field's name. */
+		/** The field's name, shown beside it. */
 		label: string;
 		value: string;
 		type: "date" | "text";
@@ -70,24 +70,19 @@ const { search, filters = [], inputs = [], keep = {}, clearHref, ...rest } = Ast
 		))
 	}
 	{
-		inputs.map((input) =>
-			input.type === "date" ? (
-				<label class="flex items-center gap-2 text-muted-foreground text-sm">
-					{input.label}
-					<Input class="w-auto" type="date" name={input.name} value={input.value} data-table-input={input.name} />
-				</label>
-			) : (
+		inputs.map((input) => (
+			<label class="flex items-center gap-2 text-muted-foreground text-sm">
+				{input.label}
 				<Input
 					class="w-auto"
 					type={input.type}
 					name={input.name}
 					value={input.value}
-					placeholder={input.placeholder}
-					aria-label={input.label}
+					placeholder={input.type === "text" ? input.placeholder : undefined}
 					data-table-input={input.name}
 				/>
-			),
-		)
+			</label>
+		))
 	}
 	<Button type="submit">{search ? "Search" : "Apply"}</Button>
 	{clearHref && <Button href={clearHref} variant="ghost">Clear</Button>}

@@ -12,7 +12,7 @@ const { label, items } = Astro.props;
 	{
 		items.map((item) => (
 			<a
-				class="-mb-px inline-flex h-9 items-center justify-center border-transparent border-b-2 px-2 font-medium text-muted-foreground text-sm hover:text-foreground aria-[current=page]:border-foreground aria-[current=page]:text-foreground"
+				class="-mb-px inline-flex h-9 items-center justify-center border-transparent border-b-2 px-2 font-medium text-muted-foreground text-sm hover:text-foreground aria-[current=page]:border-primary aria-[current=page]:text-foreground"
 				href={item.href}
 				aria-current={item.current ? "page" : undefined}
 			>

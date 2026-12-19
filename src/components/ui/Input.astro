@@ -59,7 +59,9 @@ const frame = cx(
 	narrow && "max-w-40",
 	extra,
 );
-const shared = { "aria-invalid": invalid ? ("true" as const) : undefined, ...rest };
+// An address is never spell-checked.
+const spellcheck = type === "email" || type === "url" ? ("false" as const) : undefined;
+const shared = { spellcheck, "aria-invalid": invalid ? ("true" as const) : undefined, ...rest };
 ---
 
 <div class={frame}>

@@ -39,7 +39,7 @@ const canManage = await mayChange(Astro, "project.assignments.manage");
 				title="No rules yet"
 				description={canManage ? "Make a rule to keep a course assigned to everyone, or to a group, as people join." : undefined}
 			>
-				{canManage && <Button variant="primary" href="/admin/training/rules/new">New rule</Button>}
+				{canManage && <Button variant="secondary" href="/admin/training/rules/new">New rule</Button>}
 			</Empty>
 		) : (
 			<Table

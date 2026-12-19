@@ -53,9 +53,9 @@ const filters = [
 		<TableFilters
 			filters={filters}
 			inputs={[
-				{ name: "company", label: "Client company", value: data.filters.company, type: "text", placeholder: "Client company" },
-				{ name: "department", label: "Department", value: data.filters.department, type: "text", placeholder: "Department" },
-				{ name: "location", label: "Location", value: data.filters.location, type: "text", placeholder: "Location" },
+				{ name: "company", label: "Client company", value: data.filters.company, type: "text", placeholder: "e.g. Acme Corp" },
+				{ name: "department", label: "Department", value: data.filters.department, type: "text", placeholder: "e.g. Sales" },
+				{ name: "location", label: "Location", value: data.filters.location, type: "text", placeholder: "e.g. Toronto" },
 			]}
 			keep={data.filters.keep}
 			clearHref={data.filters.clearHref}

@@ -99,8 +99,8 @@ const seesSso = await mayChange(Astro, "project.sso.read");
 				{ name: "status", label: "Enrolment", value: data.status, anyLabel: "Any enrolment", options: ENROLLMENT_STATES },
 			]}
 			inputs={[
-				{ name: "department", label: "Department", value: data.department, type: "text", placeholder: "Department" },
-				{ name: "location", label: "Location", value: data.location, type: "text", placeholder: "Location" },
+				{ name: "department", label: "Department", value: data.department, type: "text", placeholder: "e.g. Sales" },
+				{ name: "location", label: "Location", value: data.location, type: "text", placeholder: "e.g. Toronto" },
 			]}
 			keep={data.keep}
 			clearHref={data.clearHref}
@@ -149,7 +149,7 @@ const seesSso = await mayChange(Astro, "project.sso.read");
 				>
 					{!data.narrowed && data.canAdd && (
 						<>
-							<Button href="/admin/users/new" variant="primary">Add a person</Button>
+							<Button href="/admin/users/new" variant="secondary">Add a person</Button>
 							<Button href="/admin/users/import" variant="secondary">Upload a list</Button>
 						</>
 					)}

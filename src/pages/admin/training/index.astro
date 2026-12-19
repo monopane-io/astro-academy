@@ -68,7 +68,7 @@ const counts = (row: (typeof data.rows)[number]) =>
 			slot="toolbar"
 			inputs={[
 				{ name: "asOf", label: "As of", value: data.asOfValue, type: "date" },
-				{ name: "group", label: "Group by a field of the users", value: data.group, type: "text", placeholder: "Group by, e.g. department" },
+				{ name: "group", label: "Group by user field", value: data.group, type: "text", placeholder: "e.g. department" },
 			]}
 			clearHref={data.asOfValue || grouped ? "/admin/training" : null}
 		/>

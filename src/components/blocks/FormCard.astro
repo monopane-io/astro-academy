@@ -6,7 +6,8 @@ import FieldGroup from "../ui/FieldGroup.astro";
  * One form on a page: its fields in a column, and its buttons in a bar along
  * the bottom. `do` names what the form asks for; `fields` are other hidden
  * values. Put <Field>s in the slot and buttons in `actions`. With `upload`,
- * the form can carry a file.
+ * the form can carry a file. Leaving the page with the form changed asks
+ * first.
  */
 interface Props {
 	do: string;
@@ -26,6 +27,7 @@ const { do: action, fields = {}, stay = false, upload = false, ...rest } = Astro
 		method="post"
 		enctype={upload ? "multipart/form-data" : undefined}
 		data-stay={stay ? "" : undefined}
+		data-warn-leave
 	>
 		<input type="hidden" name="do" value={action} />
 		{Object.entries(fields).map(([name, value]) => <input type="hidden" name={name} value={value} />)}

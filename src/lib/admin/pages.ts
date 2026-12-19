@@ -511,7 +511,7 @@ export function overviewPage(context: PageContext): Promise<PageResult<OverviewD
 				label: "Have someone sign in",
 				hint: "Add people under People, or send them the address of the academy.",
 				done: totals.totalUsers > 0,
-				href: "/",
+				href: "/admin/users",
 			},
 			{
 				label: "See a first enrolment",

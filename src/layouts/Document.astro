@@ -270,7 +270,39 @@ const theme = themeColors(brand);
 				else if (inner.bottom > outer.bottom) box.scrollTop += inner.bottom - outer.bottom;
 			}
 
+			// A form marked data-warn-leave (every FormCard) is marked data-dirty once
+			// its fields change; leaving the page then asks first (the browser's prompt), except by sending
+			// that form.
+			const edited = () => document.querySelector("form[data-warn-leave][data-dirty]");
+			const markEdited = (event: Event) => {
+				if (event.target instanceof Element) {
+					event.target.closest("form[data-warn-leave]")?.setAttribute("data-dirty", "");
+				}
+			};
+			document.addEventListener("input", markEdited);
+			document.addEventListener("change", markEdited);
+			window.addEventListener("beforeunload", (event) => {
+				if (edited() && !sending) event.preventDefault();
+			});
+			let sending = false;
+			document.addEventListener("submit", (event) => {
+				if (event.target instanceof Element && event.target.closest("form[data-warn-leave][data-dirty]")) sending = true;
+			});
+
+			document.addEventListener("astro:after-swap", () => {
+				sending = false;
+			});
+
 			document.addEventListener("astro:before-preparation", (event) => {
+				const dirty = edited();
+				// Not aborted: the router hands the navigation to the browser, whose
+				// own "Leave site?" prompt (beforeunload) is the one question asked.
+				// A form sent from elsewhere on the page is an action of its own and goes through.
+				// Back and Forward are left alone: the address has already moved, and a hand-over would show the wrong one.
+				if (dirty && !event.formData && event.navigationType !== "traverse") {
+					event.preventDefault();
+					return;
+				}
 				settle();
 				const form = event.formData && event.sourceElement?.closest("form[data-stay]");
 				stay = form ? { path: location.pathname, top: scrollY } : null;

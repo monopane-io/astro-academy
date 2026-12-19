@@ -27,32 +27,22 @@ const {
 
 <nav class="flex flex-wrap items-center justify-between gap-3" aria-label="Pages">
 	<p class="text-muted-foreground text-sm">{summary}</p>
-	<div class="flex gap-2">
-		{
-			firstHref ? (
-				<Button href={firstHref} size="sm">
-					<Icon name="arrow-left" size="sm" />
-					{firstLabel}
-				</Button>
-			) : (
-				<Button size="sm" disabled>
-					<Icon name="arrow-left" size="sm" />
-					{firstLabel}
-				</Button>
-			)
-		}
-		{
-			nextHref ? (
-				<Button href={nextHref} size="sm">
-					{nextLabel}
-					<Icon name="arrow-right" size="sm" />
-				</Button>
-			) : (
-				<Button size="sm" disabled>
-					{nextLabel}
-					<Icon name="arrow-right" size="sm" />
-				</Button>
-			)
-		}
-	</div>
+	{
+		(firstHref || nextHref) && (
+			<div class="flex gap-2">
+				{firstHref && (
+					<Button href={firstHref} size="sm">
+						<Icon name="arrow-left" size="sm" />
+						{firstLabel}
+					</Button>
+				)}
+				{nextHref && (
+					<Button href={nextHref} size="sm">
+						{nextLabel}
+						<Icon name="arrow-right" size="sm" />
+					</Button>
+				)}
+			</div>
+		)
+	}
 </nav>

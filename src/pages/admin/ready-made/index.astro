@@ -51,7 +51,7 @@ const mayAdd = await mayChange(Astro, "project.content.write");
 				<TableFilters
 					slot="toolbar"
 					search={{ name: "q", value: data.search, label: "Search Go1's courses", placeholder: "Search courses" }}
-					inputs={[{ name: "topic", label: "Topic", value: data.topic, type: "text", placeholder: "Topic, such as safety" }]}
+					inputs={[{ name: "topic", label: "Topic", value: data.topic, type: "text", placeholder: "e.g. safety" }]}
 					filters={[
 						{
 							name: "language",
