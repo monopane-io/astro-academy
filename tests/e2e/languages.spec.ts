@@ -433,6 +433,10 @@ test.describe("the user pages in other languages", () => {
 		await expect(page.locator("[data-lesson-not-translated]")).toHaveCount(0);
 		// Not translated yet: in English, marked so, and said once.
 		await page.goto("/courses/academy-tour");
+		// The outline marks it too, and only it.
+		await expect(page.locator("[data-lesson-not-translated]")).toHaveText(
+			fr["lessonView.notYetIn"].replace("{language}", "français"),
+		);
 		await page.getByRole("link", { name: "Your credential" }).first().click();
 		const heading = page.getByRole("heading", { level: 1, name: "Your credential" });
 		expect(await langOf(heading)).toBe("en");

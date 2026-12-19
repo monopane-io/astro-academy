@@ -405,6 +405,8 @@ export interface OutlineLesson {
 	 * there is nothing to say.
 	 */
 	opens: string | null;
+	/** The language it is not yet in, by name, when the course is read in one it is partly translated into. */
+	notYetIn?: string | null;
 	/**
 	 * Set for a module that is one SCORM package, drawn as this one row: the
 	 * module's title, its length ("25 min", or null), and the row opens the player.
@@ -576,6 +578,8 @@ interface OutlineOptions {
 	notes?: Map<string, string>;
 	/** The lessons that are one SCORM package (packageLessons): a module of only one is one row. */
 	packages?: Set<string>;
+	/** The language the course is read in: a lesson still in another is marked (course page). */
+	reading?: string;
 }
 
 /**
@@ -606,6 +610,9 @@ export function outline(
 			current: lesson.id === currentLessonId,
 			locked: opens !== null,
 			opens: opens ?? options.notes?.get(lesson.id) ?? null,
+			notYetIn: options.reading
+				? notYetIn(course, [lesson], { lang: words.lang, reading: options.reading })
+				: null,
 		};
 	};
 	return sections.map((section) => {
@@ -1653,6 +1660,7 @@ export async function coursePage(context: PageContext): Promise<PageResult<Cours
 		outline: outline(course, sections, states, context.locals, undefined, {
 			openings,
 			packages: packageLessons(activities),
+			reading: context.locals.reading,
 		}),
 		hasLessons: lessons.length > 0,
 		signedIn: user !== null,

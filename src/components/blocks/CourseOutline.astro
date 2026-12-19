@@ -10,7 +10,9 @@ import Icon from "../ui/Icon.astro";
  * the same line says each lesson's rule, with no lock. Each module's and
  * lesson's title and description carry its own `lang`: a course may be
  * partly translated. A module that is one SCORM package is one row with
- * the module's title, state and length, and opens the player.
+ * the module's title, state and length, and opens the player. In a language
+ * the course is partly translated into, a lesson not yet in it says so.
+ * Topics are the course's own words and stay as written.
  */
 interface Props {
 	outline: Outline[];
@@ -18,6 +20,7 @@ interface Props {
 }
 
 const { outline, enrolled } = Astro.props;
+const { t } = Astro.locals;
 ---
 
 {
@@ -49,6 +52,11 @@ const { outline, enrolled } = Astro.props;
 							<span class="inline-flex items-center gap-1 text-muted-foreground text-sm" data-lesson-opens>
 								{lesson.locked && <Icon name="lock" size="sm" />}
 								{lesson.opens}
+							</span>
+						)}
+						{lesson.notYetIn && (
+							<span class="text-muted-foreground text-sm" data-lesson-not-translated>
+								{t("lessonView.notYetIn", { language: lesson.notYetIn })}
 							</span>
 						)}
 						{lesson.description && (
