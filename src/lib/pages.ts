@@ -183,6 +183,7 @@ import {
 	listPathEnrollments,
 	listPublishedCourses,
 	listPublishedPaths,
+	listUserHandIns,
 	lmsPeopleOf,
 	lmsSetupLink,
 	loadTemplateSettings,
@@ -3239,6 +3240,8 @@ export interface LearningItem {
 	/** Where "Start" or "Continue" goes: on to the next lesson, worked out when followed. */
 	nextHref: string;
 	started: boolean;
+	/** What waits on the person: work to be graded, feedback to read, a place booked. */
+	waiting: { label: string; tone: "neutral" | "destructive" } | null;
 	completedOn: string | null;
 	certificateHref: string;
 	/** A completed course whose survey is still to answer: where it is. */
@@ -3344,6 +3347,7 @@ export async function myLearningPage(context: PageContext): Promise<PageResult<M
 		forLms,
 		sessions,
 		links,
+		handIns,
 	] = await Promise.all([
 		listEnrollments(user.userId),
 		listPublishedCourses(),
@@ -3358,6 +3362,7 @@ export async function myLearningPage(context: PageContext): Promise<PageResult<M
 		listBoughtDispatches(user.userId).catch(() => []),
 		userSessions(user.userId).catch(() => []),
 		listDispatchLinks(user.userId).catch(() => []),
+		listUserHandIns(user.userId).catch((): HandIn[] => []),
 	]);
 	// The discussions of their courses: new replies, and the email of them.
 	const discussing = courses.filter(
@@ -3384,6 +3389,28 @@ export async function myLearningPage(context: PageContext): Promise<PageResult<M
 		const course = courses.find((c) => c.id === enrollment.courseId);
 		if (!course) return [];
 		const progress = enrollment.progress ?? { completed: 0, total: 0 };
+		// Only an activity's latest hand-in counts: a later pass ends an earlier "not passed".
+		const latest = new Map<string, HandIn>();
+		for (const item of handIns) {
+			if (item.enrollmentId !== enrollment.id) continue;
+			const before = latest.get(item.activityId);
+			if (!before || item.number > before.number) latest.set(item.activityId, item);
+		}
+		const mine = [...latest.values()];
+		const booked = sessions.some(
+			(item) =>
+				item.status === "registered" &&
+				item.session?.courseId === course.id &&
+				item.session.status === "scheduled" &&
+				Date.parse(item.session.endsAt) > Date.now(),
+		);
+		const waiting: LearningItem["waiting"] = mine.some((item) => item.status === "waiting")
+			? { label: t("myLearningPage.gradeWaiting"), tone: "neutral" }
+			: mine.some((item) => item.status === "not_passed")
+				? { label: t("myLearningPage.feedbackToRead"), tone: "destructive" }
+				: booked
+					? { label: t("myLearningPage.placeBooked"), tone: "neutral" }
+					: null;
 		return [
 			{
 				course: courseCard(course, context.locals, { status: enrollment.status }),
@@ -3391,7 +3418,8 @@ export async function myLearningPage(context: PageContext): Promise<PageResult<M
 				purchased: (enrollment as { source?: string }).source === "purchase",
 				progress: { done: progress.completed, total: progress.total },
 				nextHref: `/courses/${course.slug}/continue`,
-				started: progress.completed > 0,
+				started: progress.completed > 0 || waiting !== null,
+				waiting,
 				completedOn: enrollment.completedAt ? longDate(enrollment.completedAt, lang) : null,
 				certificateHref: `/courses/${course.slug}/complete`,
 				rateHref: toRate.has(enrollment.id) ? `/courses/${course.slug}/complete#survey` : null,

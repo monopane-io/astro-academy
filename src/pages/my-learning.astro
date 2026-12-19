@@ -1,7 +1,6 @@
 ---
 import LearningList from "../components/blocks/LearningList.astro";
 import LearningRow from "../components/blocks/LearningRow.astro";
-import Message from "../components/blocks/Message.astro";
 import PageIntro from "../components/blocks/PageIntro.astro";
 import Section from "../components/blocks/Section.astro";
 import Button from "../components/ui/Button.astro";
@@ -20,18 +19,27 @@ const { response, data } = await myLearningPage(Astro);
 if (response) return response;
 const { training, paths, inProgress, completed } = data;
 const { t } = Astro.locals;
+const empty = training.length + paths.length + inProgress.length + completed.length === 0;
+// The first thing to do is the page's one primary button; every other action is secondary.
+let primaryLeft = !empty;
+const primary = () => {
+	const variant = primaryLeft ? "primary" : "secondary";
+	primaryLeft = false;
+	return variant;
+};
 ---
 
 <Base title={t("myLearning.title")}>
+	<PageIntro title={t("myLearning.title")} />
+
 	{
-		training.length + paths.length + inProgress.length + completed.length === 0 ? (
-			<Message title={t("myLearning.title")} text={t("myLearning.empty")}>
+		empty && (
+			<div class="mt-6 flex flex-col items-start gap-4" data-empty>
+				<p class="text-muted-foreground">{t("myLearning.empty")}</p>
 				<Button variant="primary" size="lg" href="/">
 					{t("myLearning.browse")}
 				</Button>
-			</Message>
-		) : (
-			<PageIntro title={t("myLearning.title")} />
+			</div>
 		)
 	}
 
@@ -66,7 +74,7 @@ const { t } = Astro.locals;
 						tone={item.state === "assigned" ? "neutral" : "destructive"}
 						data-training-state={item.state}
 					>
-						<Button slot="action" variant="primary" size="lg" href={item.action.href}>
+						<Button slot="action" variant={primary()} size="lg" href={item.action.href}>
 							{item.action.label}
 						</Button>
 					</LearningRow>
@@ -95,7 +103,7 @@ const { t } = Astro.locals;
 						{item.join && (
 							<Button
 								slot="action"
-								variant={item.join.now ? "primary" : "secondary"}
+								variant="secondary"
 								size="lg"
 								href={item.join.href}
 								target="_blank"
@@ -135,15 +143,16 @@ const { t } = Astro.locals;
 	{
 		inProgress.length > 0 && (
 			<LearningList title={t("myLearning.inProgress")} data-in-progress>
-				{inProgress.map(({ course, progress, nextHref, started, purchased }) => (
+				{inProgress.map(({ course, progress, nextHref, started, purchased, waiting }) => (
 					<LearningRow
 						title={course.title}
 						href={course.href}
 						meta={t("myLearning.progress", { done: progress.done, count: progress.total })}
-						state={purchased ? t("myLearning.purchased") : null}
+						state={waiting?.label ?? (purchased ? t("myLearning.purchased") : null)}
+						tone={waiting?.tone}
 					>
 						<ProgressRing slot="lead" value={progress.done} max={progress.total} />
-						<Button slot="action" variant="primary" size="lg" href={nextHref}>
+						<Button slot="action" variant={primary()} size="lg" href={nextHref}>
 							{started ? t("myLearning.continue") : t("myLearning.start")}
 						</Button>
 					</LearningRow>

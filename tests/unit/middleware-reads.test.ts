@@ -126,6 +126,9 @@ it.each([
 			[
 				"access-codes",
 				"dispatches",
+				"hand-ins",
+				"hand-ins",
+				"hand-ins",
 				"paths",
 				"users/usr_1/assignments",
 				"users/usr_1/dispatch-links",

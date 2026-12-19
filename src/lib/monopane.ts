@@ -1449,6 +1449,20 @@ export async function listHandIns(
 	return result.data?.data;
 }
 
+/** A user's hand-ins that wait, were passed or were not, across their courses (`analytics:read`). */
+export async function listUserHandIns(userId: string): Promise<HandIn[]> {
+	const read = async (status: HandIn["status"]) => {
+		const result = await client.get<{ 200: { data: HandIn[] } }, unknown, false>({
+			security: bearer,
+			url: "/projects/{projectId}/hand-ins",
+			path: { projectId: project() },
+			query: { userId, status, limit: 100 },
+		});
+		return result.data?.data ?? [];
+	};
+	return (await Promise.all([read("waiting"), read("not_passed"), read("passed")])).flat();
+}
+
 /**
  * Handing in did not go through: Monopane's error code (`FILE_NOT_ACCEPTED`,
  * `ALREADY_PASSED`, `TOO_MANY_FILES` ...), or "unavailable".

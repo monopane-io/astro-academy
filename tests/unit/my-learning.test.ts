@@ -72,7 +72,33 @@ describe("My learning", () => {
 		expect(calls.find((call) => call.path.endsWith("/enrollments"))?.query.get("include")).toBe(
 			"progress",
 		);
-		expect(calls.length).toBeLessThan(8);
+		expect(calls.length).toBeLessThan(12);
+	});
+
+	it("says what waits on the person, and Continue once anything was handed in", async () => {
+		const enrollments = [0, 1].map((i) => ({
+			id: `enr_${i}`,
+			courseId: `crs_${i}`,
+			status: "active",
+			enrolledAt: "2026-12-01T00:00:00Z",
+			completedAt: null,
+			progress: { completed: 0, total: 1 },
+		}));
+		const handIn = (status: string, note: string | null) => ({
+			enrollmentId: "enr_0",
+			status,
+			result: note ? { passed: false, score: null, headline: null, note } : null,
+		});
+		monopane({
+			"GET /users/usr_ann/enrollments": list(enrollments),
+			"GET /courses": list(enrollments.map((_, i) => course(i))),
+			"GET /hand-ins": list([handIn("not_passed", "Add a source.")]),
+		});
+		const items = (await myLearningPage(userPage("/my-learning"))).data?.inProgress ?? [];
+		expect(items[0]?.waiting?.label).toBe("Feedback to read");
+		expect(items[0]?.started).toBe(true);
+		expect(items[1]?.waiting).toBeNull();
+		expect(items[1]?.started).toBe(false);
 	});
 
 	it("Continue goes to the first lesson with something left to do", async () => {
