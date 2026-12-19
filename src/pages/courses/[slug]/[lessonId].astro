@@ -9,6 +9,7 @@ import Tutor from "../../../components/blocks/Tutor.astro";
 import Alert from "../../../components/ui/Alert.astro";
 import Button from "../../../components/ui/Button.astro";
 import TextLink from "../../../components/ui/TextLink.astro";
+import Toast from "../../../components/ui/Toast.astro";
 import Lesson from "../../../layouts/Lesson.astro";
 import { lessonPage } from "../../../lib/pages";
 
@@ -21,6 +22,7 @@ const lessonDone = data.activities.length > 0 && left.length === 0;
 ---
 
 <Lesson title={lesson.title} description={lesson.description}>
+	{data.justEnrolled && <Toast data-enrolled>{t("lessonView.enrolled")}</Toast>}
 	<LessonOutline slot="contents" course={course} outline={data.outline} />
 
 			{/* The lesson's title and text are in the language it is read in: its own, a translation's or the course's. */}

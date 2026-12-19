@@ -51,7 +51,7 @@ const { outline, enrolled } = Astro.props;
 								{lesson.opens}
 							</span>
 						)}
-						{!enrolled && lesson.description && (
+						{lesson.description && (
 							<span class="basis-full text-muted-foreground" lang={lesson.lang}>{lesson.description}</span>
 						)}
 					</li>

@@ -258,6 +258,7 @@ describe("a course or module that is one SCORM package", () => {
 		"GET /activities": list(activities),
 		"GET /users/usr_1/enrollments": list(enrollments),
 		"POST /courses/crs_1/enrollments": { id: "enr_1", status: "active" },
+		"GET /enrollments/enr_1/progress": list([]),
 	});
 	const enrol = async () =>
 		location(
@@ -269,7 +270,7 @@ describe("a course or module that is one SCORM package", () => {
 		expect(await enrol()).toBe("/courses/sql/lsn_1");
 	});
 
-	it("stays on the course page for anything else", async () => {
+	it("opens the first lesson, the enrolment said there, for anything else", async () => {
 		monopane(
 			course(
 				[],
@@ -277,13 +278,25 @@ describe("a course or module that is one SCORM package", () => {
 				[activity("act_1", "lsn_1", "scorm"), activity("act_2", "lsn_1", "reading")],
 			),
 		);
-		expect(await enrol()).toBe("/courses/sql");
+		expect(await enrol()).toBe("/courses/sql/lsn_1?enrolled=1");
 		forgetContent();
 		monopane(
 			course(
 				[],
 				[lesson("lsn_1", null), lesson("lsn_2", null, 1)],
 				[activity("act_1", "lsn_1", "scorm")],
+			),
+		);
+		expect(await enrol()).toBe("/courses/sql/lsn_1?enrolled=1");
+	});
+
+	it("stays on the course page when already enrolled", async () => {
+		monopane(
+			course(
+				[],
+				[lesson("lsn_1", null)],
+				[activity("act_1", "lsn_1", "reading")],
+				[{ id: "enr_1", courseId: "crs_1", status: "active" }],
 			),
 		);
 		expect(await enrol()).toBe("/courses/sql");

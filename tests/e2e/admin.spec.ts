@@ -409,9 +409,8 @@ test("an admin builds a course in the editor, and a user takes it", async ({ pag
 	await expect(user.getByRole("heading", { level: 1 })).toHaveText(title);
 	await expect(user.getByText("Week one", { exact: true })).toBeVisible();
 	await user.getByRole("button", { name: "Enrol in this course" }).click();
-	await expect(user.locator("[data-course-progress]")).toContainText("0 of 3 activities done");
-	await user.getByRole("link", { name: "Start the course" }).click();
-	await expect(user).toHaveURL(new RegExp(`/courses/${slug}/${lessonId}$`));
+	await expect(user.locator("[data-enrolled]")).toBeVisible();
+	await expect(user).toHaveURL(new RegExp(`/courses/${slug}/${lessonId}(\\?enrolled=1)?$`));
 	// In the order the admin left them: the link, then the reading, then the quiz.
 	const types = await user
 		.locator("[data-activity]")

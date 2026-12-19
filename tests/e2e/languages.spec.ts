@@ -355,7 +355,7 @@ test.describe("the user pages in other languages", () => {
 		await open(page, made.href);
 		await inFrench(page, made.href, fr["courseAction.enrol"]);
 		await page.getByRole("button", { name: fr["courseAction.enrol"] }).click();
-		await expect(page.getByRole("link", { name: fr["courseAction.start"] })).toBeVisible();
+		await expect(page).toHaveURL(/\?enrolled=1$/);
 		await page.goto(made.first);
 		await page.getByRole("button", { name: fr["activity.markRead"] }).click();
 		await expect(page.locator("[data-activity=reading] [data-state]")).toHaveText(
@@ -410,7 +410,7 @@ test.describe("the user pages in other languages", () => {
 		// Named in the page's language.
 		await expect(page.locator("main")).toContainText("Spanish");
 		await page.getByRole("button", { name: en["courseAction.enrol"] }).click();
-		await expect(page.getByRole("link", { name: en["courseAction.start"] })).toBeVisible();
+		await expect(page).toHaveURL(/\?enrolled=1$/);
 		await page.goto(made.first);
 		expect(await langOf(page.getByRole("heading", { level: 1, name: made.lessons[0] }))).toBe("es");
 		expect(await langOf(page.getByText("The first thing to know."))).toBe("es");
@@ -467,7 +467,8 @@ test.describe("the user pages in other languages", () => {
 		await expect(languages.getByRole("link", { name: "italien" })).toBeVisible();
 		await inFrench(page, made.href, made.french);
 		await page.getByRole("button", { name: fr["courseAction.enrol"] }).click();
-		await expect(page.getByRole("link", { name: fr["courseAction.start"] })).toBeVisible();
+		await expect(page).toHaveURL(/\?enrolled=1$/);
+		await page.goto(made.href);
 
 		// A lesson translated: French, and nothing to say.
 		await inFrench(page, made.first, "La première chose à savoir.");
@@ -566,7 +567,8 @@ test.describe("the user pages in other languages", () => {
 		const page = await signedIn(browser, "en-US", en);
 		await open(page, made.href);
 		await page.getByRole("button", { name: en["courseAction.enrol"] }).click();
-		await expect(page.getByRole("link", { name: en["courseAction.start"] })).toBeVisible();
+		await expect(page).toHaveURL(/\?enrolled=1$/);
+		await page.goto(made.href);
 		const width = page.viewportSize()?.width ?? 1280;
 		const box = async (selector: Locator) => {
 			const found = await selector.boundingBox();

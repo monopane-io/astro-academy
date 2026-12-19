@@ -143,7 +143,7 @@ test("a course opens once the courses before it are completed", async ({
 	await expect(before.getByRole("link", { name: basics.title })).toBeVisible();
 	await expect(page.locator("[data-course-not-yet]")).toHaveCount(0);
 	await page.getByRole("button", { name: "Enrol in this course" }).click();
-	await expect(page.getByRole("link", { name: "Start the course" })).toBeVisible();
+	await expect(page).toHaveURL(/\/courses\/[^/]+\/[^/?]+\?enrolled=1$/);
 
 	// --- The path page says what its course waits for ---------------------------
 	await api("POST", `/paths/${path.id}/enrollments`, { userId });

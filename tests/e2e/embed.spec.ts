@@ -73,8 +73,7 @@ test("a link shows as a template card, and an embedded page is framed on its own
 	await user.getByLabel("Email address").fill(`grace-${Date.now()}@example.com`);
 	await user.getByRole("button", { name: "Sign in", exact: true }).click();
 	await user.getByRole("button", { name: "Enrol in this course" }).click();
-	await user.getByRole("link", { name: "Start the course" }).click();
-	await expect(user).toHaveURL(new RegExp(`/courses/${slug}/${first.id}$`));
+	await expect(user).toHaveURL(new RegExp(`/courses/${slug}/${first.id}(\\?enrolled=1)?$`));
 
 	// A link with a button label is a card with that button; one without is the bare address.
 	const [template, plain] = made.map((activity) => user.locator(`[id="${activity.id}"]`));

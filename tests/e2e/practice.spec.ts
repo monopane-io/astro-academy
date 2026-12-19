@@ -60,8 +60,7 @@ test("a user starts a practice task, and the lesson shows each result the backen
 	await user.getByLabel("Email address").fill(`ada-${Date.now()}@example.com`);
 	await user.getByRole("button", { name: "Sign in", exact: true }).click();
 	await user.getByRole("button", { name: "Enrol in this course" }).click();
-	await user.getByRole("link", { name: "Start the course" }).click();
-	await expect(user).toHaveURL(new RegExp(`/courses/${slug}/${lesson.id}$`));
+	await expect(user).toHaveURL(new RegExp(`/courses/${slug}/${lesson.id}(\\?enrolled=1)?$`));
 
 	// Before any result: the link that starts the task, and no "Mark as done".
 	const activity = user.locator("[data-activity=practice]");

@@ -88,6 +88,8 @@ test("a course taken in order: the next lesson is locked until the one before is
 	await user.getByRole("button", { name: "Enrol in this course" }).click();
 
 	// On the course's page: the first lesson open, the others locked with what they wait for.
+	await expect(user).toHaveURL(new RegExp(`/courses/${slug}/${first}\\?enrolled=1$`));
+	await user.goto(`/courses/${slug}`);
 	const outlineRow = (title: string) =>
 		user.locator("li", { has: user.getByRole("link", { name: title, exact: true }) });
 	await expect(outlineRow("Next steps")).toHaveAttribute("data-locked", "");
@@ -95,8 +97,6 @@ test("a course taken in order: the next lesson is locked until the one before is
 		"Opens when you finish Setting up",
 	);
 	await expect(outlineRow("Setting up")).not.toHaveAttribute("data-locked");
-	await user.getByRole("link", { name: "Start the course" }).click();
-	await expect(user).toHaveURL(new RegExp(`/courses/${slug}/${first}$`));
 
 	// The locked lesson's page: its title and when it opens, no activities, and the way back.
 	await user.goto(`/courses/${slug}/${second}`);

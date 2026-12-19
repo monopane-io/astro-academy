@@ -1391,6 +1391,7 @@ const ORDER_PARAM = "order";
 const REFUSED_PARAM = "buy";
 /** In the address when Monopane would not enrol: the courses before this one are not all completed. */
 const WAITING_PARAM = "enrol";
+const ENROLLED_PARAM = "enrolled";
 
 /** One course to complete before another, as its page lists it. */
 export interface CourseBefore {
@@ -1589,8 +1590,9 @@ export async function coursePage(context: PageContext): Promise<PageResult<Cours
 			return waiting;
 		}
 		if (paidFor && !enrolled) return buy(context, user.userId, here, offers, form);
+		let started: Awaited<ReturnType<typeof enrol>>;
 		try {
-			await enrol(user.userId, course.id, enrolled);
+			started = await enrol(user.userId, course.id, enrolled);
 		} catch (error) {
 			// Changed meanwhile: Monopane is the one that decides.
 			if (error instanceof PrerequisitesNotMet) return waiting;
@@ -1602,7 +1604,11 @@ export async function coursePage(context: PageContext): Promise<PageResult<Cours
 			listCourseActivities(course.id),
 		]);
 		const only = packageCourseLesson(sections, packageLessons(activities));
-		return respond(context.redirect(only ? `${here}/${only.id}` : here, 303));
+		if (only) return respond(context.redirect(`${here}/${only.id}`, 303));
+		// Already enrolled: the course page. A free course just enrolled in opens at its first open lesson, the enrolment said there.
+		if (enrolled) return respond(context.redirect(here, 303));
+		const next = (await standing(course, started.id, context.locals)).nextHref;
+		return respond(context.redirect(next ? `${next}?${ENROLLED_PARAM}=1` : here, 303));
 	}
 
 	// Back from paying. Reading the order is what makes sure of the payment,
@@ -2419,6 +2425,8 @@ export interface LessonPage {
 	 * that language, by name in the page's language. Null otherwise.
 	 */
 	notYetIn: string | null;
+	/** The user has just enrolled in the course: a toast says so. */
+	justEnrolled: boolean;
 	/** Where this page's forms post to. */
 	action: string;
 	outline: Outline[];
@@ -2922,6 +2930,7 @@ export async function lessonPage(context: PageContext): Promise<PageResult<Lesso
 				lang: itemLang(lesson, courseLang(course)),
 			},
 			notYetIn: notYetIn(course, [lesson], context.locals),
+			justEnrolled: false,
 			editHref: context.locals.admin ? `/admin/courses/${course.id}/lessons/${lesson.id}` : null,
 			action: here,
 			outline: outline(course, sections, states, context.locals, lesson.id, { openings }),
@@ -3159,6 +3168,7 @@ export async function lessonPage(context: PageContext): Promise<PageResult<Lesso
 			lang: itemLang(lesson, courseLang(course)),
 		},
 		notYetIn: notYetIn(course, [lesson, ...activities], context.locals),
+		justEnrolled: context.url.searchParams.get(ENROLLED_PARAM) === "1",
 		editHref: context.locals.admin ? `/admin/courses/${course.id}/lessons/${lesson.id}` : null,
 		action: here,
 		outline: outline(course, sections, states, context.locals, lesson.id, {

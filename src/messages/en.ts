@@ -501,6 +501,7 @@ export default {
 	"checklist.toDo": "To do",
 	// A lesson, its activities (quiz, lab, practice, video, live session, survey) and its discussion
 	"lessonView.edit": "Edit this lesson",
+	"lessonView.enrolled": "You are enrolled in this course.",
 	"lessonView.about": "About {duration}",
 	"lessonView.inThisLesson": "In this lesson",
 	"lessonView.lockedActivities": "Its activities show here once it opens.",

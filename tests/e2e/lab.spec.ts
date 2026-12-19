@@ -111,8 +111,7 @@ test("a user checks each step of a lab, and an embedded lab is framed on its own
 	await user.getByLabel("Email address").fill(email);
 	await user.getByRole("button", { name: "Sign in", exact: true }).click();
 	await user.getByRole("button", { name: "Enrol in this course" }).click();
-	await user.getByRole("link", { name: "Start the course" }).click();
-	await expect(user).toHaveURL(new RegExp(`/courses/${slug}/${first.id}$`));
+	await expect(user).toHaveURL(new RegExp(`/courses/${slug}/${first.id}(\\?enrolled=1)?$`));
 
 	const activity = user.locator("[data-activity=lab]");
 	await expect(activity).toContainText("Done in the product, checked by it.");

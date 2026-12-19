@@ -78,8 +78,7 @@ test("a quiz counts attempts, makes the user wait after a fail, draws questions 
 	await user.getByLabel("Email address").fill(`ada-${Date.now()}@example.com`);
 	await user.getByRole("button", { name: "Sign in", exact: true }).click();
 	await user.getByRole("button", { name: "Enrol in this course" }).click();
-	await user.getByRole("link", { name: "Start the course" }).click();
-	await expect(user).toHaveURL(new RegExp(`/courses/${slug}/${lesson.id}$`));
+	await expect(user).toHaveURL(new RegExp(`/courses/${slug}/${lesson.id}(\\?enrolled=1)?$`));
 
 	// --- The drawn quiz -------------------------------------------------------------
 	const drawn = user.locator("[data-activity=quiz]").filter({ hasText: "Drawn quiz" });
@@ -211,8 +210,7 @@ test("matching, ordering and a number are answered by keyboard, with a picture, 
 	await user.getByLabel("Email address").fill(`katherine-${Date.now()}@example.com`);
 	await user.getByRole("button", { name: "Sign in", exact: true }).click();
 	await user.getByRole("button", { name: "Enrol in this course" }).click();
-	await user.getByRole("link", { name: "Start the course" }).click();
-	await expect(user).toHaveURL(new RegExp(`/courses/${slug}/${lesson.id}$`));
+	await expect(user).toHaveURL(new RegExp(`/courses/${slug}/${lesson.id}(\\?enrolled=1)?$`));
 
 	const kinds = user.locator("[data-activity=quiz]");
 	await expect(kinds.getByRole("img", { name: /Build your academy today/ })).toHaveAttribute(

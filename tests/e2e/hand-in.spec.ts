@@ -48,7 +48,6 @@ async function learner(browser: Browser, name: string, slug: string): Promise<Pa
 		.fill(`${name.toLowerCase().replace(/\W+/g, "-")}@example.dev`);
 	await page.getByRole("button", { name: "Sign in", exact: true }).click();
 	await page.getByRole("button", { name: "Enrol in this course" }).click();
-	await page.getByRole("link", { name: "Start the course" }).click();
 	return page;
 }
 
@@ -96,7 +95,7 @@ test("a learner hands in, an admin grades it from Grading, and a pass completes 
 
 	const name = `Ada Hand-in ${stamp}`;
 	const user = await learner(browser, name, slug);
-	await expect(user).toHaveURL(new RegExp(`/courses/${slug}/${lesson.id}$`));
+	await expect(user).toHaveURL(new RegExp(`/courses/${slug}/${lesson.id}(\\?enrolled=1)?$`));
 	const work = user.locator("[data-activity=hand_in]");
 	await expect(work.locator("strong")).toHaveText("three questions");
 	await expect(work.locator("[data-state]")).toHaveText("Not handed in");

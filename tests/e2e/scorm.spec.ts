@@ -104,7 +104,7 @@ test("an admin uploads a SCORM package, and a user plays it in the lesson", asyn
 	await user.getByRole("button", { name: "Sign in", exact: true }).click();
 	// One package: enrolling opens its player, with no outline between.
 	await user.getByRole("button", { name: "Enrol in this course" }).click();
-	await expect(user).toHaveURL(new RegExp(`/courses/${slug}/${lessonId}$`));
+	await expect(user).toHaveURL(new RegExp(`/courses/${slug}/${lessonId}(\\?enrolled=1)?$`));
 
 	const activity = user.locator("[data-activity=scorm]");
 	await expect(activity).toContainText("Bought from a course library.");

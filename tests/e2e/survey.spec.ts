@@ -68,7 +68,6 @@ async function complete(page: Page, person: { name: string; email: string }) {
 	await page.getByRole("button", { name: "Sign in", exact: true }).click();
 	await expect(page).toHaveURL(new RegExp(`${COURSE}$`));
 	await page.getByRole("button", { name: "Enrol in this course" }).click();
-	await page.getByRole("link", { name: "Start the course" }).click();
 	await page.getByRole("button", { name: "Mark as read" }).click();
 	await expect(page.locator("[data-course-complete]")).toBeVisible();
 }

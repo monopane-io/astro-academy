@@ -68,7 +68,7 @@ for (const [device, viewport] of [
 		await page.goto(COURSE);
 		const enrol = page.getByRole("button", { name: "Enrol in this course" });
 		if (await enrol.isVisible()) await enrol.click();
-		await page.getByRole("link", { name: /^(Start|Continue) the course$/ }).click();
+		else await page.getByRole("link", { name: /^(Start|Continue) the course$/ }).click();
 		await expect(page.getByRole("heading", { level: 1 })).toHaveText("Welcome");
 		await expect(header(page)).toHaveCount(1);
 

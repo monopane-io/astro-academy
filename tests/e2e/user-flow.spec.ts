@@ -170,7 +170,10 @@ test("the user flow, from sign-in to a verified credential", async ({ page, brow
 
 	// --- Enrol, twice --------------------------------------------------------
 	await page.getByRole("button", { name: "Enrol in this course" }).click();
-	await expect(page).toHaveURL(COURSE);
+	// A free course opens at its first lesson, the enrolment said in a toast.
+	await expect(page).toHaveURL(new RegExp(`${COURSE}/[^/?]+\\?enrolled=1$`));
+	await expect(page.locator("[data-enrolled]")).toBeVisible();
+	await page.goto(COURSE);
 	await expect(page.locator("[data-course-progress]")).toContainText("0 of 6 activities done");
 	// Posting the enrol form again (a double click, a resubmitted form) is harmless.
 	const again = await page.request.post(COURSE, {
@@ -581,12 +584,12 @@ test("the header holds the course worked on last, not the one enrolled in last",
 	await page.getByLabel("Email address").fill(`two-${Date.now()}@example.com`);
 	await page.getByRole("button", { name: "Sign in", exact: true }).click();
 	await page.getByRole("button", { name: "Enrol in this course" }).click();
-	await expect(page.getByRole("link", { name: "Start the course" })).toBeVisible();
+	await expect(page).toHaveURL(/\/courses\/[^/]+\/[^/?]+\?enrolled=1$/);
 	// Timestamps are kept to the second: each step has to land in a later one.
 	await page.waitForTimeout(1100);
 	await page.goto("/courses/taking-a-path");
 	await page.getByRole("button", { name: "Enrol in this course" }).click();
-	await expect(page.getByRole("link", { name: "Start the course" })).toBeVisible();
+	await expect(page).toHaveURL(/\/courses\/[^/]+\/[^/?]+\?enrolled=1$/);
 	const current = page.locator("[data-continue]").getByRole("heading", { level: 2 });
 	await page.goto("/");
 	await expect(current).toHaveText("Taking a path");
