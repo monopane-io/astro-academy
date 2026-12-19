@@ -12,7 +12,7 @@ import Button from "../../../../components/ui/Button.astro";
 import Field from "../../../../components/ui/Field.astro";
 import Menu from "../../../../components/ui/Menu.astro";
 import Admin from "../../../../layouts/Admin.astro";
-import { mayChange } from "../../../../lib/admin/pages";
+import { listHref, mayChange } from "../../../../lib/admin/pages";
 import { assignmentPage } from "../../../../lib/admin/training";
 
 /** One person's assignment: its facts, a new due date, an excusal, withdrawing it. */
@@ -35,7 +35,7 @@ const offLink =
 		title={data.title}
 		trail={[
 			{ href: "/admin/training", label: "Required training" },
-			{ href: "/admin/training/assignments", label: "Assignments" },
+			{ href: listHref(Astro, "/admin/training/assignments"), label: "Assignments" },
 		]}
 		description={`Required of ${data.person}.`}
 	>

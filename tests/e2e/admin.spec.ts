@@ -461,6 +461,13 @@ test("an admin builds a course in the editor, and a user takes it", async ({ pag
 	await page.getByRole("button", { name: "Search", exact: true }).click();
 	await expect(page).toHaveURL(/\/admin\/users\?q=hopper/);
 	await expect(page.locator("[data-admin-user]").first()).toContainText("Grace Hopper");
+	// Going back from a person by the trail keeps the search.
+	await page.locator("[data-admin-user]").first().getByRole("link").first().click();
+	await page
+		.getByRole("navigation", { name: "Breadcrumb" })
+		.getByRole("link", { name: "People", exact: true })
+		.click();
+	await expect(page).toHaveURL(/\/admin\/users\?q=hopper/);
 	// A heading orders the list, and keeps the search.
 	await page.getByRole("link", { name: "Person", exact: true }).click();
 	await expect(page).toHaveURL(/q=hopper&sort=displayName/);

@@ -578,3 +578,12 @@ export function overviewPage(context: PageContext): Promise<PageResult<OverviewD
 		};
 	});
 }
+
+/** The list's address the visitor came from, with its search, filters, order and page; the bare list when they did not come from it. */
+export function listHref(context: PageContext, path: string): string {
+	try {
+		const from = new URL(context.request.headers.get("referer") ?? "");
+		if (from.origin === context.url.origin && from.pathname === path) return path + from.search;
+	} catch {}
+	return path;
+}

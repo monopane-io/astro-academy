@@ -17,7 +17,7 @@ import MenuItem from "../../../components/ui/MenuItem.astro";
 import TextLink from "../../../components/ui/TextLink.astro";
 import Admin from "../../../layouts/Admin.astro";
 import { STATUS_TONES } from "../../../lib/admin/grading";
-import { mayChange } from "../../../lib/admin/pages";
+import { listHref, mayChange } from "../../../lib/admin/pages";
 import { stateTone } from "../../../lib/admin/training";
 import { ENROLLMENT_STATES, userPage } from "../../../lib/admin/users";
 
@@ -37,7 +37,7 @@ const facts = [
 
 <Admin title={user.name} minutesLeft={data.minutesLeft}>
 	<Notice done={data.done} error={data.error} />
-	<PageHeader title={user.name} trail={[{ href: "/admin/users", label: "People" }]}>
+	<PageHeader title={user.name} trail={[{ href: listHref(Astro, "/admin/users"), label: "People" }]}>
 		{
 			user.deactivated && (
 				<Fragment slot="status">
