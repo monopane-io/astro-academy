@@ -410,11 +410,30 @@ export async function remind(
 		"/users/reminders",
 		userIds ? { userIds } : {},
 	);
-	const message =
-		result.sent === 0
-			? "Nobody was emailed: they were reminded today already, have nothing to remind of, or reminders are off"
-			: `Reminded ${result.sent} ${result.sent === 1 ? "person" : "people"}`;
-	return go(context, back, message);
+	if (result.sent > 0) {
+		return go(context, back, `Reminded ${result.sent} ${result.sent === 1 ? "person" : "people"}`);
+	}
+	// Nothing sent: say the one reason that holds, never a list of possible ones.
+	const off = !(await remindersOn(api));
+	const reason = off
+		? "Nobody was emailed: email reminders are off."
+		: userIds
+			? "Nobody was emailed: they were reminded today already, or have nothing left to remind them of."
+			: "Nobody was emailed: everyone overdue was reminded today already, or has nothing left to remind them of.";
+	return context.redirect(
+		`${back}${back.includes("?") ? "&" : "?"}error=${encodeURIComponent(reason)}${off ? "&reminders=off" : ""}`,
+		303,
+	);
+}
+
+/** Whether Monopane emails reminders; true when the setting cannot be read. */
+export async function remindersOn(api: AdminApi): Promise<boolean> {
+	try {
+		return (await api.get<ApiReminderSettings>("/assignment-settings")).remindersEnabled;
+	} catch (failure) {
+		if (failure instanceof AdminRequestFailed) return true;
+		throw failure;
+	}
 }
 
 /** "Last reminded on 3 March 2027", or that they never were; nothing from a Monopane that does not say. */
@@ -456,8 +475,6 @@ export interface ReportData extends AdminPage {
 	totals: { label: string; value: number; hint?: string }[];
 	rows: ReportRow[];
 	csvHref: string;
-	/** Someone is overdue now: Remind is offered. */
-	overdue: boolean;
 }
 
 export function reportPage(context: PageContext): Promise<PageResult<ReportData>> {
@@ -467,17 +484,10 @@ export function reportPage(context: PageContext): Promise<PageResult<ReportData>
 			? (asked.get("asOf") as string)
 			: "";
 		const group = (asked.get("group") ?? "").trim().slice(0, 100);
-		const sent = await handle(context, async (form) => {
-			if (text(form, "do") !== "remind") throw new AdminRequestFailed(400, "Nothing to do.");
-			// Back to the report as it was grouped (Remind is offered only for now).
-			const back = group ? `${trainingPath}?group=${encodeURIComponent(group)}` : trainingPath;
-			return remind(context, api, back);
-		});
-		if (sent instanceof Response) return sent;
 		// A date is the report at the end of that day, or now for today.
 		const end = asOfValue ? new Date(`${asOfValue}T23:59:59Z`) : null;
 		const asOf = end && end.getTime() < Date.now() ? end.toISOString() : undefined;
-		let error = sent.error ?? errorMessage(context);
+		let error = errorMessage(context);
 		let report: ApiReport = { asOf: new Date().toISOString(), summary: [] };
 		try {
 			report = await api.get<ApiReport>("/compliance", {
@@ -515,7 +525,6 @@ export function reportPage(context: PageContext): Promise<PageResult<ReportData>
 				links: row.title && !asOf && !group ? countLinks(row) : {},
 			})),
 			csvHref: `${trainingPath}/report.csv${query.size > 0 ? `?${query}` : ""}`,
-			overdue: !asOf && (totals.find((total) => total.label === "Overdue")?.value ?? 0) > 0,
 			done: doneMessage(context),
 			error,
 			minutesLeft: minutesLeft(session.expires),
@@ -593,6 +602,9 @@ export interface AssignmentRow {
 	reminded: string | null;
 	kind: string | null;
 	href: string;
+	userId: string;
+	/** Still to do: Remind is on its menu. */
+	open: boolean;
 }
 
 export interface AssignmentsData extends AdminPage {
@@ -604,6 +616,9 @@ export interface AssignmentsData extends AdminPage {
 	moreHref: string | null;
 	firstHref: string | null;
 	summary: string;
+	/** People with something overdue (those the first 100 overdue assignments show) and whether Monopane emails reminders. */
+	overduePeople: number;
+	remindersOn: boolean;
 }
 
 const PAGE_SIZE = 50;
@@ -637,6 +652,17 @@ function people(api: AdminApi, ids: string[]): Promise<Map<string, ApiUser | nul
 export function assignmentsPage(context: PageContext): Promise<PageResult<AssignmentsData>> {
 	return signedIn(context, async (api, session) => {
 		const asked = context.url.searchParams;
+		const sent = await handle(context, async (form) => {
+			if (text(form, "do") !== "remind") throw new AdminRequestFailed(400, "Nothing to do.");
+			const userId = text(form, "userId");
+			return remind(
+				context,
+				api,
+				assignmentsHref(asked.get("state") ?? "", asked.get("target") ?? ""),
+				userId ? [userId] : undefined,
+			);
+		});
+		if (sent instanceof Response) return sent;
 		const state = TRAINING_STATES.some((s) => s.value === asked.get("state"))
 			? (asked.get("state") as string)
 			: "";
@@ -658,6 +684,13 @@ export function assignmentsPage(context: PageContext): Promise<PageResult<Assign
 			api,
 			page.data.map((a) => a.userId),
 		);
+		const on = await remindersOn(api);
+		// Whom "Remind everyone overdue" emails, as far as the first 100 overdue show.
+		const overdue =
+			on && !gone
+				? await api.get<Page<ApiAssignment>>("/assignments", { limit: 100, state: "overdue" })
+				: null;
+		const overdueIds = new Set(overdue?.data.map((a) => a.userId));
 		const shown = page.data.length;
 		return {
 			rows: page.data.map((a) => ({
@@ -671,7 +704,11 @@ export function assignmentsPage(context: PageContext): Promise<PageResult<Assign
 				reminded: isOpen(a) ? remindedText(a) : null,
 				kind: KIND[a.kind] ?? null,
 				href: `${assignmentsPath}/${a.id}`,
+				userId: a.userId,
+				open: isOpen(a),
 			})),
+			overduePeople: overdueIds.size,
+			remindersOn: on,
 			state,
 			target,
 			targets,
@@ -685,6 +722,7 @@ export function assignmentsPage(context: PageContext): Promise<PageResult<Assign
 					? `The newest ${shown}`
 					: `${shown} ${state || target ? "found" : "in all"}`,
 			done: doneMessage(context),
+			error: sent.error ?? errorMessage(context),
 			minutesLeft: minutesLeft(session.expires),
 		};
 	});
@@ -699,9 +737,12 @@ export interface AssignmentData extends AdminPage {
 	state: State;
 	stateLabel: string;
 	tone: "neutral" | "success" | "destructive";
-	facts: { name: string; value: string; code?: boolean }[];
+	facts: { name: string; value: string; code?: boolean; href?: string }[];
 	/** Open: it can get a new due date, and be excused. */
 	open: boolean;
+	/** Monopane emails reminders: Remind is offered. */
+	remindersOn: boolean;
+
 	/** Can be withdrawn: not withdrawn already. */
 	current: boolean;
 	dueValue: string;
@@ -742,7 +783,7 @@ export function assignmentPage(context: PageContext): Promise<PageResult<Assignm
 		if (assignment instanceof Response) return assignment;
 		const user = (await people(api, [assignment.userId])).get(assignment.userId);
 		const facts = [
-			{ name: "Person", value: nameOf(user) },
+			{ name: "Person", value: nameOf(user), href: `/admin/users/${assignment.userId}` },
 			{ name: "Due", value: longDate(assignment.dueAt) },
 			...assignment.dueChanges.map((change) => ({
 				name: "Was due",
@@ -786,11 +827,12 @@ export function assignmentPage(context: PageContext): Promise<PageResult<Assignm
 			tone: stateTone(assignment.state),
 			facts,
 			open,
+			remindersOn: await remindersOn(api),
 			current: assignment.state !== "withdrawn",
 			dueValue: assignment.dueAt.slice(0, 10),
 			values: result.typed ?? {},
 			done: doneMessage(context),
-			error: result.error,
+			error: result.error ?? errorMessage(context),
 			minutesLeft: minutesLeft(session.expires),
 		};
 	});

@@ -90,23 +90,31 @@ describe("overdue training (#1057)", () => {
 			overdue: "/admin/training/assignments?state=overdue&target=course%3Acrs_1",
 			excused: "/admin/training/assignments?state=excused&target=course%3Acrs_1",
 		});
-		expect(result.data?.overdue).toBe(true);
 
 		monopane({ "GET /compliance": { asOf: "2026-12-18T00:00:00Z", summary: [row] } });
 		const grouped = await reportPage(adminPage("/admin/training?group=department"));
 		expect(grouped.data?.rows[0]?.links).toEqual({});
 	});
 
-	it("reminds everyone overdue from the report, and one person from their assignment", async () => {
+	it("reminds everyone overdue from the assignments list, and one person from their assignment", async () => {
 		const calls = monopane({ "POST /users/reminders": { sent: 3, skipped: 0 } });
-		const all = await reportPage(adminPage("/admin/training", { form: { do: "remind" } }));
+		const all = await assignmentsPage(
+			adminPage("/admin/training/assignments?state=overdue", { form: { do: "remind" } }),
+		);
 		expect(calls.find((call) => call.method === "POST")?.body).toEqual({});
 		expect(decodeURIComponent(location(all) ?? "")).toContain("Reminded 3 people");
-		monopane({ "POST /users/reminders": { sent: 1, skipped: 0 } });
-		const grouped = await reportPage(
-			adminPage("/admin/training?group=department", { form: { do: "remind" } }),
+		expect(location(all)).toMatch(/^\/admin\/training\/assignments\?state=overdue&done=/);
+
+		// Nothing sent while reminders are off: the one reason, and a way to Reminders.
+		monopane({
+			"POST /users/reminders": { sent: 0, skipped: 0 },
+			"GET /assignment-settings": { remindersEnabled: false },
+		});
+		const off = await assignmentsPage(
+			adminPage("/admin/training/assignments", { form: { do: "remind" } }),
 		);
-		expect(location(grouped)).toMatch(/^\/admin\/training\?group=department&done=/);
+		expect(decodeURIComponent(location(off) ?? "")).toContain("email reminders are off");
+		expect(location(off)).toContain("reminders=off");
 
 		const one = monopane({
 			"GET /assignments/asg_1": assignment,

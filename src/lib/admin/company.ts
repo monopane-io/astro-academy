@@ -14,6 +14,7 @@ import type { Page } from "./api";
 import {
 	type AdminPage,
 	doneMessage,
+	errorMessage,
 	found,
 	handle,
 	longDate,
@@ -85,7 +86,7 @@ export function companyPage(context: PageContext): Promise<PageResult<CompanyDat
 			summary: cursor ? "More people" : `The first ${PAGE_SIZE} people, by name`,
 			overdue: (totals.find((total) => total.label === "Overdue")?.value ?? 0) > 0,
 			done: doneMessage(context),
-			error: sent.error,
+			error: sent.error ?? errorMessage(context),
 			minutesLeft: minutesLeft(session.expires),
 		};
 	});
@@ -172,7 +173,7 @@ export function companyPersonPage(context: PageContext): Promise<PageResult<Comp
 				})),
 			open: current.some((a) => ["assigned", "overdue", "expired"].includes(a.state)),
 			done: doneMessage(context),
-			error: sent.error,
+			error: sent.error ?? errorMessage(context),
 			minutesLeft: minutesLeft(session.expires),
 		};
 	});

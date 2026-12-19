@@ -163,7 +163,17 @@ test("a user sees required training first and confirms an acknowledgement; an ad
 	await expect(policyRow.locator("[data-count=onTime]")).toHaveText("1");
 	const safetyRow = page.locator(`[data-training-row="${safety.title}"]`);
 	await expect(safetyRow.locator("[data-count=overdue]")).toHaveText("1");
-	await expect(page.locator("[data-remind-overdue]")).toBeVisible();
+	await expect(page.locator("[data-remind-overdue]")).toHaveCount(0);
+
+	// The overview's notice opens the people overdue, who can all be reminded after a question.
+	await page.goto("/admin");
+	await page.locator("[data-admin-overdue]").getByRole("link").click();
+	await expect(page).toHaveURL(/\/admin\/training\/assignments\?state=overdue$/);
+	await page.locator("[data-remind-overdue]").click();
+	await expect(page.getByRole("alertdialog")).toContainText("An email cannot be taken back");
+	await page.getByRole("alertdialog").getByRole("button", { name: "Cancel" }).click();
+	await expect(page.getByRole("alertdialog")).toBeHidden();
+	await page.goto("/admin/training");
 
 	// The overdue count opens the people behind it, each saying when last reminded.
 	await safetyRow.getByRole("link", { name: `1 overdue: ${safety.title}` }).click();
@@ -176,7 +186,8 @@ test("a user sees required training first and confirms an acknowledgement; an ad
 	await expect(page.locator("[data-assignment-facts]")).toContainText("Not reminded yet");
 	// Reminded (sent, or not where this Monopane sends no email).
 	await page.locator("[data-remind]").click();
-	await expect(page.locator("[data-admin-done]")).toContainText(
+	// Sent, or said why not where this Monopane sends no email.
+	await expect(page.locator("[data-admin-done], [data-admin-error]")).toContainText(
 		/Reminded 1 person|Nobody was emailed/,
 	);
 

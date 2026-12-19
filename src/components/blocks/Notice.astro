@@ -1,5 +1,6 @@
 ---
 import Alert from "../ui/Alert.astro";
+import TextLink from "../ui/TextLink.astro";
 import Toast from "../ui/Toast.astro";
 
 /**
@@ -9,15 +10,18 @@ import Toast from "../ui/Toast.astro";
 interface Props {
 	done?: string;
 	error?: string;
+	/** Where to go on from the error. */
+	link?: { href: string; label: string };
 }
 
-const { done, error } = Astro.props;
+const { done, error, link } = Astro.props;
 ---
 
 {
 	error && (
 		<Alert variant="error" class="mb-6" role="alert" data-admin-error>
 			{error}
+			{link && <> <TextLink href={link.href}>{link.label}</TextLink></>}
 		</Alert>
 	)
 }

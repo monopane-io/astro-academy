@@ -47,7 +47,7 @@ const canChange = await mayChange(Astro, "project.content.write");
 		data.overdue > 0 && (
 			<Alert class="mb-6" variant="info" data-admin-overdue>
 				{data.overdue === 1 ? "1 required training is" : `${data.overdue} required trainings are`} overdue.{" "}
-				<TextLink href="/admin/training">See who under Required training</TextLink>.
+				<TextLink href="/admin/training/assignments?state=overdue">See who under Required training</TextLink>.
 			</Alert>
 		)
 	}

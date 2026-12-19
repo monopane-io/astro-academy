@@ -906,7 +906,7 @@ test.describe("the admin area, as local admins who have no Monopane account", ()
 		const findings = await check(page, here, [LOOKS[0]], false);
 		expect(findings, report(findings)).toEqual([]);
 		await page.locator("[data-remind]").click();
-		await expect(page.locator("[data-admin-done]")).toBeVisible();
+		await expect(page.locator("[data-admin-done], [data-admin-error]")).toBeVisible();
 	});
 });
 

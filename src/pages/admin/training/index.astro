@@ -18,7 +18,6 @@ const { response, data } = await reportPage(Astro);
 if (response) return response;
 const grouped = data.group !== "";
 const canManage = await mayChange(Astro, "project.assignments.manage");
-const canRemind = await mayChange(Astro, "project.team.remind");
 /** A row's counts, each a link to the assignments behind it when there are any. */
 const counts = (row: (typeof data.rows)[number]) =>
 	[
@@ -38,14 +37,6 @@ const counts = (row: (typeof data.rows)[number]) =>
 		description={`The courses and paths people must take, and where each person stands, as of ${data.asOf}.`}
 	>
 		<Button slot="actions" variant="secondary" href={data.csvHref} data-training-csv>Download CSV</Button>
-		{
-			canRemind && data.overdue && (
-				<form slot="actions" method="post">
-					<input type="hidden" name="do" value="remind" />
-					<Button variant="secondary" type="submit" data-remind-overdue>Remind everyone overdue</Button>
-				</form>
-			)
-		}
 		{canManage && <Button slot="actions" variant="primary" href="/admin/training/assign">Assign training</Button>}
 	</PageHeader>
 	<Tabs label="Required training" items={trainingTabs("report")} />

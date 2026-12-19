@@ -289,7 +289,7 @@ describe("a page of many rows", () => {
 		const result = await assignmentsPage(adminPage("/admin/training"));
 		expect(result.data?.rows).toHaveLength(MANY);
 		expect(result.data?.rows.at(-1)?.person).toBe(`Person usr_a${MANY - 1}`);
-		expect(calls.length).toBeLessThan(8);
+		expect(calls.length).toBeLessThan(10);
 	});
 
 	it("assigning to people named one by one finds them together", async () => {

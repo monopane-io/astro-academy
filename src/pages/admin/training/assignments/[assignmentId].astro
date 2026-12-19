@@ -23,10 +23,14 @@ const canManage = await mayChange(Astro, "project.assignments.manage");
 // Only owners and admins excuse (#483): the project lists it for them alone.
 const canExcuse = await mayChange(Astro, "project.assignments.excuse");
 const canRemind = await mayChange(Astro, "project.team.remind");
+const offLink =
+	Astro.url.searchParams.get("reminders") === "off"
+		? { href: "/admin/training/reminders", label: "Turn them on under Reminders." }
+		: undefined;
 ---
 
 <Admin title={title} minutesLeft={data.minutesLeft}>
-	<Notice done={data.done} error={data.error} />
+	<Notice done={data.done} error={data.error} link={offLink} />
 	<PageHeader
 		title={data.title}
 		trail={[
@@ -37,7 +41,7 @@ const canRemind = await mayChange(Astro, "project.team.remind");
 	>
 		<Badge slot="status" variant={data.tone} data-state={data.state}>{data.stateLabel}</Badge>
 		{
-			data.open && canRemind && (
+			data.open && canRemind && data.remindersOn && (
 				<form slot="actions" method="post">
 					<input type="hidden" name="do" value="remind" />
 					<Button type="submit" data-remind>Remind {data.person}</Button>

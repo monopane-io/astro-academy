@@ -9,6 +9,10 @@ import Tabs from "../../../../components/blocks/Tabs.astro";
 import Alert from "../../../../components/ui/Alert.astro";
 import Badge from "../../../../components/ui/Badge.astro";
 import Button from "../../../../components/ui/Button.astro";
+import Dialog from "../../../../components/ui/Dialog.astro";
+import Menu from "../../../../components/ui/Menu.astro";
+import MenuItem from "../../../../components/ui/MenuItem.astro";
+import TextLink from "../../../../components/ui/TextLink.astro";
 import Admin from "../../../../layouts/Admin.astro";
 import { mayChange } from "../../../../lib/admin/pages";
 import { TRAINING_STATES, assignmentsPage, trainingTabs } from "../../../../lib/admin/training";
@@ -17,14 +21,52 @@ import { TRAINING_STATES, assignmentsPage, trainingTabs } from "../../../../lib/
 const { response, data } = await assignmentsPage(Astro);
 if (response) return response;
 const canManage = await mayChange(Astro, "project.assignments.manage");
+const canRemind = await mayChange(Astro, "project.team.remind");
+const offLink =
+	Astro.url.searchParams.get("reminders") === "off"
+		? { href: "/admin/training/reminders", label: "Turn them on under Reminders." }
+		: undefined;
 ---
 
 <Admin title="Assignments" minutesLeft={data.minutesLeft}>
-	<Notice done={data.done} />
+	<Notice done={data.done} error={data.error} link={offLink} />
 	<PageHeader title="Required training" description="Who must take what, by when. Open one to change its due date, excuse the person or withdraw it.">
+		{
+			canRemind && data.remindersOn && data.overduePeople > 0 && (
+				<Button slot="actions" variant="secondary" data-dialog-open="confirm-remind" data-remind-overdue>
+					Remind everyone overdue
+				</Button>
+			)
+		}
 		{canManage && <Button slot="actions" variant="primary" href="/admin/training/assign">Assign training</Button>}
 	</PageHeader>
 	<Tabs label="Required training" items={trainingTabs("assignments")} />
+	{
+		canRemind && !data.remindersOn && (
+			<p class="mb-6 text-muted-foreground text-sm" data-reminders-off>
+				Email reminders are off, so nobody can be reminded. <TextLink href="/admin/training/reminders">Turn them on under Reminders</TextLink>.
+			</p>
+		)
+	}
+	{
+		canRemind && data.remindersOn && data.overduePeople > 0 && (
+			<Dialog id="confirm-remind" title="Remind everyone overdue?" alert>
+				<p>
+					{data.overduePeople === 1 ? "1 person gets" : `${data.overduePeople} people get`} an email (the first 100 overdue assignments are counted, and anyone reminded today is skipped) listing what they
+					must take. An email cannot be taken back.
+				</p>
+				<Fragment slot="actions">
+					<form method="dialog">
+						<Button type="submit" class="w-full">Cancel</Button>
+					</form>
+					<form method="post">
+						<input type="hidden" name="do" value="remind" />
+						<Button variant="primary" type="submit" class="w-full" data-remind-confirm>Send the email</Button>
+					</form>
+				</Fragment>
+			</Dialog>
+		)
+	}
 	{
 		!canManage && (
 			<Alert class="mb-6" data-admin-read-only>
@@ -40,6 +82,7 @@ const canManage = await mayChange(Astro, "project.assignments.manage");
 			{ label: "Course", hide: true },
 			{ label: "Status" },
 			{ label: "When", align: "right", hide: true },
+			...(canRemind && data.remindersOn ? [{ label: "" }] : []),
 		]}
 	>
 		<TableFilters
@@ -72,6 +115,17 @@ const canManage = await mayChange(Astro, "project.assignments.manage");
 						{row.when}
 						{row.reminded && <span class="block text-xs" data-reminded>{row.reminded}</span>}
 					</td>
+					{canRemind && data.remindersOn && (
+						<td class="text-end">
+							{row.open && (
+								<Menu label={`Actions for ${row.person}: ${row.title}`}>
+									<MenuItem fields={{ do: "remind", userId: row.userId }} stay={false}>
+										Remind {row.person}
+									</MenuItem>
+								</Menu>
+							)}
+						</td>
+					)}
 				</tr>
 			))
 		}
