@@ -197,7 +197,7 @@ test.describe("single sign-on in the admin area", () => {
 		// --- Required training for the group: a rule its members join and leave ---
 		await page.goto("/admin/training/rules/new");
 		await page.getByLabel("Rule name").fill(`Engineering ${run}`);
-		await page.getByLabel("Course or path").selectOption({ index: 0 });
+		await page.getByLabel("Course or path").selectOption({ index: 1 });
 		await page.getByLabel("A directory group").check();
 		await page.getByRole("combobox", { name: /^Directory group/ }).selectOption({
 			label: "Engineering (0 people)",

@@ -29,7 +29,7 @@ const offLink =
 ---
 
 <Admin title="Assignments" minutesLeft={data.minutesLeft}>
-	<Notice done={data.done} error={data.error} link={offLink} />
+	<Notice done={data.done} keep={data.keep} error={data.error} link={offLink} />
 	<PageHeader title="Required training" description="Who must take what, by when. Open one to change its due date, excuse the person or withdraw it.">
 		{
 			canRemind && data.remindersOn && data.overduePeople > 0 && (

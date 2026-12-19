@@ -325,7 +325,7 @@ describe("a page of many rows", () => {
 				},
 			}),
 		);
-		expect(location(result)).toMatch(/Not%20found%3A%20nobody%40acme.com/);
+		expect(location(result)).toMatch(/keep=Not%20found.*nobody%40acme.com/);
 		const posted = calls.find((call) => call.method === "POST")?.body as { userIds: string[] };
 		expect(posted.userIds).toHaveLength(MANY + 1);
 		expect(posted.userIds).toContain("usr_old");

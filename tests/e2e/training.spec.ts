@@ -233,11 +233,14 @@ test("a user sees required training first and confirms an acknowledgement; an ad
 	await expect(page.getByLabel("Group field")).toBeVisible();
 	await expect(page.getByLabel("Email addresses or references")).toBeHidden();
 	await page.getByLabel("These people").check();
-	await page.getByLabel("Email addresses or references").fill(email);
+	await page
+		.getByLabel("Email addresses or references")
+		.fill(`${email}\nnobody-${stamp}@example.dev`);
 	await page.getByLabel("Due by the end of").fill("2099-06-30");
 	await page.getByRole("button", { name: "Assign", exact: true }).click();
 	await expect(page).toHaveURL(/\/admin\/training\/assignments/);
 	await expect(page.locator("[data-admin-done]")).toContainText("1 person assigned");
+	await expect(page.locator("[data-admin-keep]")).toContainText(`nobody-${stamp}@example.dev`);
 	await expect(page.locator(`[data-admin-assignment="${third.title}"]`)).toHaveCount(1);
 
 	// A rule for a group no one is in yet, then deleted.
@@ -253,6 +256,8 @@ test("a user sees required training first and confirms an acknowledgement; an ad
 	await expect(page).toHaveURL(/\/admin\/training\/rules/);
 	const rule = page.locator(`[data-admin-rule="Team ${stamp}"]`);
 	await expect(rule).toContainText(`Everyone whose team is t-${stamp}`);
+	await expect(rule.locator("[data-rule-reach]")).toHaveText("Has assigned nobody yet");
+	await expect(page.locator("[data-admin-keep]")).toContainText("assigned nobody");
 	await rule.getByLabel(`Actions for the rule Team ${stamp}`).click();
 	await page.getByRole("button", { name: "Delete rule" }).click();
 	await page
@@ -266,9 +271,7 @@ test("a user sees required training first and confirms an acknowledgement; an ad
 	await page.getByLabel("Rule name").fill(`Starters ${stamp}`);
 	await page.getByLabel("Course or path").selectOption({ label: third.title });
 	await page.getByLabel("By work details").check();
-	await page
-		.getByLabel("Work detail (optional)", { exact: true })
-		.selectOption({ label: "Department" });
+	await page.getByLabel("Work detail", { exact: true }).selectOption({ label: "Department" });
 	await page.getByLabel("Work detail value").fill(`Dept ${stamp}`);
 	await page.getByLabel("Due within (days)").fill("30");
 	await page.getByLabel("Count from each person's start date").check();

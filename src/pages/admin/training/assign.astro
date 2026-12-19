@@ -46,6 +46,7 @@ const canWrite = await mayChange(Astro, "project.content.write");
 	)}
 	{canManage && data.targets.length > 0 && <FormCard do="assign">
 		<Field label="Course or path" name="target" as="select" required>
+			<option value="" selected={!values.target}>Choose a course or path</option>
 			{
 				data.targets.map((target) => (
 					<option value={target.value} selected={values.target === target.value}>
@@ -67,11 +68,14 @@ const canWrite = await mayChange(Astro, "project.content.write");
 					? [{ value: "directory", label: "A directory group", hint: "Everyone your company directory has in a group, such as Finance." }]
 					: []),
 			]}
-		/>
-		<div data-who="people">
-			<Field label="Email addresses or references" name="people" as="textarea" rows={4} value={values.people} optional />
-		</div>
-		<TrainingAudienceFields values={values} groups={data.groups} />
+		>
+			<div slot="after-people" data-who="people" class="ps-7">
+				<Field label="Email addresses or references" name="people" as="textarea" rows={4} value={values.people} hint="One per line, or separated by commas." />
+			</div>
+			<TrainingAudienceFields slot="after-work" which="work" values={values} groups={data.groups} />
+			<TrainingAudienceFields slot="after-group" which="group" values={values} groups={data.groups} />
+			<TrainingAudienceFields slot="after-directory" which="directory" values={values} groups={data.groups} />
+		</RadioGroup>
 		<Field label="Due by the end of" name="dueAt" type="date" value={values.dueAt} required />
 		<Field
 			label="Repeat every (months)"

@@ -2,22 +2,22 @@
 import Field from "../ui/Field.astro";
 
 /**
- * The fields that say who a training reaches, under its "Who" choice: a work
- * detail and its value, a group field and its value, and the directory group
- * (only when the directory has groups). Each set shows only while its "Who"
- * choice is checked (CSS in global.css, so without script too). Put it in a
- * FormCard.
+ * The fields of one "Who" choice: the work detail and its value, the group
+ * field and its value, or the directory group (only when the directory has
+ * groups). Put it in the slot `after-<which>` of the "Who" RadioGroup: it shows
+ * only while its choice is checked (CSS in global.css, so without script too).
  */
 interface Props {
+	which: "work" | "group" | "directory";
 	values: Record<string, string | undefined>;
 	groups: { value: string; label: string }[];
 }
 
-const { values, groups } = Astro.props;
+const { which, values, groups } = Astro.props;
 ---
 
-<div data-who="work" class="flex-col gap-7">
-<Field label="Work detail" name="workField" as="select" optional narrow>
+{which === "work" && <div data-who="work" class="flex-col gap-7 ps-7">
+<Field label="Work detail" name="workField" as="select" narrow>
 	<option value="department" selected={values.workField === "department"}>Department</option>
 	<option value="location" selected={values.workField === "location"}>Location</option>
 	<option value="title" selected={values.workField === "title"}>Job title</option>
@@ -26,15 +26,15 @@ const { values, groups } = Astro.props;
 	<option value="company" selected={values.workField === "company"}>Company</option>
 	<option value="parentCompany" selected={values.workField === "parentCompany"}>Parent company (and every company under it)</option>
 </Field>
-<Field label="Work detail value" name="workValue" value={values.workValue} optional narrow hint="Finance, or for a manager their email address." />
-</div>
-<div data-who="group" class="flex-col gap-7">
-<Field label="Group field" name="groupKey" value={values.groupKey} optional narrow hint="The name of the field in your users' data: team." />
-<Field label="Group value" name="groupValue" value={values.groupValue} optional narrow hint="Finance" />
-</div>
-{groups.length > 0 && (
-	<div data-who="directory">
-	<Field label="Directory group" name="directoryGroup" as="select" optional hint="Kept by your company directory: people it adds are assigned, people it removes lose what is open.">
+<Field label="Work detail value" name="workValue" value={values.workValue} narrow hint="Finance, or for a manager their email address." />
+</div>}
+{which === "group" && <div data-who="group" class="flex-col gap-7 ps-7">
+<Field label="Group field" name="groupKey" value={values.groupKey} narrow hint="The name of the field in your users' data: team." />
+<Field label="Group value" name="groupValue" value={values.groupValue} narrow hint="Finance" />
+</div>}
+{which === "directory" && groups.length > 0 && (
+	<div data-who="directory" class="ps-7">
+	<Field label="Directory group" name="directoryGroup" as="select" hint="Kept by your company directory: people it adds are assigned, people it removes lose what is open.">
 		{
 			groups.map((group) => (
 				<option value={group.value} selected={values.directoryGroup === group.value}>

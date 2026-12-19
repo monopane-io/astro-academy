@@ -648,7 +648,7 @@ const handInSample = (status: "waiting" | "not_passed" | "passed"): HandInView =
 		</ol>
 	</Section>
 
-	<Section title="Fields written once" description="Ours: groups of Fields that two admin pages share, inside a FormCard. LtiRegistrationFields is what an LMS gives you; TrainingAudienceFields says who a training reaches.">
+	<Section title="Fields written once" description="Ours: groups of Fields that two admin pages share, inside a FormCard. LtiRegistrationFields is what an LMS gives you; TrainingAudienceFields says who a training reaches, under its choice in the Who list.">
 		<div class="grid gap-4 md:grid-cols-2">
 			<Card title="LTI registration">
 				<FieldGroup>
@@ -663,8 +663,11 @@ const handInSample = (status: "waiting" | "not_passed" | "passed"): HandInView =
 			<Card title="Who a training reaches">
 				<form>
 					<FieldGroup>
-						<RadioGroup label="Who" name="who" value="work" options={[{ value: "work", label: "By work details" }, { value: "group", label: "A group" }, { value: "directory", label: "A directory group" }]} />
-						<TrainingAudienceFields values={{}} groups={[{ value: "finance", label: "Finance" }]} />
+						<RadioGroup label="Who" name="who" value="work" options={[{ value: "work", label: "By work details" }, { value: "group", label: "A group" }, { value: "directory", label: "A directory group" }]}>
+							<TrainingAudienceFields slot="after-work" which="work" values={{}} groups={[{ value: "finance", label: "Finance" }]} />
+							<TrainingAudienceFields slot="after-group" which="group" values={{}} groups={[{ value: "finance", label: "Finance" }]} />
+							<TrainingAudienceFields slot="after-directory" which="directory" values={{}} groups={[{ value: "finance", label: "Finance" }]} />
+						</RadioGroup>
 					</FieldGroup>
 				</form>
 			</Card>

@@ -51,6 +51,7 @@ const canWrite = await mayChange(Astro, "project.content.write");
 	{canManage && data.targets.length > 0 && <FormCard do="create-rule">
 		<Field label="Rule name" name="name" value={values.name} optional maxlength="200" hint="Security awareness for everyone" />
 		<Field label="Course or path" name="target" as="select" required>
+			<option value="" selected={!values.target}>Choose a course or path</option>
 			{
 				data.targets.map((target) => (
 					<option value={target.value} selected={values.target === target.value}>
@@ -62,7 +63,8 @@ const canWrite = await mayChange(Astro, "project.content.write");
 		<RadioGroup
 			label="Who"
 			name="who"
-			value={values.who ?? "all"}
+			value={values.who}
+			required
 			options={[
 				{ value: "all", label: "Everyone", hint: "Every user of the academy, and each new one." },
 				{ value: "work", label: "By work details", hint: "Everyone in a department, location, job title, cost center or company, or who reports to one manager." },
@@ -71,8 +73,11 @@ const canWrite = await mayChange(Astro, "project.content.write");
 					? [{ value: "directory", label: "A directory group", hint: "Everyone your company directory has in a group, such as Finance." }]
 					: []),
 			]}
-		/>
-		<TrainingAudienceFields values={values} groups={data.groups} />
+		>
+			<TrainingAudienceFields slot="after-work" which="work" values={values} groups={data.groups} />
+			<TrainingAudienceFields slot="after-group" which="group" values={values} groups={data.groups} />
+			<TrainingAudienceFields slot="after-directory" which="directory" values={values} groups={data.groups} />
+		</RadioGroup>
 		<Field label="Due within (days)" name="dueDays" type="number" min="0" max="3650" value={values.dueDays} required narrow hint="Counted from the day each person is assigned, or from their start date below." />
 		<Checkbox label="Count from each person's start date: within this many days of starting" name="fromStart" checked={values.fromStart === "on"} />
 		<Field

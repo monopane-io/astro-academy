@@ -19,7 +19,7 @@ const canManage = await mayChange(Astro, "project.assignments.manage");
 ---
 
 <Admin title="Rules" minutesLeft={data.minutesLeft}>
-	<Notice done={data.done} error={data.error} />
+	<Notice done={data.done} keep={data.keep} error={data.error} />
 	<PageHeader title="Required training" description="A rule assigns a course or path to everyone in a group, and to each person who joins it. Someone who leaves keeps what they completed.">
 		{canManage && <Button slot="actions" variant="primary" href="/admin/training/rules/new">New rule</Button>}
 	</PageHeader>
@@ -61,6 +61,7 @@ const canManage = await mayChange(Astro, "project.assignments.manage");
 								<span class="font-medium">{rule.name}</span>
 							)}
 							<span class="block text-muted-foreground text-sm">{rule.who}</span>
+							<span class="block text-sm text-muted-foreground" data-rule-reach>{rule.reach}</span>
 						</td>
 						<td class="hidden md:table-cell">{rule.title}</td>
 						<td class="whitespace-nowrap">{rule.due}</td>

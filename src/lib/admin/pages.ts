@@ -106,6 +106,8 @@ export const errorMessage = (context: PageContext) =>
 /** What every admin page carries besides its own data. */
 export interface AdminPage {
 	done?: string;
+	/** What stays on the page until dismissed: addresses not found, a rule that reaches nobody. */
+	keep?: string;
 	error?: string;
 	minutesLeft: number;
 }
@@ -120,6 +122,10 @@ export const text = (form: FormData, name: string): string => {
 export const doneMessage = (context: PageContext) =>
 	context.url.searchParams.get("done")?.slice(0, 200);
 
+/** What a form left on the page for the admin to read and dismiss (`go`'s `keep`). */
+export const keepMessage = (context: PageContext) =>
+	context.url.searchParams.get("keep")?.slice(0, 1500) || undefined;
+
 /** Until the admin's sign-in ends, in whole minutes. */
 export const minutesLeft = (expires: number) =>
 	Math.max(1, Math.floor((expires - Date.now()) / 60000));
@@ -129,9 +135,9 @@ export const longDate = (iso: string) =>
 	new Date(iso).toLocaleDateString("en-GB", { dateStyle: "long", timeZone: "UTC" });
 
 /** After a form: back to `path`, saying what was done. */
-export const go = (context: PageContext, path: string, message: string, anchor = "") =>
+export const go = (context: PageContext, path: string, message: string, anchor = "", keep = "") =>
 	context.redirect(
-		`${path}${path.includes("?") ? "&" : "?"}done=${encodeURIComponent(message)}${anchor ? `#${anchor}` : ""}`,
+		`${path}${path.includes("?") ? "&" : "?"}done=${encodeURIComponent(message)}${keep ? `&keep=${encodeURIComponent(keep)}` : ""}${anchor ? `#${anchor}` : ""}`,
 		303,
 	);
 

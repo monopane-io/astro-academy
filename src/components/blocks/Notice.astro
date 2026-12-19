@@ -10,13 +10,25 @@ import Toast from "../ui/Toast.astro";
 interface Props {
 	done?: string;
 	error?: string;
+	/** A note that stays until dismissed (the link drops it from the address). */
+	keep?: string;
 	/** Where to go on from the error. */
 	link?: { href: string; label: string };
 }
 
-const { done, error, link } = Astro.props;
+const { done, error, keep, link } = Astro.props;
+const dismissed = new URL(Astro.url);
+dismissed.searchParams.delete("keep");
+dismissed.searchParams.delete("done");
 ---
 
+{
+	keep && (
+		<Alert class="mb-6" data-admin-keep>
+			{keep} <a class="underline" href={`${dismissed.pathname}${dismissed.search}`}>{Astro.locals.t("notice.dismiss")}</a>
+		</Alert>
+	)
+}
 {
 	error && (
 		<Alert variant="error" class="mb-6" role="alert" data-admin-error>

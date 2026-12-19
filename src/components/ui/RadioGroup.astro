@@ -1,7 +1,10 @@
 ---
 import { radio } from "../../lib/ui";
 
-/** One choice out of a few, all visible. For a longer list, use a select. */
+/**
+ * One choice out of a few, all visible. For a longer list, use a select. What
+ * belongs to one choice goes in the slot `after-<value>`, under it.
+ */
 interface Props {
 	label: string;
 	name: string;
@@ -17,6 +20,7 @@ const { label, name, options, value, required = false } = Astro.props;
 	<legend class="mb-2 font-medium text-sm">{label}</legend>
 	{
 		options.map((option) => (
+			<>
 			<label class="flex cursor-pointer items-start gap-3 text-sm">
 				<input
 					class={`${radio} mt-0.5`}
@@ -31,6 +35,8 @@ const { label, name, options, value, required = false } = Astro.props;
 					{option.hint && <span class="text-muted-foreground text-sm">{option.hint}</span>}
 				</span>
 			</label>
+			<slot name={`after-${option.value}`} />
+			</>
 		))
 	}
 </fieldset>

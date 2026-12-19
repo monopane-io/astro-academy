@@ -54,6 +54,7 @@ export default {
 	"dialog.close": "Fermer",
 	"drawer.close": "Fermer",
 	"field.optional": "(facultatif)",
+	"notice.dismiss": "Fermer",
 	"progressRing.label": "Progression",
 	"progressRing.done": "{percent} terminé",
 	"rating.label": {
