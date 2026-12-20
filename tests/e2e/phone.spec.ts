@@ -150,3 +150,19 @@ test("an admin's navigation on a phone is the same drawer", async ({ page }) => 
 	await page.getByRole("button", { name: "Allow" }).click();
 	await expect(page).toHaveURL(/\/admin$/);
 });
+
+test("the open phone menu is named, holds Tab and puts Close first", async ({ page }) => {
+	await signIn(page, "Mary Jackson");
+	await openMenu(page);
+	await expect(drawer(page)).toHaveAttribute("aria-label", "Menu");
+	await page.keyboard.press("Tab");
+	await expect(page.locator("[data-drawer-close]")).toBeFocused();
+	for (let i = 0; i < 60; i++) {
+		await page.keyboard.press("Tab");
+		expect(await page.evaluate(() => !!document.activeElement?.closest("[data-drawer]"))).toBe(
+			true,
+		);
+	}
+	await page.keyboard.press("Escape");
+	await expect(drawer(page)).toHaveCount(0);
+});

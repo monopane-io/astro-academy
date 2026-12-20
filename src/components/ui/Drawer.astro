@@ -7,7 +7,8 @@ import Tooltip from "./Tooltip.astro";
  * the side over a dimmed page. Put the panel's content in the slot.
  *
  * It is the browser's own popover, so it opens, closes on Escape and closes
- * on a press outside without any script, and it never holds the keyboard.
+ * on a press outside without any script, and it is a named modal dialog: Close is the first Tab stop, Tab stays inside while it is open
+ * (a script in the layout), and focus goes back to the button on close.
  */
 interface Props {
 	id: string;
@@ -28,13 +29,10 @@ const { id, label } = Astro.props;
 	<Icon name="menu" class="size-6" />
 </button>
 </Tooltip>
-<div id={id} popover class="drawer" data-drawer>
-	<div class="flex h-dvh w-full max-w-74 scroll-pb-72 flex-col overflow-auto bg-card text-foreground shadow-xl" data-drawer-panel>
-		<slot />
-	</div>
-	{/* Everything beside the panel is one large button that closes it. */}
+<div id={id} popover role="dialog" aria-modal="true" aria-label={label} class="drawer" data-drawer>
+	{/* Everything beside the panel is one large button that closes it. It comes first in the markup, so Tab reaches Close before the entries; the panel is drawn first. */}
 	<button
-		class="flex flex-1 cursor-pointer items-start justify-end p-3 text-white outline-hidden"
+		class="order-2 flex flex-1 cursor-pointer items-start justify-end p-3 text-white outline-hidden"
 		type="button"
 		popovertarget={id}
 		popovertargetaction="hide"
@@ -45,4 +43,7 @@ const { id, label } = Astro.props;
 			<Icon name="x" class="size-6" />
 		</span>
 	</button>
+	<div class="order-1 flex h-dvh w-full max-w-74 scroll-pb-72 flex-col overflow-auto bg-card text-foreground shadow-xl" data-drawer-panel>
+		<slot />
+	</div>
 </div>

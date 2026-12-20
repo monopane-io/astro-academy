@@ -390,6 +390,26 @@ const theme = themeColors(brand);
 				dialog.showModal();
 			});
 
+			// An open drawer holds the keyboard: Tab wraps inside it.
+			document.addEventListener("keydown", (event) => {
+				const drawer = document.querySelector<HTMLElement>("[data-drawer]:popover-open");
+				if (event.key !== "Tab" || !drawer) return;
+				const stops = [...drawer.querySelectorAll<HTMLElement>("a[href], button:not([disabled]), input:not([disabled]), select, textarea, summary, [tabindex]:not([tabindex='-1'])")].filter((el) => el.getClientRects().length > 0);
+				const first = stops[0];
+				const last = stops[stops.length - 1];
+				if (!first || !last) return;
+				if (!drawer.contains(document.activeElement)) {
+					event.preventDefault();
+					first.focus();
+				} else if (event.shiftKey && document.activeElement === first) {
+					event.preventDefault();
+					last.focus();
+				} else if (!event.shiftKey && document.activeElement === last) {
+					event.preventDefault();
+					first.focus();
+				}
+			});
+
 			// A drawer left open when the window grows past the width it is for
 			// (a tablet turned) is no longer shown, so it closes.
 			window.addEventListener("resize", () => {
