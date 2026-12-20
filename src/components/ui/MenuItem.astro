@@ -17,6 +17,8 @@ interface Props {
 	reason?: string;
 	/** The id of a <Dialog> this line opens, instead of sending a form. */
 	dialog?: string;
+	/** The line's accessible name when it must say more than its short words ("Restore Intro to Welding"); it starts with them. */
+	name?: string;
 	/** Keep the page where it is after the form is sent. */
 	stay?: boolean;
 }
@@ -30,6 +32,7 @@ const {
 	reason,
 	stay = true,
 	dialog,
+	name,
 } = Astro.props;
 const item = cx(
 	"flex w-full cursor-pointer items-center gap-2 rounded-sm px-2 py-1.5 text-start text-sm hover:bg-muted active:bg-border aria-disabled:cursor-default aria-disabled:text-muted-foreground aria-disabled:hover:bg-transparent",
@@ -40,16 +43,16 @@ const item = cx(
 
 {
 	disabled ? (
-		<button class={item} type="button" aria-disabled="true">
+		<button class={item} type="button" aria-disabled="true" aria-label={name}>
 			<slot />
 			{reason && ` (${reason})`}
 		</button>
 	) : href ? (
-		<a class={item} href={href}>
+		<a class={item} href={href} aria-label={name}>
 			<slot />
 		</a>
 	) : dialog ? (
-		<button class={item} type="button" data-dialog-open={dialog}>
+		<button class={item} type="button" data-dialog-open={dialog} aria-label={name}>
 			<slot />
 		</button>
 	) : (
@@ -57,7 +60,7 @@ const item = cx(
 			{Object.entries(fields).map(([name, value]) => (
 				<input type="hidden" name={name} value={value} />
 			))}
-			<button class={item} type="submit">
+			<button class={item} type="submit" aria-label={name}>
 				<slot />
 			</button>
 		</form>

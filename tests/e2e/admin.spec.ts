@@ -610,7 +610,7 @@ test("an admin builds a course in the editor, and a user takes it", async ({ pag
 	}
 	await page.setViewportSize({ width: 1280, height: 720 });
 	await page.getByLabel(`Actions for ${title}`, { exact: true }).click();
-	await page.getByRole("button", { name: "Restore", exact: true }).click();
+	await page.getByRole("button", { name: `Restore ${title}`, exact: true }).click();
 	await expect(done).toHaveText("Restored.");
 	await expect(page.locator(`[data-admin-trash="${title}"]`)).toHaveCount(0);
 	await page.goto("/admin/courses");

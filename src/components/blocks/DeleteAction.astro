@@ -29,6 +29,8 @@ interface Props {
 	fields?: Record<string, string>;
 	/** What the menu line says: "Delete course". */
 	label?: string;
+	/** The menu line's accessible name, which starts with `label`: "Delete Intro for good". */
+	itemName?: string;
 	/** Its name, for the question. */
 	name?: string;
 	consequence?: string;
@@ -50,6 +52,7 @@ const {
 	action,
 	fields = {},
 	label = t("deleteAction.delete"),
+	itemName,
 	name = t("deleteAction.this"),
 	consequence = "",
 	question,
@@ -64,7 +67,7 @@ const dialog = `confirm-${task}${of ? `-${of}` : ""}`.replace(/[^a-zA-Z0-9_-]/g,
 
 {
 	part === "item" && (
-		<MenuItem dialog={dialog} destructive disabled={disabled}>
+		<MenuItem dialog={dialog} destructive disabled={disabled} name={itemName}>
 			{label}
 		</MenuItem>
 	)

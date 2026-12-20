@@ -52,9 +52,9 @@ if (response) return response;
 						<td class="text-end">
 							{data.canRestore && (
 								<Menu label={`Actions for ${item.title}`}>
-									<MenuItem fields={{ do: "restore", trashId: item.id }}>Restore</MenuItem>
+									<MenuItem fields={{ do: "restore", trashId: item.id }} name={`Restore ${item.title}`}>Restore</MenuItem>
 									{data.canDelete && (
-										<DeleteAction part="item" do="delete-for-good" of={item.id} label="Delete for good" />
+										<DeleteAction part="item" do="delete-for-good" of={item.id} label="Delete for good" itemName={`Delete for good ${item.title}`} />
 									)}
 								</Menu>
 							)}

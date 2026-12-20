@@ -208,7 +208,7 @@ const shown = (value: string | undefined) => value || "Not stated";
 						<MenuItem fields={{ do: "move-prerequisite", id: item.id, direction: "down" }} disabled={item.last} reason="it is last">
 							Move down
 						</MenuItem>
-						<MenuItem fields={{ do: "remove-prerequisite", id: item.id }}>Remove</MenuItem>
+						<MenuItem fields={{ do: "remove-prerequisite", id: item.id }} name={`Remove ${item.title}`}>Remove</MenuItem>
 					</Menu>}
 				</ItemRow>
 			))}
