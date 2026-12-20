@@ -24,7 +24,7 @@ const { pages, user, signIn, languages } = academyNav(Astro);
 				{
 					pages.map((page) => (
 						<li>
-							<a class="hover:underline" href={page.href}>
+							<a class="inline-flex min-h-6 items-center hover:underline max-sm:min-h-11" href={page.href}>
 								{page.label}
 							</a>
 						</li>
@@ -33,7 +33,7 @@ const { pages, user, signIn, languages } = academyNav(Astro);
 				{
 					!user && (
 						<li>
-							<a class="hover:underline" href={signIn.href} data-astro-prefetch="false">
+							<a class="inline-flex min-h-6 items-center hover:underline max-sm:min-h-11" href={signIn.href} data-astro-prefetch="false">
 								{signIn.label}
 							</a>
 						</li>
@@ -42,7 +42,7 @@ const { pages, user, signIn, languages } = academyNav(Astro);
 				{
 					settings.termsUrl && (
 						<li>
-							<a class="hover:underline" href={settings.termsUrl} rel="noopener" data-terms-link>
+							<a class="inline-flex min-h-6 items-center hover:underline max-sm:min-h-11" href={settings.termsUrl} rel="noopener" data-terms-link>
 								{t("footer.terms")}
 							</a>
 						</li>
@@ -51,7 +51,7 @@ const { pages, user, signIn, languages } = academyNav(Astro);
 				{
 					settings.privacyUrl && (
 						<li>
-							<a class="hover:underline" href={settings.privacyUrl} rel="noopener" data-privacy-link>
+							<a class="inline-flex min-h-6 items-center hover:underline max-sm:min-h-11" href={settings.privacyUrl} rel="noopener" data-privacy-link>
 								{t("footer.privacy")}
 							</a>
 						</li>
@@ -62,13 +62,13 @@ const { pages, user, signIn, languages } = academyNav(Astro);
 		{
 			// Choosing is a whole new page, never fetched ahead: the choice is kept in a cookie.
 			languages.length > 0 && (
-				<nav aria-labelledby="footer-languages" class="flex flex-wrap items-center gap-x-3 gap-y-1" data-languages>
+				<nav aria-labelledby="footer-languages" class="flex flex-wrap items-center gap-x-3 gap-y-2" data-languages>
 					<span id="footer-languages">{t("languages.label")}</span>
-					<ul class="flex flex-wrap items-center gap-x-3 gap-y-1 font-medium">
+					<ul class="flex flex-wrap items-center gap-x-3 gap-y-2 font-medium">
 						{languages.map((language) => (
 							<li>
 								<a
-									class="hover:underline aria-[current]:text-foreground aria-[current]:underline"
+									class="inline-flex min-h-6 items-center hover:underline max-sm:min-h-11 aria-[current]:text-foreground aria-[current]:underline"
 									href={language.href}
 									lang={language.tag}
 									hreflang={language.tag}

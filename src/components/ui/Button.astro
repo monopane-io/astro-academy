@@ -40,16 +40,16 @@ const button = variants(
 				"border-transparent bg-destructive text-destructive-foreground hover:bg-destructive/90 active:bg-destructive/80",
 		},
 		size: {
-			sm: "h-8 gap-1.5 px-3",
-			md: "h-9 px-4",
-			lg: "h-10 px-6",
+			sm: "min-h-8 gap-1.5 px-3",
+			md: "min-h-9 px-4",
+			lg: "min-h-10 px-6",
 		},
 	},
 	{ variant: "secondary", size: "md" },
 );
 
 const { variant, size, href, icon = false, class: extra, type = "button", ...rest } = Astro.props;
-const square = { sm: "w-8 px-0", md: "w-9 px-0", lg: "w-10 px-0" }[size ?? "md"];
+const square = { sm: "h-8 w-8 px-0", md: "h-9 w-9 px-0", lg: "h-10 w-10 px-0" }[size ?? "md"];
 const classes = button({ variant, size }, [icon && square, extra].filter(Boolean).join(" "));
 ---
 

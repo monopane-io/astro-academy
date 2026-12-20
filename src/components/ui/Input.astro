@@ -44,7 +44,7 @@ const control = cx(
 	"w-full min-w-0 rounded-md border bg-card px-3 text-base text-foreground shadow-xs placeholder:text-muted-foreground md:text-sm",
 	"outline-hidden focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:cursor-not-allowed",
 	"border-control aria-invalid:border-destructive aria-invalid:ring-destructive/20",
-	as === "textarea" ? "field-sizing-content py-2 leading-6" : "h-9",
+	as === "textarea" ? "field-sizing-content py-2 leading-6" : "min-h-9",
 	as === "select" && "cursor-pointer appearance-none pe-9",
 	// A file: the browser's own button, quiet, inside the control (as shadcn's input).
 	type === "file" &&

@@ -16,7 +16,7 @@ const choices = [
 	{ value: "dark", label: t("themeSwitch.dark"), icon: "moon" },
 ] as const;
 const button = cx(
-	"inline-flex size-7 cursor-pointer items-center justify-center rounded-sm text-muted-foreground transition-colors",
+	"inline-flex size-7 max-sm:size-11 cursor-pointer items-center justify-center rounded-sm text-muted-foreground transition-colors",
 	"hover:text-foreground aria-pressed:bg-muted aria-pressed:text-foreground",
 	focusRing,
 );
