@@ -121,7 +121,7 @@
 		   turns over to near-white, as a black button does in dark mode, rather
 		   than ending up a dull mid-grey. */
 		--color-brand: oklch(
-			from var(--brand-dark) max(l, calc(0.5 + 0.42 * clamp(0, (0.08 - c) * 25, 1))) c h
+			from var(--brand-dark) max(l, calc(0.55 + 0.37 * clamp(0, (0.08 - c) * 25, 1))) c h
 		);
 		--color-primary: oklch(from var(--brand-dark) max(l, 0.78) min(c, 0.13) h);
 		--color-primary-soft: oklch(from var(--brand-dark) 0.3 min(c, 0.06) h);
@@ -146,7 +146,7 @@
 	   turns over to near-white, as a black button does in dark mode, rather
 	   than ending up a dull mid-grey. */
 	--color-brand: oklch(
-		from var(--brand-dark) max(l, calc(0.5 + 0.42 * clamp(0, (0.08 - c) * 25, 1))) c h
+		from var(--brand-dark) max(l, calc(0.55 + 0.37 * clamp(0, (0.08 - c) * 25, 1))) c h
 	);
 	--color-primary: oklch(from var(--brand-dark) max(l, 0.78) min(c, 0.13) h);
 	--color-primary-soft: oklch(from var(--brand-dark) 0.3 min(c, 0.06) h);

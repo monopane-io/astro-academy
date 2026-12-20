@@ -318,8 +318,6 @@ async function controlEdges(page: Page, path: string, look: string): Promise<Fin
 				colour = getComputedStyle(edge).backgroundColor;
 			} else if (box.width === 0 || getComputedStyle(el).borderTopWidth === "0px") continue;
 			if (getComputedStyle(el).visibility === "hidden") continue;
-			// Ticked, a box or switch is shown by its brand fill, not by its edge.
-			if (input.checked) continue;
 			const a = lum(rgb(colour));
 			const b = lum(behind(edge));
 			const ratio = (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
