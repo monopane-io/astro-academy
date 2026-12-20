@@ -1297,7 +1297,6 @@ export interface DomainRow {
 	problems: string[];
 	/** "Removed on 3 January 2027 if the record is still not there." */
 	expires: string | null;
-	removeHref: string;
 }
 
 export interface DomainData extends AdminPage {
@@ -1305,7 +1304,7 @@ export interface DomainData extends AdminPage {
 	address: string | null;
 	canChange: boolean;
 	domains: DomainRow[];
-	/** The domain whose removal is being asked about. */
+	/** The domain Monopane refused to remove because Open Badges name it. */
 	removing: DomainRow | null;
 	/** How many Open Badges name the domain, when Monopane refused to remove it for that; else null. */
 	badgesNamed: number | null;
@@ -1379,15 +1378,13 @@ export function domainPage(context: PageContext): Promise<PageResult<DomainData>
 				domain.status === "active" || !domain.expiresAt
 					? null
 					: `If the record is still not there on ${longDate(domain.expiresAt)}, the domain is removed from the academy.`,
-			removeHref: `${DOMAIN_PATH}?remove=${encodeURIComponent(domain.id)}#remove`,
 		}));
 		const canChange = can(project, "project.domains.manage");
-		const asked = asking || context.url.searchParams.get("remove");
 		return {
 			address: project.address?.url ?? null,
 			canChange,
 			domains,
-			removing: canChange ? (domains.find((domain) => domain.id === asked) ?? null) : null,
+			removing: canChange ? (domains.find((domain) => domain.id === asking) ?? null) : null,
 			badgesNamed,
 			values,
 			errors,

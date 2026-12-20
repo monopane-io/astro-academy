@@ -1,4 +1,5 @@
 ---
+import DeleteAction from "../../../components/blocks/DeleteAction.astro";
 import Empty from "../../../components/blocks/Empty.astro";
 import Facts from "../../../components/blocks/Facts.astro";
 import FormCard from "../../../components/blocks/FormCard.astro";
@@ -13,7 +14,7 @@ import Card from "../../../components/ui/Card.astro";
 import Field from "../../../components/ui/Field.astro";
 import TextLink from "../../../components/ui/TextLink.astro";
 import Admin from "../../../layouts/Admin.astro";
-import { DOMAIN_PATH, domainPage, settingsTabs } from "../../../lib/admin/settings";
+import { domainPage, settingsTabs } from "../../../lib/admin/settings";
 
 const { response, data } = await domainPage(Astro);
 if (response) return response;
@@ -41,35 +42,13 @@ const { domains, removing, canChange, badgesNamed } = data;
 					whatever domains it has.
 				</p>
 
-				{removing && (
-					<Card
-						title={`Remove ${removing.hostname}?`}
-						class="mb-8 max-w-form"
-						id="remove"
-						data-domain-remove={removing.hostname}
-					>
-						<p class="text-muted-foreground text-sm">
-							The academy stops answering on {removing.hostname} at once. Its DNS record is yours to
-							remove at your DNS provider.
-						</p>
-						{badgesNamed !== null && (
-							<Alert class="mt-4" data-domain-badges={badgesNamed}>
-								{badgesNamed === 1 ? "1 Open Badge names" : `${badgesNamed} Open Badges name`}{" "}
-								{removing.hostname} as their issuer. They stop verifying once it is removed. To keep
-								them, download the issuer's files from the Monopane console first; this page cannot.
-							</Alert>
-						)}
-						<form method="post" slot="footer" class="flex w-full flex-wrap justify-end gap-2">
-							<input type="hidden" name="do" value="remove-domain" />
-							<input type="hidden" name="domainId" value={removing.id} />
-							<input type="hidden" name="confirm" value="yes" />
-							{badgesNamed !== null && <input type="hidden" name="anyway" value="yes" />}
-							<Button href={DOMAIN_PATH}>Cancel</Button>
-							<Button variant="destructive" type="submit">
-								{badgesNamed !== null ? "Remove anyway" : "Remove domain"}
-							</Button>
-						</form>
-					</Card>
+				{removing && badgesNamed !== null && (
+					<Alert class="mb-8 max-w-form" data-domain-badges={badgesNamed}>
+						{badgesNamed === 1 ? "1 Open Badge names" : `${badgesNamed} Open Badges name`}{" "}
+						{removing.hostname} as their issuer. They stop verifying once it is removed. To keep
+						them, download the issuer's files from the Monopane console first; this page cannot.
+						Remove it again to remove it anyway.
+					</Alert>
 				)}
 
 				<Section title="Your domains" id="domains">
@@ -93,10 +72,11 @@ const { domains, removing, canChange, badgesNamed } = data;
 										</Badge>
 										{canChange && (
 											<Button
-												href={domain.removeHref}
+												type="button"
 												variant="ghost"
 												size="sm"
 												aria-label={`Remove ${domain.hostname}`}
+												data-dialog-open={`confirm-remove-domain-${domain.id}`}
 												data-domain-remove-link
 											>
 												Remove
@@ -140,6 +120,17 @@ const { domains, removing, canChange, badgesNamed } = data;
 							))}
 						</div>
 					)}
+					{canChange && domains.map((domain) => (
+						<DeleteAction
+							part="dialog"
+							do="remove-domain"
+							of={domain.id}
+							fields={{ domainId: domain.id, ...(removing?.id === domain.id ? { anyway: "yes" } : {}) }}
+							question={`Remove ${domain.hostname}?`}
+							consequence={`The academy stops answering on ${domain.hostname} at once. Its DNS record is yours to remove at your DNS provider.${removing?.id === domain.id ? " Open Badges that name it as their issuer stop verifying." : ""}`}
+							confirm={removing?.id === domain.id ? "Remove anyway" : "Remove domain"}
+						/>
+					))}
 				</Section>
 
 				{canChange ? (

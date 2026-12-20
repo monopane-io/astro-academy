@@ -152,13 +152,12 @@ test("an admin disconnects Stripe and connects it again from the admin area, wit
 	await expect(page.locator("[data-payments-mode]")).toHaveAttribute("data-payments-mode", "live");
 	await expect(page.locator("[data-admin-read-only]")).toHaveCount(0);
 
-	// Disconnecting asks first, on a page of its own; Cancel changes nothing.
-	await page.getByRole("link", { name: "Disconnect" }).click();
-	const question = page.locator("[data-payments-disconnect]");
-	await expect(question).toContainText("Disconnect Stripe?");
-	await question.getByRole("link", { name: "Cancel" }).click();
-	await expect(question).toHaveCount(0);
-	await page.getByRole("link", { name: "Disconnect" }).click();
+	// Disconnecting asks first, in a dialog; Cancel changes nothing.
+	const question = page.getByRole("alertdialog", { name: "Disconnect Stripe?" });
+	await page.locator("[data-payments-disconnect-link]").click();
+	await question.getByRole("button", { name: "Cancel" }).click();
+	await expect(question).toBeHidden();
+	await page.locator("[data-payments-disconnect-link]").click();
 	await question.getByRole("button", { name: "Disconnect Stripe" }).click();
 	await expect(page.locator("[data-admin-done]")).toContainText("Stripe disconnected");
 	await expect(stripe).toHaveAttribute("data-payments-status", "not_connected");
@@ -683,9 +682,9 @@ test("Stripe is not disconnected while a subscription is still being paid throug
 	test.skip(!EMAIL || !PASSWORD, "MONOPANE_ADMIN_EMAIL and MONOPANE_ADMIN_PASSWORD are not set");
 	// The yearly course bought above is still being paid for.
 	await adminSignIn(page, "/admin/payments");
-	await page.getByRole("link", { name: "Disconnect" }).click();
+	await page.locator("[data-payments-disconnect-link]").click();
 	await page
-		.locator("[data-payments-disconnect]")
+		.getByRole("alertdialog", { name: "Disconnect Stripe?" })
 		.getByRole("button", { name: "Disconnect Stripe" })
 		.click();
 	await expect(page.locator("[data-admin-error]")).toContainText(

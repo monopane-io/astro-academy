@@ -42,8 +42,6 @@ export interface PaymentsData extends AdminPage {
 	explanation: string;
 	/** The signed-in person may connect and disconnect; otherwise the state is text. */
 	canChange: boolean;
-	/** The disconnect question is open (`?disconnect`). */
-	disconnecting: boolean;
 	/** Stripe's own dashboard, for payouts, refunds and disputes. */
 	dashboardUrl: string;
 	/** What coming back from Stripe means, when the admin just did. */
@@ -145,7 +143,6 @@ export function paymentsPage(context: PageContext): Promise<PageResult<PaymentsD
 		return {
 			...view,
 			canChange,
-			disconnecting: canChange && connected && context.url.searchParams.has("disconnect"),
 			cameBack: error ? null : cameBackNote(context.url.searchParams.get("stripe"), view.status),
 			done: error ? undefined : doneMessage(context),
 			error,

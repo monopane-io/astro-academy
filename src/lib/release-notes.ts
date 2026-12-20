@@ -22,6 +22,7 @@ export const RELEASE_NOTES: readonly ReleaseNote[] = [
 	{
 		date: "2026-12-19",
 		changes: [
+			"Disconnecting Stripe and removing a domain ask in a dialog too, like every other removal.",
 			"Removing asks in a dialog everywhere: disconnecting the CRM, removing a company's single sign-on and turning its directory sync off. A published lesson's Move back to draft is in its menu now, and asks first.",
 			"On a company's single sign-on page, each Save says what it saves.",
 		],

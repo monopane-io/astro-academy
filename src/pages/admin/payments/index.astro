@@ -1,4 +1,5 @@
 ---
+import DeleteAction from "../../../components/blocks/DeleteAction.astro";
 import Notice from "../../../components/blocks/Notice.astro";
 import PageHeader from "../../../components/blocks/PageHeader.astro";
 import Alert from "../../../components/ui/Alert.astro";
@@ -7,7 +8,7 @@ import Button from "../../../components/ui/Button.astro";
 import Card from "../../../components/ui/Card.astro";
 import TextLink from "../../../components/ui/TextLink.astro";
 import Admin from "../../../layouts/Admin.astro";
-import { PAYMENTS_PATH, paymentsPage } from "../../../lib/admin/payments";
+import { paymentsPage } from "../../../lib/admin/payments";
 
 const { response, data } = await paymentsPage(Astro);
 if (response) return response;
@@ -31,20 +32,14 @@ const connected = status === "pending" || status === "ready";
 	}
 
 	{
-		data.disconnecting && (
-			<Card title="Disconnect Stripe?" class="mb-8 max-w-form" id="disconnect" data-payments-disconnect>
-				<p class="text-muted-foreground text-sm">
-					Courses with a price stay paid for, but nobody can buy them until an account is connected
-					again. The Stripe account stays yours, with its payments. Connecting again makes a new
-					account.
-				</p>
-				<form method="post" slot="footer" class="flex w-full flex-wrap justify-end gap-2">
-					<input type="hidden" name="do" value="disconnect" />
-					<input type="hidden" name="confirm" value="yes" />
-					<Button href={PAYMENTS_PATH}>Cancel</Button>
-					<Button variant="destructive" type="submit">Disconnect Stripe</Button>
-				</form>
-			</Card>
+		canChange && connected && (
+			<DeleteAction
+				part="dialog"
+				do="disconnect"
+				question="Disconnect Stripe?"
+				consequence="Courses with a price stay paid for, but nobody can buy them until an account is connected again. The Stripe account stays yours, with its payments. Connecting again makes a new account."
+				confirm="Disconnect Stripe"
+			/>
 		)
 	}
 
@@ -75,8 +70,8 @@ const connected = status === "pending" || status === "ready";
 							Open Stripe
 						</Button>
 					)}
-					{canChange && connected && !data.disconnecting && (
-						<Button href={`${PAYMENTS_PATH}?disconnect`} data-payments-disconnect-link>
+					{canChange && connected && (
+						<Button type="button" data-dialog-open="confirm-disconnect" data-payments-disconnect-link>
 							Disconnect
 						</Button>
 					)}
