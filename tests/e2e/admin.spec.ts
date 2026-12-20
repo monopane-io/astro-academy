@@ -598,13 +598,15 @@ test("an admin builds a course in the editor, and a user takes it", async ({ pag
 		await last.locator("summary").click();
 		const items = last.locator("[data-menu-panel] button");
 		await expect(items.first()).toBeVisible();
+		// The panel is placed by the toggle event, a task after the click: measure once it is.
+		await expect(last.locator("[data-menu-panel]")).toHaveCSS("position", "fixed");
 		for (const item of await items.all()) {
 			const hit = await item.evaluate((element) => {
 				const box = element.getBoundingClientRect();
 				const at = document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2);
 				return box.top >= 0 && box.bottom <= innerHeight && !!at && element.contains(at);
 			});
-			expect(hit).toBe(true);
+			expect(hit, `${await item.innerText()} at ${size.width}x${size.height}`).toBe(true);
 		}
 		await page.keyboard.press("Escape");
 	}
