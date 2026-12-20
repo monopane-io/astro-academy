@@ -21,7 +21,7 @@ const onOff = (on: boolean) => (on ? "On" : "Off");
 <Admin title="Points" minutesLeft={data.minutesLeft}>
 	<Notice done={data.done} error={data.error} />
 	<PageHeader
-		title="Settings"
+		title="Points"
 		description="Points for finishing activities, courses and learning paths, a streak of days in a row, and a leaderboard, to bring people back."
 	/>
 	<Tabs label="Settings" items={settingsTabs(Astro.url.pathname)} />
