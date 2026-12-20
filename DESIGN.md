@@ -180,6 +180,23 @@ Tailwind's breakpoints are 640, 768 and 1024), in light and in dark. Check, in t
 Fix what you find before you describe the work. Then run `npm run check`,
 `npm test` and the browser tests.
 
+### Before calling it done
+
+Ask of the page five questions about the person on it, the lines
+Monopane's UX audits score:
+
+1. **Can they find it?** The menu and the links on the way say what they
+   came for, in their words, in few clicks.
+2. **Can they do it?** One main action, sensible defaults, nothing asked
+   that need not be, every field labelled, an error beside its field and
+   nothing typed lost.
+3. **Do they know it worked?** A confirmation, a sensible place to land, and
+   an empty, loading and failed state that each say something.
+4. **Can they recover?** A way to cancel or undo, back from a wrong turn,
+   and a refusal that says what to do next.
+5. **Is it done as elsewhere?** The same thing works the same way as on the
+   rest of the surface, from the pieces below.
+
 ## The one look
 
 - **Type.** Seven sizes and no others: `text-display` (the hero),
