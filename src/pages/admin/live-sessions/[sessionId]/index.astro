@@ -117,8 +117,8 @@ const tone = { attended: "success", absent: "destructive" } as const;
 					<td class="text-end">
 						{canMark && open && (
 							<Menu label={`Attendance of ${person.name}`}>
-								<MenuItem fields={{ do: "mark", user: person.userId, attended: "yes" }}>Mark attended</MenuItem>
-								<MenuItem fields={{ do: "mark", user: person.userId, attended: "no" }}>Mark absent</MenuItem>
+								<MenuItem fields={{ do: "mark", user: person.userId, attended: "yes" }} name={`Mark attended ${person.name}`}>Mark attended</MenuItem>
+								<MenuItem fields={{ do: "mark", user: person.userId, attended: "no" }} name={`Mark absent ${person.name}`}>Mark absent</MenuItem>
 							</Menu>
 						)}
 					</td>

@@ -153,7 +153,7 @@ test("two people post and reply, one reports, and the team hides the post and bl
 	const reported = admin.locator("[data-admin-post]").first();
 	await expect(reported.locator("[data-post-reports]")).toContainText("1 report: spam");
 	await reported.getByLabel("Actions for the post by Ada").click();
-	await reported.getByRole("button", { name: "Hide", exact: true }).click();
+	await reported.getByRole("button", { name: "Hide the post" }).click();
 	await expect(admin.getByText("Post hidden")).toBeVisible();
 	await admin.goto("/admin/discussions?show=recent");
 	const reply = admin

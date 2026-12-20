@@ -110,7 +110,7 @@ const tone = { paid: "success", refunded: "destructive" } as const;
 					<td class="text-end">
 						{mayRefund && order.canRefund && (
 							<Menu label={`Actions for ${order.buyer}'s order`}>
-								<DeleteAction part="item" do="refund" of={order.id} label="Refund" />
+								<DeleteAction part="item" do="refund" of={order.id} label="Refund" itemName={`Refund ${order.buyer}'s order`} />
 							</Menu>
 						)}
 						{mayRefund && order.seats && order.seats.unused > 0 && (

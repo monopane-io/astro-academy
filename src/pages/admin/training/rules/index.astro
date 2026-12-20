@@ -70,7 +70,7 @@ const canManage = await mayChange(Astro, "project.assignments.manage");
 						{canManage && (
 							<td class="text-end">
 								<Menu label={`Actions for the rule ${rule.name}`}>
-									<DeleteAction part="item" do="delete-rule" of={rule.id} label="Delete rule" />
+									<DeleteAction part="item" do="delete-rule" of={rule.id} label="Delete rule" itemName={`Delete rule ${rule.name}`} />
 								</Menu>
 							</td>
 						)}

@@ -54,7 +54,7 @@ const { course, versions } = data;
 							)}
 							{canChange && (
 								<Menu slot="actions" label={`Actions for version ${row.number}`}>
-									<MenuItem fields={{ do: "restore", number: String(row.number) }}>Restore</MenuItem>
+									<MenuItem fields={{ do: "restore", number: String(row.number) }} name={`Restore version ${row.number}`}>Restore</MenuItem>
 								</Menu>
 							)}
 						</ItemRow>

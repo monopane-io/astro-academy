@@ -180,7 +180,7 @@ test("an admin uploads a cover, a picture and a PDF, and deletes one from Files"
 	await expect(rows.filter({ hasText: title })).toHaveCount(3);
 	// The newest first: this test's own.
 	await page.getByLabel("Actions for Week-1-worksheet.pdf", { exact: true }).first().click();
-	await page.getByRole("button", { name: "Delete file", exact: true }).click();
+	await page.getByRole("button", { name: "Delete file" }).click();
 	await page
 		.getByRole("alertdialog", { name: "Delete Week-1-worksheet.pdf?" })
 		.getByRole("button", { name: "Delete", exact: true })

@@ -173,7 +173,7 @@ const packageFields = (pkg: { lessonId: string; activityId: string }) => ({
 							{STATES[section.module.state].label}
 						</Badge>
 						{canChange && <Menu label={`Actions for the module ${section.module.title}`}>
-							<MenuItem href={section.module.editHref}>Rename</MenuItem>
+							<MenuItem href={section.module.editHref} name={`Rename ${section.module.title}`}>Rename</MenuItem>
 							{canToggle(section.module.state, review) ? (
 								<MenuItem
 									fields={{ do: "toggle-module", id: section.module.id, status: section.module.state }}
@@ -235,7 +235,7 @@ const packageFields = (pkg: { lessonId: string; activityId: string }) => ({
 							</Fragment>
 							{canChange && (
 								<Menu slot="actions" label={`Actions for ${lesson.title}`}>
-									<MenuItem href={lesson.href}>Edit</MenuItem>
+									<MenuItem href={lesson.href} name={`Edit ${lesson.title}`}>Edit</MenuItem>
 									{canToggle(lesson.state, review) ? (
 										<MenuItem fields={{ do: "toggle-lesson", id: lesson.id, status: lesson.state }}>
 											{toggleLabel(lesson.state, review)}

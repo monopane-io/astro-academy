@@ -77,7 +77,7 @@ test("an owner undoes a bad edit from the Versions tab, then undoes the restore"
 		.locator('[data-course-version="1"]')
 		.getByLabel("Actions for version 1", { exact: true })
 		.click();
-	await page.getByRole("button", { name: "Restore", exact: true }).click();
+	await page.getByRole("button", { name: "Restore version" }).click();
 	await expect(page.getByText("Version 1 restored and published")).toBeVisible();
 	expect(await lessonTitle(request)).toBe("Ladders");
 
@@ -87,7 +87,7 @@ test("an owner undoes a bad edit from the Versions tab, then undoes the restore"
 		.locator('[data-course-version="2"]')
 		.getByLabel("Actions for version 2", { exact: true })
 		.click();
-	await page.getByRole("button", { name: "Restore", exact: true }).click();
+	await page.getByRole("button", { name: "Restore version" }).click();
 	await expect(page.getByText("Version 2 restored and published")).toBeVisible();
 	expect(await lessonTitle(request)).toBe("Oops");
 });

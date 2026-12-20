@@ -92,7 +92,7 @@ const empty = {
 						<td class="text-end">
 							{mayModerate && (
 								<Menu label={`Actions for ${block.name}`}>
-									<MenuItem fields={{ do: "unblock", user: block.userId }}>Unblock</MenuItem>
+									<MenuItem fields={{ do: "unblock", user: block.userId }} name={`Unblock ${block.name}`}>Unblock</MenuItem>
 								</Menu>
 							)}
 						</td>
@@ -132,11 +132,11 @@ const empty = {
 								<Menu label={`Actions for the post by ${post.author}`}>
 									<MenuItem href={post.replyHref}>Reply as the team</MenuItem>
 									{post.state === "visible" || post.stateLabel === "Hidden by reports" ? (
-										<MenuItem fields={{ do: "hide", post: post.id }}>Hide</MenuItem>
+										<MenuItem fields={{ do: "hide", post: post.id }} name={`Hide the post by ${post.author}`}>Hide</MenuItem>
 									) : (
 										<MenuItem fields={{ do: "show", post: post.id }}>Show again</MenuItem>
 									)}
-									{post.reports && <MenuItem fields={{ do: "dismiss", post: post.id }}>Dismiss reports</MenuItem>}
+									{post.reports && <MenuItem fields={{ do: "dismiss", post: post.id }} name={`Dismiss reports on the post by ${post.author}`}>Dismiss reports</MenuItem>}
 									{post.userId && !post.blocked && (
 										<MenuItem fields={{ do: "block", user: post.userId }}>Block {post.author} from posting</MenuItem>
 									)}
