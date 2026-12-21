@@ -10,6 +10,7 @@ import { type Config, SetupError, readConfig } from "./lib/config";
 import { contentOrigins, frameSourcePolicy } from "./lib/frames";
 import {
 	ENGLISH,
+	type Translate,
 	chooseLanguage,
 	keepLanguage,
 	languageChoice,
@@ -60,7 +61,10 @@ const OWN_SETTINGS: unknown =
  * failing somewhere later.
  */
 export const onRequest = defineMiddleware((context, next) =>
-	withServerTiming(() => handle(context, next)),
+	withServerTiming(
+		() => handle(context, next),
+		() => busyReply("t" in context.locals ? context.locals : pageLanguage(ENGLISH)),
+	),
 );
 
 async function handle(context: APIContext, next: MiddlewareNext): Promise<Response> {
@@ -307,6 +311,31 @@ async function handle(context: APIContext, next: MiddlewareNext): Promise<Respon
 	);
 	protectAdminReply(response.headers);
 	return response;
+}
+
+/**
+ * Monopane refused a read for now (429: the site's key asked too much this
+ * minute) and the page could not be made: say so, and when to try again,
+ * instead of an error (#1133).
+ */
+function busyReply({ t, lang }: { t: Translate; lang: string }): Response {
+	const html = `<!doctype html>
+<html lang="${lang}">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>${t("busy.title")}</title>
+<style>body{font:1rem/1.5 system-ui,sans-serif;max-width:40rem;margin:4rem auto;padding:0 1rem;color:#16202b}</style></head>
+<body>
+<h1>${t("busy.title")}</h1>
+<p>${t("busy.text")}</p>
+</body></html>`;
+	return new Response(html, {
+		status: 503,
+		headers: {
+			"Content-Type": "text/html; charset=utf-8",
+			"Cache-Control": "no-store",
+			"Retry-After": "60",
+		},
+	});
 }
 
 function setupProblem(problems: string[]): Response {

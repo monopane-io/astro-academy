@@ -111,6 +111,9 @@ export default {
 		"No se pudo mostrar la página. Seguramente es un problema pasajero: vuelve a intentarlo en un momento.",
 	"serverError.retry": "Intentar de nuevo",
 	"serverError.allCourses": "Ver todos los cursos",
+	"busy.title": "Ocupado en este momento",
+	"busy.text":
+		"Hay demasiadas personas usando la academia en este momento. Espera un minuto y vuelve a intentarlo.",
 	"signIn.title": "Iniciar sesión",
 	"signIn.elsewhere":
 		"Inicias sesión en esta academia desde tu cuenta con nosotros. Inicia sesión allí y sigue su enlace a la academia.",

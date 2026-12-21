@@ -111,6 +111,9 @@ export default {
 		"La page n’a pas pu s’afficher. C’est sans doute passager : réessayez dans un instant.",
 	"serverError.retry": "Réessayer",
 	"serverError.allCourses": "Voir tous les cours",
+	"busy.title": "Occupé pour le moment",
+	"busy.text":
+		"Trop de personnes utilisent l’académie en ce moment. Attendez une minute, puis réessayez.",
 	"signIn.title": "Se connecter",
 	"signIn.elsewhere":
 		"Vous vous connectez à cette académie depuis votre compte chez nous. Connectez-vous-y, puis suivez son lien vers l’académie.",

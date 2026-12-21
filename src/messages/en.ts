@@ -113,6 +113,9 @@ export default {
 		"The page could not be shown. It is probably a passing problem: try again in a moment.",
 	"serverError.retry": "Try again",
 	"serverError.allCourses": "See all courses",
+	"busy.title": "Busy right now",
+	"busy.text":
+		"Too many people are using the academy at this moment. Wait a minute, then try again.",
 	"signIn.title": "Sign in",
 	"signIn.elsewhere":
 		"You sign in to this academy from your account with us. Sign in there, then follow its link to the academy.",

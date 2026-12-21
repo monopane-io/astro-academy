@@ -81,6 +81,10 @@ client.interceptors.request.use((request) => {
 client.interceptors.response.use((response, request) => {
 	noteBookmark(response, request.headers.get(BOOKMARK_HEADER));
 	noteApiTiming(response);
+	if (response.status === 429) {
+		const store = waited.getStore();
+		if (store) store.busy = true;
+	}
 	return response;
 });
 
@@ -400,6 +404,8 @@ const waited = new AsyncLocalStorage<{
 	/** The longest time the API said it took, and its answers from a copy under a second old. */
 	api: number;
 	apiNew: number;
+	/** Monopane answered 429 to one of its reads: too many at once (#1133). */
+	busy?: boolean;
 }>();
 
 /** Note the API's own `Server-Timing` (#897): its time, and the age of the copy that answered. */
@@ -443,8 +449,15 @@ export function timed<T>(what: "key" | "look", read: Promise<T>): Promise<T> {
  * and how many answers came from a copy of it under a second old (#897).
  * Durations and counts only: a signed-out page is public, and a
  * kept page repeats the header of the request that made it (#839).
+ *
+ * A request that fails (an error, or a reply of 500 or more) after Monopane
+ * answered one of its reads 429 is answered with `busy()` instead (#1133):
+ * the site is busy for a minute, not broken.
  */
-export async function withServerTiming(handle: () => Promise<Response>): Promise<Response> {
+export async function withServerTiming(
+	handle: () => Promise<Response>,
+	busy: () => Response = () => new Response("Busy, try again in a minute.", { status: 503 }),
+): Promise<Response> {
 	const store: NonNullable<ReturnType<typeof waited.getStore>> = {
 		reads: 0,
 		ahead: new Map(),
@@ -456,7 +469,14 @@ export async function withServerTiming(handle: () => Promise<Response>): Promise
 	};
 	const start = Date.now();
 	started ||= start;
-	const response = await waited.run(store, handle);
+	let response: Response;
+	try {
+		response = await waited.run(store, handle);
+	} catch (error) {
+		if (!store.busy) throw error;
+		response = busy();
+	}
+	if (store.busy && response.status >= 500) response = busy();
 	const waits = [
 		store.key === undefined ? "" : `, key;dur=${store.key}`,
 		store.look === undefined ? "" : `, look;dur=${store.look}`,

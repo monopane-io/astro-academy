@@ -41,3 +41,33 @@ it("says how long the key check and the look took", async () => {
 		/^mw;dur=\d+, reads;desc=0, key;dur=\d+, look;dur=\d+, shared;desc=0, /,
 	);
 });
+
+/** A read refused 429 that fails the page answers "busy", not an error (#1133). */
+it("answers busy when a read was refused 429 and the page failed", async () => {
+	client.setConfig({
+		fetch: async () => Response.json({ error: { code: "RATE_LIMITED" } }, { status: 429 }),
+	});
+	const busy = () => new Response("busy", { status: 503 });
+	const thrown = await withServerTiming(async () => {
+		await client.get({ url: "/content", throwOnError: true });
+		return new Response("ok");
+	}, busy);
+	expect([thrown.status, await thrown.text()]).toEqual([503, "busy"]);
+	const failed = await withServerTiming(async () => {
+		await client.get({ url: "/content" });
+		return new Response("error", { status: 500 });
+	}, busy);
+	expect(failed.status).toBe(503);
+	// A page that did well with the refusal is left as it is.
+	const handled = await withServerTiming(async () => {
+		await client.get({ url: "/content" });
+		return new Response("wait", { status: 200 });
+	}, busy);
+	expect(handled.status).toBe(200);
+	// An error with no 429 is still an error.
+	await expect(
+		withServerTiming(async () => {
+			throw new Error("broken");
+		}, busy),
+	).rejects.toThrow("broken");
+});

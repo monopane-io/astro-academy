@@ -431,7 +431,7 @@ async function walk(
 		read.set(kind, (read.get(kind) ?? 0) + 1);
 		const visit = async () => {
 			// Without the keyboard pass a walk reads pages fast enough to pass the
-			// token's 1000 requests a minute, which the site shows as a 500: pace it.
+			// token's 1000 requests a minute, which the site shows as busy: pace it.
 			if (!keys) await page.waitForTimeout(400);
 			if (seen.has(kind)) {
 				reads += 1;

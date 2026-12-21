@@ -112,6 +112,9 @@ export default {
 		"Die Seite konnte nicht angezeigt werden. Wahrscheinlich ist es ein vorübergehendes Problem: Versuchen Sie es gleich noch einmal.",
 	"serverError.retry": "Erneut versuchen",
 	"serverError.allCourses": "Alle Kurse ansehen",
+	"busy.title": "Gerade ausgelastet",
+	"busy.text":
+		"Gerade nutzen zu viele Personen die Akademie. Warten Sie eine Minute und versuchen Sie es dann erneut.",
 	"signIn.title": "Anmelden",
 	"signIn.elsewhere":
 		"Sie melden sich bei dieser Akademie über Ihr Konto bei uns an. Melden Sie sich dort an und folgen Sie dann dem Link zur Akademie.",
