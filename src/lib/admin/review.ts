@@ -85,72 +85,63 @@ function apiPath(form: FormData): string {
 }
 
 /**
- * Everything in review: courses, activities and paths from one list each;
- * modules and lessons from each course's own lists, as Monopane lists them
- * only by course.
+ * Everything in review, in five lists whatever the number of courses: each
+ * module, lesson and activity says its course (a module shared by several
+ * courses, its home course).
  */
 async function inReview(api: AdminApi): Promise<ReviewRow[]> {
-	const [courses, activities, paths] = await Promise.all([
+	const inReviewOnly = { status: "in_review" };
+	const [courses, modules, lessons, activities, paths] = await Promise.all([
 		api.all<ApiItem>("/courses"),
-		api.all<ApiItem & { lessonId: string }>("/activities", {
-			status: "in_review",
+		api.all<ApiItem & { courseId: string }>("/modules", inReviewOnly),
+		api.all<ApiItem & { courseId: string }>("/lessons", inReviewOnly),
+		api.all<ApiItem & { courseId: string; lessonId: string }>("/activities", {
+			...inReviewOnly,
 			fields: "summary",
 		}),
-		api.all<ApiItem>("/paths", { status: "in_review" }),
+		api.all<ApiItem>("/paths", inReviewOnly),
 	]);
-	const perCourse = await Promise.all(
-		courses.map(async (course) => {
-			const base = `/courses/${course.id}`;
-			const [modules, lessons] = await Promise.all([
-				api.all<ApiItem>(`${base}/modules`, { status: "in_review" }),
-				api.all<ApiItem>(`${base}/lessons`),
-			]);
-			return { course, modules, lessons };
-		}),
-	);
+	const titles = new Map(courses.map((course) => [course.id, course.title]));
 	const row = (
 		kind: Kind,
 		item: ApiItem,
 		editHref: string,
-		course: ApiItem | null = null,
+		courseId: string | null = null,
 		lessonId: string | null = null,
 	): ReviewRow => ({
 		kind,
 		kindLabel: KIND_LABELS[kind],
 		id: item.id,
 		title: item.title,
-		courseTitle: course?.title ?? null,
-		courseId: course?.id ?? null,
+		courseTitle: courseId ? (titles.get(courseId) ?? null) : null,
+		courseId,
 		lessonId,
 		changedOn: longDate(item.updatedAt),
 		updatedAt: item.updatedAt,
 		editHref,
 	});
-	const rows: ReviewRow[] = [];
-	const lessonCourse = new Map<string, ApiItem>();
-	for (const { course, modules, lessons } of perCourse) {
-		const href = `/admin/courses/${course.id}`;
-		if (course.status === "in_review") rows.push(row("course", course, href));
-		for (const item of modules) {
-			rows.push(row("module", item, `${href}/modules/${item.id}`, course));
-		}
-		for (const lesson of lessons) {
-			lessonCourse.set(lesson.id, course);
-			if (lesson.status === "in_review") {
-				rows.push(row("lesson", lesson, `${href}/lessons/${lesson.id}`, course));
-			}
-		}
-	}
-	for (const item of activities) {
-		const course = lessonCourse.get(item.lessonId);
-		if (!course) continue;
-		const href = `/admin/courses/${course.id}/lessons/${item.lessonId}/activities/${item.id}`;
-		rows.push(row("activity", item, href, course, item.lessonId));
-	}
-	for (const item of paths) rows.push(row("path", item, `/admin/paths/${item.id}`));
-	// A module shared by several courses, and its lessons, are in each one's lists: listed once.
-	const once = new Map(rows.map((item) => [`${item.kind}:${item.id}`, item]));
-	return [...once.values()].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+	const href = (courseId: string) => `/admin/courses/${courseId}`;
+	return [
+		...courses
+			.filter((course) => course.status === "in_review")
+			.map((course) => row("course", course, href(course.id))),
+		...modules.map((item) =>
+			row("module", item, `${href(item.courseId)}/modules/${item.id}`, item.courseId),
+		),
+		...lessons.map((item) =>
+			row("lesson", item, `${href(item.courseId)}/lessons/${item.id}`, item.courseId),
+		),
+		...activities.map((item) =>
+			row(
+				"activity",
+				item,
+				`${href(item.courseId)}/lessons/${item.lessonId}/activities/${item.id}`,
+				item.courseId,
+				item.lessonId,
+			),
+		),
+		...paths.map((item) => row("path", item, `/admin/paths/${item.id}`)),
+	].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
 }
 
 export function reviewPage(context: PageContext): Promise<PageResult<ReviewData>> {

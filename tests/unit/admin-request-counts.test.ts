@@ -6,7 +6,8 @@ import { overviewPage } from "../../src/lib/admin/pages";
 import { importPage } from "../../src/lib/admin/people";
 import { coursePreviewPage, lessonPreviewPage } from "../../src/lib/admin/preview";
 import { reportsPage } from "../../src/lib/admin/reports";
-import { assignPage, assignmentsPage } from "../../src/lib/admin/training";
+import { reviewPage } from "../../src/lib/admin/review";
+import { assignPage, assignmentsPage, rulesPage } from "../../src/lib/admin/training";
 import { userPage, usersPage } from "../../src/lib/admin/users";
 import { type Call, adminPage, list, location, monopane } from "./admin-harness";
 
@@ -102,6 +103,68 @@ describe("a page of many rows", () => {
 		expect(result.data?.sections[0]?.lessons).toHaveLength(MANY);
 		expect(result.data?.drafts).toHaveLength(1);
 		expect(calls.length).toBeLessThan(11);
+	});
+
+	it("a course's editor names the other courses of its modules in one read (#1130)", async () => {
+		const modules = numbered("mod_").map((id, position) => ({
+			id,
+			title: id,
+			status: "published",
+			position,
+			courseIds: ["crs_1", `crs_other${position}`],
+		}));
+		const calls = monopane(
+			{
+				...longCourse(),
+				"GET /courses/crs_1/modules": list(modules),
+				"GET /courses/crs_1/stats": { totalEnrollments: 0, completedEnrollments: 0 },
+				"GET /courses/crs_1/checks": { ready: true, findings: [] },
+				"GET /courses": list(numbered("crs_other").map((id) => ({ id, title: `Course ${id}` }))),
+			},
+			["project.content.write"],
+		);
+		const result = await courseOutlinePage(
+			adminPage("/admin/courses/crs_1", { params: { courseId: "crs_1" } }),
+		);
+		expect(result.data?.sections.at(-1)?.module?.elsewhere).toEqual([
+			`Course crs_other${MANY - 1}`,
+		]);
+		expect(calls.length).toBeLessThan(12);
+	});
+
+	it("Review reads everything in review without reading course by course (#1130)", async () => {
+		const at = "2026-12-01T00:00:00Z";
+		const calls = monopane({
+			"GET /courses": list(numbered("crs_").map((id) => ({ id, title: id, status: "draft" }))),
+			"GET /modules": list(
+				numbered("mod_").map((id, i) => ({ id, courseId: `crs_${i}`, title: id, updatedAt: at })),
+			),
+			"GET /lessons": list([]),
+			"GET /activities": list([]),
+			"GET /paths": list([]),
+		});
+		const result = await reviewPage(adminPage("/admin/review"));
+		expect(result.data?.items).toHaveLength(MANY);
+		expect(calls.length).toBeLessThan(10);
+	});
+
+	it("the training rules page reads each rule's reach with the rules (#1130)", async () => {
+		const calls = monopane({
+			"GET /assignment-rules": list(
+				numbered("arl_").map((id, i) => ({
+					id,
+					name: id,
+					audience: { kind: "all" },
+					courseId: "crs_1",
+					title: "Safety",
+					dueDays: 30,
+					assignedCount: i,
+				})),
+			),
+		});
+		const result = await rulesPage(adminPage("/admin/training/rules"));
+		expect(result.data?.rules.at(-1)?.reach).toBe(`Has assigned ${MANY - 1} people`);
+		expect(calls.length).toBeLessThan(6);
 	});
 
 	it("a course's preview does not read lesson by lesson", async () => {

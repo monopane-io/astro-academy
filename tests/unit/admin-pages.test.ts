@@ -679,10 +679,9 @@ describe("Publish everything", () => {
 	const answers = {
 		"GET /courses/crs_1": { id: "crs_1", title: "Course", slug: "course", status: "published" },
 		"GET /courses/crs_1/modules": list([
-			{ id: "mod_old", title: "Old", status: "archived", position: 0 },
+			{ id: "mod_old", courseIds: ["crs_1"], title: "Old", status: "archived", position: 0 },
 		]),
 		"GET /activities": list([]),
-		"GET /modules/mod_old": { courseIds: ["crs_1"] },
 		"GET /courses/crs_1/lessons": list([
 			{ id: "lsn_1", title: "One", status: "published", moduleId: null, position: 0 },
 		]),
@@ -933,7 +932,7 @@ describe("deleting a module", () => {
 		const calls = monopane({
 			"GET /courses/crs_1": { id: "crs_1", title: "Course", slug: "course", status: "draft" },
 			"GET /courses/crs_1/modules": list([
-				{ id: "mod_1", title: "One", status: "draft", position: 0 },
+				{ id: "mod_1", courseIds: ["crs_1"], title: "One", status: "draft", position: 0 },
 			]),
 			"GET /activities": list([]),
 			"GET /courses/crs_1/lessons": list([
@@ -948,7 +947,6 @@ describe("deleting a module", () => {
 			"GET /courses/crs_1/stats": { totalEnrollments: 0, completedEnrollments: 0 },
 			"GET /courses/crs_1/checks": { ready: true, findings: [] },
 			"DELETE /courses/crs_1/modules/mod_1": undefined,
-			"GET /modules/mod_1": { courseIds: ["crs_1"] },
 		});
 		const result = await courseOutlinePage(
 			adminPage("/admin/courses/crs_1", {
@@ -962,22 +960,17 @@ describe("deleting a module", () => {
 });
 
 describe("taking a shared module out of a course (#978)", () => {
+	const modules = list([
+		{ id: "mod_1", courseIds: ["crs_1"], title: "Own", status: "draft", position: 0 },
+		{ id: "mod_2", courseIds: ["crs_2", "crs_1"], title: "Shared", status: "draft", position: 1 },
+	]);
+
 	it("sends the other modules, and says where it stays", async () => {
 		const calls = monopane(
 			{
-				"GET /courses/crs_1/modules": list([
-					{ id: "mod_1", homeCourseId: "crs_1", title: "Own", status: "draft", position: 0 },
-					{ id: "mod_2", homeCourseId: "crs_2", title: "Shared", status: "draft", position: 1 },
-				]),
+				"GET /courses/crs_1/modules": modules,
 				"GET /courses/crs_1/lessons": list([]),
-				"GET /modules/mod_1": { courseIds: ["crs_1"] },
-				"GET /modules/mod_2": { courseIds: ["crs_2", "crs_1"] },
-				"GET /courses/crs_2": {
-					id: "crs_2",
-					title: "Induction",
-					slug: "induction",
-					status: "draft",
-				},
+				"GET /courses": list([{ id: "crs_2", title: "Induction", status: "draft" }]),
 				"PUT /courses/crs_1/modules": list([]),
 			},
 			["project.content.write"],
@@ -992,6 +985,28 @@ describe("taking a shared module out of a course (#978)", () => {
 		expect(decodeURIComponent(location(result) ?? "")).toContain(
 			"Module taken out of this course. It stays in Induction.",
 		);
+	});
+
+	it("still shows the course when the other courses' names cannot be read (#1130)", async () => {
+		monopane(
+			{
+				"GET /courses/crs_1": { id: "crs_1", title: "Safety", slug: "safety", status: "draft" },
+				"GET /courses/crs_1/modules": modules,
+				"GET /courses/crs_1/lessons": list([]),
+				"GET /courses/crs_1/stats": { totalEnrollments: 0, completedEnrollments: 0 },
+				"GET /courses/crs_1/checks": { ready: true, findings: [] },
+				"GET /activities": list([]),
+				"GET /courses": refusal(500, "Something went wrong."),
+			},
+			["project.content.write"],
+		);
+		const result = await courseOutlinePage(
+			adminPage("/admin/courses/crs_1", { params: { courseId: "crs_1" } }),
+		);
+		expect(result.data?.sections.map((section) => section.module?.elsewhere)).toEqual([
+			[],
+			["another course"],
+		]);
 	});
 });
 
@@ -1338,18 +1353,29 @@ describe("a file sent back for its changes to be made", () => {
 });
 
 describe("Use a module from another course (#993)", () => {
-	it("leaves out a course deleted meanwhile instead of answering 500", async () => {
-		const course = (id: string) => ({ id, title: id, status: "published" });
-		monopane({
+	it("offers the other courses' modules from one list of the academy's modules (#1130)", async () => {
+		const course = (id: string, more = {}) => ({ id, title: id, status: "published", ...more });
+		const module = (id: string, homeCourseId: string) => ({ id, title: id, homeCourseId });
+		const calls = monopane({
 			"GET /courses/crs_1": course("crs_1"),
-			"GET /courses": list([course("crs_1"), course("crs_2"), course("crs_3")]),
-			"GET /courses/crs_1/modules": list([]),
+			"GET /courses": list([
+				course("crs_1"),
+				course("crs_2"),
+				course("crs_3", { sharedFrom: "x" }),
+			]),
+			"GET /courses/crs_1/modules": list([module("mod_used", "crs_2")]),
 			"GET /courses/crs_1/lessons": list([]),
-			"GET /courses/crs_2/modules": list([{ id: "mod_1", title: "Intro", homeCourseId: "crs_2" }]),
+			"GET /modules": list([
+				module("mod_1", "crs_2"),
+				module("mod_used", "crs_2"),
+				module("mod_own", "crs_1"),
+				module("mod_copy", "crs_3"),
+			]),
 		});
 		const result = await useModulePage(
 			adminPage("/admin/courses/crs_1/modules/use", { params: { courseId: "crs_1" } }),
 		);
-		expect(result.data?.choices).toEqual([{ id: "mod_1", title: "Intro (crs_2)" }]);
+		expect(result.data?.choices).toEqual([{ id: "mod_1", title: "mod_1 (crs_2)" }]);
+		expect(calls.some((call) => call.path.startsWith("/courses/crs_2"))).toBe(false);
 	});
 });

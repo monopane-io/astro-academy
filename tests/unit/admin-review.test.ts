@@ -18,17 +18,21 @@ const answers = (permissions: string[]) => ({
 		{ id: "crs_1", title: "Safety", status: "in_review", updatedAt: at(1) },
 		{ id: "crs_2", title: "Fire", status: "published", updatedAt: at(2) },
 	]),
-	"GET /courses/crs_1/modules": list([]),
-	"GET /courses/crs_2/modules": list([
-		{ id: "mod_1", title: "Exits", status: "in_review", updatedAt: at(3) },
+	"GET /modules": list([
+		{ id: "mod_1", courseId: "crs_2", title: "Exits", status: "in_review", updatedAt: at(3) },
 	]),
-	"GET /courses/crs_1/lessons": list([]),
-	"GET /courses/crs_2/lessons": list([
-		{ id: "lsn_1", title: "Alarms", status: "in_review", updatedAt: at(4) },
-		{ id: "lsn_2", title: "Drills", status: "published", updatedAt: at(9) },
+	"GET /lessons": list([
+		{ id: "lsn_1", courseId: "crs_2", title: "Alarms", status: "in_review", updatedAt: at(4) },
 	]),
 	"GET /activities": list([
-		{ id: "act_1", lessonId: "lsn_2", title: "Quiz", status: "in_review", updatedAt: at(5) },
+		{
+			id: "act_1",
+			courseId: "crs_2",
+			lessonId: "lsn_2",
+			title: "Quiz",
+			status: "in_review",
+			updatedAt: at(5),
+		},
 	]),
 	"GET /paths": list([{ id: "pth_1", title: "Onboarding", status: "in_review", updatedAt: at(6) }]),
 });
@@ -47,7 +51,7 @@ describe("the Review page", () => {
 			["Module", "Exits", "Fire", "/admin/courses/crs_2/modules/mod_1"],
 			["Course", "Safety", null, "/admin/courses/crs_1"],
 		]);
-		for (const path of ["/activities", "/paths", "/courses/crs_2/modules"]) {
+		for (const path of ["/modules", "/lessons", "/activities", "/paths"]) {
 			expect(calls.find((call) => call.path === path)?.query.get("status")).toBe("in_review");
 		}
 	});
@@ -58,13 +62,6 @@ describe("the Review page", () => {
 		expect(data?.canApprove).toBe(false);
 		expect(data?.canSubmit).toBe(true);
 		expect(data?.items).toHaveLength(5);
-	});
-
-	it("lists a module shared by two courses once", async () => {
-		const shared = list([{ id: "mod_1", title: "Exits", status: "in_review", updatedAt: at(3) }]);
-		monopane({ ...answers([PUBLISH]), "GET /courses/crs_1/modules": shared });
-		const { data } = await reviewPage(adminPage("/admin/review"));
-		expect(data?.items.filter((item) => item.id === "mod_1")).toHaveLength(1);
 	});
 
 	it("approves and sends back at the part's own address", async () => {

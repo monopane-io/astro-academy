@@ -75,6 +75,8 @@ interface ApiRule {
 	dueDays: number | null;
 	dueFrom: "assigned" | "startDate" | null;
 	recurrenceMonths: number | null;
+	/** How many people it has assigned now. */
+	assignedCount: number;
 }
 export interface ApiSummary {
 	courseId: string | null;
@@ -915,17 +917,10 @@ export interface RuleRow {
 	href: string | null;
 }
 
-/** How many people a rule has assigned: one read of up to 100, "100 or more" past that. */
-async function reachOf(api: AdminApi, ruleId: string): Promise<{ count: number; more: boolean }> {
-	const page = await api.get<Page<unknown>>("/assignments", { ruleId, limit: 100 });
-	return { count: page.data.length, more: page.hasMore };
-}
+const reachText = (count: number) =>
+	count === 0 ? "Has assigned nobody yet" : `Has assigned ${peopleText(count)}`;
 
-const reachText = ({ count, more }: { count: number; more: boolean }) =>
-	count === 0 ? "Has assigned nobody yet" : `Has assigned ${peopleText({ count, more })}`;
-
-const peopleText = ({ count, more }: { count: number; more: boolean }) =>
-	more ? "100 or more people" : `${count} ${count === 1 ? "person" : "people"}`;
+const peopleText = (count: number) => `${count} ${count === 1 ? "person" : "people"}`;
 
 export interface RulesData extends AdminPage {
 	rules: RuleRow[];
@@ -947,11 +942,10 @@ export function rulesPage(context: PageContext): Promise<PageResult<RulesData>> 
 			? await directoryGroups(api)
 			: [];
 		const managers = await managerNames(api, rules);
-		const reach = await Promise.all(rules.map((rule) => reachOf(api, rule.id)));
 		return {
-			rules: rules.map((rule, i) => ({
+			rules: rules.map((rule) => ({
 				id: rule.id,
-				reach: reachText(reach[i]),
+				reach: reachText(rule.assignedCount),
 				name: rule.name ?? audienceText(rule.audience, groups, managers),
 				title: rule.title ?? "A course that was deleted",
 				who: audienceText(rule.audience, groups, managers),
@@ -991,7 +985,7 @@ export function newRulePage(context: PageContext): Promise<PageResult<NewRuleDat
 			const who = await audienceFromForm(api, form);
 			if (!("audience" in who)) throw new AdminRequestFailed(400, "Choose who the rule reaches.");
 			const recurrenceMonths = whole(form, "recurrenceMonths", "Repeat every");
-			const made = await api.send<{ id: string }>("POST", "/assignment-rules", {
+			const made = await api.send<ApiRule>("POST", "/assignment-rules", {
 				name: optional(form, "name"),
 				audience: who.audience,
 				...target,
@@ -999,8 +993,7 @@ export function newRulePage(context: PageContext): Promise<PageResult<NewRuleDat
 				...(text(form, "fromStart") === "on" ? { dueFrom: "startDate" } : {}),
 				...(recurrenceMonths ? { recurrenceMonths } : {}),
 			});
-			const { count: reach, more } = await reachOf(api, made.id);
-			return reach === 0
+			return made.assignedCount === 0
 				? go(
 						context,
 						rulesPath,
@@ -1008,7 +1001,7 @@ export function newRulePage(context: PageContext): Promise<PageResult<NewRuleDat
 						"",
 						"This rule has assigned nobody. Either nobody is in the group, department or company it names (check it for a typo), or everyone in it already had the course. It assigns each person who joins later.",
 					)
-				: go(context, rulesPath, `Rule made. ${peopleText({ count: reach, more })} assigned.`);
+				: go(context, rulesPath, `Rule made. ${peopleText(made.assignedCount)} assigned.`);
 		});
 		if (result instanceof Response) return result;
 		return {

@@ -41,19 +41,15 @@ function course(modules: unknown[], lessons: unknown[], activities: unknown[], m
 	return monopane(
 		{
 			"GET /courses/crs_1": { id: "crs_1", title: "Safety", slug: "safety", status: "published" },
-			"GET /courses/crs_1/modules": list(modules),
+			// Each module is in this course only.
+			"GET /courses/crs_1/modules": list(
+				(modules as object[]).map((m) => ({ courseIds: ["crs_1"], ...m })),
+			),
 			"GET /courses/crs_1/lessons": list(lessons),
 			"GET /courses/crs_1/stats": { totalEnrollments: 0, completedEnrollments: 0 },
 			"GET /courses/crs_1/checks": { ready: true, findings: [] },
 			"GET /payments": { connected: false },
 			"GET /activities": list(activities),
-			// Each module is in this course only.
-			...Object.fromEntries(
-				(modules as { id: string }[]).map((m) => [
-					`GET /modules/${m.id}`,
-					{ courseIds: ["crs_1"] },
-				]),
-			),
 			...more,
 		},
 		["project.content.write"],

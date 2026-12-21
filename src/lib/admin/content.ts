@@ -80,6 +80,8 @@ interface ApiModule extends ApiRelease {
 	id: string;
 	/** The course it is kept in: a module can be used in several. */
 	homeCourseId: string;
+	/** Every course it is in, its home first. */
+	courseIds: string[];
 	updatedAt: string;
 	title: string;
 	description?: string | null;
@@ -430,26 +432,31 @@ async function readOutline(api: AdminApi, courseId: string) {
 	return { modules: modules.sort(byPosition), lessons: lessons.sort(byPosition) };
 }
 
-/** The titles of the other courses each module is in, by module. */
+/**
+ * The titles of the other courses each module is in, by module, from one
+ * list of courses; if that read fails, the module is still marked as in
+ * other courses, without their names.
+ */
 async function otherCourses(
 	api: AdminApi,
 	courseId: string,
 	modules: ApiModule[],
 ): Promise<Map<string, string[]>> {
-	const ids = await Promise.all(
-		modules.map(async (module) =>
-			(await api.get<{ courseIds: string[] }>(`/modules/${module.id}`)).courseIds.filter(
-				(id) => id !== courseId,
-			),
-		),
+	if (modules.every((module) => module.courseIds.length < 2)) return new Map();
+	const courses = await api.all<ApiCourse>("/courses").catch(() => []);
+	const titles = new Map(courses.map((course) => [course.id, course.title]));
+	return new Map(
+		modules.map((module) => [
+			module.id,
+			[
+				...new Set(
+					module.courseIds
+						.filter((id) => id !== courseId)
+						.map((id) => titles.get(id) ?? "another course"),
+				),
+			],
+		]),
 	);
-	const titles = new Map<string, string>();
-	await Promise.all(
-		[...new Set(ids.flat())].map(async (id) =>
-			titles.set(id, (await api.get<ApiCourse>(`/courses/${id}`)).title),
-		),
-	);
-	return new Map(modules.map((module, i) => [module.id, ids[i].map((id) => titles.get(id) ?? "")]));
 }
 
 /** Months as the course page's form has them: any, never or within. */
@@ -1158,32 +1165,28 @@ export function useModulePage(context: PageContext): Promise<PageResult<UseModul
 
 		const course = await found(context, api.get<ApiCourse>(`/courses/${courseId}`));
 		if (course instanceof Response) return course;
-		const [own, all] = await Promise.all([
+		const [own, all, modules] = await Promise.all([
 			readOutline(api, courseId),
 			api.all<ApiCourse>("/courses"),
+			api.all<ApiModule>("/modules"),
 		]);
 		// A shared copy's modules are its own: they change only with the course it copies.
-		const others = all.filter((item) => item.id !== courseId && !item.sharedFrom);
-		const lists = await Promise.all(
-			others.map((item) =>
-				api.all<ApiModule>(`/courses/${item.id}/modules`).catch((error: unknown) => {
-					// Deleted meanwhile: left out, as from the list.
-					if (error instanceof AdminRequestFailed && error.status === 404) return [];
-					throw error;
-				}),
-			),
+		const others = new Map(
+			all
+				.filter((item) => item.id !== courseId && !item.sharedFrom)
+				.map((item) => [item.id, item.title]),
 		);
 		return {
 			course: courseHead(course),
-			choices: lists.flatMap((list, i) =>
-				list
-					.filter(
-						(module) =>
-							module.homeCourseId === others[i].id &&
-							!own.modules.some((mine) => mine.id === module.id),
-					)
-					.map((module) => ({ id: module.id, title: `${module.title} (${others[i].title})` })),
-			),
+			choices: modules
+				.filter(
+					(module) =>
+						others.has(module.homeCourseId) && !own.modules.some((mine) => mine.id === module.id),
+				)
+				.map((module) => ({
+					id: module.id,
+					title: `${module.title} (${others.get(module.homeCourseId)})`,
+				})),
 			error: result.error,
 			minutesLeft: minutesLeft(session.expires),
 		};
