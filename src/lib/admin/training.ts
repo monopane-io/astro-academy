@@ -877,7 +877,7 @@ export function assignPage(context: PageContext): Promise<PageResult<AssignData>
 			});
 			const missed =
 				"unknown" in who && who.unknown.length > 0
-					? `Not found, so not assigned: ${who.unknown.join(", ")}.`
+					? `Not found, so not assigned: ${who.unknown.slice(0, 20).join(", ")}${who.unknown.length > 20 ? ` and ${who.unknown.length - 20} more` : ""}.`
 					: "";
 			const count = made.created;
 			return go(

@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { handInSettings as settingsFromForm } from "../../src/lib/admin/content";
 import { ordinal, pointsText } from "../../src/lib/admin/grading";
 import {
@@ -202,4 +202,35 @@ describe("a hand-in's settings in the course editor", () => {
 			settingsFromForm(form({ instructions: "Plan", maxScore: "10", passMark: "11" })),
 		).toThrow("The pass mark has to be from 0 to 10.");
 	});
+});
+
+describe("a user's hand-ins past one page (#1132)", () => {
+	it("follows nextCursor, so a later passed attempt is not left out", async () => {
+		const { configure, listUserHandIns } =
+			await vi.importActual<typeof import("../../src/lib/monopane")>("../../src/lib/monopane");
+		configure({
+			projectId: "prj_test",
+			apiKey: "mpk_test",
+			apiUrl: "https://api.example.test",
+		} as Parameters<typeof configure>[0]);
+		const cursors: (string | null)[] = [];
+		vi.stubGlobal("fetch", async (input: Request | string) => {
+			const url = new URL(typeof input === "string" ? input : input.url);
+			if (url.searchParams.get("status") !== "passed") {
+				return Response.json({ data: [], nextCursor: null, hasMore: false });
+			}
+			const cursor = url.searchParams.get("cursor");
+			cursors.push(cursor);
+			return Response.json(
+				cursor
+					? { data: [{ ...graded, id: "hin_2" }], nextCursor: null, hasMore: false }
+					: { data: [{ ...graded, id: "hin_1" }], nextCursor: "c2", hasMore: true },
+			);
+		});
+		const read = await listUserHandIns("usr_1");
+		expect(read.map((h) => h.id)).toEqual(["hin_1", "hin_2"]);
+		expect(cursors).toEqual([null, "c2"]);
+	});
+
+	afterEach(() => vi.unstubAllGlobals());
 });

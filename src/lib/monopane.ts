@@ -1451,15 +1451,16 @@ export async function listHandIns(
 
 /** A user's hand-ins that wait, were passed or were not, across their courses (`analytics:read`). */
 export async function listUserHandIns(userId: string): Promise<HandIn[]> {
-	const read = async (status: HandIn["status"]) => {
-		const result = await client.get<{ 200: { data: HandIn[] } }, unknown, false>({
-			security: bearer,
-			url: "/projects/{projectId}/hand-ins",
-			path: { projectId: project() },
-			query: { userId, status, limit: 100 },
+	const read = (status: HandIn["status"]) =>
+		all(async (cursor) => {
+			const result = await client.get<{ 200: Page<HandIn> }, unknown, false>({
+				security: bearer,
+				url: "/projects/{projectId}/hand-ins",
+				path: { projectId: project() },
+				query: { userId, status, limit: 100, cursor },
+			});
+			return result.data ?? { data: [], nextCursor: null, hasMore: false };
 		});
-		return result.data?.data ?? [];
-	};
 	return (await Promise.all([read("waiting"), read("not_passed"), read("passed")])).flat();
 }
 

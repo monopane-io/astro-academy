@@ -1,6 +1,11 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { overviewPage } from "../../src/lib/admin/pages";
-import { assignmentPage, assignmentsPage, reportPage } from "../../src/lib/admin/training";
+import {
+	assignPage,
+	assignmentPage,
+	assignmentsPage,
+	reportPage,
+} from "../../src/lib/admin/training";
 import { adminPage, list, location, monopane } from "./admin-harness";
 
 vi.mock("cloudflare:workers", () => ({ env: {} }));
@@ -153,5 +158,29 @@ describe("overdue training (#1057)", () => {
 		});
 		const result = await overviewPage(adminPage("/admin"));
 		expect(result.data?.overdue).toBe(3);
+	});
+});
+
+describe("assigning to named people", () => {
+	it("lists the first unknown names and counts the rest, so none is cut off silently", async () => {
+		const ghosts = Array.from({ length: 80 }, (_, i) => `ghost${i}@acme.com`);
+		monopane({
+			...answers,
+			"GET /users": list([{ id: "usr_1", email: "ann@acme.com", externalId: "demo:ann@acme.com" }]),
+			"POST /assignments": { created: 1, data: [{}] },
+		});
+		const result = await assignPage(
+			adminPage("/admin/training/assign", {
+				form: {
+					target: "course:crs_draft",
+					dueAt: "2027-01-31",
+					who: "people",
+					people: ["ann@acme.com", ...ghosts].join("\n"),
+				},
+			}),
+		);
+		const text = decodeURIComponent(location(result) ?? "").replace(/\+/g, " ");
+		expect(text).toContain("ghost19@acme.com and 60 more.");
+		expect(text).not.toContain("ghost20@acme.com");
 	});
 });
