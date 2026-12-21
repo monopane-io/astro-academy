@@ -233,6 +233,9 @@ describe("Bring your own header (#639)", () => {
 		expect(prompt).toContain("commit the files you changed on top of the newest commit");
 		expect(prompt).not.toContain("push a branch");
 		expect(prompt).not.toContain("This repository is a copy");
+		// An edit to SiteHeader.astro conflicts with each version that changes it (#1121).
+		expect(prompt).toContain("point the SiteHeader import of src/layouts/Base.astro at that file");
+		expect(prompt).not.toContain("Render it in src/components/blocks/SiteHeader.astro");
 	});
 
 	it("says what to do with a website it cannot tell, or a site builder's", () => {

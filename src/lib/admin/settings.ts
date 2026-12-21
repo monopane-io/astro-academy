@@ -891,7 +891,7 @@ export function ownHeaderPrompt(
 		source
 			? "1. Rebuild the header as an Astro component from the live site's markup and styles, with its logo and links."
 			: "1. Bring the header component in: from the website's repository, or a package it shares, if you can reach one; otherwise rebuild it from the live site's markup. Tell me which you did.",
-		"2. Render it in src/components/blocks/SiteHeader.astro and give it academyNav(Astro) from src/lib/academy-nav.ts: the academy's pages, the signed-in person, Sign in and Sign out. Keep every one reachable on a wide window and on a phone.",
+		"2. Render it in src/components/company/Header.astro, point the SiteHeader import of src/layouts/Base.astro at that file and leave src/components/blocks/SiteHeader.astro as it is. Give it academyNav(Astro) from src/lib/academy-nav.ts: the academy's pages, the signed-in person, Sign in and Sign out. Keep every one reachable on a wide window and on a phone.",
 		"3. Keep the rules DESIGN.md gives for it: no cookie with a Domain, no shared page that depends on a cookie, Sign out as a form that posts.",
 		source
 			? "4. Run npm test, npm run check and npm run build, then commit the files you changed on top of the newest commit, so a preview deployment shows it."

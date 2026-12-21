@@ -583,9 +583,10 @@ buttons, since reading the page is what the page is for).
 ### Bring your own header
 
 A company whose website has its own header can put that header on the
-academy: the real component, not a copy of its look. `SiteHeader` is the one
-place the site's header is chosen (`Base` renders it on every user page,
-lessons included), and what the academy needs from any header is data:
+academy: the real component, not a copy of its look. `Base`'s `SiteHeader`
+import is the one place the site's header is chosen (`Base` renders it on
+every user page, lessons included), and what the academy needs from any
+header is data:
 `academyNav(Astro)` in `src/lib/academy-nav.ts` gives its name, its pages
 (Courses, My learning, Leaderboard when it is on, My team for a manager,
 Admin for an admin, each with
@@ -603,9 +604,13 @@ To wear the company's header instead:
    rebuild it as an Astro component from the live site's markup and styles.
 2. Bring the component in, best from a package the website shares, so the two
    never drift; otherwise copy it from the website's repository.
-3. Replace the body of `src/components/blocks/SiteHeader.astro` with it, given
-   `academyNav(Astro)` as a prop (`client:load` when it needs a script on the
-   page, as a menu button does). Put the academy's pages in its menu or in a
+3. Render it from an Astro file of your own (`src/components/company/Header.astro`),
+   given `academyNav(Astro)` as a prop (`client:load` when it needs a script
+   on the page, as a menu button does), and point `src/layouts/Base.astro`'s
+   `SiteHeader` import at that file. Leave `SiteHeader.astro` as it ships: on
+   an academy Monopane runs from its template, an edit to it conflicts with
+   every new version that changes the starter's header and holds the academy
+   on its version (#1121). Put the academy's pages in its menu or in a
    second row; every one stays reachable in a wide window and on a phone.
    The admin area (`Admin`) has its own navigation and stays as it is.
 

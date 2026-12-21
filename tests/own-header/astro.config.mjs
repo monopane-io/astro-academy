@@ -6,8 +6,8 @@ import config from "../../astro.config.mjs";
  * The academy wearing a company's own header, built to prove the seam
  * (DESIGN.md, "Bring your own header"): the starter's config with Astro's
  * Vue integration, and tests/own-header/SiteHeader.astro in place of
- * src/components/blocks/SiteHeader.astro. A company's copy edits those two
- * files instead; this leaves the starter as it ships.
+ * src/components/blocks/SiteHeader.astro, so the starter stays as it ships. A
+ * company's copy points Base.astro's SiteHeader import at its own file instead.
  *
  *   npm install --no-save @astrojs/vue vue
  *   npx astro build --config tests/own-header/astro.config.mjs
