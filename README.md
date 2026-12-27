@@ -2,7 +2,7 @@
 
 An academy you own: a small [Astro](https://astro.build) site that runs on Cloudflare Workers and gets its courses from [Monopane](https://monopane.io). Learners browse courses, sign in, enrol, read lessons, take quizzes, and earn a certificate anyone can check.
 
-Your product, your interface, your domain. Monopane is the backend: it keeps the courses, the learners' progress, quiz grades and certificates (learners are users in the API). This site is what people see, and it is yours to restyle and change, by hand or with your coding agent.
+Your brand, your address, your way of teaching. Monopane is the backend: it keeps the courses, the learners' progress, quiz grades and certificates (learners are users in the API). This site is what people see, and it is yours to restyle and change, by hand or with your coding agent.
 
 What is in it:
 
