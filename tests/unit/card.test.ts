@@ -8,7 +8,7 @@ const wasm = (path: string) => ({
 	default: new WebAssembly.Module(readFileSync(createRequire(import.meta.url).resolve(path))),
 });
 vi.mock("@resvg/resvg-wasm/index_bg.wasm?module", () => wasm("@resvg/resvg-wasm/index_bg.wasm"));
-vi.mock("satori/yoga.wasm?module", () => wasm("satori/yoga.wasm"));
+vi.mock("satori/layout.wasm?module", () => wasm("satori/layout.wasm"));
 
 const { renderCard } = await import("../../src/lib/card");
 
@@ -56,5 +56,17 @@ describe("social cards (#1158)", () => {
 		const broken = new TextEncoder().encode("<svg");
 		const fallen = await renderCard({ ...card, logoUrl: logo(broken, "image/svg+xml") });
 		expect(Buffer.from(fallen)).toEqual(Buffer.from(none));
+	});
+
+	it("keeps the last line of a long title on the card (#1195)", async () => {
+		const draw = (end: string) =>
+			renderCard({
+				...card,
+				title: `A rather long course title that has to wrap ${end}`,
+				logoUrl: null,
+			});
+		expect(Buffer.from(await draw("onto a second line"))).not.toEqual(
+			Buffer.from(await draw("onto a second page")),
+		);
 	});
 });

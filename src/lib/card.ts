@@ -2,8 +2,8 @@ import text from "@fontsource/inter/files/inter-latin-700-normal.woff?inline";
 import heading from "@fontsource/source-serif-4/files/source-serif-4-latin-600-normal.woff?inline";
 import { Resvg, initWasm } from "@resvg/resvg-wasm";
 import resvg from "@resvg/resvg-wasm/index_bg.wasm?module";
+import layout from "satori/layout.wasm?module";
 import satori, { init } from "satori/standalone";
-import layout from "satori/yoga.wasm?module";
 import theme from "../styles/global.css?raw";
 import { FONTS } from "./brand";
 import { type Cover, coverOf, declared } from "./covers";
@@ -153,7 +153,9 @@ async function draw(card: Card, logo: string | null): Promise<Uint8Array> {
 					box(
 						{ display: "flex", alignItems: "center", gap: 16, fontFamily: "text", fontSize: 30 },
 						[
-							...(logo ? [{ type: "img", props: { src: logo, style: { height: 40 } } }] : []),
+							...(logo
+								? [{ type: "img", props: { src: logo, style: { height: 40, flexShrink: 0 } } }]
+								: []),
 							box({ display: "flex" }, card.name),
 						],
 					),
@@ -174,6 +176,8 @@ async function draw(card: Card, logo: string | null): Promise<Uint8Array> {
 		width: WIDTH,
 		height: HEIGHT,
 		fonts: FACES,
+		// The tree above is written against the layout defaults of before satori 0.38.
+		legacyCompatibility: { display: "flex", boxSizing: "border-box", position: "relative" },
 	});
 	return new Resvg(svg, { fitTo: { mode: "width", value: WIDTH } }).render().asPng();
 }
