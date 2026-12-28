@@ -29,8 +29,8 @@ const { prices, what, href, canPrice } = Astro.props;
 const typed = (name: string, fallback = "") => Astro.props.typed?.[name] ?? fallback;
 const free =
 	what === "path"
-		? "No price: the path is free to enrol in, and each course keeps its own price."
-		: "No price: anyone can enrol in this course for free.";
+		? "No price: the path is free to enroll in, and each course keeps its own price."
+		: "No price: anyone can enroll in this course for free.";
 ---
 
 <Section

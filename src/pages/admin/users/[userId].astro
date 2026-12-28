@@ -166,8 +166,8 @@ const facts = [
 						!data.canChange
 							? undefined
 							: data.targets.length > 0
-								? "Choose a course or path below to enrol them."
-								: "There is no published course or path to enrol them in yet."
+								? "Choose a course or path below to enroll them."
+								: "There is no published course or path to enroll them in yet."
 					}
 				>
 					{data.canChange && data.targets.length === 0 && canWrite && <Button href="/admin/courses/new">Create a course</Button>}
@@ -208,7 +208,7 @@ const facts = [
 									<Menu label={`Actions for ${enrollment.courseTitle}`}>
 										{enrollment.restorable && (
 											<MenuItem fields={{ do: "restore", enrollment: enrollment.id, course: enrollment.courseTitle }}>
-												Enrol again
+												Enroll again
 											</MenuItem>
 										)}
 										{enrollment.droppable && (
@@ -234,11 +234,11 @@ const facts = [
 			data.canChange && data.targets.length > 0 && (
 				<form method="post" action="#courses" class="mt-6 flex flex-wrap items-end gap-3" data-enrol-form>
 					<input type="hidden" name="do" value="enrol" />
-					<Field label="Enrol in" name="target" as="select" class="sm:w-auto" required>
+					<Field label="Enroll in" name="target" as="select" class="sm:w-auto" required>
 						<option value="">Choose a course or path</option>
 						{data.targets.map((target) => <option value={target.value}>{target.label}</option>)}
 					</Field>
-					<Button type="submit" variant="secondary">Enrol</Button>
+					<Button type="submit" variant="secondary">Enroll</Button>
 					<p class="basis-full text-muted-foreground text-sm">
 						Enrolling here lets them in past a course's price and past the courses it needs first (marked “has courses before it”).
 					</p>

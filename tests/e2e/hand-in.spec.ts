@@ -47,7 +47,7 @@ async function learner(browser: Browser, name: string, slug: string): Promise<Pa
 		.getByLabel("Email address")
 		.fill(`${name.toLowerCase().replace(/\W+/g, "-")}@example.dev`);
 	await page.getByRole("button", { name: "Sign in", exact: true }).click();
-	await page.getByRole("button", { name: "Enrol in this course" }).click();
+	await page.getByRole("button", { name: "Enroll in this course" }).click();
 	return page;
 }
 

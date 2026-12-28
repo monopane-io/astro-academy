@@ -257,7 +257,7 @@ test("a course with a price is bought, and the buyer comes back enrolled", async
 	const prices = page.locator("[data-course-prices]");
 	await expect(prices.locator("[data-price-amount]")).toHaveText("$49.00");
 	await expect(prices).toContainText("Lifetime access");
-	await expect(page.getByRole("button", { name: "Enrol in this course" })).toHaveCount(0);
+	await expect(page.getByRole("button", { name: "Enroll in this course" })).toHaveCount(0);
 
 	// Buying asks them to sign in first, then brings them back to the course.
 	await page.getByRole("button", { name: "Buy this course" }).click();
@@ -512,7 +512,7 @@ test("a course with a price in a learning path is shown as to buy, and bought fr
 	const learner = { name: "Katherine Johnson", email: `katherine-${stamp}@example.com` };
 	const PATH = `/paths/${slug}`;
 	await signIn(page, PATH, learner);
-	await page.getByRole("button", { name: "Enrol in this path" }).click();
+	await page.getByRole("button", { name: "Enroll in this path" }).click();
 
 	// Enrolling did not give the course away: it is to buy, with its price.
 	const step = page.locator("[data-path-outline] > li").filter({ hasText: TITLE });
@@ -607,7 +607,7 @@ test("a learning path sold as one is bought on its page, opens each of its paid 
 		await expect(sale.locator("[data-price-amount]")).toHaveText("$79.00", { timeout: 1_000 });
 	}).toPass({ timeout: 90_000 });
 	await expect(sale).toContainText("for 2 courses");
-	await expect(page.getByRole("button", { name: "Enrol in this path" })).toHaveCount(0);
+	await expect(page.getByRole("button", { name: "Enroll in this path" })).toHaveCount(0);
 
 	await page.getByRole("button", { name: "Buy this path" }).click();
 	await expect(page.locator("[data-amount]")).toHaveText("$79.00");

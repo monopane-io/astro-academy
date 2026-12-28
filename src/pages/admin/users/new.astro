@@ -28,11 +28,11 @@ const { values } = data;
 				<Field label="Name" name="name" value={values.name} optional autocomplete="off" />
 				<Field label="Email address" name="email" type="email" value={values.email} error={data.errors?.email} required autocomplete="off" />
 				<Field
-					label="Enrol in"
+					label="Enroll in"
 					name="target"
 					as="select"
 					optional
-					hint="A course or path to start them on. You can enrol them in more from their page."
+					hint="A course or path to start them on. You can enroll them in more from their page."
 				>
 					<option value="">Nothing yet</option>
 					{data.targets.map((target) => (

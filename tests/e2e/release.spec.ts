@@ -85,7 +85,7 @@ test("a course taken in order: the next lesson is locked until the one before is
 	await user.getByLabel("Your name").fill("Ada Lovelace");
 	await user.getByLabel("Email address").fill(`ada-${Date.now()}@example.com`);
 	await user.getByRole("button", { name: "Sign in", exact: true }).click();
-	await user.getByRole("button", { name: "Enrol in this course" }).click();
+	await user.getByRole("button", { name: "Enroll in this course" }).click();
 
 	// On the course's page: the first lesson open, the others locked with what they wait for.
 	await expect(user).toHaveURL(new RegExp(`/courses/${slug}/${first}\\?enrolled=1$`));

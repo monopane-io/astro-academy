@@ -516,8 +516,8 @@ export function overviewPage(context: PageContext): Promise<PageResult<OverviewD
 				href: "/admin/users",
 			},
 			{
-				label: "See a first enrolment",
-				hint: "A user enrols from a course's page.",
+				label: "See a first enrollment",
+				hint: "A user enrolls from a course's page.",
 				done: enrolled > 0,
 			},
 		];
@@ -529,7 +529,7 @@ export function overviewPage(context: PageContext): Promise<PageResult<OverviewD
 					hint: `${totals.activeUsers} active this week`,
 				},
 				{
-					label: "Enrolments",
+					label: "Enrollments",
 					value: enrolled,
 					hint: `${totals.activeEnrollments} in progress`,
 				},
@@ -537,7 +537,7 @@ export function overviewPage(context: PageContext): Promise<PageResult<OverviewD
 					label: "Completions",
 					value: totals.completedEnrollments,
 					hint:
-						enrolled > 0 ? `${Math.round(totals.completionRate * 100)}% of enrolments` : undefined,
+						enrolled > 0 ? `${Math.round(totals.completionRate * 100)}% of enrollments` : undefined,
 				},
 				{
 					label: "Published courses",

@@ -74,7 +74,7 @@ describe("enrolling again after being dropped", () => {
 
 	it("is refused, and nothing brought back, when a learning path's order holds the course", async () => {
 		refusal = "PATH_ORDER";
-		await expect(enrol("usr_1", "crs_1", null)).rejects.toThrow("Could not enrol (409).");
+		await expect(enrol("usr_1", "crs_1", null)).rejects.toThrow("Could not enroll (409).");
 		expect(calls.some((call) => call.startsWith("PATCH"))).toBe(false);
 	});
 });

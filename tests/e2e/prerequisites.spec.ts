@@ -96,7 +96,7 @@ test("a course opens once the courses before it are completed", async ({
 	await expect(step).toHaveAttribute("href", `/courses/${basics.slug}`);
 	await expect(before.locator("[data-step=to-do]")).toHaveCount(1);
 	await expect(page.locator("[data-course-not-yet]")).toBeVisible();
-	await expect(page.getByRole("button", { name: "Enrol in this course" })).toHaveCount(0);
+	await expect(page.getByRole("button", { name: "Enroll in this course" })).toHaveCount(0);
 
 	// A visitor sees the same, and is asked to sign in. Their page and the
 	// catalogue are kept for everyone a few seconds (src/lib/caching.ts), but the
@@ -142,7 +142,7 @@ test("a course opens once the courses before it are completed", async ({
 	await expect(before.locator("[data-step=done]")).toHaveCount(1);
 	await expect(before.getByRole("link", { name: basics.title })).toBeVisible();
 	await expect(page.locator("[data-course-not-yet]")).toHaveCount(0);
-	await page.getByRole("button", { name: "Enrol in this course" }).click();
+	await page.getByRole("button", { name: "Enroll in this course" }).click();
 	await expect(page).toHaveURL(/\/courses\/[^/]+\/[^/?]+\?enrolled=1$/);
 
 	// --- The path page says what its course waits for ---------------------------

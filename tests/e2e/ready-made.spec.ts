@@ -103,7 +103,7 @@ test("an admin adds a course from the content library, and a user plays it in Go
 	await user.getByLabel("Your name").fill("Ada Lovelace");
 	await user.getByLabel("Email address").fill(`ada-${Date.now()}@example.com`);
 	await user.getByRole("button", { name: "Sign in", exact: true }).click();
-	await user.getByRole("button", { name: "Enrol in this course" }).click();
+	await user.getByRole("button", { name: "Enroll in this course" }).click();
 	await expect(user).toHaveURL(new RegExp(`/courses/${slug}/${lessonId}(\\?enrolled=1)?$`));
 	const activity = user.locator("[data-activity=provider]");
 	await expect(activity.locator("[data-state]")).toHaveText("Not done");

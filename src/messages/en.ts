@@ -438,7 +438,7 @@ export default {
 		"No valid credential has this code. Either the code is wrong, or the credential has been revoked.",
 	"credential.tryAgain": "Check the code and try again, or ask the person who gave it to you.",
 	"courseAction.waiting":
-		'You can\'t enrol in this course yet: complete the courses listed under "Before this course" first.',
+		'You can\'t enroll in this course yet: complete the courses listed under "Before this course" first.',
 	"courseAction.completed": "You have completed this course.",
 	"courseAction.progress": {
 		one: "{done} of {count} activity done",
@@ -453,7 +453,7 @@ export default {
 	"courseAction.accessCode": "Have an access code?",
 	"courseAction.withPath": "Comes with the learning path:",
 	"courseAction.notOnSale": "This course is not on sale yet.",
-	"courseAction.enrol": "Enrol in this course",
+	"courseAction.enrol": "Enroll in this course",
 	"courseAction.signInFirst": "You will be asked to sign in first.",
 	"courseAction.noLessons": "This course has no published lessons yet.",
 	"coursePath.inProgress": "{title} (in progress)",
@@ -470,7 +470,7 @@ export default {
 	"pathAction.buyNext": "Buy the next course",
 	"pathAction.continue": "Continue",
 	"pathAction.startNext": "Start the next course",
-	"pathAction.enrol": "Enrol in this path",
+	"pathAction.enrol": "Enroll in this path",
 	"pathAction.coursesToo": "You are enrolled in its courses as well.",
 	"pathAction.signInFirst": "You will be asked to sign in first.",
 	"pathAction.noCourses": "This path has no published courses yet.",

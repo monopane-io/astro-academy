@@ -141,7 +141,7 @@ test("a signed-out visitor can browse, and is asked to sign in for a lesson", as
 	).toHaveCount(3);
 
 	// Enrolling needs an account: the visitor is sent to sign in and brought back.
-	await page.getByRole("button", { name: "Enrol in this course" }).click();
+	await page.getByRole("button", { name: "Enroll in this course" }).click();
 	await expect(page).toHaveURL(/\/sign-in\?next=/);
 });
 
@@ -209,7 +209,7 @@ test("the user flow, from sign-in to a verified credential", async ({ page, brow
 	await expect(page.locator("[data-signed-in-as]")).toHaveText("Ada Lovelace");
 
 	// --- Enrol, twice --------------------------------------------------------
-	await page.getByRole("button", { name: "Enrol in this course" }).click();
+	await page.getByRole("button", { name: "Enroll in this course" }).click();
 	// A free course opens at its first lesson, the enrolment said in a toast.
 	await expect(page).toHaveURL(new RegExp(`${COURSE}/[^/?]+\\?enrolled=1$`));
 	await expect(page.locator("[data-enrolled]")).toBeVisible();
@@ -403,7 +403,7 @@ test("the user flow, from sign-in to a verified credential", async ({ page, brow
 	await quiz.getByRole("combobox", { name: "A lesson" }).selectOption("Activities");
 	await quiz.getByRole("combobox", { name: "A quiz" }).selectOption("Questions");
 	for (const [place, item] of [
-		"Enrol in the course",
+		"Enroll in the course",
 		"Work through its lessons",
 		"Get your credential",
 	].entries()) {
@@ -557,7 +557,7 @@ test("the user flow, from sign-in to a verified credential", async ({ page, brow
 	await page.locator("[data-paths-list]").getByRole("link", { name: "Academy basics" }).click();
 	await expect(page).toHaveURL(PATH);
 	await expect(page.locator("[data-path-step]")).toHaveCount(2);
-	await page.getByRole("button", { name: "Enrol in this path" }).click();
+	await page.getByRole("button", { name: "Enroll in this path" }).click();
 	await expect(page).toHaveURL(PATH);
 	// The tour is completed already, so the second course is open and the user is enrolled in it.
 	await expect(page.locator("[data-path-progress]")).toContainText("1 of 2 courses completed");
@@ -629,12 +629,12 @@ test("the header holds the course worked on last, not the one enrolled in last",
 	await page.getByLabel("Your name").fill("Grace Hopper");
 	await page.getByLabel("Email address").fill(`two-${Date.now()}@example.com`);
 	await page.getByRole("button", { name: "Sign in", exact: true }).click();
-	await page.getByRole("button", { name: "Enrol in this course" }).click();
+	await page.getByRole("button", { name: "Enroll in this course" }).click();
 	await expect(page).toHaveURL(/\/courses\/[^/]+\/[^/?]+\?enrolled=1$/);
 	// Timestamps are kept to the second: each step has to land in a later one.
 	await page.waitForTimeout(1100);
 	await page.goto("/courses/taking-a-path");
-	await page.getByRole("button", { name: "Enrol in this course" }).click();
+	await page.getByRole("button", { name: "Enroll in this course" }).click();
 	await expect(page).toHaveURL(/\/courses\/[^/]+\/[^/?]+\?enrolled=1$/);
 	const current = page.locator("[data-continue]").getByRole("heading", { level: 2 });
 	await page.goto("/");

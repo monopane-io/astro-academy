@@ -188,11 +188,11 @@ const shown = (value: string | undefined) => value || "Not stated";
 	<Section
 		title="Prerequisites"
 		id="prerequisites"
-		description="The courses a person completes before they can enrol in this one, in the order to take them. Until then the course's page lists them and offers no way in. People already enrolled keep their place, and enrolling or assigning someone from this area lets them in anyway."
+		description="The courses a person completes before they can enroll in this one, in the order to take them. Until then the course's page lists them and offers no way in. People already enrolled keep their place, and enrolling or assigning someone from this area lets them in anyway."
 	>
 		<ItemList ordered data-admin-prerequisites>
 			{data.prerequisites.length === 0 && (
-				<li class="px-4 py-3 text-muted-foreground sm:px-5">None: anyone can enrol.</li>
+				<li class="px-4 py-3 text-muted-foreground sm:px-5">None: anyone can enroll.</li>
 			)}
 			{data.prerequisites.map((item) => (
 				<ItemRow

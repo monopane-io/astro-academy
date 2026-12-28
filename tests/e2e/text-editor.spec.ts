@@ -252,7 +252,7 @@ test("an admin writes a reading without Markdown, and a user sees it as written"
 	await user.getByLabel("Your name").fill("Ada Lovelace");
 	await user.getByLabel("Email address").fill(`ada-${Date.now()}@example.com`);
 	await user.getByRole("button", { name: "Sign in", exact: true }).click();
-	await user.getByRole("button", { name: "Enrol in this course" }).click();
+	await user.getByRole("button", { name: "Enroll in this course" }).click();
 	const reading = user.locator("[data-activity=reading]");
 	await expect(reading.getByRole("heading", { name: "Welcome", level: 3 })).toBeVisible();
 	await expect(reading.locator("strong")).toHaveText("bold");

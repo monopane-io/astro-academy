@@ -419,7 +419,7 @@ test("an admin builds a course in the editor, and a user takes it", async ({ pag
 	await user.getByRole("button", { name: "Sign in", exact: true }).click();
 	await expect(user.getByRole("heading", { level: 1 })).toHaveText(title);
 	await expect(user.getByText("Week one", { exact: true })).toBeVisible();
-	await user.getByRole("button", { name: "Enrol in this course" }).click();
+	await user.getByRole("button", { name: "Enroll in this course" }).click();
 	await expect(user.locator("[data-enrolled]")).toBeVisible();
 	await expect(user).toHaveURL(new RegExp(`/courses/${slug}/${lessonId}(\\?enrolled=1)?$`));
 	// In the order the admin left them: the link, then the reading, then the quiz.
@@ -487,7 +487,7 @@ test("an admin builds a course in the editor, and a user takes it", async ({ pag
 	await page.getByRole("button", { name: "Search", exact: true }).click();
 	await expect(page).toHaveURL(/course=crs_/);
 	await expect(page.locator("[data-admin-user]").first()).toContainText("Grace Hopper");
-	await page.getByLabel("Enrolment", { exact: true }).selectOption({ label: "Completed" });
+	await page.getByLabel("Enrollment", { exact: true }).selectOption({ label: "Completed" });
 	await page.getByRole("button", { name: "Search", exact: true }).click();
 	await expect(page.getByText("Nobody matches these filters")).toBeVisible();
 	await page.getByRole("link", { name: "Clear", exact: true }).click();
@@ -1067,7 +1067,7 @@ test("an admin adds people, uploads a list, enrols and drops them, and ends acce
 	await expect(heading).toHaveText("Add a person");
 	await page.getByLabel("Name").fill("Ada Lovelace");
 	await page.getByLabel("Email address").fill(ada);
-	await page.getByLabel("Enrol in").selectOption({ label: TOUR });
+	await page.getByLabel("Enroll in").selectOption({ label: TOUR });
 	// Demo sign-in sends nobody an email, so there is no invitation to send.
 	await expect(page.getByLabel("Email them an invitation to sign in")).toHaveCount(0);
 	await page.getByRole("button", { name: "Add person" }).click();
@@ -1091,12 +1091,12 @@ test("an admin adds people, uploads a list, enrols and drops them, and ends acce
 	await expect(done).toHaveText(`Dropped from ${TOUR}.`);
 	await expect(tour.locator("[data-state]")).toHaveText("Dropped");
 	await page.getByLabel(`Actions for ${TOUR}`, { exact: true }).click();
-	await page.getByRole("button", { name: "Enrol again", exact: true }).click();
+	await page.getByRole("button", { name: "Enroll again", exact: true }).click();
 	await expect(done).toHaveText(`Enrolled again in ${TOUR}.`);
 	await expect(tour.locator("[data-state]")).toHaveText("In progress");
 	// And a path, from the same form.
-	await page.getByLabel("Enrol in").selectOption({ label: "Academy basics (path)" });
-	await page.getByRole("button", { name: "Enrol", exact: true }).click();
+	await page.getByLabel("Enroll in").selectOption({ label: "Academy basics (path)" });
+	await page.getByRole("button", { name: "Enroll", exact: true }).click();
 	await expect(done).toHaveText("Enrolled.");
 	await expect(page.locator('[data-admin-path-enrollment="Academy basics"]')).toBeVisible();
 
@@ -1157,7 +1157,7 @@ test("an admin adds people, uploads a list, enrols and drops them, and ends acce
 	await page
 		.getByLabel("CSV file")
 		.setInputFiles(file(`Email,Name\n${grace},Grace Hopper\n${ada},Ada Lovelace\n`));
-	await page.getByLabel("Enrol everyone in").selectOption({ label: "Taking a path" });
+	await page.getByLabel("Enroll everyone in").selectOption({ label: "Taking a path" });
 	await page.getByRole("button", { name: "Upload", exact: true }).click();
 	await expect(page.locator("[data-import-outcome]")).toHaveAttribute(
 		"data-import-outcome",
@@ -1673,7 +1673,7 @@ test("removing an admin asks first, and a page with nothing to show says so (#58
 		for (const what of published) await setStatus(what, "draft");
 		await page.goto(`/admin/users/${person.id}`);
 		await expect(
-			page.getByText("There is no published course or path to enrol them in yet."),
+			page.getByText("There is no published course or path to enroll them in yet."),
 		).toBeVisible();
 		await expect(page.getByRole("link", { name: "Create a course" })).toBeVisible();
 		for (const [address, title] of [

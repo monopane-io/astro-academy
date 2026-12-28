@@ -284,7 +284,7 @@ export const courses = [
 											type: "ordering",
 											text: "Put these in the order they happen when you take a course.",
 											items: [
-												"Enrol in the course",
+												"Enroll in the course",
 												"Work through its lessons",
 												"Get your credential",
 											],
@@ -363,7 +363,7 @@ export const courses = [
 							content: [
 								"A **path** is a set of courses taken one after another. This course is the second of the path *Academy basics*; the tour is the first.",
 								"Some courses in a path are required and some are optional. When every required course is completed, the path is complete and you get a certificate for it, as you do for a course.",
-								"In a path taken in order, a course opens when the required courses before it are completed. Enrolling in the path enrols you in each course as it opens.",
+								"In a path taken in order, a course opens when the required courses before it are completed. Enrolling in the path enrolls you in each course as it opens.",
 								"Mark this as read to complete the course, and with it the path.",
 							].join("\n\n"),
 						},

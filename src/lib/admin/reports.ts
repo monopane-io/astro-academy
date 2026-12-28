@@ -360,7 +360,7 @@ export function trendsPage(context: PageContext): Promise<PageResult<TrendsData>
 			target,
 			periodLabel: weekly ? "Week of" : "Month",
 			charts: [
-				chart("Enrolled", `Enrolments ${each}`, (point) => point.enrollments),
+				chart("Enrolled", `Enrollments ${each}`, (point) => point.enrollments),
 				chart("Completed", `Completions ${each}`, (point) => point.completions),
 				chart("Active learners", `People who did something ${each}`, (point) => point.activeUsers),
 				chart("Certificates", `Certificates earned ${each}`, (point) => point.credentials),

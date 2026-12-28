@@ -66,7 +66,7 @@ for (const [device, viewport] of [
 
 		// A lesson: the page that loads whole, with the header still the company's.
 		await page.goto(COURSE);
-		const enrol = page.getByRole("button", { name: "Enrol in this course" });
+		const enrol = page.getByRole("button", { name: "Enroll in this course" });
 		if (await enrol.isVisible()) await enrol.click();
 		else await page.getByRole("link", { name: /^(Start|Continue) the course$/ }).click();
 		await expect(page.getByRole("heading", { level: 1 })).toHaveText("Welcome");

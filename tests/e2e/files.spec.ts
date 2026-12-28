@@ -202,7 +202,7 @@ test("an admin uploads a cover, a picture and a PDF, and deletes one from Files"
 	await user.getByLabel("Your name").fill("Ansel Adams");
 	await user.getByLabel("Email address").fill(`ansel-${stamp}@example.com`);
 	await user.getByRole("button", { name: "Sign in", exact: true }).click();
-	await user.getByRole("button", { name: "Enrol in this course" }).click();
+	await user.getByRole("button", { name: "Enroll in this course" }).click();
 	await expect(user).toHaveURL(new RegExp(`/courses/${slug}/${lessonId}(\\?enrolled=1)?$`));
 	const shown = user.locator("[data-activity=reading] img[alt='light diagram']");
 	await expect(shown).toHaveAttribute("src", pictureUrl);

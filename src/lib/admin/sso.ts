@@ -507,7 +507,7 @@ export function connectionPage(context: PageContext): Promise<PageResult<Connect
 				on: directory.enabled,
 				summary: directory.enabled
 					? `${count(directory.users, "person", "people")} and ${count(directory.groups, "group", "groups")} from their directory. A leaver it turns off loses access at once; its groups give what you choose below.`
-					: "Their directory (Okta, Microsoft Entra or any other that speaks SCIM 2.0) adds these people, turns off leavers at once, and enrols its groups in what you choose.",
+					: "Their directory (Okta, Microsoft Entra or any other that speaks SCIM 2.0) adds these people, turns off leavers at once, and enrolls its groups in what you choose.",
 				facts: directory.enabled
 					? [
 							...(directory.baseUrl ? [{ name: "SCIM base URL", value: directory.baseUrl }] : []),
@@ -631,7 +631,7 @@ async function act(
 			return go(
 				context,
 				path,
-				"Directory sync is off. The people it added, and their enrolments, stay as they are.",
+				"Directory sync is off. The people it added, and their enrollments, stay as they are.",
 				"directory",
 			);
 		case "map-groups": {

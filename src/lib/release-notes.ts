@@ -64,7 +64,7 @@ export const RELEASE_NOTES: readonly ReleaseNote[] = [
 			"Settings has a Sanity tab: connect your company's Sanity, and the header's links, button and logo follow your website's menu within five minutes. If Sanity cannot be reached, the header keeps what it read last.",
 			"A course's Translations tab: add a language, translate the course part by part beside the original, see what changed since, preview it and publish it. A part not translated is shown in the course's own words.",
 			"Sign-in links, invitations and training reminders are emailed in each person's language: the one they choose on the academy, else the academy's. A person's work details show it, and you can change it there.",
-			"The CRM page connects Salesforce too, a production org or a sandbox, by a Salesforce administrator: learning is kept on each Contact or Lead, with a record per enrolment for reports and a summary on the Account.",
+			"The CRM page connects Salesforce too, a production org or a sandbox, by a Salesforce administrator: learning is kept on each Contact or Lead, with a record per enrollment for reports and a summary on the Account.",
 			"Quizzes have three more kinds of question: matching, putting items in order, and a number, with how far off still counts as right. True or false is a kind in the question editor, and any question can have a picture.",
 			"Setup has a CRM page: connect your HubSpot account, and each person's courses and completions are kept on their contact there, with a summary on their company, within minutes of each change.",
 			"The academy's pages now come in English, French, German, Spanish and Brazilian Portuguese. Choose its language and the ones it offers in Settings, Languages; the admin area stays in English.",
@@ -130,7 +130,7 @@ export const RELEASE_NOTES: readonly ReleaseNote[] = [
 		date: "2026-12-05",
 		changes: [
 			"Payments, beside Orders: connect your own Stripe account to sell courses, see whether it can take payments, or disconnect it. Owners and admins do this here now, instead of in the Monopane console.",
-			"Single sign-on is now under People: let a client company's people sign in with their work account, send their IT administrator a set-up link, and let their directory add people and enrol its groups.",
+			"Single sign-on is now under People: let a client company's people sign in with their work account, send their IT administrator a set-up link, and let their directory add people and enroll its groups.",
 			"Reminder emails about required training are now set under Training, Reminders: turn them off or on, choose when they go, the name they come from and the address they link to.",
 			"Removing a domain that your Open Badges name now says how many badges stop verifying, and lets you remove it anyway if you mean to.",
 			"Someone whose role lets them only look sees every admin page without buttons and forms they cannot use, and a line saying so.",

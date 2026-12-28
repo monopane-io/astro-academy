@@ -442,7 +442,7 @@ const handInSample = (status: "waiting" | "not_passed" | "passed"): HandInView =
 			<Toggle label="Off" name="off" />
 			<ThemeSwitch />
 			<RadioGroup
-				label="Who can enrol"
+				label="Who can enroll"
 				name="who"
 				value="anyone"
 				options={[
@@ -541,7 +541,7 @@ const handInSample = (status: "waiting" | "not_passed" | "passed"): HandInView =
 		<Stats
 			items={[
 				{ label: "Published courses", value: 3, hint: "1 in draft" },
-				{ label: "Enrolments", value: 128, hint: "40 in progress" },
+				{ label: "Enrollments", value: 128, hint: "40 in progress" },
 				{ label: "Completions", value: 88 },
 				{ label: "Completion rate", value: "69%" },
 			]}
@@ -778,7 +778,7 @@ const handInSample = (status: "waiting" | "not_passed" | "passed"): HandInView =
 		</div>
 	</Section>
 
-	<Section title="A course's next step" description="Reference: shadcn/ui card (CourseAction). Free to enrol in; for sale at one price; at two (the first is the main action); paid for, but not on sale yet; sold only with a learning path.">
+	<Section title="A course's next step" description="Reference: shadcn/ui card (CourseAction). Free to enroll in; for sale at one price; at two (the first is the main action); paid for, but not on sale yet; sold only with a learning path.">
 		<div class="flex flex-col gap-2">
 			<CourseAction page={forSale(null)} />
 			<CourseAction
@@ -848,7 +848,7 @@ const handInSample = (status: "waiting" | "not_passed" | "passed"): HandInView =
 						{ id: "blank", type: "fill_in_blank", text: "A course is complete when every ___ in it is done." },
 						{ id: "short", type: "short_answer", text: "In a few words: what do you get at the end?" },
 						{ id: "match", type: "matching", text: "Match each part with what it holds.", prompts: ["A module", "A lesson"], options: ["Activities", "Certificates", "Lessons"] },
-						{ id: "order", type: "ordering", text: "Put these in order.", items: ["Get your credential", "Enrol in the course", "Work through its lessons"] },
+						{ id: "order", type: "ordering", text: "Put these in order.", items: ["Get your credential", "Enroll in the course", "Work through its lessons"] },
 						{ id: "number", type: "numeric", text: "What score do you need to pass?", unit: "%" },
 						{
 							id: "picture",

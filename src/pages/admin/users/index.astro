@@ -25,7 +25,7 @@ const seesSso = await mayChange(Astro, "project.sso.read");
 	<Notice done={data.done} />
 	<PageHeader
 		title="People"
-		description="Everyone who can sign in to the academy, and when they joined. Open someone to enrol them, drop a course or end their access."
+		description="Everyone who can sign in to the academy, and when they joined. Open someone to enroll them, drop a course or end their access."
 	>
 		{
 			data.canUpdate && (
@@ -96,7 +96,7 @@ const seesSso = await mayChange(Astro, "project.sso.read");
 			search={{ name: "q", value: data.search, label: "Search people", placeholder: "Name, email or reference" }}
 			filters={[
 				{ name: "course", label: "Course", value: data.course, anyLabel: "Any course", options: data.courses },
-				{ name: "status", label: "Enrolment", value: data.status, anyLabel: "Any enrolment", options: ENROLLMENT_STATES },
+				{ name: "status", label: "Enrollment", value: data.status, anyLabel: "Any enrollment", options: ENROLLMENT_STATES },
 			]}
 			inputs={[
 				{ name: "department", label: "Department", value: data.department, type: "text", placeholder: "e.g. Sales", suggestions: data.values.department },

@@ -61,13 +61,13 @@ async function complete(page: Page, person: { name: string; email: string }) {
 		await page.goto(COURSE);
 		await expect(page.getByRole("heading", { level: 1 })).toHaveText(TITLE, { timeout: 2_000 });
 	}).toPass({ timeout: 90_000 });
-	await page.getByRole("button", { name: "Enrol in this course" }).click();
+	await page.getByRole("button", { name: "Enroll in this course" }).click();
 	await expect(page).toHaveURL(/\/sign-in\?next=/);
 	await page.getByLabel("Your name").fill(person.name);
 	await page.getByLabel("Email address").fill(person.email);
 	await page.getByRole("button", { name: "Sign in", exact: true }).click();
 	await expect(page).toHaveURL(new RegExp(`${COURSE}$`));
-	await page.getByRole("button", { name: "Enrol in this course" }).click();
+	await page.getByRole("button", { name: "Enroll in this course" }).click();
 	await page.getByRole("button", { name: "Mark as read" }).click();
 	await expect(page.locator("[data-course-complete]")).toBeVisible();
 }

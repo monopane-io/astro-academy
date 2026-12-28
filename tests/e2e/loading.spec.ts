@@ -56,7 +56,7 @@ test("from one lesson to the next, the course contents stay where they are", asy
 	await page.getByLabel("Email address").fill(`contents-${Date.now()}@example.com`);
 	await page.getByRole("button", { name: "Sign in", exact: true }).click();
 	await expect(page).toHaveURL(COURSE);
-	await page.getByRole("button", { name: "Enrol in this course" }).click();
+	await page.getByRole("button", { name: "Enroll in this course" }).click();
 	await expect(page.getByRole("heading", { level: 1 })).toHaveText("Welcome");
 	await page.waitForLoadState("networkidle");
 

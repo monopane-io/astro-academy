@@ -1070,10 +1070,10 @@ export async function enrol(
 			if (back.data) return back.data;
 			const unmetAgain = unmetPrerequisites(back.error);
 			if (unmetAgain) throw new PrerequisitesNotMet(unmetAgain);
-			throw new Error(`Could not enrol again (${back.response?.status}).`);
+			throw new Error(`Could not enroll again (${back.response?.status}).`);
 		}
 	}
-	throw new Error(`Could not enrol (${created.response?.status}).`);
+	throw new Error(`Could not enroll (${created.response?.status}).`);
 }
 
 export async function readEnrollment(enrollmentId: string): Promise<Enrollment> {
@@ -1730,7 +1730,7 @@ export async function enrolInPath(userId: string, pathId: string): Promise<void>
 		headers: { "Content-Type": "application/json" },
 	});
 	if (created.data || created.response?.status === 409) return;
-	throw new Error(`Could not enrol in the path (${created.response?.status}).`);
+	throw new Error(`Could not enroll in the path (${created.response?.status}).`);
 }
 
 /** The credential for a completed path enrollment. Asking again returns the same one. */

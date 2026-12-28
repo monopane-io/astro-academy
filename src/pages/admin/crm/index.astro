@@ -119,9 +119,9 @@ const { connection, canChange } = data;
 							<summary class="cursor-pointer">What Salesforce needs</summary>
 							<p class="mt-2 text-muted-foreground">
 								Monopane adds its fields to Contacts, Leads and Accounts, an object with a record per
-								enrolment and a permission set, which needs Customize Application, and the app is
+								enrollment and a permission set, which needs Customize Application, and the app is
 								approved for your org there. It puts the fields on your page layouts in a section
-								named Academy, with a list of each person's enrolments on Contacts and Leads; a
+								named Academy, with a list of each person's enrollments on Contacts and Leads; a
 								Lightning page that places its own fields needs the section added in the Lightning
 								App Builder.
 							</p>
@@ -405,7 +405,7 @@ const { connection, canChange } = data;
 				<Section title="What is written" id="properties">
 					<p class="mb-3 max-w-prose text-muted-foreground text-sm">
 						{connection.provider === "salesforce"
-							? `Fields named Academy, and one Academy Enrollment record per enrolment, which Salesforce's reports read.${connection.organization ? " Through your organization's connection, each record names the academy, with one Academy Member record per person and academy; a Contact's or Lead's Academy fields add up all the academies." : ""} Monopane never changes anything it did not write, and deletes only its own records: never a Contact, Lead or Account.`
+							? `Fields named Academy, and one Academy Enrollment record per enrollment, which Salesforce's reports read.${connection.organization ? " Through your organization's connection, each record names the academy, with one Academy Member record per person and academy; a Contact's or Lead's Academy fields add up all the academies." : ""} Monopane never changes anything it did not write, and deletes only its own records: never a Contact, Lead or Account.`
 							: connection.group
 								? `In the group "${connection.group}" in HubSpot, which is this academy's own: each property's label carries the academy's name and key. Monopane never changes or deletes anything it did not write, and never a contact or a company.`
 								: 'In the group "Academy" in HubSpot. Monopane never changes or deletes anything it did not write, and never a contact or a company.'}
