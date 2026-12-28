@@ -40,7 +40,7 @@ describe("Import brand on the Settings page", () => {
 			reasons: {
 				color: "The fill of “Watch a Demo”, the main button in the site's header.",
 				colorScheme: "The site's page is dark (#19191b), so the academy is dark for everyone.",
-				font: "The site sets its text in Telegraf; Plus Jakarta Sans is the nearest open typeface.",
+				font: "The site sets its text in Telegraf; Monopane does not offer it yet, and Plus Jakarta Sans is the nearest one it has.",
 				radius: "The corners of the site's main button (8px).",
 				tint: "The site's greys are neutral.",
 				logoUrl: "The logo in the site's header, as it shows on its page.",
