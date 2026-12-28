@@ -194,7 +194,7 @@ test("matching, ordering and a number are answered by keyboard, with a picture, 
 					correctValue: 4,
 					unit: "words",
 					imageUrl: "https://monopane.io/share.png",
-					imageAlt: "The Monopane logo above the heading: Build your academy today.",
+					imageAlt: "The Monopane logo above the heading: Build training your way.",
 				},
 			],
 		},
@@ -213,7 +213,7 @@ test("matching, ordering and a number are answered by keyboard, with a picture, 
 	await expect(user).toHaveURL(new RegExp(`/courses/${slug}/${lesson.id}(\\?enrolled=1)?$`));
 
 	const kinds = user.locator("[data-activity=quiz]");
-	await expect(kinds.getByRole("img", { name: /Build your academy today/ })).toHaveAttribute(
+	await expect(kinds.getByRole("img", { name: /Build training your way/ })).toHaveAttribute(
 		"src",
 		"https://monopane.io/share.png",
 	);

@@ -50,8 +50,8 @@ Lesson 2: "Quizzes"
   8. fill_in_blank, with a picture: "The courses on this site are kept in the
      service this picture comes from. What is it called? (One word.)" Accept:
      Monopane. Picture: https://monopane.io/share.png, described as "The
-     Monopane logo above the words: Build your academy today. Educational
-     infrastructure for builders."
+     Monopane logo above the words: Build training your way. Educational
+     Agentic Infrastructure for builders."
 
 Lesson 3: "Your credential"
 - A reading, "Credentials and how to check one", about 1 minute: a credential
