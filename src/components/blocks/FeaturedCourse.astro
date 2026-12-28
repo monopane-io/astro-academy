@@ -4,6 +4,7 @@ import { pictureSrcset } from "../../lib/picture";
 import { surface } from "../../lib/ui";
 import Badge from "../ui/Badge.astro";
 import Button from "../ui/Button.astro";
+import CourseCover from "./CourseCover.astro";
 
 /**
  * One course set above the others, large. A course is featured by giving it
@@ -32,12 +33,7 @@ const { t } = Astro.locals;
 				alt=""
 			/>
 		) : (
-			<div
-				class="flex aspect-[16/9] size-full items-end bg-primary-soft px-6 pb-3 font-bold text-9xl text-primary leading-none tracking-tighter"
-				aria-hidden="true"
-			>
-				{course.title.trim().charAt(0)}
-			</div>
+			<CourseCover id={course.id} class="size-full" />
 		)
 	}
 	<div class="flex flex-col items-start justify-center gap-3 p-6 sm:p-8">

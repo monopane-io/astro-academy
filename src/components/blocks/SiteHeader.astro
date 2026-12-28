@@ -63,8 +63,8 @@ const drawerLink =
 		data-header-fill={filled && floating ? "" : undefined}
 	>
 		<a class="me-4 flex min-w-0 items-center gap-2.5 rounded-xs font-bold text-lg tracking-tight" href="/">
-			<Logo />
-			<span class="truncate" lang={settings.language}>{name}</span>
+			<Logo class="max-sm:max-w-24" />
+			<span class="truncate font-heading" lang={settings.language}>{name}</span>
 		</a>
 
 		{/* A wide window: the pages, then the account. */}
@@ -167,7 +167,7 @@ const drawerLink =
 				<div class="flex flex-col gap-5 px-4 pt-4">
 					<a class="flex items-center gap-2 font-bold text-lg tracking-tight" href="/">
 						<Logo size="sm" />
-						<span lang={settings.language}>{name}</span>
+						<span class="font-heading" lang={settings.language}>{name}</span>
 					</a>
 				</div>
 				<nav aria-label={t("siteHeader.main")}>

@@ -19,7 +19,14 @@ const signedOut: PageReply = {
 
 describe("page caching", () => {
 	it("lets a signed-out visitor's catalogue, course and path pages be kept a few seconds", () => {
-		for (const pathname of ["/", "/courses/academy-tour", "/paths/academy-basics"]) {
+		for (const pathname of [
+			"/",
+			"/courses/academy-tour",
+			"/paths/academy-basics",
+			"/card.png",
+			"/courses/academy-tour/card.png",
+			"/paths/academy-basics/card.png",
+		]) {
 			expect(pageCacheControl({ ...signedOut, pathname }), pathname).toBe(PUBLIC_PAGE);
 		}
 		expect(PUBLIC_PAGE).toBe("public, max-age=10, s-maxage=10");

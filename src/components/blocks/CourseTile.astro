@@ -7,6 +7,7 @@ import Badge from "../ui/Badge.astro";
 import ProgressRing from "../ui/ProgressRing.astro";
 import Rating from "../ui/Rating.astro";
 import Tag from "../ui/Tag.astro";
+import CourseCover from "./CourseCover.astro";
 
 /**
  * One course in the catalogue: its cover, name, a line about it, and where
@@ -50,13 +51,7 @@ const facts = [
 				decoding="async"
 			/>
 		) : (
-			// No picture: the course's first letter, large, on the soft accent.
-			<div
-				class="flex aspect-[16/9] w-full items-end bg-primary-soft px-5 pb-2 font-bold text-7xl text-primary leading-none tracking-tighter"
-				aria-hidden="true"
-			>
-				{course.title.trim().charAt(0)}
-			</div>
+			<CourseCover id={course.id} />
 		)
 	}
 	<div class="flex flex-1 flex-col p-4 sm:p-6">

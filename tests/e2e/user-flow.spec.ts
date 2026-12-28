@@ -145,6 +145,46 @@ test("a signed-out visitor can browse, and is asked to sign in for a lesson", as
 	await expect(page).toHaveURL(/\/sign-in\?next=/);
 });
 
+test("every page shares a picture: the academy's card, and each course's own with its title (#1158)", async ({
+	page,
+	request,
+}) => {
+	await page.goto("/");
+	const home = page.locator('meta[property="og:image"]');
+	await expect(home).toHaveAttribute("content", /\/card\.png$/);
+	await expect(page.locator('meta[name="twitter:card"]')).toHaveAttribute(
+		"content",
+		"summary_large_image",
+	);
+	// A course without a picture is drawn on a cover of the brand's colours.
+	await expect(
+		page
+			.locator("[data-course-tile]")
+			.filter({ hasText: "A tour of this academy" })
+			.locator("[data-cover]"),
+	).toBeVisible();
+	await page.goto(COURSE);
+	const card = await page.locator('meta[property="og:image"]').getAttribute("content");
+	expect(card).toMatch(/\/courses\/academy-tour\/card\.png$/);
+	await page.goto("/paths/academy-basics");
+	const path = await page.locator('meta[property="og:image"]').getAttribute("content");
+	expect(path).toMatch(/\/paths\/academy-basics\/card\.png$/);
+	for (const address of [
+		card as string,
+		path as string,
+		(await home.getAttribute("content")) ?? "",
+	]) {
+		const picture = await request.get(new URL(address).pathname);
+		expect(picture.status(), address).toBe(200);
+		expect(picture.headers()["content-type"]).toBe("image/png");
+		const png = await picture.body();
+		// A PNG, 1200 by 630.
+		expect(png.subarray(1, 4).toString()).toBe("PNG");
+		expect([png.readUInt32BE(16), png.readUInt32BE(20)]).toEqual([1200, 630]);
+	}
+	expect((await request.get("/courses/no-such-course/card.png")).status()).toBe(404);
+});
+
 test("drafts are not reachable by address", async ({ page }) => {
 	const course = await page.goto("/courses/unpublished-course");
 	expect(course?.status()).toBe(404);

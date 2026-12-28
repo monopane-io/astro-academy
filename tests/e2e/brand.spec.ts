@@ -92,6 +92,9 @@ async function colours(page: Page) {
 			buttonText: rgb(style("[data-button]").color),
 			link: rgb(style("[data-link]").color),
 			bar: rgb(style("[data-bar]").backgroundColor),
+			mark: rgb(style("[data-mark]").backgroundColor),
+			markText: rgb(style("[data-mark]").color),
+			text: rgb(style("[data-ground]").color),
 		};
 	});
 }
@@ -100,10 +103,11 @@ async function colours(page: Page) {
 function sample(css: string, style: string, inside = (body: string) => body): string {
 	return `<!doctype html><html style="${style}"><head><style>${css}</style></head>
 		<body class="bg-background text-foreground">${inside(`
-			<div class="bg-background" data-ground>
+			<div class="bg-background text-foreground" data-ground>
 				<button data-button class="bg-brand text-brand-foreground">Enrol</button>
 				<a data-link class="text-primary" href="#">A link</a>
 				<div data-bar style="background-color: var(--color-primary); height: 8px"></div>
+				<span data-mark class="bg-mark text-mark-foreground">AB12-CD34</span>
 			</div>`)}
 		</body></html>`;
 }
@@ -203,6 +207,17 @@ test.describe("the colours worked out from the brand", () => {
 				expect(contrast(shown.button, shown.buttonText), "button text").toBeGreaterThanOrEqual(4.5);
 				expect(contrast(shown.link, shown.page), "link").toBeGreaterThanOrEqual(4.5);
 				expect(contrast(shown.bar, shown.page), "progress bar").toBeGreaterThanOrEqual(3);
+				// The demo notice and a certificate's code are the brand's, never a fixed yellow (#1158).
+				expect(contrast(shown.mark, shown.markText), "certificate code").toBeGreaterThanOrEqual(
+					4.5,
+				);
+				expect(shown.mark, "certificate code").not.toEqual([255, 204, 51]);
+				// A page ground Import brand wrote, however dark, stays light enough for text.
+				await page.setContent(sample(css, `--brand: ${brand}; --brand-ground: #e8e0d0`));
+				const grounded = await colours(page);
+				expect(contrast(grounded.text, grounded.page), "text on the ground").toBeGreaterThanOrEqual(
+					4.5,
+				);
 				// A grey brand fills its button so it stands out (in dark, a near-black
 				// brand used to come out a dull mid-grey).
 				if (name === "very dark" || name === "very light" || name === "mid grey") {
@@ -404,6 +419,36 @@ test.describe("branding set in Monopane", () => {
 			.poll(() => home.locator("img").evaluate((img: HTMLImageElement) => img.naturalWidth))
 			.toBeGreaterThan(0);
 		expect((await name.boundingBox())?.x).toBe(before?.x);
+		await page.unrouteAll();
+
+		// A long logo beside the name fits a 390 px phone, header and footer alike,
+		// and is the large crop on a course without a picture (#1158).
+		await page.route("https://logo.example.com/**", (route) =>
+			route.fulfill({
+				contentType: "image/svg+xml",
+				body: '<svg xmlns="http://www.w3.org/2000/svg" width="480" height="60"><rect width="480" height="60"/></svg>',
+			}),
+		);
+		const wide = page.viewportSize();
+		await page.setViewportSize({ width: 390, height: 780 });
+		await page.goto("/");
+		expect(
+			await page.evaluate(
+				() => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+			),
+		).toBe(0);
+		for (const part of [header, page.getByRole("contentinfo")]) {
+			const logo = await part.locator("[data-brand-logo]").first().boundingBox();
+			expect(logo && logo.x >= 0 && logo.x + logo.width <= 390, "logo inside the window").toBe(
+				true,
+			);
+			await expect(part.getByText("Brand <b>Test</b> & Co").first()).toBeVisible();
+		}
+		await expect(page.locator("[data-cover] img").first()).toHaveAttribute(
+			"src",
+			"https://logo.example.com/mark.svg",
+		);
+		if (wide) await page.setViewportSize(wide);
 		await page.unrouteAll();
 
 		// A header colour (#672) fills the header, its words in white on purple.

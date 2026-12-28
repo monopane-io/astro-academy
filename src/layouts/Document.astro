@@ -17,7 +17,7 @@ import "../styles/global.css";
 interface Props {
 	title: string;
 	description?: string | null;
-	/** A picture for a preview of the page where its link is shared: an https address. */
+	/** A picture for a preview of the page where its link is shared; the academy's own card without one. */
 	image?: string | null;
 	/** Classes for <body>. */
 	class?: string;
@@ -31,6 +31,8 @@ const style = (brand && brandStyle(brand)) || undefined;
 // own: their system's setting, or what they chose with ThemeSwitch.
 const scheme = brand?.colorScheme ?? undefined;
 const theme = themeColors(brand);
+// Every page has a picture where its link is shared: its own, else the academy's card (src/lib/card.ts).
+const shared = image || new URL("/card.png", Astro.url).href;
 ---
 
 <!doctype html>
@@ -46,8 +48,8 @@ const theme = themeColors(brand);
 		<meta property="og:site_name" content={config.siteName} />
 		<meta property="og:title" content={title} />
 		{description && <meta property="og:description" content={description} />}
-		{image && <meta property="og:image" content={image} />}
-		<meta name="twitter:card" content={image ? "summary_large_image" : "summary"} />
+		<meta property="og:image" content={shared} />
+		<meta name="twitter:card" content="summary_large_image" />
 		{
 			settings?.iconUrl ? (
 				<link rel="icon" href={settings.iconUrl} />

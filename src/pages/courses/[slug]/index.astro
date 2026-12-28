@@ -30,7 +30,7 @@ const lowerFirst = (text: string) =>
 	/^[A-Z][a-z]/.test(text) ? text[0].toLowerCase() + text.slice(1) : text;
 ---
 
-<Base title={course.title} description={course.description}>
+<Base title={course.title} description={course.description} image={new URL(`/courses/${course.slug}/card.png`, Astro.url).href}>
 	<PageIntro
 		title={course.title}
 		text={course.description}

@@ -54,7 +54,13 @@ Four layers. A page uses the layer above it and never reaches past it.
 1. **Tokens**, `src/styles/global.css`. Five values at the top are the whole
    identity: `--brand`, `--brand-dark` (the main colour in dark mode; by
    default `--brand`), `--brand-font`, `--brand-radius`, `--brand-tint`.
-   Every colour, light and dark, is worked out from them. `data-scheme`
+   Every colour, light and dark, is worked out from them. Beside them,
+   Monopane's Import brand sets `--brand-font` and three more from the
+   company's website: `--brand-heading-font` (headings and the academy's name, by default
+   `--brand-font`), `--brand-ground` (the page in light mode, kept light
+   enough for text) and `--brand-cover-1` to `--brand-cover-5`, the colours
+   `CourseCover` draws on, as `#rrggbb` (`auto`, as shipped, is pale tints
+   of `--brand`). `data-scheme`
    (`light` or `dark`) on any element draws what is inside it in that
    scheme, whatever the reader's own: `BrandPreview` uses it. On `<html>` it
    is the brand's fixed scheme, or the reader's choice from `ThemeSwitch`,
@@ -205,7 +211,9 @@ Monopane's UX audits score:
   page), `text-heading-sm` (a heading inside a reading), `text-subheading`
   (a part of an admin page, a row's name), `text-label` (the quiet name of a
   group). Body text is 14px in the admin area and in controls, 16px in a
-  reading.
+  reading. The six sizes above `text-label`, every `h1` to `h6` and the
+  academy's name in `SiteHeader` and `SiteFooter` are in `font-heading`
+  (`--brand-heading-font`); everything else is in the text's face.
 - **Corners, by role.** Controls `rounded-md`. Lines of a menu `rounded-sm`.
   Things that float or sit inside a surface (alerts, dialogs, toasts, empty
   states) `rounded-lg`. Surfaces (cards, tables, tiles) `rounded-xl`. Badges,
@@ -229,7 +237,8 @@ Monopane's UX audits score:
 - **Colour means something.** `brand` is the one main action. `primary` is
   progress, links and the current thing: text in `primary` is always a link;
   progress and the current tab use it for bars and lines only. `success` and `destructive` are
-  outcomes only. `mark` is the demo notice and a certificate's code.
+  outcomes only. `mark` is the demo notice and a certificate's code, in
+  the brand's soft colour: never a fixed colour of its own.
   Everything else is the greys.
   A link in a table cell is `primary` at rest, so a row that opens looks like it
   (`Table` sets it); a row has no hover background of its own. A filter offers
@@ -481,7 +490,13 @@ with its progress and Continue, the home page's one primary action, which
 stacks under the name on a phone; once everything open in it is done, a
 quiet line says when the next lesson opens), `PageIntro`, `CoursePath`, `Continue` (the
 other courses in progress, under the header, with secondary buttons),
-`FeaturedCourse`, `CourseGrid`, `CourseTile` (a paid course shows its price,
+`FeaturedCourse`, `CourseGrid`, `CourseCover` (a course without a picture:
+one of the five cover colours, chosen by its ID so it keeps it whatever the
+list's order or its title, with the academy's logo cropped large off its edge,
+or its first letter; deep tints when the academy is always dark;
+`src/lib/covers.ts`, which `src/lib/card.ts` draws each page's social card
+with, `/card.png`, `/courses/<slug>/card.png` and `/paths/<slug>/card.png`;
+a logo the card cannot draw, a WebP or a GIF, gets the letter there), `CourseTile` (a paid course shows its price,
 "From ..." with several, or "Purchased" once bought; found by a search in a
 lesson, a line under its description, marked on the left: In "the lesson":
 the words around the match, with no words for a paid course's lesson),

@@ -90,6 +90,7 @@ const tile = (
 	progress: CourseCard["progress"],
 	extra: Partial<Pick<CourseCard, "price" | "purchased" | "match" | "rating">> = {},
 ): CourseCard => ({
+	id: title,
 	slug: title,
 	title,
 	description: "A line about the course, from its description.",

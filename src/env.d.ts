@@ -1,5 +1,11 @@
 /// <reference types="astro/client" />
 
+/** WebAssembly the Workers runtime compiles when the Worker loads (src/lib/card.ts). */
+declare module "*.wasm?module" {
+	const module: WebAssembly.Module;
+	export default module;
+}
+
 interface Env {
 	MONOPANE_API_KEY?: string;
 	MONOPANE_PROJECT_ID?: string;

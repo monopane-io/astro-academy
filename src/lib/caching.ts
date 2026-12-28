@@ -2,8 +2,8 @@
  * How long a browser, or a cache in front of the site, may keep a page.
  *
  * The catalogue, a course and a learning path look the same to everyone who
- * is not signed in, and so do the catalogue files for agents, so for them the
- * page is marked as shareable for a short while.
+ * is not signed in, and so do the catalogue files for agents and the social
+ * cards, so for them the page is marked as shareable for a short while.
  *
  * Anything shown to someone signed in (a user or an admin) holds their
  * progress or their tools, and is never kept anywhere: `private, no-store`.
@@ -31,7 +31,15 @@ export const PUBLIC_PAGE_FOR_MONOPANE = `s-maxage=${PUBLIC_PAGE_SECONDS}, stale-
 const FOR_AGENTS = [/^\/catalog\.json$/, /^\/llms\.txt$/, /^\/search\.json$/];
 
 /** The pages that are the same for every visitor who is not signed in, and the catalogue for agents. */
-const SHAREABLE = [/^\/$/, /^\/courses\/[^/]+\/?$/, /^\/paths\/[^/]+\/?$/, ...FOR_AGENTS];
+const SHAREABLE = [
+	/^\/$/,
+	/^\/courses\/[^/]+\/?$/,
+	/^\/paths\/[^/]+\/?$/,
+	// Social cards (lib/card.ts): the academy's and each course's and path's.
+	/^\/card\.png$/,
+	/^\/(courses|paths)\/[^/]+\/card\.png$/,
+	...FOR_AGENTS,
+];
 
 export function isShareablePage(pathname: string): boolean {
 	return SHAREABLE.some((pattern) => pattern.test(pathname));

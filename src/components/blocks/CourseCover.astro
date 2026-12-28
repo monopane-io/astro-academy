@@ -1,0 +1,45 @@
+---
+import { coverOf } from "../../lib/covers";
+import theme from "../../styles/global.css?raw";
+
+/**
+ * The cover of a course without a picture (src/lib/covers.ts): one of the
+ * brand's cover colours, chosen by the course so it keeps it whatever the
+ * list's order, and a large crop of the academy's logo running off the
+ * edge, or the academy's first letter without one. Decoration only.
+ */
+interface Props {
+	/** The course's ID, which stays when its title or address is changed. */
+	id: string;
+	class?: string;
+}
+
+const { id, class: extra } = Astro.props;
+const { brand, config } = Astro.locals;
+const cover = coverOf(id, theme, brand?.color ?? null, brand?.colorScheme === "dark");
+const logo = brand?.logoUrl;
+---
+
+<div
+	class:list={["@container relative aspect-[16/9] w-full overflow-hidden", extra]}
+	style={`background-color: ${cover.ground}`}
+	aria-hidden="true"
+	data-cover
+>
+	{
+		logo ? (
+			<img
+				class="absolute start-[46%] top-1/2 h-[150%] w-auto max-w-none -translate-y-1/2"
+				src={logo}
+				alt=""
+				referrerpolicy="no-referrer"
+				loading="lazy"
+				decoding="async"
+			/>
+		) : (
+			<span class="absolute start-[52%] -bottom-[0.2em] font-bold font-heading text-[62cqw] leading-none" style={`color: ${cover.mark}`}>
+				{config.siteName.trim().charAt(0)}
+			</span>
+		)
+	}
+</div>

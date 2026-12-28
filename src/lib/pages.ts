@@ -351,6 +351,8 @@ const percent = (fraction: number, lang: string) =>
 export type LessonStatus = "todo" | "started" | "done";
 
 export interface CourseCard {
+	/** The course's ID: its cover's colour follows it (src/lib/covers.ts). */
+	id: string;
 	slug: string;
 	title: string;
 	description: string | null;
@@ -443,6 +445,7 @@ export function courseCard(
 	const progress = enrollment?.progress;
 	const has = enrolled === "active" || enrolled === "completed";
 	return {
+		id: course.id,
 		slug: course.slug,
 		title: course.title,
 		description: course.description ?? null,

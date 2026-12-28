@@ -41,8 +41,23 @@
 /* Light or dark for everyone: data-scheme="light" or "dark" on <html> (BRAND_COLOR_SCHEME,
    or the brand's colorScheme). Without it, each reader's own setting decides. */
 
+/* What a brand may add. A rule of its own: a line added right under one of the values
+   above could not be merged into an academy that changed that value. */
+:root {
+	--brand-heading-font: var(--brand-font); /* headings, when the brand sets them in another face */
+	--brand-ground: oklch(from var(--brand) 0.988 min(c, var(--brand-tint)) h); /* the page in light mode; kept light enough for text */
+	/* What course covers are drawn on, chosen by course (src/lib/covers.ts reads
+	   these): five #rrggbb, or auto for pale tints of --brand. */
+	--brand-cover-1: auto;
+	--brand-cover-2: auto;
+	--brand-cover-3: auto;
+	--brand-cover-4: auto;
+	--brand-cover-5: auto;
+}
+
 @theme {
 	--font-sans: var(--brand-font), ui-sans-serif, system-ui, sans-serif;
+	--font-heading: var(--brand-heading-font), ui-sans-serif, system-ui, sans-serif;
 	/* Corners, small to large, all from the one brand value. */
 	--radius-sm: calc(var(--brand-radius) * 0.5);
 	--radius-md: calc(var(--brand-radius) * 0.75);
@@ -50,7 +65,7 @@
 	--radius-xl: calc(var(--brand-radius) * 1.5);
 
 	/* Greys: the brand's hue at fixed lightness, so they sit well beside it. */
-	--color-background: oklch(from var(--brand) 0.988 min(c, var(--brand-tint)) h); /* the page */
+	--color-background: oklch(from var(--brand-ground) clamp(0.97, l, 0.988) min(c, 0.03) h); /* the page: light enough for text, never the cards' white */
 	--color-card: oklch(from var(--brand) 1 0 h); /* panels, fields, tiles */
 	--color-foreground: oklch(from var(--brand) 0.22 min(c, calc(var(--brand-tint) * 3)) h); /* text */
 	--color-muted-foreground: oklch(from var(--brand) 0.51 min(c, calc(var(--brand-tint) * 4)) h);
@@ -86,8 +101,8 @@
 	--color-success-soft: #e2f4ea;
 	--color-destructive: #b93227; /* failed, errors */
 	--color-destructive-soft: #fbe9e6;
-	--color-mark: #ffcc33; /* the demo notice, the certificate's code */
-	--color-mark-foreground: #3d2f00;
+	--color-mark: var(--color-primary-soft); /* the demo notice, the certificate's code */
+	--color-mark-foreground: var(--color-foreground);
 
 	--color-destructive-foreground: #ffffff; /* text on a filled destructive button */
 
@@ -172,6 +187,8 @@
 			clamp(0, (0.179 - (0.2126 * r + 0.7152 * g + 0.0722 * b)) * 99999, 1)
 	);
 	--color-ring: var(--color-primary);
+	--color-mark: var(--color-primary-soft);
+	--color-mark-foreground: var(--color-foreground);
 }
 
 [data-scheme="light"]:not(:root) {
@@ -233,27 +250,27 @@
  */
 @utility text-display {
 	/* The academy's name in the hero. */
-	@apply text-balance font-bold text-4xl tracking-tight sm:text-5xl;
+	@apply font-heading text-balance font-bold text-4xl tracking-tight sm:text-5xl;
 }
 @utility text-title {
 	/* The title of a user page. */
-	@apply text-balance font-semibold text-3xl tracking-tight lg:leading-[1.1] xl:text-5xl xl:tracking-tighter;
+	@apply font-heading text-balance font-semibold text-3xl tracking-tight lg:leading-[1.1] xl:text-5xl xl:tracking-tighter;
 }
 @utility text-title-sm {
 	/* The title of an admin page, of a lesson, of something set large inside a page. */
-	@apply text-balance font-semibold text-3xl tracking-tight;
+	@apply font-heading text-balance font-semibold text-3xl tracking-tight;
 }
 @utility text-heading {
 	/* A part of a user page; the title of a card that stands alone. */
-	@apply font-semibold text-2xl tracking-tight;
+	@apply font-heading font-semibold text-2xl tracking-tight;
 }
 @utility text-heading-sm {
 	/* A heading inside a reading. */
-	@apply font-semibold text-xl tracking-tight;
+	@apply font-heading font-semibold text-xl tracking-tight;
 }
 @utility text-subheading {
 	/* A part of an admin page; one thing in a list of large rows. */
-	@apply font-semibold text-lg tracking-tight;
+	@apply font-heading font-semibold text-lg tracking-tight;
 }
 @utility text-label {
 	/* The name of a group of things, said quietly. */
@@ -301,6 +318,15 @@
 
 	h1 {
 		@apply text-title;
+	}
+
+	h1,
+	h2,
+	h3,
+	h4,
+	h5,
+	h6 {
+		@apply font-heading;
 	}
 
 	/* One focus style everywhere: a soft ring, as on the controls. */

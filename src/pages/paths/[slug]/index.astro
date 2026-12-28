@@ -12,7 +12,7 @@ if (response) return response;
 const { path } = data;
 ---
 
-<Base title={path.title} description={path.description}>
+<Base title={path.title} description={path.description} image={new URL(`${path.href}/card.png`, Astro.url).href}>
 	<PageIntro
 		title={path.title}
 		text={path.description}

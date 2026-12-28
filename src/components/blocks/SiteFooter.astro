@@ -1,9 +1,10 @@
 ---
 import { academyNav } from "../../lib/academy-nav";
+import Logo from "../ui/Logo.astro";
 import ThemeSwitch from "../ui/ThemeSwitch.astro";
 
 /**
- * The foot of every user page: the academy's name, its pages once more, and
+ * The foot of every user page: the academy's logo and name, its pages once more, and
  * links to its terms and privacy pages when its settings name them, the
  * languages it offers when more than one (each link named in its own
  * language), and the reader's choice of light or dark. The academy's name
@@ -15,9 +16,10 @@ const { pages, user, signIn, languages } = academyNav(Astro);
 
 <footer class="no-print border-border border-t">
 	<div class="mx-auto flex max-w-page flex-wrap items-center justify-between gap-x-8 gap-y-3 p-4 text-muted-foreground text-sm sm:px-6">
-		<p lang={settings.language}>
-			<span class="font-semibold text-foreground">{config.siteName}</span>
-			{config.tagline && <span class="ms-2 hidden sm:inline">{config.tagline}</span>}
+		<p class="flex min-w-0 max-w-full items-center gap-2" lang={settings.language}>
+			<Logo size="sm" />
+			<span class="truncate font-heading font-semibold text-foreground">{config.siteName}</span>
+			{config.tagline && <span class="hidden truncate sm:inline">{config.tagline}</span>}
 		</p>
 		<nav aria-label={t("footer.label")}>
 			<ul class="flex flex-wrap items-center gap-x-4 gap-y-2 font-medium md:gap-x-6">
