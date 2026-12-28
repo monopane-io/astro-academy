@@ -937,12 +937,18 @@ test.describe("the admin area, as local admins who have no Monopane account", ()
 		await expect(page.getByRole("link", { name: /^Download SCORM/ })).toHaveCount(0);
 	});
 
-	test("as a recipient: downloads a package from Dispatches, changes nothing (#843)", async ({
+	test("as a recipient: Dispatches alone, and downloads a package from it (#843, #1206)", async ({
 		browser,
 	}) => {
-		const page = await signInLocally(browser, people.recipient);
-		await page.goto("/admin/dispatches");
+		const page = await signInLocally(browser, people.recipient, /\/admin\/dispatches$/);
+		await expect(page.locator('aside nav[aria-label="Admin"] a')).toHaveText(["Dispatches"]);
+		// Any other part of the admin area brings them back here.
+		for (const path of ["/admin/users", "/admin/courses/new", "/admin/company"]) {
+			await page.goto(path);
+			await expect(page).toHaveURL(/\/admin\/dispatches$/);
+		}
 		const row = page.locator('[data-admin-dispatch="Head office"]').first();
+		await expect(row.getByRole("link", { name: "People" })).toHaveCount(0);
 		const [file] = await Promise.all([
 			page.waitForEvent("download"),
 			row.getByRole("link", { name: "Download SCORM 1.2" }).click(),

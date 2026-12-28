@@ -15,14 +15,16 @@
  * downloading its package, setting up LTI and reading who is in an LMS
  * course are for the project's owners and admins; Monopane refuses anyone
  * else and the page says so. A local admin with the role Recipient (a
- * client's person) may also download packages: /admin/dispatches lists
- * every dispatch of the project, with its packages for whoever may.
+ * client's person) downloads packages too: /admin/dispatches lists every
+ * dispatch of the project, with its packages for whoever may, and is all a
+ * Recipient sees of the admin area.
  */
 import type { PageContext, PageResult } from "../pages";
 import { type AdminApi, AdminRequestFailed, usersById } from "./api";
 import { type ApiCourse, type CourseHead, courseHead, optional } from "./content";
 import {
 	type AdminPage,
+	dispatchesOnly,
 	doneMessage,
 	download,
 	errorMessage,
@@ -49,6 +51,7 @@ type Format = "scorm12" | "scorm2004";
 interface ApiDispatch {
 	id: string;
 	courseId: string;
+	courseTitle: string;
 	name: string;
 	enabled: boolean;
 	state: DispatchState;
@@ -222,8 +225,7 @@ async function dispatchRows(
 
 /** One dispatch on the list of every dispatch, with its course. */
 export interface ProjectDispatchRow extends DispatchRow {
-	/** Null where the admin may not read the courses. */
-	course: string | null;
+	course: string;
 }
 
 /** A refusal read as `empty` (403 from Monopane); any other failure still fails. */
@@ -247,24 +249,23 @@ export interface ProjectDispatchesData extends AdminPage {
 export function projectDispatchesPage(
 	context: PageContext,
 ): Promise<PageResult<ProjectDispatchesData>> {
-	const off = dispatchesOff(context);
-	if (off) return Promise.resolve({ response: off });
 	return signedIn(context, async (api, session) => {
-		// A recipient of one company reads neither the courses nor the LMS
-		// platforms: their rows then go without those names.
-		const [dispatches, platforms, courses] = await Promise.all([
+		// Turned off, it is still there for a Recipient, who has no other page.
+		const off = dispatchesOff(context);
+		if (off && !dispatchesOnly(await context.locals.adminMay)) return off;
+		// A recipient does not read the LMS platforms: their rows then go
+		// without those names.
+		const [dispatches, platforms] = await Promise.all([
 			api.all<ApiDispatch>("/dispatches"),
 			listPlatforms(api).catch(refusedAs([])),
-			api.all<{ id: string; title: string }>("/courses").catch(refusedAs([])),
 		]);
-		const titles = new Map(courses.map((course) => [course.id, course.title]));
 		const rows = await dispatchRows(api, dispatches, platforms);
 		return {
 			dispatches: rows.map((row, index) => {
 				return {
 					...row,
 					packages: row.packages.map((pkg) => ({ ...pkg, href: `${pkg.href}&from=all` })),
-					course: titles.get(dispatches[index]?.courseId ?? "") ?? null,
+					course: dispatches[index]?.courseTitle ?? "",
 				};
 			}),
 			done: doneMessage(context),
@@ -330,11 +331,10 @@ export function courseDispatchesPage(context: PageContext): Promise<PageResult<D
 /**
  * A dispatch's package, fetched with the admin's token and handed to the
  * browser as a download. A refusal (a member, not an owner or admin) goes
- * back to the tab with Monopane's reason.
+ * back to the tab with Monopane's reason. It is there with the Dispatches tab
+ * off too, for a Recipient: Monopane decides who may download.
  */
 export async function dispatchPackage(context: PageContext): Promise<Response> {
-	const off = dispatchesOff(context);
-	if (off) return off;
 	const courseId = context.params.courseId ?? "";
 	const dispatchId = context.params.dispatchId ?? "";
 	const format: Format =

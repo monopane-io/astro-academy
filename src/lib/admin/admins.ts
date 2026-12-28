@@ -42,7 +42,7 @@ export const ROLES = [
 	{
 		value: "recipient",
 		label: "Recipient",
-		hint: "A viewer who may also download the packages of courses sent to other learning systems: for a client collecting their own. Only an admin gives it, and it takes Monopane's Business plan. With a company, they see only its people and their training.",
+		hint: "Sees only Dispatches, and downloads the packages of courses sent to other learning systems: for a client collecting their own. Only an admin gives it, and it takes Monopane's Business plan. With a company, they see only its people and their training.",
 	},
 ] as const;
 type Role = (typeof ROLES)[number]["value"];
@@ -55,7 +55,7 @@ export const isRole = (value: string): value is Role => ROLES.some((role) => rol
 export interface ApiAdminRole {
 	userId: string;
 	role: Role;
-	/** A recipient's company: they see only its dispatches. */
+	/** A recipient's company: they see only its people and dispatches. */
 	company: string | null;
 	email: string | null;
 	displayName: string | null;
@@ -142,7 +142,7 @@ export function adminsPage(context: PageContext): Promise<PageResult<AdminsData>
 				const role = text(form, "role");
 				if (!isRole(role)) throw new AdminRequestFailed(400, "Choose a role.");
 				const company = await companyOf(form, role);
-				// A recipient with none is a recipient of the whole academy.
+				// A recipient with none sees every dispatch, and nothing else.
 				const body = role === "recipient" ? { role, company: company || null } : { role };
 				await api.send("PUT", `/users/${userId}/admin-role`, body);
 				return go(context, ADMINS_PATH, "Role changed");

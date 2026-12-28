@@ -57,14 +57,24 @@ export async function signedIn<T>(
 	}
 	try {
 		const result = await load(api, session);
-		if (!(result instanceof Response)) return page(result);
+		if (!(result instanceof Response)) return (await elsewhere(context)) ?? page(result);
 		// A form was dealt with, so what users see may have changed.
 		if (context.request.method !== "GET") forgetContent();
 		return respond(result);
 	} catch (error) {
 		if (error instanceof AdminSignedOut) return respond(context.redirect(signInPath(here)));
+		const away = await elsewhere(context);
+		if (away) return away;
 		throw error;
 	}
+}
+
+/** Someone who sees only Dispatches (`dispatchesOnly`) is sent there from any other page. */
+async function elsewhere(context: PageContext): Promise<PageResult<never> | null> {
+	return context.url.pathname !== "/admin/dispatches" &&
+		dispatchesOnly(await context.locals.adminMay)
+		? respond(context.redirect("/admin/dispatches"))
+		: null;
 }
 
 /**
@@ -207,12 +217,28 @@ export const permissionsOf = (api: AdminApi): Promise<ReadonlySet<string>> =>
 	projectOf(api).then((project) => new Set(project.permissions ?? []));
 
 /**
+ * A recipient, a client's person who collects their packages (Monopane lets
+ * them download packages and read neither courses nor people): the admin area
+ * is Dispatches, nothing else.
+ */
+export const dispatchesOnly = (may: ReadonlySet<string> | undefined): boolean =>
+	Boolean(
+		may?.has("project.dispatches.download") &&
+			!may.has("project.content.read") &&
+			!may.has("project.users.read"),
+	);
+
+/**
  * A recipient of one company, a client's training lead (Monopane lets them
- * download packages and read no course): the admin area is My company and
+ * download packages, read their people and no course): the admin area is My company and
  * their company's dispatches, nothing else.
  */
 export const companyOnly = (may: ReadonlySet<string> | undefined): boolean =>
-	Boolean(may?.has("project.dispatches.download") && !may.has("project.content.read"));
+	Boolean(
+		may?.has("project.dispatches.download") &&
+			!may.has("project.content.read") &&
+			may.has("project.users.read"),
+	);
 
 /**
  * Whether the signed-in person may make a change that takes `permission`

@@ -1,9 +1,14 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { adminsPage, isRole } from "../../src/lib/admin/admins";
 import type { AdminApi } from "../../src/lib/admin/api";
-import { activityPage, courseOutlinePage, useModulePage } from "../../src/lib/admin/content";
+import {
+	activityPage,
+	courseOutlinePage,
+	newCoursePage,
+	useModulePage,
+} from "../../src/lib/admin/content";
 import { crmPage, crmPeoplePage } from "../../src/lib/admin/crm";
-import { dispatchLtiPage } from "../../src/lib/admin/dispatches";
+import { dispatchLtiPage, projectDispatchesPage } from "../../src/lib/admin/dispatches";
 import { importPage, newPersonPage } from "../../src/lib/admin/people";
 import { platformPage } from "../../src/lib/admin/platforms";
 import { coursePreviewPage, lessonPreviewPage } from "../../src/lib/admin/preview";
@@ -1400,5 +1405,56 @@ describe("Use a module from another course (#993)", () => {
 		);
 		expect(result.data?.choices).toEqual([{ id: "mod_1", title: "mod_1 (crs_2)" }]);
 		expect(calls.some((call) => call.path.startsWith("/courses/crs_2"))).toBe(false);
+	});
+});
+
+describe("a Recipient, who sees only Dispatches (#1206)", () => {
+	const RECIPIENT = ["project.read", "project.dispatches.read", "project.dispatches.download"];
+	const refused = refusal(403, "A recipient sees only the courses sent to their learning system");
+
+	it("is sent to Dispatches from any other page, whether Monopane refuses its reads or it has none", async () => {
+		monopane({ "GET /users": () => refused.clone() }, RECIPIENT);
+		expect(location(await usersPage(adminPage("/admin/users")))).toBe("/admin/dispatches");
+		expect(location(await newCoursePage(adminPage("/admin/courses/new")))).toBe(
+			"/admin/dispatches",
+		);
+	});
+
+	it("sees each dispatch with its course, though not the LMS platforms", async () => {
+		const dispatch = {
+			id: "dsp_1",
+			courseId: "crs_1",
+			courseTitle: "Safety",
+			name: "Acme",
+			state: "active",
+			maxUsers: null,
+			expiresAt: null,
+			userCount: 0,
+			launchCount: 0,
+			lastLaunchAt: null,
+			lti: null,
+			ltiPlatformId: null,
+		};
+		monopane(
+			{ "GET /dispatches": list([dispatch]), "GET /lti/platforms": () => refused.clone() },
+			RECIPIENT,
+		);
+		const result = await projectDispatchesPage(adminPage("/admin/dispatches"));
+		expect(result.data?.dispatches).toMatchObject([{ name: "Acme", course: "Safety" }]);
+		expect(result.data?.dispatches[0]?.packages).toHaveLength(2);
+
+		// With the academy's Dispatches turned off too, though it is gone for anyone else.
+		const off = adminPage("/admin/dispatches");
+		off.locals.settings.features.dispatches = false;
+		expect((await projectDispatchesPage(off)).data?.dispatches).toHaveLength(1);
+		monopane({ "GET /dispatches": list([dispatch]) }, ["project.content.read"]);
+		expect((await projectDispatchesPage(off)).response?.status).toBe(404);
+	});
+
+	it("leaves a company's training lead, and a viewer, where they are", async () => {
+		for (const may of [[...RECIPIENT, "project.users.read"], ["project.content.read"]]) {
+			monopane({}, may);
+			expect((await newCoursePage(adminPage("/admin/courses/new"))).data).toBeDefined();
+		}
 	});
 });

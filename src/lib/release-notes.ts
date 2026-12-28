@@ -22,6 +22,7 @@ export const RELEASE_NOTES: readonly ReleaseNote[] = [
 	{
 		date: "2026-12-28",
 		changes: [
+			"A Recipient without a company now sees only Dispatches, where they download their packages, instead of everything a Viewer sees. Make someone who should see the rest a Viewer.",
 			"A course without a picture has a cover in the academy's own colours, with its logo or first letter. A course with a picture keeps it.",
 			"A link to the academy, a course or a learning path shows a picture with its title when it is shared, if everyone can see the academy.",
 			"Import brand reads three pages of your website instead of one, and brings its supporting colours and both its typefaces.",
