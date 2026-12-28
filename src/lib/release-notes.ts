@@ -26,6 +26,7 @@ export const RELEASE_NOTES: readonly ReleaseNote[] = [
 			"A link to the academy, a course or a learning path shows a picture with its title when it is shared, if everyone can see the academy.",
 			"Import brand reads three pages of your website instead of one, and brings its supporting colours and both its typefaces.",
 			"The logo is in the footer too, and the demo notice and a certificate's code are in your own colour instead of yellow.",
+			"Making someone a Recipient, a client's person who collects their own packages, takes Monopane's Business plan. The recipients you have keep their access.",
 		],
 	},
 	{

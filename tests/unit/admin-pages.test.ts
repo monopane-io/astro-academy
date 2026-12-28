@@ -591,6 +591,29 @@ describe("a client's training lead on People, Admins", () => {
 	});
 });
 
+describe("a new Recipient below the Business plan", () => {
+	it("is refused with Monopane's own sentence, in plain words", async () => {
+		const why =
+			"A customer's own login to download packages needs the Business plan or higher; this organization is on Pro.";
+		monopane(
+			{
+				"GET /admin-roles": list([]),
+				"GET /companies": list([]),
+				"GET /users": list([{ id: "usr_kai", email: "kai@acme.dev" }]),
+				"PUT /users/usr_kai/admin-role": refusal(402, why),
+			},
+			["project.admin_roles.manage"],
+		);
+		const page = await adminsPage(
+			adminPage("/admin/users/admins", {
+				form: { do: "add-admin", email: "kai@acme.dev", role: "recipient" },
+			}),
+		);
+		expect(page.data?.error).toBe(why);
+		expect(page.data?.values.role).toBe("recipient");
+	});
+});
+
 describe("a client company's people", () => {
 	it("are the people of that name, linked to its reports, its sign-in of the same name and its admins", async () => {
 		const calls = monopane(

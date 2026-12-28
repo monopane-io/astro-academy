@@ -42,7 +42,7 @@ export const ROLES = [
 	{
 		value: "recipient",
 		label: "Recipient",
-		hint: "A viewer who may also download the packages of courses sent to other learning systems: for a client collecting their own. Only an admin gives it. With a company, they see only that company's packages, its people and their training.",
+		hint: "A viewer who may also download the packages of courses sent to other learning systems: for a client collecting their own. Only an admin gives it, and it takes Monopane's Business plan. With a company, they see only that company's packages, its people and their training.",
 	},
 ] as const;
 type Role = (typeof ROLES)[number]["value"];
