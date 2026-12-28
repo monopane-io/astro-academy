@@ -37,12 +37,12 @@ const { title, href, meta, id, wrap = false, ...rest } = Astro.props;
 		</p>
 		{meta && <p class="line-clamp-2 wrap-anywhere text-muted-foreground leading-normal">{meta}</p>}
 	</div>
-	<div class="flex shrink-0 items-center gap-2">
+	<div class="flex max-w-full shrink-0 flex-wrap items-center gap-2">
 		<slot name="status" />
 		{/* Only the actions sit above the row's link; a press on the status follows the link. */}
 		{
 			Astro.slots.has("actions") && (
-				<div class="relative z-10 flex items-center gap-2">
+				<div class="relative z-10 flex flex-wrap items-center gap-2">
 					<slot name="actions" />
 				</div>
 			)

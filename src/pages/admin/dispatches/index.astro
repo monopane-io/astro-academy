@@ -24,7 +24,11 @@ const canSeePeople = !companyOnly(may) && !dispatchesOnly(may);
 	<Notice done={data.done} error={data.error} />
 	<PageHeader
 		title="Dispatches"
-		description="Every course sent to another learning system, each to one client or partner. Load a package into their LMS: the course still plays from here, so a change reaches them at once."
+		description={
+			!canSeePeople
+				? "Download a course's package and load it into your learning system. The course still plays from here, so a change reaches it at once."
+				: "Every course sent to another learning system, each to one client or partner. Load a package into their LMS: the course still plays from here, so a change reaches them at once."
+		}
 	/>
 	<Section id="dispatches">
 		{
@@ -45,7 +49,7 @@ const canSeePeople = !companyOnly(may) && !dispatchesOnly(may);
 							>
 								{dispatch.stateLabel}
 							</Badge>
-							<div slot="actions" class="flex items-center gap-2">
+							<div slot="actions" class="flex flex-wrap items-center gap-2">
 								{canSeePeople && <Button size="sm" variant="ghost" href={dispatch.peopleHref}>People</Button>}
 								{canDownload &&
 									dispatch.packages.map((pkg) => (

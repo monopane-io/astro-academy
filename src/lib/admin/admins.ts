@@ -135,7 +135,7 @@ export function adminsPage(context: PageContext): Promise<PageResult<AdminsData>
 					role,
 					...(company ? { company } : {}),
 				});
-				return go(context, ADMINS_PATH, `${email} is now ${ROLE_LABEL[role].toLowerCase()}`);
+				return go(context, ADMINS_PATH, `${email} now has the role ${ROLE_LABEL[role]}`);
 			}
 			const userId = encodeURIComponent(text(form, "user"));
 			if (action === "change-role") {
