@@ -107,7 +107,8 @@ test("the drawer opens and closes with JavaScript off, and holds nothing", async
 test("an admin's navigation on a phone is the same drawer", async ({ page }) => {
 	test.skip(!EMAIL || !PASSWORD, "MONOPANE_ADMIN_EMAIL and MONOPANE_ADMIN_PASSWORD are not set");
 	await page.goto("/admin");
-	await page.getByLabel("Email").fill(EMAIL);
+	await page.getByRole("link", { name: "Sign in with a Monopane account instead" }).click();
+	await page.getByLabel("Email", { exact: true }).fill(EMAIL);
 	await page.getByLabel("Password").fill(PASSWORD);
 	await page.getByRole("button", { name: "Sign in", exact: true }).click();
 	await page.getByRole("button", { name: "Allow" }).click();
@@ -143,8 +144,8 @@ test("an admin's navigation on a phone is the same drawer", async ({ page }) => 
 	// After leaving, the next sign-in asks for the password again, even though
 	// Monopane still remembers this browser.
 	await page.goto("/admin");
-	await expect(page.getByLabel("Password")).toBeVisible();
-	await page.getByLabel("Email").fill(EMAIL);
+	await page.getByRole("link", { name: "Sign in with a Monopane account instead" }).click();
+	await page.getByLabel("Email", { exact: true }).fill(EMAIL);
 	await page.getByLabel("Password").fill(PASSWORD);
 	await page.getByRole("button", { name: "Sign in", exact: true }).click();
 	await page.getByRole("button", { name: "Allow" }).click();

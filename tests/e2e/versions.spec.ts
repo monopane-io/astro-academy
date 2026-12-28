@@ -35,7 +35,8 @@ async function api(request: APIRequestContext, method: string, path: string, dat
 
 async function signIn(page: Page, path: string) {
 	await page.goto(path);
-	await page.getByLabel("Email").fill(EMAIL);
+	await page.getByRole("link", { name: "Sign in with a Monopane account instead" }).click();
+	await page.getByLabel("Email", { exact: true }).fill(EMAIL);
 	await page.getByLabel("Password").fill(PASSWORD);
 	await page.getByRole("button", { name: "Sign in", exact: true }).click();
 	await page.getByRole("button", { name: "Allow" }).click();

@@ -138,7 +138,8 @@ test("a learner hands in, an admin grades it from Grading, and a pass completes 
 
 	// --- The admin grades it from Grading ----------------------------------------
 	await admin.goto("/admin");
-	await admin.getByLabel("Email").fill(EMAIL);
+	await admin.getByRole("link", { name: "Sign in with a Monopane account instead" }).click();
+	await admin.getByLabel("Email", { exact: true }).fill(EMAIL);
 	await admin.getByLabel("Password").fill(PASSWORD);
 	await admin.getByRole("button", { name: "Sign in", exact: true }).click();
 	await admin.getByRole("button", { name: "Allow" }).click();

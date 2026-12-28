@@ -26,7 +26,8 @@ test("an admin uploads a SCORM package, and a user plays it in the lesson", asyn
 	const heading = page.getByRole("heading", { level: 1 });
 
 	await page.goto("/admin");
-	await page.getByLabel("Email").fill(EMAIL);
+	await page.getByRole("link", { name: "Sign in with a Monopane account instead" }).click();
+	await page.getByLabel("Email", { exact: true }).fill(EMAIL);
 	await page.getByLabel("Password").fill(PASSWORD);
 	await page.getByRole("button", { name: "Sign in", exact: true }).click();
 	await page.getByRole("button", { name: "Allow" }).click();
@@ -151,7 +152,8 @@ test("an admin imports several packages at once, each a draft course or a reason
 }) => {
 	test.skip(!EMAIL || !PASSWORD, "MONOPANE_ADMIN_EMAIL and MONOPANE_ADMIN_PASSWORD are not set");
 	await page.goto("/admin/import");
-	await page.getByLabel("Email").fill(EMAIL);
+	await page.getByRole("link", { name: "Sign in with a Monopane account instead" }).click();
+	await page.getByLabel("Email", { exact: true }).fill(EMAIL);
 	await page.getByLabel("Password").fill(PASSWORD);
 	await page.getByRole("button", { name: "Sign in", exact: true }).click();
 	await page.getByRole("button", { name: "Allow" }).click();
@@ -179,7 +181,8 @@ test("an admin imports several packages at once, each a draft course or a reason
 test("an admin makes courses from SCORM zips where courses are made", async ({ page }) => {
 	test.skip(!EMAIL || !PASSWORD, "MONOPANE_ADMIN_EMAIL and MONOPANE_ADMIN_PASSWORD are not set");
 	await page.goto("/admin/courses");
-	await page.getByLabel("Email").fill(EMAIL);
+	await page.getByRole("link", { name: "Sign in with a Monopane account instead" }).click();
+	await page.getByLabel("Email", { exact: true }).fill(EMAIL);
 	await page.getByLabel("Password").fill(PASSWORD);
 	await page.getByRole("button", { name: "Sign in", exact: true }).click();
 	await page.getByRole("button", { name: "Allow" }).click();

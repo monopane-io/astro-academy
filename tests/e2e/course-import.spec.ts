@@ -46,7 +46,8 @@ test("an admin imports a course from its export file under another slug", async 
 			.setInputFiles({ name: "course.json", mimeType: "application/json", buffer });
 
 	await page.goto("/admin");
-	await page.getByLabel("Email").fill(EMAIL);
+	await page.getByRole("link", { name: "Sign in with a Monopane account instead" }).click();
+	await page.getByLabel("Email", { exact: true }).fill(EMAIL);
 	await page.getByLabel("Password").fill(PASSWORD);
 	await page.getByRole("button", { name: "Sign in", exact: true }).click();
 	await page.getByRole("button", { name: "Allow" }).click();

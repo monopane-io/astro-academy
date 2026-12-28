@@ -104,7 +104,8 @@ async function signIn(browser: Browser, [email, password]: string[], base?: stri
 	const context = await browser.newContext(base ? { baseURL: base } : {});
 	const page = await context.newPage();
 	await page.goto("/admin");
-	await page.getByLabel("Email").fill(email as string);
+	await page.getByRole("link", { name: "Sign in with a Monopane account instead" }).click();
+	await page.getByLabel("Email", { exact: true }).fill(email as string);
 	await page.getByLabel("Password").fill(password as string);
 	await page.getByRole("button", { name: "Sign in", exact: true }).click();
 	await page.getByRole("button", { name: "Allow" }).click();
@@ -898,7 +899,6 @@ test.describe("the admin area, as local admins who have no Monopane account", ()
 	) {
 		const page = await (await browser.newContext()).newPage();
 		await page.goto("/admin");
-		await page.getByRole("button", { name: "Continue with your work email" }).click();
 		await page.getByLabel("Work email").fill(person.email);
 		await page.getByRole("button", { name: "Continue" }).click();
 		await expect(page).toHaveURL(new RegExp(`^${PROVIDER.replaceAll(".", "\\.")}/`));

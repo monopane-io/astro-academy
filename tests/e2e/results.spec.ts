@@ -80,7 +80,8 @@ test("a quiz's results show the question everyone got wrong, from the lesson's R
 	}
 
 	await page.goto("/admin");
-	await page.getByLabel("Email").fill(EMAIL);
+	await page.getByRole("link", { name: "Sign in with a Monopane account instead" }).click();
+	await page.getByLabel("Email", { exact: true }).fill(EMAIL);
 	await page.getByLabel("Password").fill(PASSWORD);
 	await page.getByRole("button", { name: "Sign in", exact: true }).click();
 	await page.getByRole("button", { name: "Allow" }).click();

@@ -137,7 +137,8 @@ test("a course taken in order: the next lesson is locked until the one before is
 /** Sign in at Monopane from /admin and land back in the admin area. */
 async function signInAsAdmin(page: import("@playwright/test").Page) {
 	await page.goto("/admin");
-	await page.getByLabel("Email").fill(EMAIL);
+	await page.getByRole("link", { name: "Sign in with a Monopane account instead" }).click();
+	await page.getByLabel("Email", { exact: true }).fill(EMAIL);
 	await page.getByLabel("Password").fill(PASSWORD);
 	await page.getByRole("button", { name: "Sign in", exact: true }).click();
 	await page.getByRole("button", { name: "Allow" }).click();

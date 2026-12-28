@@ -65,7 +65,8 @@ async function signedIn(
 	const page = await context.newPage();
 	const [email, password] = PEOPLE[who];
 	await page.goto("/admin/settings");
-	await page.getByLabel("Email").fill(email);
+	await page.getByRole("link", { name: "Sign in with a Monopane account instead" }).click();
+	await page.getByLabel("Email", { exact: true }).fill(email);
 	await page.getByLabel("Password").fill(password);
 	await page.getByRole("button", { name: "Sign in", exact: true }).click();
 	await page.getByRole("button", { name: "Allow" }).click();

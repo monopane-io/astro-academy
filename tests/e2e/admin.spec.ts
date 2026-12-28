@@ -85,7 +85,8 @@ test("an admin signs in with Monopane and sees every course, drafts included", a
 	// --- Sign in at Monopane --------------------------------------------------
 	await page.goto("/admin");
 	await expect(page).toHaveURL(new RegExp(`^${API_URL.replace(/[.]/g, "\\.")}/oauth/authorize`));
-	await page.getByLabel("Email").fill(EMAIL);
+	await page.getByRole("link", { name: "Sign in with a Monopane account instead" }).click();
+	await page.getByLabel("Email", { exact: true }).fill(EMAIL);
 	await page.getByLabel("Password").fill(PASSWORD);
 	await page.getByRole("button", { name: "Sign in", exact: true }).click();
 	// Monopane says which project and which site, and what the site may do.
@@ -187,7 +188,8 @@ async function signInAsAdmin(
 	as: { email: string; password: string } = { email: EMAIL, password: PASSWORD },
 ) {
 	await page.goto("/admin");
-	await page.getByLabel("Email").fill(as.email);
+	await page.getByRole("link", { name: "Sign in with a Monopane account instead" }).click();
+	await page.getByLabel("Email", { exact: true }).fill(as.email);
 	await page.getByLabel("Password").fill(as.password);
 	await page.getByRole("button", { name: "Sign in", exact: true }).click();
 	await page.getByRole("button", { name: "Allow" }).click();
