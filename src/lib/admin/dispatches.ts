@@ -11,9 +11,9 @@
  * person is and receives their grade, and the package does not play. That
  * LMS is registered for the one dispatch, or once for the project as an LMS
  * platform (lib/admin/platforms.ts) that offers the course to its teachers.
- * Making, turning off and deleting one, replacing its package's key,
- * downloading its package, setting up LTI and reading who is in an LMS
- * course are for the project's owners and admins; Monopane refuses anyone
+ * Making one, changing its limits, turning it off and deleting it, replacing
+ * its package's key, downloading its package, setting up LTI and reading who
+ * is in an LMS course are for the project's owners and admins; Monopane refuses anyone
  * else and the page says so. A local admin with the role Recipient (a
  * client's person) downloads packages too: /admin/dispatches lists every
  * dispatch of the project, with its packages for whoever may, and is all a
@@ -32,6 +32,7 @@ import {
 	go,
 	handle,
 	longDate,
+	mayChange,
 	minutesLeft,
 	signedIn,
 	text,
@@ -84,6 +85,8 @@ export interface DispatchRow {
 	/** Launched through LTI 1.3 (a registration of its own or a platform), and where that is set up. */
 	lti: boolean;
 	ltiHref: string;
+	/** Where its name and limits are changed. */
+	limitsHref: string;
 	/** The People page narrowed to the people this dispatch made. */
 	peopleHref: string;
 }
@@ -151,21 +154,49 @@ function endOfDay(value: string | undefined): string | null {
 	return new Date(`${value}T23:59:59Z`).toISOString();
 }
 
-async function make(context: PageContext, api: AdminApi, courseId: string, form: FormData) {
+/** A dispatch's name and limits for its form, and what they were (`...Was`), to tell a change. */
+function limitValues(dispatch: ApiDispatch): Record<string, string> {
+	const values = {
+		name: dispatch.name,
+		maxUsers: dispatch.maxUsers?.toString() ?? "",
+		endsOn: dispatch.expiresAt?.slice(0, 10) ?? "",
+		allowedOrigins: dispatch.allowedOrigins.join(" "),
+	};
+	return {
+		...values,
+		...Object.fromEntries(Object.entries(values).map(([name, value]) => [`${name}Was`, value])),
+	};
+}
+
+/**
+ * The name and limits a form changed, and no other: an end set to the minute
+ * elsewhere, or seats bought while the form was open, stay as they are. A new
+ * dispatch's form has no `...Was`, so it sends whatever was filled in.
+ */
+function limitsFrom(form: FormData) {
+	const changed = (name: string) => text(form, name) !== text(form, `${name}Was`);
 	const limit = text(form, "maxUsers");
 	const maxUsers = limit === "" ? null : Number(limit);
-	if (maxUsers !== null && (!Number.isInteger(maxUsers) || maxUsers < 1)) {
+	if (changed("maxUsers") && maxUsers !== null && (!Number.isInteger(maxUsers) || maxUsers < 1)) {
 		throw new AdminRequestFailed(400, "The number of users is a whole number, 1 or more.");
 	}
+	return {
+		...(changed("name") && { name: text(form, "name") }),
+		...(changed("maxUsers") && { maxUsers }),
+		...(changed("endsOn") && { expiresAt: endOfDay(optional(form, "endsOn")) }),
+		...(changed("allowedOrigins") && {
+			allowedOrigins: text(form, "allowedOrigins")
+				.split(/[\s,]+/)
+				.filter(Boolean),
+		}),
+	};
+}
+
+async function make(context: PageContext, api: AdminApi, courseId: string, form: FormData) {
 	const platformId = optional(form, "ltiPlatformId");
 	await api.send<ApiDispatch>("POST", "/dispatches", {
 		courseId,
-		name: text(form, "name"),
-		maxUsers,
-		expiresAt: endOfDay(optional(form, "endsOn")),
-		allowedOrigins: text(form, "allowedOrigins")
-			.split(/[\s,]+/)
-			.filter(Boolean),
+		...limitsFrom(form),
 		ltiPlatformId: platformId ?? null,
 	});
 	return go(
@@ -219,6 +250,7 @@ async function dispatchRows(
 					})),
 		lti: Boolean(dispatch.lti || dispatch.ltiPlatformId),
 		ltiHref: ltiPath(dispatch.courseId, dispatch.id),
+		limitsHref: `${dispatchesPath(dispatch.courseId)}/${dispatch.id}/limits`,
 		peopleHref: `/admin/users?dispatch=${encodeURIComponent(dispatch.id)}`,
 	}));
 }
@@ -323,6 +355,44 @@ export function courseDispatchesPage(context: PageContext): Promise<PageResult<D
 			done: doneMessage(context),
 			// A package the download refused comes back here with Monopane's reason.
 			error: result.error ?? errorMessage(context),
+			minutesLeft: minutesLeft(session.expires),
+		};
+	});
+}
+
+export interface DispatchLimitsData extends AdminPage {
+	course: CourseHead;
+	dispatch: { name: string; userCount: number };
+	dispatchesHref: string;
+	values: Record<string, string>;
+}
+
+/** Changing a dispatch's limits (/admin/courses/<id>/dispatches/<dispatchId>/limits), for whoever may. */
+export function dispatchLimitsPage(context: PageContext): Promise<PageResult<DispatchLimitsData>> {
+	const off = dispatchesOff(context);
+	if (off) return Promise.resolve({ response: off });
+	return signedIn(context, async (api, session) => {
+		const courseId = context.params.courseId ?? "";
+		const dispatchId = context.params.dispatchId ?? "";
+		const back = dispatchesPath(courseId);
+		if (!(await mayChange(context, "project.dispatches.manage"))) return context.redirect(back);
+		const result = await handle(context, async (form) => {
+			await api.send("PATCH", `/dispatches/${dispatchId}`, limitsFrom(form));
+			return go(context, back, "Limits saved: it keeps working in their LMS");
+		});
+		if (result instanceof Response) return result;
+
+		const course = await found(context, api.get<ApiCourse>(`/courses/${courseId}`));
+		if (course instanceof Response) return course;
+		const dispatch = await found(context, api.get<ApiDispatch>(`/dispatches/${dispatchId}`));
+		if (dispatch instanceof Response) return dispatch;
+		if (dispatch.courseId !== courseId) return context.rewrite("/404");
+		return {
+			course: courseHead(course),
+			dispatch: { name: dispatch.name, userCount: dispatch.userCount },
+			dispatchesHref: back,
+			values: result.typed ?? limitValues(dispatch),
+			error: result.error,
 			minutesLeft: minutesLeft(session.expires),
 		};
 	});

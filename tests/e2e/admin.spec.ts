@@ -730,6 +730,29 @@ test("an admin sends a course to another LMS, downloads its package and turns it
 	expect(zip.includes("imsmanifest.xml")).toBe(true);
 	expect(zip.includes("2004 4th Edition")).toBe(true);
 
+	// More seats and an end date, then a limit taken away; the day stays as it was.
+	await page.goto(page.url());
+	const editLimits = async () => {
+		await page.getByLabel(`Actions for ${name}`, { exact: true }).click();
+		await page.getByRole("link", { name: "Edit limits", exact: true }).click();
+		await expect(page).toHaveURL(/\/limits$/, { timeout: 20_000 });
+	};
+	await editLimits();
+	await expect(page.getByLabel("Sent to", { exact: true })).toHaveValue(name);
+	await expect(page.getByLabel(/^Users/)).toHaveValue("5");
+	await page.getByLabel(/^Users/).fill("8");
+	await page.getByLabel(/^Ends after/).fill("2035-06-30");
+	await page.getByRole("button", { name: "Save limits" }).click();
+	await expect(done).toContainText("Limits saved");
+	await expect(row).toContainText("0 of 8 users");
+	await expect(row).toContainText("ends 30 June 2035");
+	await editLimits();
+	await expect(page.getByLabel(/^Ends after/)).toHaveValue("2035-06-30");
+	await page.getByLabel(/^Users/).fill("");
+	await page.getByRole("button", { name: "Save limits" }).click();
+	await expect(row).toContainText("0 users");
+	await expect(row).toContainText("ends 30 June 2035");
+
 	await page.goto(page.url());
 	await rowAction("Turn off");
 	await expect(done).toContainText("Dispatch turned off");

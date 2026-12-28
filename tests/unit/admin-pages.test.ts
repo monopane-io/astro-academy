@@ -8,7 +8,11 @@ import {
 	useModulePage,
 } from "../../src/lib/admin/content";
 import { crmPage, crmPeoplePage } from "../../src/lib/admin/crm";
-import { dispatchLtiPage, projectDispatchesPage } from "../../src/lib/admin/dispatches";
+import {
+	dispatchLimitsPage,
+	dispatchLtiPage,
+	projectDispatchesPage,
+} from "../../src/lib/admin/dispatches";
 import { importPage, newPersonPage } from "../../src/lib/admin/people";
 import { platformPage } from "../../src/lib/admin/platforms";
 import { coursePreviewPage, lessonPreviewPage } from "../../src/lib/admin/preview";
@@ -1191,6 +1195,50 @@ describe("an LMS registration form that was refused", () => {
 			clientId: "abc",
 			requireStorage: "on",
 		});
+	});
+});
+
+describe("a dispatch's limits", () => {
+	const MANAGE = ["project.dispatches.manage"];
+	const answers = {
+		"GET /courses/crs_1": { id: "crs_1", title: "Course", slug: "course", status: "published" },
+		"GET /dispatches/dsp_1": {
+			id: "dsp_1",
+			courseId: "crs_1",
+			name: "Acme",
+			maxUsers: 50,
+			userCount: 12,
+			expiresAt: "2027-06-30T09:15:00.000Z",
+			allowedOrigins: [],
+		},
+	};
+	const page = (form?: Record<string, string>) =>
+		dispatchLimitsPage(
+			adminPage("/admin/courses/crs_1/dispatches/dsp_1/limits", {
+				params: { courseId: "crs_1", dispatchId: "dsp_1" },
+				form,
+			}),
+		);
+
+	it("sends only what was changed, and null for a limit that was cleared", async () => {
+		const calls = monopane({ ...answers, "PATCH /dispatches/dsp_1": {} }, MANAGE);
+		const { values } = (await page()).data ?? {};
+		expect(values).toMatchObject({ name: "Acme", maxUsers: "50", endsOn: "2027-06-30" });
+		const saved = await page({ ...values, maxUsers: "" });
+		expect(location(saved)).toMatch(/^\/admin\/courses\/crs_1\/dispatches\?done=/);
+		expect(calls.find((call) => call.method === "PATCH")?.body).toEqual({ maxUsers: null });
+	});
+
+	it("keeps what was typed when the save is refused", async () => {
+		monopane({ ...answers, "PATCH /dispatches/dsp_1": refusal(503, "Try again.") }, MANAGE);
+		const result = await page({ name: "Acme Ltd", nameWas: "Acme" });
+		expect(result.data?.error).toBe("Try again.");
+		expect(result.data?.values.name).toBe("Acme Ltd");
+	});
+
+	it("is not shown to someone who may not manage dispatches", async () => {
+		monopane(answers);
+		expect(location(await page())).toBe("/admin/courses/crs_1/dispatches");
 	});
 });
 

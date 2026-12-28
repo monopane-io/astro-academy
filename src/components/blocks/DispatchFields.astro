@@ -1,0 +1,66 @@
+---
+import Field from "../ui/Field.astro";
+
+/**
+ * Who a dispatch is sent to and its limits, inside a FormCard: making one
+ * and changing one use the same fields. What goes in the slot comes after
+ * the name. For one that exists, `values` carries what Monopane held
+ * (`...Was`) too, so a save sends only what changed.
+ */
+interface Props {
+	values: Record<string, string>;
+	/** The people its LMS has sent so far, for a dispatch that exists. */
+	userCount?: number;
+}
+
+const { values, userCount } = Astro.props;
+---
+
+<Field
+	label="Sent to"
+	name="name"
+	value={values.name}
+	required
+	maxlength="120"
+	placeholder="Acme Corp"
+	hint="Who gets it: a client, a partner. Only you see this name."
+/>
+<slot />
+<Field
+	label="Users"
+	name="maxUsers"
+	type="number"
+	value={values.maxUsers}
+	min={values.maxUsersWas === "0" ? "0" : "1"}
+	max="1000000"
+	optional
+	narrow
+	hint={
+		userCount === undefined
+			? "The most users their LMS may send. Past it, a new user is told the course is full."
+			: `Users there now: ${userCount}. With a lower limit, nobody loses access and nobody new gets in.`
+	}
+/>
+<Field
+	label="Ends after"
+	name="endsOn"
+	type="date"
+	value={values.endsOn}
+	optional
+	narrow
+	hint="After this day the package shows a message instead of the course."
+/>
+<Field
+	label="LMS addresses"
+	name="allowedOrigins"
+	value={values.allowedOrigins}
+	optional
+	placeholder="https://lms.example.com"
+	hint="Only these may show the course, separated by spaces. Left empty, any may."
+/>
+{
+	["name", "maxUsers", "endsOn", "allowedOrigins"]
+		.map((name) => `${name}Was`)
+		.filter((name) => name in values)
+		.map((name) => <input type="hidden" name={name} value={values[name]} />)
+}

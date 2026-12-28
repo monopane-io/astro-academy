@@ -441,7 +441,8 @@ other language, side by side on a wide screen and the original above on a
 phone; without `canChange` the translation is shown as words too),
 `SurveyEditor` (the questions
 of the survey after a course: the overall rating first, which cannot be
-removed, a form for its words, and one to add a question), `SessionFields` (a
+removed, a form for its words, and one to add a question), `DispatchFields` (who a
+dispatch is sent to and its limits, inside a `FormCard`), `SessionFields` (a
 live session's date, start time, time zone, length, places, meeting link,
 place and host, inside the FormCard that schedules one and the one that
 changes it), `PackageUpload` (a SCORM

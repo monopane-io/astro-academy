@@ -1,6 +1,7 @@
 ---
 import CourseHeader from "../../../../../components/blocks/CourseHeader.astro";
 import DeleteAction from "../../../../../components/blocks/DeleteAction.astro";
+import DispatchFields from "../../../../../components/blocks/DispatchFields.astro";
 import Empty from "../../../../../components/blocks/Empty.astro";
 import FormCard from "../../../../../components/blocks/FormCard.astro";
 import ItemList from "../../../../../components/blocks/ItemList.astro";
@@ -73,6 +74,7 @@ const canManage = await mayChange(Astro, "project.dispatches.manage");
 									<MenuItem href={dispatch.ltiHref}>
 										{dispatch.lti ? "LTI 1.3 set-up" : "Set up LTI 1.3"}
 									</MenuItem>
+									<MenuItem href={dispatch.limitsHref}>Edit limits</MenuItem>
 									<MenuItem
 										fields={{ do: "toggle-dispatch", id: dispatch.id, enabled: String(!dispatch.enabled) }}
 									>
@@ -117,60 +119,25 @@ const canManage = await mayChange(Astro, "project.dispatches.manage");
 
 	{canManage && <Section title="Send it to another LMS" id="new-dispatch">
 		<FormCard do="make-dispatch">
-			<Field
-				label="Sent to"
-				name="name"
-				value={values.name}
-				required
-				maxlength="120"
-				placeholder="Acme Corp"
-				hint="Who gets it: a client, a partner. Only you see this name."
-			/>
-			{
-				data.platforms.length > 0 && (
-					<Field
-						label="How it reaches their LMS"
-						name="ltiPlatformId"
-						as="select"
-						hint="A package to load into their LMS, or offered on one of your LTI platforms, whose teachers add it from their content selection."
-					>
-						<option value="" selected={!values.ltiPlatformId}>A package</option>
-						{data.platforms.map((platform) => (
-							<option value={platform.id} selected={values.ltiPlatformId === platform.id}>
-								Offered by {platform.name}
-							</option>
-						))}
-					</Field>
-				)
-			}
-			<Field
-				label="Users"
-				name="maxUsers"
-				type="number"
-				value={values.maxUsers}
-				min="1"
-				max="1000000"
-				optional
-				narrow
-				hint="The most users their LMS may send. Past it, a new user is told the course is full."
-			/>
-			<Field
-				label="Ends after"
-				name="endsOn"
-				type="date"
-				value={values.endsOn}
-				optional
-				narrow
-				hint="After this day the package shows a message instead of the course."
-			/>
-			<Field
-				label="LMS addresses"
-				name="allowedOrigins"
-				value={values.allowedOrigins}
-				optional
-				placeholder="https://lms.example.com"
-				hint="Only these may show the course, separated by spaces. Left empty, any may."
-			/>
+			<DispatchFields values={values}>
+				{
+					data.platforms.length > 0 && (
+						<Field
+							label="How it reaches their LMS"
+							name="ltiPlatformId"
+							as="select"
+							hint="A package to load into their LMS, or offered on one of your LTI platforms, whose teachers add it from their content selection."
+						>
+							<option value="" selected={!values.ltiPlatformId}>A package</option>
+							{data.platforms.map((platform) => (
+								<option value={platform.id} selected={values.ltiPlatformId === platform.id}>
+									Offered by {platform.name}
+								</option>
+							))}
+						</Field>
+					)
+				}
+			</DispatchFields>
 			<Button slot="actions" variant="primary" type="submit">Make dispatch</Button>
 		</FormCard>
 	</Section>}

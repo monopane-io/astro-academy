@@ -13,6 +13,7 @@ import CoursePath from "../components/blocks/CoursePath.astro";
 import CredentialShare from "../components/blocks/CredentialShare.astro";
 import CurrentCourse from "../components/blocks/CurrentCourse.astro";
 import Discussion from "../components/blocks/Discussion.astro";
+import DispatchFields from "../components/blocks/DispatchFields.astro";
 import Empty from "../components/blocks/Empty.astro";
 import Facts from "../components/blocks/Facts.astro";
 import FeaturedCourse from "../components/blocks/FeaturedCourse.astro";
@@ -649,7 +650,7 @@ const handInSample = (status: "waiting" | "not_passed" | "passed"): HandInView =
 		</ol>
 	</Section>
 
-	<Section title="Fields written once" description="Ours: groups of Fields that two admin pages share, inside a FormCard. LtiRegistrationFields is what an LMS gives you; TrainingAudienceFields says who a training reaches, under its choice in the Who list.">
+	<Section title="Fields written once" description="Ours: groups of Fields that two admin pages share, inside a FormCard. LtiRegistrationFields is what an LMS gives you; TrainingAudienceFields says who a training reaches, under its choice in the Who list; DispatchFields is who a course is sent to and its limits.">
 		<div class="grid gap-4 md:grid-cols-2">
 			<Card title="LTI registration">
 				<FieldGroup>
@@ -671,6 +672,11 @@ const handInSample = (status: "waiting" | "not_passed" | "passed"): HandInView =
 						</RadioGroup>
 					</FieldGroup>
 				</form>
+			</Card>
+			<Card title="A dispatch and its limits">
+				<FieldGroup>
+					<DispatchFields values={{ name: "Acme Corp", maxUsers: "50" }} userCount={12} />
+				</FieldGroup>
 			</Card>
 		</div>
 	</Section>

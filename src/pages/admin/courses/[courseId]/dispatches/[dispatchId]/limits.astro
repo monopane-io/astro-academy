@@ -1,0 +1,32 @@
+---
+import CourseHeader from "../../../../../../components/blocks/CourseHeader.astro";
+import DispatchFields from "../../../../../../components/blocks/DispatchFields.astro";
+import FormCard from "../../../../../../components/blocks/FormCard.astro";
+import Notice from "../../../../../../components/blocks/Notice.astro";
+import Section from "../../../../../../components/blocks/Section.astro";
+import Button from "../../../../../../components/ui/Button.astro";
+import Admin from "../../../../../../layouts/Admin.astro";
+import { dispatchLimitsPage } from "../../../../../../lib/admin/dispatches";
+import { mayChange } from "../../../../../../lib/admin/pages";
+
+const { response, data } = await dispatchLimitsPage(Astro);
+if (response) return response;
+const { course, dispatch, dispatchesHref, values } = data;
+const canChange = await mayChange(Astro, "project.content.write");
+---
+
+<Admin title={`Limits for ${dispatch.name}`} minutesLeft={data.minutesLeft}>
+	<Notice error={data.error} />
+	<CourseHeader course={course} tab="dispatches" canChange={canChange} />
+	<Section
+		title={`Limits for ${dispatch.name}`}
+		id="limits"
+		description="It keeps working in their LMS: there is nothing to send them again."
+	>
+		<FormCard do="save-limits">
+			<DispatchFields values={values} userCount={dispatch.userCount} />
+			<Button slot="actions" href={dispatchesHref}>Cancel</Button>
+			<Button slot="actions" variant="primary" type="submit">Save limits</Button>
+		</FormCard>
+	</Section>
+</Admin>
