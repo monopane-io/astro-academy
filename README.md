@@ -63,7 +63,7 @@ npm 12 does not run a dependency's install script unless `package.json` allows i
 
 ### 2. Create a project and a key in Monopane
 
-1. Open the link in your invite email and register. You are asked for an organization name and a project name; any names will do.
+1. Open the link in your invite email and register. The console asks what you want to do first, which you can skip, and for one name, **Your company or team**. Before you continue, open **More options** and choose **Your own code** under **Academy**.
 2. In the console, open **Settings** and copy the **Project ID**. It starts with `prj_`.
 3. Open **API Keys**, create a key, and copy it. It is shown once.
 
