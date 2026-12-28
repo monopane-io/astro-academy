@@ -6,7 +6,7 @@ import {
 	assignmentsPage,
 	reportPage,
 } from "../../src/lib/admin/training";
-import { adminPage, list, location, monopane } from "./admin-harness";
+import { type Call, adminPage, list, location, monopane, refusal } from "./admin-harness";
 
 vi.mock("cloudflare:workers", () => ({ env: {} }));
 afterEach(() => vi.unstubAllGlobals());
@@ -182,5 +182,34 @@ describe("assigning to named people", () => {
 		const text = decodeURIComponent(location(result) ?? "").replace(/\+/g, " ");
 		expect(text).toContain("ghost19@acme.com and 60 more.");
 		expect(text).not.toContain("ghost20@acme.com");
+	});
+
+	it("finds people by the two words shown for them while names are hidden (#1172)", async () => {
+		const calls = monopane({
+			...answers,
+			"GET /users": (call: Call) =>
+				call.query.has("q")
+					? list(
+							call.query.get("q") === "Quiet Maple"
+								? [{ id: "usr_1", externalId: "usr_1", email: null, standIn: "Quiet Maple" }]
+								: [],
+						)
+					: refusal(403, "This project hides people's names.", "NAMES_HIDDEN"),
+			"POST /assignments": { created: 1, data: [{}] },
+		});
+		const result = await assignPage(
+			adminPage("/admin/training/assign", {
+				form: {
+					target: "course:crs_draft",
+					dueAt: "2027-01-31",
+					who: "people",
+					people: "Quiet Maple\nann@acme.com",
+				},
+			}),
+		);
+		expect(
+			calls.find((call) => call.path === "/assignments" && call.method === "POST")?.body,
+		).toMatchObject({ userIds: ["usr_1"] });
+		expect(decodeURIComponent(location(result) ?? "")).toContain("ann@acme.com");
 	});
 });

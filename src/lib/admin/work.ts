@@ -30,6 +30,8 @@ import { plainReference } from "./plain-words";
 export interface WorkUser {
 	id: string;
 	externalId: string;
+	/** The two words shown for them, while the project hides names. */
+	standIn?: string;
 	displayName: string | null;
 	email: string | null;
 	department?: string | null;
@@ -151,10 +153,15 @@ export interface WorkFormData {
 /** How many people a file names: its lines after the first. */
 export const linesIn = (csv: string) => csv.trimEnd().split(/\r?\n/).length - 1;
 
-/** The person whose address this is, among the academy's people; null when nobody has it. */
+/** The person whose address this is (or whose stand-in, where names are hidden); null when nobody's. */
 export async function personByEmail(api: AdminApi, email: string): Promise<WorkUser | null> {
 	const found = await api.get<Page<WorkUser>>("/users", { q: email, limit: 100 });
-	return found.data.find((user) => user.email?.toLowerCase() === email.toLowerCase()) ?? null;
+	const lower = email.toLowerCase();
+	return (
+		found.data.find(
+			(user) => user.email?.toLowerCase() === lower || user.standIn?.toLowerCase() === lower,
+		) ?? null
+	);
 }
 
 /** `/admin/users/<id>/work`: one person's work details, and the form that changes them. */
@@ -180,8 +187,10 @@ export function workPage(context: PageContext): Promise<PageResult<WorkFormData>
 			if (!canChange || text(form, "do") !== "save-work") {
 				throw new AdminRequestFailed(400, "That cannot be done here.");
 			}
-			const change: Record<string, string | null> = {};
+			const change: Record<string, string | null | undefined> = {};
 			for (const { key } of WORK_FIELDS) change[key] = text(form, key).slice(0, 200) || null;
+			// Hidden with the names, so shown empty: left as it is unless one is typed.
+			if (user.standIn && !change.employeeNumber) change.employeeNumber = undefined;
 			const language = text(form, "language");
 			if (language && !tags.includes(language)) {
 				throw new AdminRequestFailed(400, "Choose one of the academy's languages.");

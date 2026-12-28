@@ -101,6 +101,8 @@ interface ApiReport {
 interface ApiUser {
 	id: string;
 	externalId: string;
+	/** The two words shown for them, while the project hides names. */
+	standIn?: string;
 	displayName: string | null;
 	email: string | null;
 }
@@ -279,8 +281,12 @@ export async function findPerson(api: AdminApi, name: string): Promise<ApiUser |
 	// only contains what was typed.
 	const lower = name.toLowerCase();
 	return (
-		page.data.find((user) => user.email?.toLowerCase() === lower || user.externalId === name) ??
-		page.data.find((user) => user.externalId.toLowerCase().endsWith(`:${lower}`))
+		page.data.find(
+			(user) =>
+				user.email?.toLowerCase() === lower ||
+				user.standIn?.toLowerCase() === lower ||
+				user.externalId === name,
+		) ?? page.data.find((user) => user.externalId.toLowerCase().endsWith(`:${lower}`))
 	);
 }
 
@@ -372,13 +378,30 @@ export async function findPeople(api: AdminApi, names: string[]): Promise<Map<st
 		).flatMap((page) => page.data);
 
 	const addresses = names.filter((name) => name.includes("@"));
-	const [byEmail, byReference] = await Promise.all([
-		lookUp(
-			"emails",
-			addresses.map((name) => name.toLowerCase()),
-		),
-		lookUp("externalIds", names),
-	]);
+	let byEmail: ApiUser[];
+	let byReference: ApiUser[];
+	try {
+		[byEmail, byReference] = await Promise.all([
+			lookUp(
+				"emails",
+				addresses.map((name) => name.toLowerCase()),
+			),
+			lookUp("externalIds", names),
+		]);
+	} catch (failure) {
+		if (!(failure instanceof AdminRequestFailed) || failure.code !== "NAMES_HIDDEN") throw failure;
+		// Names are hidden: each is looked for by the two words shown for them.
+		// shortcut: a search each, ten at a time; a list filter by stand-in if lists of hundreds are typed.
+		for (const slice of slices(names, 10)) {
+			await Promise.all(
+				slice.map(async (name) => {
+					const person = await findPerson(api, name);
+					if (person) found.set(name, person);
+				}),
+			);
+		}
+		return found;
+	}
 	for (const name of names) {
 		const lower = name.toLowerCase();
 		const person =
