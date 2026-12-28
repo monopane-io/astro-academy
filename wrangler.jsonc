@@ -2,7 +2,9 @@
 	// Change "name" to rename the Worker (and its workers.dev address).
 	"name": "astro-academy",
 	"compatibility_date": "2026-11-01",
-	"compatibility_flags": ["nodejs_compat"],
+	// The second: the site's server may fetch an address on the site's own
+	// domain, as the academy's logo is when Monopane keeps it (src/lib/card.ts).
+	"compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
 	"observability": { "enabled": true },
 
 	// Settings that are not secret. Secrets (MONOPANE_API_KEY, SESSION_SECRET,

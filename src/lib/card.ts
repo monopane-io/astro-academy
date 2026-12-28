@@ -7,6 +7,7 @@ import satori, { init } from "satori/standalone";
 import theme from "../styles/global.css?raw";
 import { FONTS } from "./brand";
 import { type Cover, coverOf, declared } from "./covers";
+import { cached } from "./monopane";
 
 /**
  * A page's social card: the picture shown where its link is shared, 1200 by
@@ -31,6 +32,14 @@ const WIDTH = 1200;
 const HEIGHT = 630;
 /** The longest the logo may take to arrive: the card is drawn without it after. */
 const LOGO_MS = 3000;
+/**
+ * How long the logo is remembered, or that there was none to draw: past the
+ * first, the card still uses it while it is fetched again behind the reply.
+ */
+const LOGO_SECONDS = 300;
+const LOGO_STALE_SECONDS = 3000;
+/** The last logo drawn: kept when fetching it again fails, as one slow answer would lose it. */
+let last: { url: string; logo: string } | null = null;
 
 /** Each WebAssembly module started once; one whose start failed is tried again by the next card. */
 const starts: (Promise<unknown> | null)[] = [null, null];
@@ -65,8 +74,7 @@ function drawable(body: Uint8Array, said: string): string | null {
 }
 
 /** The logo as a data address the card can draw, or null when it cannot be had or drawn. */
-async function logoOf(url: string | null): Promise<string | null> {
-	if (!url) return null;
+async function logoOf(url: string): Promise<string | null> {
 	try {
 		// Named, as many image hosts refuse a request that is not.
 		const res = await fetch(url, {
@@ -99,7 +107,14 @@ const box = (style: Record<string, unknown>, children?: unknown): Node => ({
  * letter instead, rather than without a card.
  */
 export async function renderCard(card: Card): Promise<Uint8Array> {
-	const [logo] = await Promise.all([logoOf(card.logoUrl), started()]);
+	const { logoUrl } = card;
+	const read = async (url: string) => (await logoOf(url)) ?? (last?.url === url ? last.logo : null);
+	const [logo] = await Promise.all([
+		logoUrl &&
+			cached(`card-logo:${logoUrl}`, () => read(logoUrl), LOGO_SECONDS, LOGO_STALE_SECONDS),
+		started(),
+	]);
+	if (logoUrl && logo) last = { url: logoUrl, logo };
 	try {
 		return await draw(card, logo);
 	} catch (error) {

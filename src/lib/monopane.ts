@@ -131,7 +131,7 @@ const SHARED = "kept-answers";
 const sharedUrl = (scope: string) => `https://kept.invalid/${encodeURIComponent(scope)}`;
 /**
  * How long the note of a forgetContent() stays in the shared cache.
- * shortcut: it must outlast every shared answer (the longest is kept 600 s);
+ * shortcut: it must outlast every shared answer (the longest is a card's logo, 3300 s);
  * raise it with them.
  */
 const FORGOTTEN_SECONDS = 3600;
