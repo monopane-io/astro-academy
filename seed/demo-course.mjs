@@ -302,7 +302,7 @@ export const courses = [
 											text: "The courses on this site are kept in the service this picture comes from. What is it called? (One word.)",
 											imageUrl: "https://monopane.io/share.png",
 											imageAlt:
-												"The Monopane logo above the words: Build training your way. Educational Agentic Infrastructure for builders.",
+												"The Monopane logo above the words: Educational Agentic Infrastructure. Build it yourself or with your agent and make it yours.",
 											acceptedAnswers: ["Monopane"],
 										},
 									],
