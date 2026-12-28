@@ -10,7 +10,7 @@ if (outcome.ok) return Astro.redirect(outcome.next);
 Astro.response.status = 400;
 ---
 
-<Auth title="Admin sign-in" heading="You are not signed in">
+<Auth title="Sign in" heading="You are not signed in">
 	<Alert variant="error" class="mt-6" role="alert" data-admin-sign-in-failed={outcome.reason}>
 		{
 			outcome.reason === "declined"
