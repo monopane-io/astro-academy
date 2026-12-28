@@ -25,8 +25,8 @@ const { admins, addsPeople, canManage, values, companies, change, changeValues }
 // Only a Recipient is given a company: the box hides while another role is chosen (no script).
 const companyBox = "[form:not(:has(input[name=role][value=recipient]:checked))_&]:hidden";
 const companyHint = companies.length
-	? "A client's training lead sees only that company's dispatches, its people and their training. None: every dispatch."
-	: "The academy has no client companies yet: give a person a company on their page, or a dispatch one, first.";
+	? "A client's training lead sees only that company's people and their training. None: the whole academy, with every dispatch."
+	: "The academy has no client companies yet: give a person a company on their page first.";
 ---
 
 <Admin title="Admins" minutesLeft={data.minutesLeft}>
