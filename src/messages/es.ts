@@ -330,7 +330,7 @@ export default {
 		"Nadie más ve tu nombre ni tus puntos. Tus puntos siguen contando para ti.",
 	"leaderboard.shown": "Apareces en la clasificación",
 	"leaderboard.shownText":
-		"Cualquiera que haya iniciado sesión en la academia puede ver aquí tu nombre y tus puntos.",
+		"Cualquiera que haya iniciado sesión en la academia puede verte aquí con tus puntos.",
 	"leaderboard.hideMe": "Ocultarme de la clasificación",
 	"leaderboard.showMe": "Mostrarme en la clasificación",
 	"leaderboard.rank": {

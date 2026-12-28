@@ -333,7 +333,7 @@ export default {
 		"Niemand sonst sieht Ihren Namen oder Ihre Punkte. Ihre Punkte zählen weiterhin für Sie.",
 	"leaderboard.shown": "Sie sind in der Rangliste",
 	"leaderboard.shownText":
-		"Alle, die in der Akademie angemeldet sind, sehen hier Ihren Namen und Ihre Punkte.",
+		"Alle, die in der Akademie angemeldet sind, sehen hier Sie und Ihre Punkte.",
 	"leaderboard.hideMe": "Mich aus der Rangliste ausblenden",
 	"leaderboard.showMe": "Mich in der Rangliste zeigen",
 	"leaderboard.rank": {

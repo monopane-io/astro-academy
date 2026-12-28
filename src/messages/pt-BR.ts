@@ -326,7 +326,7 @@ export default {
 	"leaderboard.hiddenText":
 		"Ninguém mais vê seu nome nem seus pontos. Seus pontos continuam valendo para você.",
 	"leaderboard.shown": "Você está na classificação",
-	"leaderboard.shownText": "Todos que entraram na academia podem ver aqui seu nome e seus pontos.",
+	"leaderboard.shownText": "Todos que entraram na academia podem ver você e seus pontos aqui.",
 	"leaderboard.hideMe": "Ocultar-me da classificação",
 	"leaderboard.showMe": "Mostrar-me na classificação",
 	"leaderboard.rank": {

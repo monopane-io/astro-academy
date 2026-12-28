@@ -334,7 +334,7 @@ export default {
 		"Personne d’autre ne voit votre nom ni vos points. Vos points comptent toujours pour vous.",
 	"leaderboard.shown": "Vous apparaissez dans le classement",
 	"leaderboard.shownText":
-		"Toute personne connectée à l’académie peut voir ici votre nom et vos points.",
+		"Toute personne connectée à l’académie peut vous voir ici avec vos points.",
 	"leaderboard.hideMe": "Me retirer du classement",
 	"leaderboard.showMe": "M’afficher dans le classement",
 	"leaderboard.rank": {

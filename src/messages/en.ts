@@ -321,7 +321,7 @@ export default {
 	"leaderboard.hiddenText":
 		"Nobody else sees your name or points. Your points still count for you.",
 	"leaderboard.shown": "You are on the leaderboard",
-	"leaderboard.shownText": "Everyone signed in to the academy can see your name and points here.",
+	"leaderboard.shownText": "Everyone signed in to the academy can see you and your points here.",
 	"leaderboard.hideMe": "Hide me from the leaderboard",
 	"leaderboard.showMe": "Show me on the leaderboard",
 	"leaderboard.rank": {
