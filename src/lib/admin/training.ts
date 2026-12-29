@@ -476,6 +476,25 @@ const remindedText = (a: ApiAssignment) =>
 
 // --- The report ----------------------------------------------------------------
 
+/** What the report says of the company's agents, or null when there is nothing to say. */
+async function agentsLine(api: AdminApi): Promise<string | null> {
+	try {
+		const { data } = await api.get<{ data: { courses: { status: string }[] }[] }>(
+			"/agents/training",
+		);
+		// No agents, or no course marked for them: nothing to count.
+		if (!data[0]?.courses.length) return null;
+		const passed = data.filter((agent) =>
+			agent.courses.every((course) => course.status === "passed"),
+		).length;
+		return `AI agents are not counted among the people in this report. ${passed} of ${data.length} ${data.length === 1 ? "agent has" : "agents have"} passed every course marked for agents, on its version now: an agent passes a course when it was given this version and passed its quizzes. The Agents page of the Monopane console lists them.`;
+	} catch (failure) {
+		// Refused, or a Monopane without agents: the page says nothing of them.
+		if (!(failure instanceof AdminRequestFailed)) throw failure;
+		return null;
+	}
+}
+
 export interface ReportRow {
 	title: string;
 	group: string | null;
@@ -498,6 +517,8 @@ export interface ReportRow {
 }
 
 export interface ReportData extends AdminPage {
+	/** The line under the report on the company's agents; null when there is none to say. */
+	agents: string | null;
 	asOf: string;
 	/** The date asked for, as the field holds it; empty for now. */
 	asOfValue: string;
@@ -518,6 +539,10 @@ export function reportPage(context: PageContext): Promise<PageResult<ReportData>
 		const end = asOfValue ? new Date(`${asOfValue}T23:59:59Z`) : null;
 		const asOf = end && end.getTime() < Date.now() ? end.toISOString() : undefined;
 		let error = errorMessage(context);
+		// Agents are only known as they stand now: a past report says nothing of them.
+		const agents = asOf ? null : agentsLine(api);
+		// Awaited below: should /compliance throw first, this one must not go unhandled.
+		agents?.catch(() => {});
 		let report: ApiReport = { asOf: new Date().toISOString(), summary: [] };
 		try {
 			report = await api.get<ApiReport>("/compliance", {
@@ -534,6 +559,7 @@ export function reportPage(context: PageContext): Promise<PageResult<ReportData>
 		if (group) query.set("group", group);
 		const totals = reportTotals(report.summary);
 		return {
+			agents: await agents,
 			asOf: longDate(report.asOf),
 			asOfValue,
 			group,

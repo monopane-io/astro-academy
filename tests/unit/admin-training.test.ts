@@ -213,3 +213,35 @@ describe("assigning to named people", () => {
 		expect(decodeURIComponent(location(result) ?? "")).toContain("ann@acme.com");
 	});
 });
+
+describe("the report's line on agents (#1237)", () => {
+	const report = { "GET /compliance": { asOf: "2026-12-29T00:00:00Z", summary: [] } };
+	const line = async (agents: unknown) => {
+		monopane({ ...report, "GET /agents/training": agents });
+		return (await reportPage(adminPage("/admin/training"))).data?.agents;
+	};
+
+	it("counts the agents that passed every course on its version now", async () => {
+		const said = await line(
+			list([
+				{ courses: [{ status: "passed" }, { status: "passed" }] },
+				{ courses: [{ status: "passed" }, { status: "out_of_date" }] },
+				{ courses: [{ status: "passed" }, { status: "no_quiz" }] },
+			]),
+		);
+		expect(said).toContain("1 of 3 agents");
+		expect(said).toContain("was given this version and passed its quizzes");
+	});
+
+	it("says nothing of a past date", async () => {
+		monopane({ ...report, "GET /agents/training": list([{ courses: [{ status: "passed" }] }]) });
+		const past = await reportPage(adminPage("/admin/training?asOf=2026-06-01"));
+		expect(past.data?.agents).toBeNull();
+	});
+
+	it("says nothing with no agents, or when the read is refused", async () => {
+		expect(await line(list([]))).toBeNull();
+		expect(await line(list([{ courses: [] }]))).toBeNull();
+		expect(await line(refusal(403, "FORBIDDEN", "No"))).toBeNull();
+	});
+});
