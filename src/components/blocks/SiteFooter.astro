@@ -1,5 +1,6 @@
 ---
 import { academyNav } from "../../lib/academy-nav";
+import { besideLogo, fillOf } from "../../lib/kit";
 import Logo from "../ui/Logo.astro";
 import ThemeSwitch from "../ui/ThemeSwitch.astro";
 
@@ -8,17 +9,24 @@ import ThemeSwitch from "../ui/ThemeSwitch.astro";
  * links to its terms and privacy pages when its settings name them, the
  * languages it offers when more than one (each link named in its own
  * language), and the reader's choice of light or dark. The academy's name
- * and text are in its own language, whatever the page's.
+ * and text are in its own language, whatever the page's. It is filled with the
+ * company's own footer colour when its kit has one, its words white or black.
  */
-const { config, settings, t } = Astro.locals;
+const { brand, config, settings, t } = Astro.locals;
 const { pages, user, signIn, languages } = academyNav(Astro);
+const fill = fillOf("footer", brand?.logoUrl);
+const beside = besideLogo(config.siteName, brand?.logoUrl);
 ---
 
-<footer class="no-print border-border border-t">
+<footer
+	class="no-print border-border border-t"
+	data-header-fill={fill ? "" : undefined}
+	style={fill ? `--brand-header: ${fill}; background-color: ${fill}` : undefined}
+>
 	<div class="mx-auto flex max-w-page flex-wrap items-center justify-between gap-x-8 gap-y-3 p-4 text-muted-foreground text-sm sm:px-6">
 		<p class="flex min-w-0 max-w-full items-center gap-2" lang={settings.language}>
 			<Logo size="sm" />
-			<span class="truncate font-heading font-semibold text-foreground">{config.siteName}</span>
+			<span class="truncate font-heading font-semibold text-foreground">{beside.hidden && <span class="sr-only">{beside.hidden}</span>}{beside.shown}</span>
 			{config.tagline && <span class="hidden truncate sm:inline">{config.tagline}</span>}
 		</p>
 		<nav aria-label={t("footer.label")}>

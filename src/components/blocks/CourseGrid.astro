@@ -2,7 +2,10 @@
 import type { CourseCard } from "../../lib/pages";
 import CourseTile from "./CourseTile.astro";
 
-/** The catalogue: every course as a tile, one, two or three across. */
+/**
+ * The catalogue: every course as a tile, one, two or three across. The first
+ * takes two places when that fills the last row (global.css, course-grid).
+ */
 interface Props {
 	courses: CourseCard[];
 }
@@ -10,6 +13,6 @@ interface Props {
 const { courses } = Astro.props;
 ---
 
-<ul class="mt-6 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+<ul class="course-grid mt-6 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
 	{courses.map((course) => <CourseTile course={course} />)}
 </ul>

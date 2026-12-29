@@ -1,6 +1,7 @@
 ---
 import { ClientRouter } from "astro:transitions";
 import { brandStyle, themeColors } from "../lib/brand";
+import { inkStyle } from "../lib/kit";
 import { applyScheme, storedScheme } from "../lib/theme";
 import "../styles/global.css";
 
@@ -34,7 +35,7 @@ const {
 } = Astro.props;
 const { config, brand, fullPageLoad, settings, lang, dir, t } = Astro.locals;
 // The brand's values, set where global.css reads them; nothing when none is set.
-const style = (brand && brandStyle(brand)) || undefined;
+const style = [brand && brandStyle(brand), inkStyle()].filter(Boolean).join("; ") || undefined;
 // Light or dark for everyone when the brand says so; otherwise each reader's
 // own: their system's setting, or what they chose with ThemeSwitch.
 const scheme = brand?.colorScheme ?? undefined;

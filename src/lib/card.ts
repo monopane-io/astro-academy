@@ -7,14 +7,16 @@ import satori, { init } from "satori/standalone";
 import theme from "../styles/global.css?raw";
 import { FONTS } from "./brand";
 import { type Cover, coverOf, declared } from "./covers";
+import { besideLogo, drawnCover, fillOf, sameLogo } from "./kit";
 import { cached } from "./monopane";
 
 /**
  * A page's social card: the picture shown where its link is shared, 1200 by
  * 630 pixels. It is drawn from the same parts as a course's cover
  * (src/lib/covers.ts): the cover's colour, the logo cropped large off the
- * edge (or the academy's first letter), the logo beside the academy's name,
- * and the page's title, set in a serif when the academy's headings are.
+ * edge (or the academy's first letter), or the company's own shape
+ * (src/lib/kit.ts), the logo beside the academy's name, and the page's title,
+ * set in a serif when the academy's headings are.
  * Satori lays it out and resvg draws it, both as WebAssembly, so it is made
  * on the server with nothing else to call.
  */
@@ -22,7 +24,11 @@ import { cached } from "./monopane";
 export interface Card {
 	title: string;
 	name: string;
+	/** The name beside the logo, when the logo writes the rest of it. */
+	short?: string;
 	cover: Cover;
+	/** The company's shape for the card's right side, an <svg>; the logo is large there without one. */
+	shape?: string | null;
 	/** The academy's logo, an https address; null for none. */
 	logoUrl: string | null;
 	serif: boolean;
@@ -96,6 +102,15 @@ async function logoOf(url: string): Promise<string | null> {
 	}
 }
 
+/**
+ * What the card's typefaces have letters for (their Latin files). Words with
+ * any other are left out: they would be drawn as a row of empty boxes.
+ */
+const LETTERS =
+	/^[\u0020-\u00ff\u0131\u0152\u0153\u02c6\u02da\u02dc\u2010-\u2027\u2030-\u205e\u20ac\u2122\u2212]*$/;
+const drawnWords = (text: string) =>
+	LETTERS.test(text.normalize("NFC")) ? text.normalize("NFC") : "";
+
 type Node = { type: string; props: Record<string, unknown> };
 const box = (style: Record<string, unknown>, children?: unknown): Node => ({
 	type: "div",
@@ -124,6 +139,8 @@ export async function renderCard(card: Card): Promise<Uint8Array> {
 }
 
 async function draw(card: Card, logo: string | null): Promise<Uint8Array> {
+	const title = drawnWords(card.title);
+	const name = drawnWords((logo && card.short) || card.name);
 	const face = card.serif ? "heading" : "text";
 	const tree = box(
 		{
@@ -136,25 +153,33 @@ async function draw(card: Card, logo: string | null): Promise<Uint8Array> {
 			color: card.cover.ink,
 		},
 		[
-			logo
+			card.shape
 				? {
 						type: "img",
 						props: {
-							src: logo,
-							style: { position: "absolute", left: 660, top: -100, height: 830 },
+							src: `data:image/svg+xml;base64,${btoa(card.shape)}`,
+							style: { position: "absolute", left: 720, top: 0, width: 480, height: HEIGHT },
 						},
 					}
-				: box(
-						{
-							position: "absolute",
-							left: 700,
-							top: -170,
-							fontSize: 860,
-							fontFamily: face,
-							color: card.cover.mark,
-						},
-						card.name.trim().charAt(0),
-					),
+				: logo
+					? {
+							type: "img",
+							props: {
+								src: logo,
+								style: { position: "absolute", left: 660, top: -100, height: 830 },
+							},
+						}
+					: box(
+							{
+								position: "absolute",
+								left: 700,
+								top: -170,
+								fontSize: 860,
+								fontFamily: face,
+								color: card.cover.mark,
+							},
+							name.trim().charAt(0),
+						),
 			box(
 				{
 					display: "flex",
@@ -171,17 +196,17 @@ async function draw(card: Card, logo: string | null): Promise<Uint8Array> {
 							...(logo
 								? [{ type: "img", props: { src: logo, style: { height: 40, flexShrink: 0 } } }]
 								: []),
-							box({ display: "flex" }, card.name),
+							box({ display: "flex" }, name),
 						],
 					),
 					box(
 						{
 							display: "flex",
 							fontFamily: face,
-							fontSize: card.title.length > 60 ? 56 : 68,
+							fontSize: title.length > 60 ? 56 : 68,
 							lineHeight: 1.1,
 						},
-						card.title.length > 120 ? `${card.title.slice(0, 119)}…` : card.title,
+						title.length > 120 ? `${title.slice(0, 119)}…` : title,
 					),
 				],
 			),
@@ -211,11 +236,25 @@ export async function cardReply(
 	const values = declared(theme);
 	const face = values["--brand-heading-font"] ?? "";
 	const own = brand?.font ? FONTS[brand.font] : (values["--brand-font"] ?? "");
+	const logoUrl = brand?.logoUrl ?? null;
+	const drawn = drawnCover(seed);
+	// Its right side, 480 by 630, cut from the cover where the shape's middle is.
+	const from = Math.min(Math.max((drawn?.x ?? 0) - 171, 0), 457);
+	// On a drawn cover, only a logo that was seen to show there.
+	const shows = !drawn || (drawn.logoShows && sameLogo(logoUrl));
 	const png = await renderCard({
 		title,
 		name: config.siteName,
-		cover: coverOf(seed, theme, brand?.color ?? null, brand?.colorScheme === "dark"),
-		logoUrl: brand?.logoUrl ?? null,
+		// A logo the header had to be filled for may not show on a pale cover: the name is whole there.
+		short:
+			drawn || !fillOf("header", logoUrl) ? besideLogo(config.siteName, logoUrl).shown : undefined,
+		cover: drawn
+			? { ground: drawn.ground, ink: drawn.ink, mark: drawn.ink }
+			: coverOf(seed, theme, brand?.color ?? null, brand?.colorScheme === "dark"),
+		shape:
+			drawn &&
+			`<svg xmlns="http://www.w3.org/2000/svg" width="480" height="630" viewBox="${from} 0 343 450" preserveAspectRatio="xMidYMid slice">${drawn.shape}</svg>`,
+		logoUrl: shows ? logoUrl : null,
 		serif: /serif|lora|georgia/i.test(face.includes("var(--brand-font)") ? own : face),
 	});
 	return new Response(png as Uint8Array<ArrayBuffer>, { headers: { "Content-Type": "image/png" } });

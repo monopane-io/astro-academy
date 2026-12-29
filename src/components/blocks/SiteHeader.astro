@@ -1,5 +1,6 @@
 ---
 import { academyNav } from "../../lib/academy-nav";
+import { besideLogo, fillOf } from "../../lib/kit";
 import Avatar from "../ui/Avatar.astro";
 import AvatarLabel from "../ui/AvatarLabel.astro";
 import Button from "../ui/Button.astro";
@@ -20,7 +21,7 @@ import MenuItem from "../ui/MenuItem.astro";
  * the company's links, the languages and the account. The company's links show from a large window up,
  * where they fit beside the academy's own.
  *
- * With a header colour in the brand (a logo made for a coloured bar), the
+ * With a header colour in the brand or its kit (a logo made for a coloured bar), the
  * bar, its menu and the drawer are filled with it, everything in them in
  * white or black, whichever reads on it (global.css, data-header-fill).
  *
@@ -34,11 +35,15 @@ import MenuItem from "../ui/MenuItem.astro";
  * can take its place and show the same (DESIGN.md, "Bring your own header").
  */
 const { brand, admin, settings, t } = Astro.locals;
-const filled = Boolean(brand?.headerColor);
+const fill = fillOf("header", brand?.logoUrl);
+const filled = Boolean(brand?.headerColor || fill);
+// On the bar itself, so a rule of the stylesheet's own for its ground cannot hide the logo.
+const fillStyle = fill ? `--brand-header: ${fill}; background-color: ${fill}` : undefined;
 const floating = settings?.header.style === "floating";
 const ground = filled ? "bg-background" : "bg-background/85 backdrop-blur";
 const { name, pages, user, signIn, signOut, company, languages } = academyNav(Astro);
 const { links: companyLinks, action } = company;
+const beside = besideLogo(name, brand?.logoUrl);
 const navLink =
 	"flex items-center justify-center rounded-md px-2.5 py-1.5 font-semibold text-muted-foreground text-sm transition-colors hover:bg-muted hover:text-foreground aria-[current=page]:bg-muted aria-[current=page]:text-foreground";
 const drawerLink =
@@ -51,6 +56,7 @@ const drawerLink =
 		floating ? "pointer-events-none px-3 pt-3 sm:px-6" : ["border-border border-b", ground],
 	]}
 	data-header-fill={filled && !floating ? "" : undefined}
+	style={floating ? undefined : fillStyle}
 	data-header-style={floating ? "floating" : "bar"}
 	transition:name="site-header"
 >
@@ -61,10 +67,11 @@ const drawerLink =
 		]}
 		data-header-bar
 		data-header-fill={filled && floating ? "" : undefined}
+		style={floating ? fillStyle : undefined}
 	>
 		<a class="me-4 flex min-w-0 items-center gap-2.5 rounded-xs font-bold text-lg tracking-tight" href="/">
 			<Logo class="max-sm:max-w-24" />
-			<span class="truncate font-heading" lang={settings.language}>{name}</span>
+			<span class="truncate font-heading" lang={settings.language}>{beside.hidden && <span class="sr-only">{beside.hidden}</span>}{beside.shown}</span>
 		</a>
 
 		{/* A wide window: the pages, then the account. */}
@@ -167,7 +174,7 @@ const drawerLink =
 				<div class="flex flex-col gap-5 px-4 pt-4">
 					<a class="flex items-center gap-2 font-bold text-lg tracking-tight" href="/">
 						<Logo size="sm" />
-						<span class="font-heading" lang={settings.language}>{name}</span>
+						<span class="font-heading" lang={settings.language}>{beside.hidden && <span class="sr-only">{beside.hidden}</span>}{beside.shown}</span>
 					</a>
 				</div>
 				<nav aria-label={t("siteHeader.main")}>

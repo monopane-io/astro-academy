@@ -6,6 +6,7 @@ import CurrentCourse from "../components/blocks/CurrentCourse.astro";
 import Empty from "../components/blocks/Empty.astro";
 import FeaturedCourse from "../components/blocks/FeaturedCourse.astro";
 import Hero from "../components/blocks/Hero.astro";
+import HeroArt from "../components/blocks/HeroArt.astro";
 import LearningList from "../components/blocks/LearningList.astro";
 import LearningRow from "../components/blocks/LearningRow.astro";
 import Tutor from "../components/blocks/Tutor.astro";
@@ -30,10 +31,12 @@ const heading = searched
 ---
 
 <Base title={config.siteName} description={config.tagline} wide>
-	<Hero slot="band" title={settings.heading ?? config.siteName} text={config.tagline} lang={settings.language}>
-		{data.path.length > 1 && <CoursePath steps={data.path} caption={data.pathCaption} />}
-		{data.current && <CurrentCourse slot="aside" course={data.current} />}
-	</Hero>
+	<HeroArt slot="band" plain={Boolean(data.current)}>
+		<Hero title={settings.heading ?? config.siteName} text={config.tagline} lang={settings.language}>
+			{data.path.length > 1 && <CoursePath steps={data.path} caption={data.pathCaption} />}
+			{data.current && <CurrentCourse slot="aside" course={data.current} />}
+		</Hero>
+	</HeroArt>
 
 	{data.continuing.length > 0 && <Continue courses={data.continuing} />}
 	{data.featured && <FeaturedCourse course={data.featured} />}

@@ -1,12 +1,14 @@
 ---
 import { coverOf } from "../../lib/covers";
+import { drawnCover } from "../../lib/kit";
 import theme from "../../styles/global.css?raw";
 
 /**
- * The cover of a course without a picture (src/lib/covers.ts): one of the
- * brand's cover colours, chosen by the course so it keeps it whatever the
- * list's order, and a large crop of the academy's logo running off the
- * edge, or the academy's first letter without one. Decoration only.
+ * The cover of a course without a picture, chosen by the course so it keeps
+ * it whatever the list's order: the company's own shape in one of its looks
+ * (src/lib/kit.ts), when Import brand drew one. Else one of the brand's cover
+ * colours (src/lib/covers.ts) and a large crop of the academy's logo running
+ * off the edge, or the academy's first letter without one. Decoration only.
  */
 interface Props {
 	/** The course's ID, which stays when its title or address is changed. */
@@ -18,16 +20,19 @@ const { id, class: extra } = Astro.props;
 const { brand, config } = Astro.locals;
 const cover = coverOf(id, theme, brand?.color ?? null, brand?.colorScheme === "dark");
 const logo = brand?.logoUrl;
+const drawn = drawnCover(id);
 ---
 
 <div
 	class:list={["@container relative aspect-[16/9] w-full overflow-hidden", extra]}
-	style={`background-color: ${cover.ground}`}
+	style={`background-color: ${(drawn ?? cover).ground}`}
 	aria-hidden="true"
 	data-cover
 >
 	{
-		logo ? (
+		drawn ? (
+			<svg class="absolute inset-0 size-full" viewBox="0 0 800 450" preserveAspectRatio="xMidYMid slice" set:html={drawn.shape} />
+		) : logo ? (
 			<img
 				class="absolute start-[46%] top-1/2 h-[150%] w-auto max-w-none -translate-y-1/2"
 				src={logo}

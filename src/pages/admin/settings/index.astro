@@ -96,7 +96,7 @@ const description = template
 						id="import"
 						description={
 							template
-								? "Give your company's website: Monopane writes its look (colours, typeface, buttons, header) into the academy's own stylesheet and builds it as a preview, and finds its logo, name and header links. Nothing is live until you promote the preview and apply the rest."
+								? "Give your company's website: Monopane writes its look (colours, typeface, buttons, header, and art and course covers drawn from its own shapes) into the academy's own source and builds it as a preview, and finds its logo, name and header links. Nothing is live until you promote the preview and apply the rest."
 								: "Give your company's website and the academy takes its look: light or dark, its main colour, corners, typeface, logo and name, and the links in its header. You see what was found first; nothing is live until you use it."
 						}
 					>
@@ -110,7 +110,7 @@ const description = template
 								placeholder="acme.com"
 								hint="Usually the domain of your work email address."
 							/>
-							{data.importing && <ImportProgress seconds={data.importing.seconds} />}
+							{data.importing && <ImportProgress seconds={data.importing.seconds} usually={template ? "one to three minutes" : undefined} />}
 							{data.importFailed && (
 								<Alert variant="error" data-import-failed>
 									{data.importFailed}

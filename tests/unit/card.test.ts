@@ -103,4 +103,29 @@ describe("social cards (#1158)", () => {
 			Buffer.from(await draw("onto a second page")),
 		);
 	});
+
+	it("draws the company's shape in place of the logo, and the short name only beside a logo", async () => {
+		const none = await renderCard({ ...card, logoUrl: null });
+		const shape =
+			'<svg xmlns="http://www.w3.org/2000/svg" width="480" height="630" viewBox="0 0 343 450"><path fill="#cc0000" d="M0 0H343V450Z"/></svg>';
+		expect(Buffer.from(await renderCard({ ...card, shape, logoUrl: null }))).not.toEqual(
+			Buffer.from(none),
+		);
+		expect(Buffer.from(await renderCard({ ...card, short: "Other", logoUrl: null }))).toEqual(
+			Buffer.from(none),
+		);
+		const beside = { ...card, logoUrl: logo(SVG, "image/svg+xml") };
+		expect(Buffer.from(await renderCard({ ...beside, short: "Other" }))).not.toEqual(
+			Buffer.from(await renderCard(beside)),
+		);
+	});
+
+	it("leaves out a title its typefaces have no letters for, and keeps an accented one", async () => {
+		const draw = async (title: string) =>
+			Buffer.from(await renderCard({ ...card, title, logoUrl: null }));
+		const without = await draw("");
+		expect(await draw("学习入门")).toEqual(without);
+		expect(await draw("Łódź")).toEqual(without);
+		expect(await draw("L’été à Montréal")).not.toEqual(without);
+	});
 });

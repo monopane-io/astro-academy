@@ -22,6 +22,9 @@ export const RELEASE_NOTES: readonly ReleaseNote[] = [
 	{
 		date: "2026-12-28",
 		changes: [
+			"Import brand draws the top of the home page and the covers of courses without a picture from your website's own shapes, in your colours. A course keeps its cover when the list changes.",
+			"The header, the footer and the headings take your website's colours where your logo and the words can be seen on them. Beside a logo that already writes your company's name, the header says Academy.",
+			"The first course on the home page takes two places when that fills the last row.",
 			"A course someone has opened says In progress and Continue, even before anything in it is finished.",
 			"A course that is one SCORM package says Not started, In progress or Completed instead of counting to one, and its page no longer lists its own name again.",
 			"A SCORM package plays in the whole window, on a page of its own, instead of in a frame in the lesson. Start and Continue open it directly when it is all a lesson holds; a lesson with more in it shows a Start or Resume button.",

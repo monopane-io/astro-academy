@@ -60,7 +60,11 @@ Four layers. A page uses the layer above it and never reaches past it.
    `--brand-font`), `--brand-ground` (the page in light mode, kept light
    enough for text) and `--brand-cover-1` to `--brand-cover-5`, the colours
    `CourseCover` draws on, as `#rrggbb` (`auto`, as shipped, is pale tints
-   of `--brand`). `data-scheme`
+   of `--brand`). What it draws is in `src/brand/kit.json` (`{}` as
+   shipped), written whole and read by `src/lib/kit.ts`: the art and the
+   covers' shape, the header's and footer's fill, the headings' colour
+   (`--brand-ink`), and the company's name when its logo writes it out, so
+   "Academy" alone stands beside it. `data-scheme`
    (`light` or `dark`) on any element draws what is inside it in that
    scheme, whatever the reader's own: `BrandPreview` uses it. On `<html>` it
    is the brand's fixed scheme, or the reader's choice from `ThemeSwitch`,
@@ -291,8 +295,11 @@ catch one, go back to pass 1.
 - A new size, radius, shadow or grey because it "looked better here".
 - Help text that restates the label. A placeholder used as the label.
 - A spinner where a busy button or a `Skeleton` would do.
-- A stock photograph or a generated illustration. A course's own cover is the
-  only picture.
+- A stock photograph or a generated illustration. A course's own cover and
+  the company's own shapes (`HeroArt`) are the only pictures.
+- A word on a drawing. In `HeroArt` words sit on its plain ground, which their
+  white or black is chosen for; the accent is a colour of the drawings, never
+  of words.
 - A tooltip that carries something the person needs. A tooltip is for the eye
   only; the control has its own label.
 - A dash used to join two thoughts in a label or a sentence. Write two
@@ -499,13 +506,20 @@ with its progress and Continue, the home page's one primary action, which
 stacks under the name on a phone; once everything open in it is done, a
 quiet line says when the next lesson opens), `PageIntro`, `CoursePath`, `Continue` (the
 other courses in progress, under the header, with secondary buttons),
-`FeaturedCourse`, `CourseGrid`, `CourseCover` (a course without a picture:
+`HeroArt` (around `Hero` on the home page: the company's art from
+`src/brand/kit.json` beside, behind or above the words; the Hero alone
+without one, or when it holds `CurrentCourse`, whose card is the page's main
+thing), `FeaturedCourse`, `CourseGrid` (the first course takes two places when
+that fills the last row; three across with two places empty, 4 courses or 7,
+stays as it is), `CourseCover` (a course without a picture: the company's
+shape in one of its looks at one of three sizes, chosen by the course's ID; else
 one of the five cover colours, chosen by its ID so it keeps it whatever the
 list's order or its title, with the academy's logo cropped large off its edge,
 or its first letter; deep tints when the academy is always dark;
 `src/lib/covers.ts`, which `src/lib/card.ts` draws each page's social card
 with, `/card.png`, `/courses/<slug>/card.png` and `/paths/<slug>/card.png`;
-a logo the card cannot draw, a WebP or a GIF, gets the letter there), `CourseTile` (a paid course shows its price,
+a logo the card cannot draw, a WebP or a GIF, gets the letter there, and a
+title in a script its typefaces lack is left out), `CourseTile` (a paid course shows its price,
 "From ..." with several, or "Purchased" once bought; found by a search in a
 lesson, a line under its description, marked on the left: In "the lesson":
 the words around the match, with no words for a paid course's lesson),

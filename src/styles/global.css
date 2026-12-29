@@ -243,6 +243,135 @@
 }
 
 /*
+ * The headings' own colour, when the brand's kit has one that reads
+ * (src/lib/kit.ts, on <html>); without it they take the text's. Not on a
+ * filled ground, nor in a sample of another look.
+ */
+:root {
+	--heading: var(--brand-ink);
+}
+@media (prefers-color-scheme: dark) {
+	:root:not([data-scheme="light"]) {
+		--heading: var(--brand-ink-dark);
+	}
+}
+[data-scheme="dark"] {
+	--heading: var(--brand-ink-dark);
+}
+[data-scheme]:not(:root),
+[data-header-fill] {
+	--heading: initial;
+}
+
+/*
+ * The company's art at the top of the home page (HeroArt): the words are drawn
+ * on its ground by the filled header's rules above, whatever the stylesheet or
+ * the Hero's own classes say of them. Above the words on a phone; beside or
+ * behind them from a large window up.
+ */
+.hero-art {
+	position: relative;
+	overflow: clip;
+	background-color: var(--hero-ground);
+}
+.hero-art > div:not(.hero-drawing) {
+	position: relative;
+	background: none;
+}
+.hero-art :is(h1, h1 + p) {
+	color: var(--header-text);
+}
+.hero-drawing {
+	direction: ltr;
+	display: flex;
+	justify-content: flex-end;
+	height: 13rem;
+	overflow: clip;
+}
+.hero-drawing > svg {
+	display: block;
+	flex: none;
+	width: 100%;
+	height: 100%;
+}
+/* Its middle is kept plain for the words, so a phone shows its end. */
+.hero-art[data-art="behind"] > .hero-drawing > svg {
+	width: max(100%, 33.5rem);
+}
+@media (min-width: 64rem) {
+	.hero-art h1 {
+		font-size: clamp(2.75rem, 4.2vw, 4.25rem);
+		line-height: 1.08;
+	}
+	.hero-art[data-art="band"] > .hero-drawing {
+		height: auto;
+		aspect-ratio: 1440 / 280;
+	}
+	.hero-art:not([data-art="band"]) > .hero-drawing {
+		position: absolute;
+		inset-block: 0;
+		inset-inline-end: 0;
+		width: 100%;
+		height: auto;
+	}
+	.hero-art[data-art="side"] > .hero-drawing {
+		width: 50%;
+	}
+	.hero-art:not([data-art="band"]) > div:not(.hero-drawing) > div {
+		min-height: 35rem;
+	}
+	/* The words end before the middle of the window, where the art begins. */
+	.hero-art[data-art="side"] > div:not(.hero-drawing) > div {
+		padding-inline-end: calc(min(50vw, var(--container-page) / 2) + 2rem);
+	}
+	/* Centred on the plain middle of the drawing, on the ground itself however long they are. */
+	.hero-art[data-art="behind"] > div:not(.hero-drawing) > div {
+		justify-items: center;
+		text-align: center;
+	}
+	.hero-art[data-art="behind"] > div:not(.hero-drawing) > div > div {
+		max-width: 44vw;
+		background-color: var(--hero-ground);
+		box-shadow: 0 0 0.75rem 0.25rem var(--hero-ground);
+	}
+	.hero-art[data-art="behind"] > div:not(.hero-drawing) > div > div > * {
+		justify-content: center;
+		margin-inline: auto;
+	}
+	.hero-art[data-art="behind"] .track-row {
+		justify-content: center;
+	}
+}
+
+/*
+ * The catalogue's last row filled: the first course takes two places when that
+ * leaves none empty. Three across with two empty (4 courses, 7) it stays as it is.
+ */
+@media (min-width: 40rem) and (max-width: 63.99rem) {
+	.course-grid > :first-child:nth-last-child(odd):not(:only-child) {
+		grid-column: span 2;
+	}
+}
+@media (min-width: 64rem) {
+	.course-grid > :first-child:nth-last-child(3n + 2) {
+		grid-column: span 2;
+		flex-direction: row;
+	}
+	.course-grid > :first-child:nth-last-child(3n + 2) > :first-child {
+		width: 50%;
+		aspect-ratio: auto;
+		min-height: 18rem;
+	}
+	.course-grid > :first-child:nth-last-child(3n + 2) > :last-child {
+		justify-content: center;
+	}
+	/* The facts stay with the words, not at the foot of so tall a tile. */
+	.course-grid > :first-child:nth-last-child(3n + 2) > :last-child > .mt-auto {
+		margin-top: 0;
+	}
+}
+
+/*
  * The type scale. Every heading on the site is one of these seven, so a page
  * title is the same size wherever it is and nothing invents a size of its own.
  * The steps are shadcn/ui's typography sizes (30, 24, 20, 18, 14px), with one
@@ -327,6 +456,7 @@
 	h5,
 	h6 {
 		@apply font-heading;
+		color: var(--heading, inherit);
 	}
 
 	/* One focus style everywhere: a soft ring, as on the controls. */

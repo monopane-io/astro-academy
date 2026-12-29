@@ -1,0 +1,33 @@
+---
+import { KIT, artStyle } from "../../lib/kit";
+
+/**
+ * The company's own art around the Hero (src/brand/kit.json, drawn by Import
+ * brand): beside the words, behind them or above them in a wide window, and
+ * above them on a phone. The words are white or black, whichever reads on the
+ * art's ground, and never lie on the drawing itself. Without a drawing, or
+ * with `plain`, it is the Hero alone. Decoration only.
+ */
+interface Props {
+	/** The Hero has something of its own to show beside the words: the art gives way. */
+	plain?: boolean;
+}
+
+const { plain = false } = Astro.props;
+const { art, layout } = KIT;
+const drawn = !plain && art && layout;
+const dark = artStyle("dark");
+const colours = `.hero-art{${artStyle("light")}}@media (prefers-color-scheme:dark){:root:not([data-scheme="light"]) .hero-art{${dark}}}[data-scheme="dark"] .hero-art{${dark}}`;
+---
+
+{
+	drawn ? (
+		<div class="hero-art" data-art={layout} data-header-fill>
+			<style is:inline set:html={colours} />
+			<div class="hero-drawing" aria-hidden="true" set:html={art} />
+			<slot />
+		</div>
+	) : (
+		<slot />
+	)
+}

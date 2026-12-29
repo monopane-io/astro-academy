@@ -51,9 +51,14 @@ export function declared(css: string): Record<string, string> {
 
 /** Which of the colours a course is drawn on: the same for the same ID. */
 export function coverIndex(id: string): number {
+	return courseHash(id) % COVERS;
+}
+
+/** A number from a course's ID, spread evenly: what its cover is chosen by. */
+export function courseHash(id: string): number {
 	let hash = 2166136261;
 	for (const char of id) hash = Math.imul(hash ^ (char.codePointAt(0) ?? 0), 16777619);
-	return (hash >>> 0) % COVERS;
+	return hash >>> 0;
 }
 
 /** A #rrggbb as OKLCH. */
