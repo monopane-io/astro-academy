@@ -57,23 +57,17 @@ export function frameSourcePolicy(origins: string[]): string {
 
 /** What a SCORM player tells the page it is in (postMessage), when it is one. */
 export type PlayerMessage =
-	| { type: "size"; height: number }
 	| { type: "saved"; status: string; final: boolean }
 	| { type: "save-failed" }
-	| { type: "stopped" };
+	| { type: "stopped" }
+	/** Asked to leave, it has unloaded the package and saved its last values. */
+	| { type: "left" };
 
 /** A message from a player, checked; null for anything else. */
 export function playerMessage(data: unknown): PlayerMessage | null {
 	if (typeof data !== "object" || data === null) return null;
 	const message = data as Record<string, unknown>;
 	if (message.source !== "monopane-player") return null;
-	if (
-		message.type === "size" &&
-		typeof message.height === "number" &&
-		Number.isFinite(message.height)
-	) {
-		return { type: "size", height: message.height };
-	}
 	if (message.type === "saved") {
 		return {
 			type: "saved",
@@ -81,11 +75,8 @@ export function playerMessage(data: unknown): PlayerMessage | null {
 			final: message.final === true,
 		};
 	}
-	if (message.type === "save-failed" || message.type === "stopped") return { type: message.type };
+	if (message.type === "save-failed" || message.type === "stopped" || message.type === "left") {
+		return { type: message.type };
+	}
 	return null;
-}
-
-/** The height to give a player's frame: what its content asks for, within reason. */
-export function playerHeight(asked: number): number {
-	return Math.round(Math.min(4000, Math.max(360, asked)));
 }

@@ -113,7 +113,6 @@ import {
 	type EnrollmentProgress,
 	type GradedSubmission,
 	type LabStepStanding,
-	type Launch,
 	type Leaderboard,
 	type Lesson,
 	type LessonOpening,
@@ -579,10 +578,23 @@ interface OutlineOptions {
 	openings?: Map<string, LessonOpening>;
 	/** In a preview: each lesson's rule for when it opens, in words. Nothing is locked. */
 	notes?: Map<string, string>;
-	/** The lessons that are one SCORM package (packageLessons): a module of only one is one row. */
-	packages?: Set<string>;
+	/**
+	 * The lessons that are one SCORM package (packageLessons): an open one's row
+	 * opens the player, and a module of only one is one row.
+	 */
+	packages?: Map<string, string>;
 	/** The language the course is read in: a lesson still in another is marked (course page). */
 	reading?: string;
+}
+
+/**
+ * Where Start, Continue and the course page's outline open a lesson: its page,
+ * or the player for a lesson that is one SCORM package.
+ */
+function lessonHref(course: Course, lessonId: string, packages?: Map<string, string>): string {
+	const href = `/courses/${course.slug}/${lessonId}`;
+	const activityId = packages?.get(lessonId);
+	return activityId ? `${href}/play/${activityId}` : href;
 }
 
 /**
@@ -597,7 +609,11 @@ export function outline(
 	currentLessonId?: string,
 	options: OutlineOptions = {},
 ): Outline[] {
-	const hrefOf = options.hrefOf ?? ((lessonId: string) => `/courses/${course.slug}/${lessonId}`);
+	const hrefOf =
+		options.hrefOf ??
+		// A locked lesson's page says when it opens.
+		((lessonId: string) =>
+			lessonHref(course, lessonId, options.openings?.has(lessonId) ? undefined : options.packages));
 	const all = sections.flatMap((section) => section.lessons);
 	const lang = courseLang(course);
 	const row = (lesson: Lesson): OutlineLesson => {
@@ -653,7 +669,10 @@ export function outline(
 }
 
 /** The course's one lesson, when it is one SCORM package: Start goes straight to its player. */
-function packageCourseLesson(sections: OutlineSection[], packages: Set<string>): Lesson | null {
+function packageCourseLesson(
+	sections: OutlineSection[],
+	packages: Map<string, string>,
+): Lesson | null {
 	const lessons = sections.flatMap((section) => section.lessons);
 	return lessons.length === 1 && packages.has(lessons[0].id) ? lessons[0] : null;
 }
@@ -670,7 +689,7 @@ async function standing(
 ): Promise<{ progress: LessonState; nextHref: string | null; opensNext: string | null }> {
 	// The openings need only the outline, so they are asked for beside the
 	// progress, and the course's activities for `lessonStates` to find kept.
-	const [[sections, openings], done] = await Promise.all([
+	const [[sections, openings], done, activities] = await Promise.all([
 		getOutline(course.id).then(
 			async (sections) => [sections, await lessonOpenings(course, sections, enrollmentId)] as const,
 		),
@@ -682,7 +701,7 @@ async function standing(
 	const next = nextLesson(lessons, states, openings);
 	return {
 		progress: totals(states),
-		nextHref: next ? `/courses/${course.slug}/${next.id}` : null,
+		nextHref: next ? lessonHref(course, next.id, packageLessons(activities)) : null,
 		opensNext: next ? null : waitingText(lessons, openings, words),
 	};
 }
@@ -1668,9 +1687,10 @@ export async function coursePage(context: PageContext): Promise<PageResult<Cours
 			getOutline(course.id),
 			listCourseActivities(course.id),
 		]);
-		const only = packageCourseLesson(sections, packageLessons(activities));
-		if (only) return respond(context.redirect(`${here}/${only.id}`, 303));
-		// Already enrolled: the course page. A free course just enrolled in opens at its first open lesson, the enrolment said there.
+		const packages = packageLessons(activities);
+		const only = packageCourseLesson(sections, packages);
+		if (only) return respond(context.redirect(lessonHref(course, only.id, packages), 303));
+		// Already enrolled: the course page. A free course just enrolled in opens at its first open lesson, the enrolment said there (a package just plays).
 		if (enrolled) return respond(context.redirect(here, 303));
 		const next = (await standing(course, started.id, context.locals)).nextHref;
 		return respond(context.redirect(next ? `${next}?${ENROLLED_PARAM}=1` : here, 303));
@@ -1706,6 +1726,7 @@ export async function coursePage(context: PageContext): Promise<PageResult<Cours
 			])
 		: [new Map<string, LessonState>(), new Map<string, LessonOpening>()];
 	const next = nextLesson(lessons, states, openings);
+	const packages = packageLessons(activities);
 
 	return page({
 		required: requiredFor(await assignmentsRead, course.id, context.locals),
@@ -1717,7 +1738,7 @@ export async function coursePage(context: PageContext): Promise<PageResult<Cours
 		languages: languageLinks(course, context),
 		outline: outline(course, sections, states, context.locals, undefined, {
 			openings,
-			packages: packageLessons(activities),
+			packages,
 			reading: context.locals.reading,
 		}),
 		hasLessons: lessons.length > 0,
@@ -1725,7 +1746,7 @@ export async function coursePage(context: PageContext): Promise<PageResult<Cours
 		enrolled: enrollment !== null,
 		completed: enrollment?.status === "completed",
 		progress: enrollment ? totals(states) : null,
-		nextHref: next ? `${here}/${next.id}` : null,
+		nextHref: next ? lessonHref(course, next.id, packages) : null,
 		opensNext: next ? null : waitingText(lessons, openings, context.locals),
 		certificateHref: `${here}/complete`,
 		discussionHref: enrollment && discussionOn(course) ? `${here}/discussion` : null,
@@ -2320,10 +2341,10 @@ export interface QuizView extends ActivityBase {
 export interface ScormView extends ActivityBase {
 	type: "scorm";
 	description: string | null;
-	/** The player's address on the project's content address; null when it cannot play. */
-	player: string | null;
-	/** Why it cannot play, in words for the user. */
-	problem: string | null;
+	/** Opened and left part-way: the button says Resume. */
+	started: boolean;
+	/** The page that plays it (playPage); null in a preview, where nobody is enrolled. */
+	playHref: string | null;
 }
 
 export interface LabStepView {
@@ -2529,7 +2550,6 @@ export function activityView(
 	given: Map<string, string[]>,
 	quizzes: Map<string, { attempt: QuizAttempt } | QuizRefusal>,
 	stale: string | null,
-	launches: Map<string, Launch>,
 	labs: Map<string, { steps: LabStepStanding[]; completed: boolean } | null>,
 	refused: CheckRefused | null,
 	practices: Map<string, PracticeState>,
@@ -2695,20 +2715,12 @@ export function activityView(
 	}
 	// `scorm` is newer than some versions of the SDK's types.
 	if ((activity.type as string) === "scorm") {
-		const launch = launches.get(activity.id);
 		return {
 			...base,
 			type: "scorm",
 			description: text(config.description),
-			player: launch && "url" in launch ? launch.url : null,
-			problem:
-				launch && "url" in launch
-					? null
-					: preview
-						? t("lessonPage.scormPreview")
-						: launch?.problem === "no-package"
-							? t("lessonPage.scormEmpty")
-							: t("lessonPage.scormUnavailable"),
+			started: record !== undefined && record.status !== "not_started",
+			playHref: preview ? null : `${live.here}/play/${activity.id}`,
 		};
 	}
 	// `lab` is newer than some versions of the SDK's types.
@@ -2893,20 +2905,13 @@ export async function lessonPage(context: PageContext): Promise<PageResult<Lesso
 	if (!enrollment) return respond(context.redirect(coursePath));
 
 	// What the page needs for each activity of its own kind, read at once:
-	// each SCORM activity's player, where each lab checked step by step stands,
-	// each practice task's latest result, live sessions and work handed in.
+	// where each lab checked step by step stands, each practice task's latest result, live sessions and work handed in.
 	const enrollmentId = enrollment.id;
 	const activities = await listLessonActivities(course.id, lesson.id);
 	const ofType = (type: string) =>
 		activities.filter((activity) => (activity.type as string) === type);
 	const ofKinds = () =>
 		Promise.all([
-			Promise.all(
-				ofType("scorm").map(
-					async (activity) =>
-						[activity.id, await launchActivity(enrollmentId, activity.id)] as const,
-				),
-			),
 			Promise.all(
 				ofType("lab")
 					.filter((activity) => !isEmbeddedLab(activity.config))
@@ -3131,13 +3136,10 @@ export async function lessonPage(context: PageContext): Promise<PageResult<Lesso
 		}
 	}
 
-	const [[launchList, labList, resultList, liveStates, handInList], progress] = await Promise.all([
+	const [[labList, resultList, liveStates, handInList], progress] = await Promise.all([
 		together?.[1] ?? ofKinds(),
 		together?.[0] ?? syncedProgress(),
 	]);
-	// The page may frame the address each SCORM player is on, and nothing
-	// else of it (src/lib/frames.ts).
-	const launches = new Map<string, Launch>(launchList);
 	const labs = new Map(labList);
 	// Each practice task's start link, and its latest result for this enrollment.
 	const practices = new Map<string, PracticeState>(
@@ -3164,12 +3166,7 @@ export async function lessonPage(context: PageContext): Promise<PageResult<Lesso
 		return [];
 	});
 	if (embeds.length > 0) context.locals.fullPageLoad = true;
-	context.locals.frameOrigins = [
-		...[...launches.values()].flatMap((launch) =>
-			"url" in launch ? [new URL(launch.url).origin] : [],
-		),
-		...embeds,
-	];
+	context.locals.frameOrigins = embeds;
 
 	const asked = context.url.searchParams;
 	const providerProblems = new Map<string, ProviderProblem>();
@@ -3254,7 +3251,6 @@ export async function lessonPage(context: PageContext): Promise<PageResult<Lesso
 					given,
 					quizzes,
 					stale,
-					launches,
 					labs,
 					refused,
 					practices,
@@ -3275,6 +3271,73 @@ export async function lessonPage(context: PageContext): Promise<PageResult<Lesso
 		tutor,
 		previous: link(lessons[index - 1]),
 		following: link(lessons[index + 1]),
+	});
+}
+
+// --- Playing a SCORM package --------------------------------------------------
+
+export interface PlayPage {
+	title: string;
+	/** The language of the title, or null. */
+	lang: string | null;
+	/** To the lesson when it holds more than the package, else to the course. */
+	back: { href: string; to: "course" | "lesson" };
+	/** The player's address at Monopane; null when it cannot play. */
+	player: string | null;
+	/** Why it cannot play, in words for the user. */
+	problem: string | null;
+}
+
+/**
+ * `/courses/<slug>/<lesson>/play/<activity>`: a SCORM package in the whole
+ * window. Only here is a package launched, since opening its player ends one
+ * open elsewhere. A lesson not open yet goes to its page, which says when.
+ */
+export async function playPage(context: PageContext): Promise<PageResult<PlayPage>> {
+	const { user, t } = context.locals;
+	const course = await getPublishedCourse(context.params.slug ?? "");
+	if (!course) return notFound(context);
+	const coursePath = `/courses/${course.slug}`;
+	const [sections, enrollment] = await Promise.all([
+		getOutline(course.id),
+		user ? findEnrollment(user.userId, course.id) : null,
+	]);
+	const lesson = sections
+		.flatMap((section) => section.lessons)
+		.find((item) => item.id === context.params.lessonId);
+	if (!lesson) return notFound(context);
+	const here = `${coursePath}/${lesson.id}`;
+	if (!user) return respond(context.redirect(signInUrl(context.url.pathname)));
+	if (!enrollment) return respond(context.redirect(coursePath));
+	const [openings, activities] = await Promise.all([
+		lessonOpenings(course, sections, enrollment.id),
+		listLessonActivities(course.id, lesson.id),
+	]);
+	if (openings.has(lesson.id)) return respond(context.redirect(here));
+	const activity = activities.find(
+		(item) => item.id === context.params.activityId && (item.type as string) === "scorm",
+	);
+	if (!activity) return notFound(context);
+	const launch = await launchActivity(enrollment.id, activity.id);
+	const player = "url" in launch ? launch.url : null;
+	// The page may frame the player's address, and nothing else of it (src/lib/frames.ts).
+	if (player) context.locals.frameOrigins = [new URL(player).origin];
+	return page({
+		title: activity.title,
+		lang: itemLang(activity, courseLang(course)),
+		back:
+			activities.length === 1
+				? { href: coursePath, to: "course" }
+				: { href: `${here}#${activity.id}`, to: "lesson" },
+		player,
+		problem:
+			"url" in launch
+				? null
+				: t(
+						launch.problem === "no-package"
+							? "lessonPage.scormEmpty"
+							: "lessonPage.scormUnavailable",
+					),
 	});
 }
 

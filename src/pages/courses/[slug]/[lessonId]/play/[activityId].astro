@@ -1,0 +1,12 @@
+---
+import ScormPlayer from "../../../../../components/blocks/ScormPlayer.astro";
+import Player from "../../../../../layouts/Player.astro";
+import { playPage } from "../../../../../lib/pages";
+
+const { response, data } = await playPage(Astro);
+if (response) return response;
+---
+
+<Player title={data.title}>
+	<ScormPlayer {...data} />
+</Player>

@@ -21,9 +21,17 @@ interface Props {
 	image?: string | null;
 	/** Classes for <body>. */
 	class?: string;
+	/** False on a page with nothing to skip: a package's player, whose bar is one link. */
+	skipLink?: boolean;
 }
 
-const { title, description, image, class: bodyClass = "flex min-h-dvh flex-col" } = Astro.props;
+const {
+	title,
+	description,
+	image,
+	class: bodyClass = "flex min-h-dvh flex-col",
+	skipLink = true,
+} = Astro.props;
 const { config, brand, fullPageLoad, settings, lang, dir, t } = Astro.locals;
 // The brand's values, set where global.css reads them; nothing when none is set.
 const style = (brand && brandStyle(brand)) || undefined;
@@ -75,12 +83,16 @@ const shared = image || new URL("/card.png", Astro.url).href;
 		{!fullPageLoad && <ClientRouter />}
 	</head>
 	<body class={bodyClass}>
-		<a
-			class="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:start-3 focus:z-50 focus:rounded-md focus:bg-card focus:px-4 focus:py-2 focus:font-medium focus:text-sm focus:shadow-lg"
-			href="#main"
-		>
-			{t("page.skip")}
-		</a>
+		{
+			skipLink && (
+				<a
+					class="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:start-3 focus:z-50 focus:rounded-md focus:bg-card focus:px-4 focus:py-2 focus:font-medium focus:text-sm focus:shadow-lg"
+					href="#main"
+				>
+					{t("page.skip")}
+				</a>
+			)
+		}
 		<div class="loading-bar" data-loading-bar transition:persist="loading-bar" aria-hidden="true">
 		</div>
 		<slot />

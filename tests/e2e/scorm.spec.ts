@@ -1,10 +1,10 @@
-import { expect, test } from "@playwright/test";
+import { type Page, expect, test } from "@playwright/test";
 import { scormPackage } from "../support/scorm-package.mjs";
 
 /**
  * A SCORM activity: an admin uploads a package in the editor, and a user
- * plays it inside the lesson page, where what it reports completes the
- * activity. The package plays on the project's content address, in a frame;
+ * plays it in the whole window, where what it reports completes the
+ * activity. The package plays on the project's SCORM address, in a frame;
  * the page lets it be framed and nothing else of it.
  *
  * It needs Monopane's package storage. Against an API without it, the test
@@ -15,7 +15,7 @@ import { scormPackage } from "../support/scorm-package.mjs";
 const EMAIL = process.env.MONOPANE_ADMIN_EMAIL ?? "";
 const PASSWORD = process.env.MONOPANE_ADMIN_PASSWORD ?? "";
 
-test("an admin uploads a SCORM package, and a user plays it in the lesson", async ({
+test("an admin uploads a SCORM package, and a user plays it in the whole window", async ({
 	page,
 	browser,
 }) => {
@@ -97,49 +97,129 @@ test("an admin uploads a SCORM package, and a user plays it in the lesson", asyn
 	expect(page.url().split("?")[0]).toBe(courseUrl);
 
 	// --- A user plays it ------------------------------------------------------
-	const userContext = await browser.newContext();
-	const user = await userContext.newPage();
-	await user.goto(`/sign-in?next=${encodeURIComponent(`/courses/${slug}`)}`);
-	await user.getByLabel("Your name").fill("Grace Hopper");
-	await user.getByLabel("Email address").fill(`grace-${Date.now()}@example.com`);
-	await user.getByRole("button", { name: "Sign in", exact: true }).click();
-	// One package: enrolling opens its player, with no outline between.
-	await user.getByRole("button", { name: "Enroll in this course" }).click();
-	await expect(user).toHaveURL(new RegExp(`/courses/${slug}/${lessonId}(\\?enrolled=1)?$`));
+	const playUrl = `/courses/${slug}/${lessonId}/play/${activityId}`;
+	const player = "iframe[data-scorm-player]";
+	/** Someone new, enrolled in the course: one package, so its player opens, with no outline between. */
+	const enrol = async (name: string) => {
+		const user = await (await browser.newContext()).newPage();
+		await user.goto(`/sign-in?next=${encodeURIComponent(`/courses/${slug}`)}`);
+		await user.getByLabel("Your name").fill(name);
+		await user
+			.getByLabel("Email address")
+			.fill(`${name.split(" ")[0]?.toLowerCase()}-${Date.now()}@example.com`);
+		await user.getByRole("button", { name: "Sign in", exact: true }).click();
+		await user.getByRole("button", { name: "Enroll in this course" }).click();
+		await expect(user).toHaveURL(new RegExp(`${playUrl}$`));
+		const sco = user.frameLocator(player).frameLocator("#content");
+		await expect(sco.getByRole("heading", { level: 1 })).toHaveText(`Hello, ${name}`);
+		return { user, sco };
+	};
+	const { user, sco } = await enrol("Grace Hopper");
+	const saves = user.getByRole("status");
+	await expect(saves).toHaveText("Progress saved");
+	await expect(user.locator("html")).not.toHaveAttribute("data-navigating");
+	await expect(user.getByRole("heading", { level: 1 })).toHaveText("Hello package");
+	await expect(user.getByRole("banner").getByRole("link")).toHaveText(["Back to course"]);
 
-	const activity = user.locator("[data-activity=scorm]");
-	await expect(activity).toContainText("Bought from a course library.");
-	await expect(activity).toContainText("Not done");
-	// No "Mark as done": the package says when it is done.
-	await expect(activity.getByRole("button", { name: /Mark as/ })).toHaveCount(0);
-	const frame = activity.locator("iframe[data-scorm-player]");
-	const playerUrl = new URL((await frame.getAttribute("src")) ?? "");
-	expect(playerUrl.hostname).toMatch(/^(prj|tnt)-[a-z0-9]+--(content|scorm)\./);
+	// The window's width, and its height less the bar, on the tall slide and the
+	// short one, with the package's own Next in view and nothing around it to scroll.
+	for (const size of [
+		{ width: 1440, height: 900 },
+		{ width: 390, height: 844 },
+	]) {
+		await user.setViewportSize(size);
+		await user.reload();
+		const whole = async () => {
+			const frame = await user.locator(player).boundingBox();
+			const bar = await user.getByRole("banner").boundingBox();
+			expect(frame).toMatchObject({ x: 0, y: bar?.height, width: size.width });
+			expect((frame?.y ?? 0) + (frame?.height ?? 0)).toBe(size.height);
+			expect(
+				await user.evaluate(() => document.documentElement.scrollHeight - window.innerHeight),
+			).toBeLessThanOrEqual(0);
+		};
+		const scrolled = () => sco.locator("html").evaluate((html) => html.scrollTop);
+		const next = sco.getByRole("button", { name: "Next" });
+		await expect(next).toBeInViewport();
+		await expect(saves).toHaveText("Progress saved");
+		await whole();
+		await sco.locator("html").evaluate((html) => html.scrollTo(0, 1500));
+		expect(await scrolled()).toBe(1500);
+		await next.click();
+		expect(await scrolled()).toBe(0);
+		await whole();
+	}
+
+	// By keyboard: Back is first, then the package, and back again.
+	await user.reload();
+	await expect(sco.getByRole("heading", { level: 1 })).toHaveText("Hello, Grace Hopper");
+	const back = user.getByRole("link", { name: "Back to course" });
+	await user.keyboard.press("Tab");
+	await expect(back).toBeFocused();
+	await user.keyboard.press("Tab");
+	await expect(sco.getByRole("button", { name: "Finish" })).toBeFocused();
+	await user.keyboard.press("Shift+Tab");
+	await expect(back).toBeFocused();
+
 	// Every page may frame the player's address, and the site itself, and video
 	// hosts: the page above was swapped in, under the policy of the first.
-	for (const path of ["/", `/courses/${slug}/${lessonId}`]) {
+	const playerUrl = new URL((await user.locator(player).getAttribute("src")) ?? "");
+	expect(playerUrl.hostname).toMatch(/^(prj|tnt)-[a-z0-9]+--(content|scorm)\./);
+	for (const path of ["/", playUrl]) {
 		const policy = (await user.request.get(path)).headers()["content-security-policy"] ?? "";
 		expect(policy).toContain(`frame-src 'self'`);
 		expect(policy).toContain(playerUrl.origin);
 	}
 
-	const sco = user.frameLocator("iframe[data-scorm-player]").frameLocator("#content");
-	await expect(sco.getByRole("heading", { level: 1 })).toHaveText("Hello, Grace Hopper");
+	// A save that fails is said, then sent again.
+	let refused = 0;
+	await user.route("**/state", (route) => (refused++ < 1 ? route.abort() : route.continue()));
 	await sco.getByRole("button", { name: "Finish" }).click();
 	await expect(sco.getByText("Finished: passed with 90.")).toBeVisible();
-	// Saved, and the activity is done.
-	await expect(async () => {
-		await user.reload();
-		await expect(user.locator("[data-activity=scorm]")).toContainText("Done", { timeout: 1000 });
-	}).toPass({ timeout: 15_000 });
-	await expect(user.locator("[data-activity=scorm]")).not.toContainText("Not done");
-	await userContext.close();
+	await expect(saves).toHaveText("Not saved. Trying again…");
+	await expect(saves).toHaveText("Progress saved");
+	await back.click();
+	await expect(user).toHaveURL(new RegExp(`/courses/${slug}$`));
+	const row = user.locator("[data-lesson-state]");
+	await expect(row).toHaveAttribute("data-lesson-state", "done");
+
+	// The lesson's page plays nothing itself: it leads to the player, as the outline does.
+	await user.goto(`/courses/${slug}/${lessonId}`);
+	const activity = user.locator("[data-activity=scorm]");
+	await expect(activity).toContainText("Bought from a course library.");
+	await expect(activity.locator("[data-state]")).toHaveText("Done");
+	await expect(activity.getByRole("link", { name: "Open again" })).toHaveAttribute("href", playUrl);
+	// No "Mark as done": the package says when it is done.
+	await expect(activity.getByRole("button", { name: /Mark as/ })).toHaveCount(0);
+	await expect(user.locator("iframe")).toHaveCount(0);
+	await user.goto(`/courses/${slug}`);
+	await row.getByRole("link").click();
+	await expect(user).toHaveURL(new RegExp(`${playUrl}$`));
+	await expect(saves).toHaveText("Progress saved");
+	await user.context().close();
+
+	// Leaving saves what the package set and never saved itself, and the page
+	// it leads to shows it at once: by the bar's link, and by the browser's Back.
+	for (const [name, leave] of [
+		["Ada Lovelace", (page: Page) => page.getByRole("link", { name: "Back to course" }).click()],
+		["Alan Turing", (page: Page) => page.goBack()],
+	] as const) {
+		const left = await enrol(name);
+		await left.sco.getByRole("button", { name: "Complete" }).click();
+		await leave(left.user);
+		await expect(left.user).toHaveURL(new RegExp(`/courses/${slug}$`));
+		await expect(left.user.locator("[data-lesson-state]")).toHaveAttribute(
+			"data-lesson-state",
+			"done",
+		);
+		await left.user.context().close();
+	}
 
 	// Its results: the 90 seconds the package recorded, the only time shown.
 	await page.goto(`/admin/reports/activities/${activityId}`);
 	await expect(heading).toHaveText("Hello package");
 	const grace = page.locator('[data-results-person="Grace Hopper"]');
-	// This package says "incomplete" each time it opens, and the lesson was
+	// This package says "incomplete" each time it opens, and it was
 	// opened again above: she has completed it all the same.
 	await expect(grace).toContainText(/Passed|Completed/);
 	await expect(grace).toContainText("90%");

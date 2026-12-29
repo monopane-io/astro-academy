@@ -45,6 +45,7 @@ describe("skeletonFor", () => {
 	});
 
 	it.each([
+		"/courses/hello-world/lsn_abc/play/act_abc",
 		"/sign-in",
 		"/sign-out",
 		"/signed-out",

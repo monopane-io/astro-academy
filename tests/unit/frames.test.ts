@@ -3,7 +3,6 @@ import {
 	VIDEO_EMBED_ORIGINS,
 	contentOrigins,
 	frameSourcePolicy,
-	playerHeight,
 	playerMessage,
 } from "../../src/lib/frames";
 
@@ -44,10 +43,7 @@ describe("the project's content and SCORM addresses", () => {
 
 describe("what a SCORM player says", () => {
 	it("is read only when it is the player's", () => {
-		expect(playerMessage({ source: "monopane-player", type: "size", height: 720 })).toEqual({
-			type: "size",
-			height: 720,
-		});
+		expect(playerMessage({ source: "monopane-player", type: "left" })).toEqual({ type: "left" });
 		expect(
 			playerMessage({ source: "monopane-player", type: "saved", status: "passed", final: true }),
 		).toEqual({
@@ -55,14 +51,9 @@ describe("what a SCORM player says", () => {
 			status: "passed",
 			final: true,
 		});
-		expect(playerMessage({ type: "size", height: 720 })).toBeNull();
-		expect(playerMessage({ source: "monopane-player", type: "size", height: "720" })).toBeNull();
-		expect(playerMessage("size")).toBeNull();
-	});
-
-	it("gives the frame a height within reason", () => {
-		expect(playerHeight(100)).toBe(360);
-		expect(playerHeight(900.4)).toBe(900);
-		expect(playerHeight(1e9)).toBe(4000);
+		expect(playerMessage({ type: "left" })).toBeNull();
+		// The height its content asks for: the player here takes the window's.
+		expect(playerMessage({ source: "monopane-player", type: "size", height: 720 })).toBeNull();
+		expect(playerMessage("left")).toBeNull();
 	});
 });

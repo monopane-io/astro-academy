@@ -291,7 +291,6 @@ async function lessonPreview(
 					new Map(),
 					null,
 					new Map(),
-					new Map(),
 					null,
 					new Map(),
 					undefined,

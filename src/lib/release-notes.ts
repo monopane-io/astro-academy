@@ -22,6 +22,7 @@ export const RELEASE_NOTES: readonly ReleaseNote[] = [
 	{
 		date: "2026-12-28",
 		changes: [
+			"A SCORM package plays in the whole window, on a page of its own, instead of in a frame in the lesson. Start and Continue open it directly when it is all a lesson holds; a lesson with more in it shows a Start or Resume button.",
 			"On a phone, the Download buttons on Dispatches stay on the screen.",
 			"A Recipient without a company now sees only Dispatches, where they download their packages, instead of everything a Viewer sees. Make someone who should see the rest a Viewer.",
 			"A course without a picture has a cover in the academy's own colours, with its logo or first letter. A course with a picture keeps it.",

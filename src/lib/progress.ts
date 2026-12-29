@@ -39,15 +39,18 @@ export async function lessonStates(
 /**
  * The lessons that are one SCORM package: their only published activity is
  * `scorm`. A course or a module whose one lesson is such a lesson is shown
- * and played as that package; the lesson stays in the data.
+ * and played as that package; the lesson stays in the data. By lesson, the
+ * package's activity.
  */
-export function packageLessons(activities: { lessonId: string; type: string }[]): Set<string> {
+export function packageLessons(
+	activities: { lessonId: string; type: string; id: string }[],
+): Map<string, string> {
 	const count = new Map<string, number>();
 	for (const { lessonId } of activities) count.set(lessonId, (count.get(lessonId) ?? 0) + 1);
-	return new Set(
+	return new Map(
 		activities
 			.filter((activity) => activity.type === "scorm" && count.get(activity.lessonId) === 1)
-			.map((activity) => activity.lessonId),
+			.map((activity) => [activity.lessonId, activity.id]),
 	);
 }
 

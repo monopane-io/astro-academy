@@ -98,11 +98,7 @@ it.each([
 		[
 			LESSON_FIRST,
 			lessonReads("crs_1", "lsn_2"),
-			[
-				"enrollments/enr_1/activities/act_2/launch",
-				"enrollments/enr_1/activities/act_3/assessments",
-				"enrollments/enr_1/progress",
-			],
+			["enrollments/enr_1/activities/act_3/assessments", "enrollments/enr_1/progress"],
 		],
 	],
 	[

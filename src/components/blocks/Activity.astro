@@ -12,14 +12,13 @@ import LinkCard from "./LinkCard.astro";
 import LiveSession from "./LiveSession.astro";
 import Practice from "./Practice.astro";
 import Quiz from "./Quiz.astro";
-import ScormPlayer from "./ScormPlayer.astro";
 import VideoPlayer from "./VideoPlayer.astro";
 import VideoTranscript from "./VideoTranscript.astro";
 
 /**
  * One activity in a lesson, whatever its kind: a reading, a video, a link
  * (bare, or as a card with a button), an embedded page, a quiz, a SCORM
- * package, a lab, a practice task, work handed in for a person to grade, an
+ * package (played on a page of its own), a lab, a practice task, work handed in for a person to grade, an
  * acknowledgement, a live session (done
  * when the academy marks the person attended) or a course the academy
  * licenses from a content provider (played in the provider's player, in a new
@@ -125,9 +124,26 @@ const doneState = activity.done ? t("activity.done") : t("activity.notDone");
 	{
 		activity.type === "scorm" && (
 			<>
-				<ActivityHeader title={activity.title} state={doneState} tone={tone} lang={lang} />
+				<ActivityHeader
+					title={activity.title}
+					state={!activity.done && activity.started ? t("outline.inProgress") : doneState}
+					tone={tone}
+					lang={lang}
+				/>
 				{activity.description && <p class="text-lg" lang={lang}>{activity.description}</p>}
-				<ScormPlayer title={activity.title} player={activity.player} problem={activity.problem} />
+				{activity.playHref ? (
+					<p>
+						<Button size="lg" href={activity.playHref}>
+							{activity.done
+								? t("scormPlayer.openAgain")
+								: activity.started
+									? t("scormPlayer.resume")
+									: t("continue.start")}
+						</Button>
+					</p>
+				) : (
+					<Alert variant="info">{t("lessonPage.scormPreview")}</Alert>
+				)}
 			</>
 		)
 	}

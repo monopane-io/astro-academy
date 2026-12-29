@@ -4,6 +4,7 @@ import { join, relative } from "node:path";
 import AxeBuilder from "@axe-core/playwright";
 import { type APIRequestContext, type Browser, type Page, expect, test } from "@playwright/test";
 import { unplainWords } from "../../src/lib/admin/plain-words";
+import { scormPackage } from "../support/scorm-package.mjs";
 
 /**
  * The whole admin area, checked as one for the people who run the academy
@@ -1039,6 +1040,7 @@ const LEARNER_PAGES: Record<string, string | null> = {
 	"courses/[slug]/complete.astro": null,
 	"courses/[slug]/continue.astro": "only redirects to the lesson to go on with",
 	"courses/[slug]/[lessonId].astro": null,
+	"courses/[slug]/[lessonId]/play/[activityId].astro": null,
 	"courses/[slug]/discussion.astro": null,
 	"review/[token]/index.astro": null,
 	"review/[token]/[lessonId].astro": null,
@@ -1104,6 +1106,23 @@ test.describe("the learners' pages, to WCAG 2.2 AA", () => {
 		};
 		const done = await published("Finished", true);
 		const going = await published("Going");
+		// A SCORM package beside the reading: its player is a page of its own.
+		const parts = `/courses/${going.course.id}/lessons/${going.lesson.id}/activities`;
+		const packaged = await api<{ id: string }>(request, "POST", parts, {
+			title: "Hello package",
+			type: "scorm",
+			config: {},
+		});
+		const zip = scormPackage();
+		const { uploadUrl } = await api<{ uploadUrl: string }>(
+			request,
+			"POST",
+			`${parts}/${packaged.id}/package`,
+			{ size: zip.length },
+		);
+		expect((await request.put(uploadUrl, { data: zip })).ok()).toBe(true);
+		await api(request, "POST", `${parts}/${packaged.id}/package/complete`);
+		await api(request, "PATCH", `${parts}/${packaged.id}`, { status: "published" });
 		const user = await api<{ id: string }>(request, "POST", "/users", {
 			externalId: `wcag-learner-${stamp}`,
 			email: `learner-${stamp}@example.dev`,
@@ -1184,6 +1203,8 @@ test.describe("the learners' pages, to WCAG 2.2 AA", () => {
 			"/my-learning/link?code=walk",
 			course,
 			`${course}/${done.lesson.id}`,
+			`/courses/${going.course.slug}/${going.lesson.id}`,
+			`/courses/${going.course.slug}/${going.lesson.id}/play/${packaged.id}`,
 			`${course}/discussion`,
 			`${course}/complete`,
 			`/paths/${path.slug}`,

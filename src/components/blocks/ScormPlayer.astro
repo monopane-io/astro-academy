@@ -1,48 +1,112 @@
 ---
+import type { PlayPage } from "../../lib/pages";
 import Alert from "../ui/Alert.astro";
+import Icon from "../ui/Icon.astro";
 
 /**
- * A SCORM package, played in the page: Monopane's player on the project's
- * content address, in a frame that takes the height the content asks for.
- * The package itself saves the user's progress there.
+ * A SCORM package in the whole window: a slim bar (the way back, the title,
+ * whether progress is saved), and under it Monopane's player on the project's
+ * SCORM address, in a frame of what is left of the window, whatever height
+ * its content asks for. The package itself saves the user's progress there.
  */
-interface Props {
-	title: string;
-	/** The player's address from Monopane; null when it cannot play. */
-	player: string | null;
-	problem: string | null;
-}
+type Props = PlayPage;
 
-const { title, player, problem } = Astro.props;
+const { title, lang, back, player, problem } = Astro.props;
+const { t } = Astro.locals;
+/** What the bar says for each of the player's messages. */
+const words = {
+	saved: t("scormPlayer.saved"),
+	"save-failed": t("scormPlayer.saveFailed"),
+	stopped: t("scormPlayer.stopped"),
+};
 ---
 
-{
-	player && (
-		<iframe
-			class="aspect-video min-h-120 w-full rounded-xl bg-muted"
-			src={player}
-			title={title}
-			referrerpolicy="strict-origin-when-cross-origin"
-			allow="autoplay; fullscreen; encrypted-media; clipboard-write"
-			allowfullscreen
-			data-scorm-player
-		/>
-	)
-}
-{!player && <Alert variant="error">{problem ?? Astro.locals.t("scormPlayer.cannotPlay")}</Alert>}
+<header class="flex min-h-12 items-center gap-4 border-border border-b px-4 sm:px-6">
+	{/* Never fetched ahead: the page it leads to shows what the package saves on the way out. */}
+	<a
+		class="inline-flex min-h-6 shrink-0 items-center gap-1 text-muted-foreground text-sm hover:text-primary max-sm:min-h-11"
+		href={back.href}
+		data-astro-prefetch="false"
+	>
+		<Icon name="chevron-left" size="sm" />{back.to === "course" ? t("scormPlayer.course") : t("scormPlayer.lesson")}
+	</a>
+	<h1 class="min-w-0 flex-1 truncate text-subheading" lang={lang}>{title}</h1>
+	<p
+		class="max-w-2/5 text-end text-muted-foreground text-sm data-[state=save-failed]:text-destructive data-[state=stopped]:text-destructive"
+		role="status"
+		data-save-state
+		data-words={JSON.stringify(words)}
+	/>
+</header>
+<main id="main" class="min-h-0 flex-1">
+	{
+		player ? (
+			<iframe
+				class="block size-full border-0"
+				src={player}
+				title={title}
+				referrerpolicy="strict-origin-when-cross-origin"
+				allow="autoplay; fullscreen; encrypted-media; clipboard-write"
+				allowfullscreen
+				data-scorm-player
+			/>
+		) : (
+			<div class="mx-auto max-w-prose px-4 py-10 sm:px-6">
+				<Alert variant="error">{problem}</Alert>
+			</div>
+		)
+	}
+</main>
 
 <script>
-	import { frameOrigin, playerHeight, playerMessage } from "../../lib/frames";
+	import { frameOrigin, playerMessage } from "../../lib/frames";
 
-	// One listener for every player on the page: each frame takes the height its
-	// own content asks for. Messages from anywhere but a player's address are ignored.
+	/** How long leaving waits for the package's last save. */
+	const LEAVE_MS = 2000;
+	const playerFrame = () => document.querySelector<HTMLIFrameElement>("iframe[data-scorm-player]");
+
+	/** What a message says, when it is from the player in this frame. */
+	function from(frame: HTMLIFrameElement | null, event: MessageEvent) {
+		if (!frame || frame.contentWindow !== event.source || frameOrigin(frame.src) !== event.origin) return null;
+		return playerMessage(event.data);
+	}
+
 	window.addEventListener("message", (event) => {
-		const message = playerMessage(event.data);
-		if (message?.type !== "size") return;
-		for (const frame of document.querySelectorAll<HTMLIFrameElement>("iframe[data-scorm-player]")) {
-			if (frame.contentWindow !== event.source || frameOrigin(frame.src) !== event.origin) continue;
-			frame.style.aspectRatio = "auto";
-			frame.style.height = `${playerHeight(message.height)}px`;
-		}
+		const message = from(playerFrame(), event);
+		const bar = document.querySelector<HTMLElement>("[data-save-state]");
+		if (!message || message.type === "left" || !bar || bar.dataset.state === message.type) return;
+		bar.dataset.state = message.type;
+		bar.textContent = JSON.parse(bar.dataset.words ?? "{}")[message.type];
+	});
+
+	/** Has the player unload the package and save its last values; resolves once it has, or after a moment. */
+	function leave(frame: HTMLIFrameElement): Promise<void> {
+		return new Promise((resolve) => {
+			const finish = () => {
+				window.removeEventListener("message", hear);
+				clearTimeout(timer);
+				resolve();
+			};
+			const hear = (event: MessageEvent) => {
+				if (from(frame, event)?.type === "left") finish();
+			};
+			const timer = setTimeout(finish, LEAVE_MS);
+			window.addEventListener("message", hear);
+			frame.contentWindow?.postMessage({ source: "monopane-page", type: "leave" }, frameOrigin(frame.src) ?? "");
+		});
+	}
+
+	// The router asks for the next page before it takes this one away, so the
+	// package saves first: the page then shows where the user now stands.
+	// shortcut: a page the browser loads itself (a lesson with an embedded page,
+	// by the browser's Back) may show the state before that save; reloading it helps.
+	document.addEventListener("astro:before-preparation", (event) => {
+		const frame = playerFrame();
+		if (!frame) return;
+		const load = event.loader;
+		event.loader = async () => {
+			await leave(frame);
+			await load();
+		};
 	});
 </script>

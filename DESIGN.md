@@ -123,6 +123,7 @@ Pick from these. Do not invent a new one until none fits.
 | A course's lessons, for a user | `CourseOutline` on the track |
 | A learning path's courses, for a user | `PathOutline` on the track, under `PathAction` |
 | Reading and doing a lesson | the `Lesson` layout: contents beside one reading column |
+| Playing a SCORM package | the `Player` layout: the whole window |
 
 The order on an admin page is always `PageHeader` (with `Tabs` if the thing
 has more than one page), `Notice`, then `Section`s. On a user page it is
@@ -318,6 +319,13 @@ layer and add it here and on `/design`.
   catalogue), a `band` slot across the page under the bar, footer.
 - `Lesson`: a lesson. The course's contents beside one reading column; on a
   phone the contents fold away above it.
+- `Player`: a SCORM package, at `/courses/<slug>/<lesson>/play/<activity>`,
+  holding `ScormPlayer`: one slim bar (Back to course, or Back to lesson when
+  the lesson holds more; the title; "Progress saved", "Not saved. Trying
+  again…" or "No longer saving", said to a screen reader too) and the
+  package's frame in the rest of the window. A package has its own
+  navigation and scrolls inside itself: put no site header, contents or
+  footer here, and never size the frame by its content.
 - `Auth`: one card in the middle, for signing in: the sign-in form, an
   emailed link, and a single sign-on (`AUTH_MODE` `jwt` or `oidc`, see the
   README) that did not work. With single sign-on the sign-in page has no
@@ -325,7 +333,7 @@ layer and add it here and on `/design`.
 - `Admin`: the admin area. Sidebar, one column; below a wide screen the
   sidebar becomes a drawer.
 - `Document`: the page itself, the skip link and the scripts every page
-  shares. The other four sit in it; a page never uses it directly.
+  shares. The other five sit in it; a page never uses it directly.
 
 ### Components (`src/components/ui`)
 
@@ -509,7 +517,8 @@ stays a link, whose page says the same with no activities; in the admin
 area's preview the same line gives each lesson's rule, "Opens 7 days after
 enrolling", with no lock; a module that is one SCORM package, its one
 published lesson holding only that activity, is one row with the module's
-title, state and length, opening the player),
+title, state and length; the row of an open lesson that is one package opens
+the player),
 `CourseLanguages` (beside a course's length on its page, when it can be read in
 more than one language: each named in the page's language, a link that makes
 it the visitor's with `?lang=`, the one shown marked; never fetched ahead),
@@ -536,9 +545,8 @@ copy"), where a link with neither is a bare address; `EmbeddedPage`: a page
 hosted elsewhere (a game, a simulation) in a frame with the `sandbox` and
 `allow` of `src/lib/embeds.ts`, no referrer, and "Open in a new tab" under it,
 on a page loaded whole so that only it may frame that address;
-`ScormPlayer`: a SCORM package played in
-the page, in a frame of Monopane's player that takes the height its content
-asks for; `Lab`: hands-on work, its steps on the track, each with what to do,
+a SCORM package is its title, description and state with one button, Start,
+Resume or Open again, to the page that plays it (below); `Lab`: hands-on work, its steps on the track, each with what to do,
 its state as a Badge, what the check said as plain text, and "Check my work";
 an embedded lab is a frame with the `sandbox` and `allow` of
 `src/lib/labs.ts`, on a page loaded whole so that only it may frame the lab's

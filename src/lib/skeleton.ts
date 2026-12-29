@@ -33,14 +33,15 @@ const ADMIN_LIST =
 	/^\/admin(\/(courses|paths|users|orders|files|reports|platforms|ready-made|training|training\/assignments|training\/rules|users\/single-sign-on))?$|^\/admin\/courses\/[^/]+\/dispatches$/;
 
 /**
- * The shape for a page, or null for one that has none: signing in and out,
- * which have a layout of their own.
+ * The shape for a page, or null for one that has none: signing in and out
+ * and a package's player, which have a layout of their own.
  */
 export function skeletonFor(pathname: string): SkeletonKind | null {
 	const path = pathname.length > 1 ? pathname.replace(/\/+$/, "") : pathname;
 	if (path === "/") return "catalogue";
 	if (/^\/(sign-in|sign-out|signed-out|auth)(\/|$)/.test(path)) return null;
 	if (/^\/admin\/(sign-in|sign-out|callback)$/.test(path)) return null;
+	if (/^\/courses\/[^/]+\/[^/]+\/play\/[^/]+$/.test(path)) return null;
 
 	// An admin's preview of a course is the user's page.
 	const preview = path.match(/^\/admin\/courses\/[^/]+\/preview(\/[^/]+)?$/);

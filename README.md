@@ -673,7 +673,7 @@ There are four layers, and a page only uses the one above it:
   `PageHeader`, `Tabs`, `Section`, `ItemList`, `Table`, `Stats`, `FormCard`,
   `Feed`, `Checklist` and `DeleteAction`.
 - **Layouts** in `src/layouts`: `Base` for the user pages, `Lesson` for a
-  lesson, `Auth` for signing in and `Admin` for the admin area.
+  lesson, `Player` for a SCORM package in the whole window, `Auth` for signing in and `Admin` for the admin area.
 
 [`DESIGN.md`](DESIGN.md) is the guide to building a page from these: who the
 pages are for, which shape fits which content, the pieces by name, and the

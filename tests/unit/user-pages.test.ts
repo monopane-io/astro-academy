@@ -14,6 +14,7 @@ import {
 	coursePage,
 	homePage,
 	lessonPage,
+	playPage,
 	redeemPage,
 	signInPage,
 	ssoCallbackPage,
@@ -267,7 +268,7 @@ describe("a course or module that is one SCORM package", () => {
 
 	it("starts playing once enrolled in a course of one package", async () => {
 		monopane(course([], [lesson("lsn_1", null)], [activity("act_1", "lsn_1", "scorm")]));
-		expect(await enrol()).toBe("/courses/sql/lsn_1");
+		expect(await enrol()).toBe("/courses/sql/lsn_1/play/act_1");
 	});
 
 	it("opens the first lesson, the enrolment said there, for anything else", async () => {
@@ -287,7 +288,7 @@ describe("a course or module that is one SCORM package", () => {
 				[activity("act_1", "lsn_1", "scorm")],
 			),
 		);
-		expect(await enrol()).toBe("/courses/sql/lsn_1?enrolled=1");
+		expect(await enrol()).toBe("/courses/sql/lsn_1/play/act_1?enrolled=1");
 	});
 
 	it("stays on the course page when already enrolled", async () => {
@@ -336,7 +337,7 @@ describe("a course or module that is one SCORM package", () => {
 			expect.objectContaining({
 				title: "Safety basics",
 				description: "Ten minutes.",
-				href: "/courses/sql/lsn_1",
+				href: "/courses/sql/lsn_1/play/act_1",
 				status: "started",
 				statusLabel: "In progress",
 				package: { duration: "25 min" },
@@ -346,8 +347,92 @@ describe("a course or module that is one SCORM package", () => {
 		expect(pair?.moduleTitle).toBe("Two lessons");
 		expect(pair?.lessons.map((row) => row.title)).toEqual(["Lesson lsn_2", "Lesson lsn_3"]);
 		expect(pair?.lessons[0]?.package).toBeUndefined();
-		// Start goes to the package's lesson.
-		expect(result.data?.nextHref).toBe("/courses/sql/lsn_1");
+		// Start goes to the package's player.
+		expect(result.data?.nextHref).toBe("/courses/sql/lsn_1/play/act_1");
+	});
+
+	it("shows Start or Resume in a mixed lesson, and launches nothing there", async () => {
+		const mixed = (record: unknown[]) => ({
+			...course([], [lesson("lsn_1", null)], [], ENROLLED),
+			[ACTIVITIES]: list([
+				activity("act_1", "lsn_1", "scorm"),
+				activity("act_2", "lsn_1", "reading"),
+			]),
+			"GET /enrollments/enr_1/progress": list(record),
+		});
+		const shown = async () => {
+			const params = { slug: "sql", lessonId: "lsn_1" };
+			return (await lessonPage(userPage("/courses/sql/lsn_1", { params }).context)).data
+				?.activities[0];
+		};
+		monopane(mixed([]));
+		const playHref = "/courses/sql/lsn_1/play/act_1";
+		expect(await shown()).toMatchObject({ playHref, started: false, done: false });
+		forgetContent();
+		monopane(mixed([{ activityId: "act_1", status: "in_progress" }]));
+		expect(await shown()).toMatchObject({ playHref, started: true, done: false });
+		expect(calls.some((url) => url.pathname.endsWith("/launch"))).toBe(false);
+	});
+
+	const ENROLLED = [{ id: "enr_1", courseId: "crs_1", userId: "usr_1", status: "active" }];
+	const PLAYER = "https://prj-abc--scorm.monopane.dev/runtime/token";
+	const ACTIVITIES = "GET /courses/crs_1/lessons/lsn_1/activities";
+	const LAUNCH = "POST /enrollments/enr_1/activities/act_1/launch";
+	const play = (activityId = "act_1", user?: null) => {
+		const asked = userPage(`/courses/sql/lsn_1/play/${activityId}`, {
+			params: { slug: "sql", lessonId: "lsn_1", activityId },
+			...(user === null ? { user } : {}),
+		});
+		return playPage(asked.context);
+	};
+
+	it("plays on a page of its own, back to the course, or to a lesson that holds more", async () => {
+		const only = {
+			...course([], [lesson("lsn_1", null)], [], ENROLLED),
+			[ACTIVITIES]: list([activity("act_1", "lsn_1", "scorm")]),
+		};
+		monopane({ ...only, [LAUNCH]: { url: PLAYER } });
+		expect((await play()).data).toMatchObject({
+			title: "Activity act_1",
+			player: PLAYER,
+			problem: null,
+			back: { href: "/courses/sql", to: "course" },
+		});
+		forgetContent();
+		monopane({
+			...only,
+			[ACTIVITIES]: list([
+				activity("act_1", "lsn_1", "scorm"),
+				activity("act_2", "lsn_1", "reading"),
+			]),
+			[LAUNCH]: { url: PLAYER },
+		});
+		expect((await play()).data?.back).toEqual({ href: "/courses/sql/lsn_1#act_1", to: "lesson" });
+		// Only a package plays there.
+		expect((await play("act_2")).response?.status).toBe(404);
+	});
+
+	it("launches nothing for someone signed out, not enrolled, or in a lesson not open yet", async () => {
+		const lessons = [lesson("lsn_0", null), lesson("lsn_1", null, 1)];
+		const read = (enrollments: unknown[]) => ({
+			...course([], lessons, [], enrollments),
+			[ACTIVITIES]: list([activity("act_1", "lsn_1", "scorm")]),
+		});
+		monopane(read(ENROLLED));
+		expect(location(await play("act_1", null))).toContain("/sign-in?next=");
+		forgetContent();
+		monopane(read([]));
+		expect(location(await play())).toBe("/courses/sql");
+		forgetContent();
+		monopane({
+			...read(ENROLLED),
+			"GET /courses": list([{ ...COURSE, sequential: true }]),
+			"GET /enrollments/enr_1/lessons": list([
+				{ lessonId: "lsn_1", state: "waiting", opensAt: null, waitingFor: "lsn_0" },
+			]),
+		});
+		expect(location(await play())).toBe("/courses/sql/lsn_1");
+		expect(calls.some((url) => url.pathname.endsWith("/launch"))).toBe(false);
 	});
 });
 

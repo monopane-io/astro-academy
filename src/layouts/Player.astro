@@ -1,0 +1,16 @@
+---
+import Document from "./Document.astro";
+
+/**
+ * A SCORM package in the whole window (ScormPlayer): exactly the window's
+ * height, so nothing around the package scrolls, and no header, contents or
+ * footer beside the package's own navigation.
+ */
+interface Props {
+	title: string;
+}
+---
+
+<Document title={Astro.props.title} class="flex h-dvh flex-col overflow-hidden" skipLink={false}>
+	<slot />
+</Document>
