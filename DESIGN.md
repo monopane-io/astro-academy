@@ -509,7 +509,10 @@ a logo the card cannot draw, a WebP or a GIF, gets the letter there), `CourseTil
 "From ..." with several, or "Purchased" once bought; found by a search in a
 lesson, a line under its description, marked on the left: In "the lesson":
 the words around the match, with no words for a paid course's lesson),
-`CourseAction` (when everything open is done and a lesson opens later, a
+`CourseAction` (a ring and a count, or for a course that is one SCORM package
+only "Not started", "In progress" or "Completed", with Open again beside the
+certificate, as its page has no outline; `CourseTile`, `CurrentCourse` and My
+learning say the same word; when everything open is done and a lesson opens later, a
 lock and when, in place of Continue), `CourseOutline` (a lesson not open yet
 for the user is locked: its marker on the track dashed, a lock and "Opens on
 12 January" or "Opens when you finish Setting up" beside its name, and it

@@ -22,6 +22,8 @@ export const RELEASE_NOTES: readonly ReleaseNote[] = [
 	{
 		date: "2026-12-28",
 		changes: [
+			"A course someone has opened says In progress and Continue, even before anything in it is finished.",
+			"A course that is one SCORM package says Not started, In progress or Completed instead of counting to one, and its page no longer lists its own name again.",
 			"A SCORM package plays in the whole window, on a page of its own, instead of in a frame in the lesson. Start and Continue open it directly when it is all a lesson holds; a lesson with more in it shows a Start or Resume button.",
 			"On a phone, the Download buttons on Dispatches stay on the screen.",
 			"A Recipient without a company now sees only Dispatches, where they download their packages, instead of everything a Viewer sees. Make someone who should see the rest a Viewer.",

@@ -53,7 +53,7 @@ describe("how far a user is through a course of 60 lessons", () => {
 			limit: "100",
 		});
 		expect(states.size).toBe(60);
-		expect(states.get("lsn_0")).toEqual({ total: 2, done: 1 });
+		expect(states.get("lsn_0")).toEqual({ total: 2, done: 1, started: true });
 		expect(states.get("lsn_59")).toEqual({ total: 2, done: 0 });
 	});
 });

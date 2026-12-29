@@ -963,6 +963,10 @@ export async function finishSingleSignOn(input: {
 export interface EnrollmentProgress {
 	completed: number;
 	total: number;
+	/** The user has opened or done any of them. */
+	started?: boolean;
+	/** The type of the course's activity when it has just one. */
+	onlyActivityType?: string | null;
 }
 
 /** An enrollment, with its progress and when it last had any, when the API gives them. */

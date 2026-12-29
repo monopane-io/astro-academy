@@ -12,7 +12,7 @@ import CourseCover from "./CourseCover.astro";
 /**
  * One course in the catalogue: its cover, name, a line about it, and where
  * the user stands: a ring and "3 of 8 done" while in progress, a badge once
- * completed. A paid course shows its price to someone who does not have it,
+ * completed, and a word alone for a course that is one SCORM package. A paid course shows its price to someone who does not have it,
  * and "Purchased" beside its name to someone who bought it. Found by a
  * search, it says under its line which lesson matched, and the words around
  * the match. While the academy shows ratings, its average sits with its facts.
@@ -105,14 +105,14 @@ const facts = [
 						</span>
 					)}
 					{course.enrolled === "completed" && <Badge variant="success" class="ms-auto">{t("courseTile.completed")}</Badge>}
-					{course.enrolled === "active" && course.progress && course.progress.total > 0 && (
+					{course.enrolled === "active" && !course.standing && course.progress && course.progress.total > 0 && (
 						<span class="ms-auto flex items-center gap-2 text-muted-foreground tabular-nums" data-course-progress>
 							<ProgressRing size="xs" value={course.progress.done} max={course.progress.total} />
 							{t("courseTile.progress", { done: course.progress.done, total: course.progress.total })}
 						</span>
 					)}
-					{course.enrolled === "active" && !(course.progress && course.progress.total > 0) && (
-						<Badge variant="neutral" class="ms-auto">{t("courseTile.inProgress")}</Badge>
+					{course.enrolled === "active" && (course.standing || !(course.progress && course.progress.total > 0)) && (
+						<Badge variant="neutral" class="ms-auto">{course.standing ?? t("courseTile.inProgress")}</Badge>
 					)}
 				</div>
 			)

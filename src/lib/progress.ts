@@ -3,7 +3,7 @@ import { type OutlineSection, type Progress, listCourseActivities } from "./mono
 export interface LessonState {
 	total: number;
 	done: number;
-	/** An activity of it is under way, none done: a package opened and left part-way. */
+	/** An activity of it is done or under way: a package opened and left part-way. */
 	started?: boolean;
 }
 
@@ -31,7 +31,7 @@ export async function lessonStates(
 		state.total += 1;
 		const record = progress.get(activity.id);
 		if (isDone(record)) state.done += 1;
-		else if (record && record.status !== "not_started") state.started = true;
+		if (record && record.status !== "not_started") state.started = true;
 	}
 	return states;
 }
@@ -57,9 +57,11 @@ export function packageLessons(
 export function totals(states: Map<string, LessonState>): LessonState {
 	let total = 0;
 	let done = 0;
+	let started = false;
 	for (const state of states.values()) {
 		total += state.total;
 		done += state.done;
+		started ||= state.started === true;
 	}
-	return { total, done };
+	return { total, done, started };
 }

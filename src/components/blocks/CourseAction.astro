@@ -11,8 +11,9 @@ import PriceList from "./PriceList.astro";
 
 /**
  * What a visitor does next with a course: enrol, buy, start, carry on, or
- * see the certificate, with how far along they are. A course that is paid
- * for shows its price beside the button that buys it.
+ * see the certificate, with how far along they are: a ring and a count, or a
+ * word for a course that is one SCORM package, which it also opens again once
+ * completed. A course that is paid for shows its price beside the button that buys it.
  */
 interface Props {
 	page: CoursePage;
@@ -37,7 +38,12 @@ const notYet = !page.enrolled && !page.ready && page.hasLessons;
 <Card class="mt-8">
 	<div class="flex flex-wrap items-center justify-between gap-x-6 gap-y-4">
 	{
-		progress && (
+		progress && page.course.standing && (
+			<p class="font-medium" data-course-progress>{page.course.standing}</p>
+		)
+	}
+	{
+		progress && !page.course.standing && (
 			<div class="flex min-w-56 flex-1 items-center gap-4" data-course-progress>
 				<ProgressRing value={progress.done} max={progress.total} />
 				<p class="font-medium">
@@ -50,12 +56,17 @@ const notYet = !page.enrolled && !page.ready && page.hasLessons;
 	}
 	{
 		page.completed ? (
-			<Button variant="primary" size="lg" href={page.certificateHref}>
-				{t("courseAction.certificate")}
-			</Button>
+			<div class="flex flex-wrap items-center gap-3">
+				{page.course.standing && page.nextHref && (
+					<Button variant="secondary" size="lg" href={page.nextHref}>{t("scormPlayer.openAgain")}</Button>
+				)}
+				<Button variant="primary" size="lg" href={page.certificateHref}>
+					{t("courseAction.certificate")}
+				</Button>
+			</div>
 		) : page.enrolled && page.nextHref ? (
 			<Button variant="primary" size="lg" href={page.nextHref}>
-				{progress && progress.done > 0 ? t("courseAction.continue") : t("courseAction.start")}
+				{progress?.started ? t("courseAction.continue") : t("courseAction.start")}
 			</Button>
 		) : page.enrolled && page.opensNext ? (
 			<p class="inline-flex items-center gap-2 text-muted-foreground" data-course-waiting>

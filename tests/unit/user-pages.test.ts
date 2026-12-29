@@ -14,6 +14,7 @@ import {
 	coursePage,
 	homePage,
 	lessonPage,
+	myLearningPage,
 	playPage,
 	redeemPage,
 	signInPage,
@@ -301,6 +302,74 @@ describe("a course or module that is one SCORM package", () => {
 			),
 		);
 		expect(await enrol()).toBe("/courses/sql");
+	});
+
+	it("says where someone stands in a course of one package, with no outline or count", async () => {
+		const read = (status: string, record: string | null, activities = ONE) => ({
+			...course([], [lesson("lsn_1", null)], activities, [
+				{
+					...ENROLLED[0],
+					status,
+					progress: {
+						completed: record === "completed" ? 1 : 0,
+						total: activities.length,
+						started: record !== null,
+						onlyActivityType: activities.length === 1 ? "scorm" : null,
+					},
+				},
+			]),
+			"GET /enrollments/enr_1/progress": list(
+				record ? [{ activityId: "act_1", status: record }] : [],
+			),
+			"GET /paths": list([]),
+			"GET /users/usr_1/path-enrollments": list([]),
+		});
+		const ONE = [activity("act_1", "lsn_1", "scorm")];
+		const shown = async () => {
+			const params = { slug: "sql" };
+			const page = (await coursePage(userPage("/courses/sql", { params }).context)).data;
+			const home = (await homePage(userPage("/").context)).data;
+			const learning = (await myLearningPage(userPage("/my-learning").context)).data;
+			forgetContent();
+			return {
+				page,
+				home,
+				item: [...(learning?.inProgress ?? []), ...(learning?.completed ?? [])][0],
+			};
+		};
+		for (const [status, record, standing] of [
+			["active", null, "Not started"],
+			["active", "in_progress", "In progress"],
+			["completed", "completed", "Completed"],
+		] as const) {
+			monopane(read(status, record));
+			const { page, home, item } = await shown();
+			expect(page).toMatchObject({
+				outline: [],
+				course: { standing },
+				nextHref: "/courses/sql/lsn_1/play/act_1",
+			});
+			expect(page?.progress?.started).toBe(record !== null);
+			expect(home?.courses[0]?.standing).toBe(standing);
+			expect(item).toMatchObject({ course: { standing }, started: record !== null });
+			if (status === "active") {
+				expect(home?.current).toMatchObject({ standing, started: record !== null });
+			}
+		}
+
+		// With more in it: the count and the outline, its lesson in progress.
+		const two = [...ONE, activity("act_2", "lsn_1", "reading")];
+		monopane(read("active", "in_progress", two));
+		const { page, home, item } = await shown();
+		expect(page?.course.standing).toBeNull();
+		expect(page?.progress).toEqual({ done: 0, total: 2, started: true });
+		expect(page?.outline[0]?.lessons[0]).toMatchObject({
+			status: "started",
+			statusLabel: "In progress",
+		});
+		expect(home?.courses[0]?.standing).toBeNull();
+		expect(home?.current).toMatchObject({ standing: null, started: true });
+		expect(item).toMatchObject({ course: { standing: null }, started: true });
 	});
 
 	it("draws a module of one package as one row with the package's state", async () => {

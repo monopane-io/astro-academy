@@ -147,11 +147,11 @@ const primary = () => {
 					<LearningRow
 						title={course.title}
 						href={course.href}
-						meta={t("myLearning.progress", { done: progress.done, count: progress.total })}
+						meta={course.standing ?? t("myLearning.progress", { done: progress.done, count: progress.total })}
 						state={waiting?.label ?? (purchased ? t("myLearning.purchased") : null)}
 						tone={waiting?.tone}
 					>
-						<ProgressRing slot="lead" value={progress.done} max={progress.total} />
+						{!course.standing && <ProgressRing slot="lead" value={progress.done} max={progress.total} />}
 						<Button slot="action" variant={primary()} size="lg" href={nextHref}>
 							{started ? t("myLearning.continue") : t("myLearning.start")}
 						</Button>

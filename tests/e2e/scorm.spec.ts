@@ -150,6 +150,23 @@ test("an admin uploads a SCORM package, and a user plays it in the whole window"
 		await whole();
 	}
 
+	// Left before it is finished: the course is under way, everywhere it is shown.
+	await user.getByRole("link", { name: "Back to course" }).click();
+	await expect(user).toHaveURL(new RegExp(`/courses/${slug}$`));
+	const standing = user.locator("[data-course-progress]");
+	await expect(standing).toHaveText("In progress");
+	await expect(user.locator("[data-lesson-state]")).toHaveCount(0);
+	const resume = user.getByRole("link", { name: "Continue", exact: true });
+	await expect(resume).toHaveAttribute("href", playUrl);
+	await user.goto("/my-learning");
+	const row = user.locator("[data-in-progress] li").filter({ hasText: title });
+	await expect(row).toContainText("In progress");
+	await expect(row.getByRole("link", { name: "Continue" })).toBeVisible();
+	await user.goto("/");
+	await expect(user.locator("[data-continue]")).toContainText(title);
+	await expect(user.locator("[data-continue] [data-course-progress]")).toHaveText("In progress");
+	await user.goto(playUrl);
+
 	// By keyboard: Back is first, then the package, and back again.
 	await user.reload();
 	await expect(sco.getByRole("heading", { level: 1 })).toHaveText("Hello, Grace Hopper");
@@ -180,10 +197,9 @@ test("an admin uploads a SCORM package, and a user plays it in the whole window"
 	await expect(saves).toHaveText("Progress saved");
 	await back.click();
 	await expect(user).toHaveURL(new RegExp(`/courses/${slug}$`));
-	const row = user.locator("[data-lesson-state]");
-	await expect(row).toHaveAttribute("data-lesson-state", "done");
+	await expect(standing).toHaveText("Completed");
 
-	// The lesson's page plays nothing itself: it leads to the player, as the outline does.
+	// The lesson's page plays nothing itself: it leads to the player, as Open again on the course page does.
 	await user.goto(`/courses/${slug}/${lessonId}`);
 	const activity = user.locator("[data-activity=scorm]");
 	await expect(activity).toContainText("Bought from a course library.");
@@ -193,7 +209,7 @@ test("an admin uploads a SCORM package, and a user plays it in the whole window"
 	await expect(activity.getByRole("button", { name: /Mark as/ })).toHaveCount(0);
 	await expect(user.locator("iframe")).toHaveCount(0);
 	await user.goto(`/courses/${slug}`);
-	await row.getByRole("link").click();
+	await user.getByRole("link", { name: "Open again" }).click();
 	await expect(user).toHaveURL(new RegExp(`${playUrl}$`));
 	await expect(saves).toHaveText("Progress saved");
 	await user.context().close();
@@ -208,10 +224,7 @@ test("an admin uploads a SCORM package, and a user plays it in the whole window"
 		await left.sco.getByRole("button", { name: "Complete" }).click();
 		await leave(left.user);
 		await expect(left.user).toHaveURL(new RegExp(`/courses/${slug}$`));
-		await expect(left.user.locator("[data-lesson-state]")).toHaveAttribute(
-			"data-lesson-state",
-			"done",
-		);
+		await expect(left.user.locator("[data-course-progress]")).toHaveText("Completed");
 		await left.user.context().close();
 	}
 

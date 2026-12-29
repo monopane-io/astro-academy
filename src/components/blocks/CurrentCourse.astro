@@ -15,6 +15,8 @@ interface Props {
 		href: string;
 		nextHref: string;
 		progress: { done: number; total: number };
+		/** For a course that is one SCORM package: "Not started" or "In progress", in place of the count. */
+		standing?: string | null;
 		/** Everything open is done and the next lesson opens later: when. */
 		opensNext?: string | null;
 		started: boolean;
@@ -30,7 +32,7 @@ const { t } = Astro.locals;
 
 <section class={`flex flex-col gap-5 p-6 ${surface}`} aria-labelledby="current-course" data-continue>
 	<div class="flex items-center gap-4">
-		<ProgressRing value={done} max={total} />
+		{!course.standing && <ProgressRing value={done} max={total} />}
 		<div class="min-w-0">
 			<p class="text-label">{course.started ? t("currentCourse.title") : t("currentCourse.next")}</p>
 			{course.required && <p class="mt-1 text-sm font-medium" data-course-required>{course.required}</p>}
@@ -38,7 +40,7 @@ const { t } = Astro.locals;
 				<a class="hover:text-primary" href={course.href}>{course.title}</a>
 			</h2>
 			<p class="mt-1 text-muted-foreground text-sm tabular-nums" data-course-progress>
-				{t("currentCourse.progress", { done, count: total })}
+				{course.standing ?? t("currentCourse.progress", { done, count: total })}
 			</p>
 			{course.opensNext && <p class="mt-1 text-muted-foreground text-sm" data-course-waiting>{course.opensNext}</p>}
 		</div>

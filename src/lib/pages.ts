@@ -374,6 +374,11 @@ export interface CourseCard {
 	enrolled: "active" | "completed" | null;
 	/** Activities done and to do, for an enrolled user, when known. */
 	progress: LessonState | null;
+	/**
+	 * For a course that is one SCORM package, for an enrolled user: "Not
+	 * started", "In progress" or "Completed", in place of "0 of 1 done".
+	 */
+	standing: string | null;
 	/** "$49.00", "$9.00 a month" or "From $29.00": a paid course the user does not have. */
 	price: string | null;
 	/** The user bought this course. Shown in place of the price. */
@@ -441,7 +446,6 @@ export function courseCard(
 ): CourseCard {
 	const { t, lang } = words;
 	const enrolled = enrollment?.status;
-	const progress = enrollment?.progress;
 	const has = enrolled === "active" || enrolled === "completed";
 	return {
 		id: course.id,
@@ -458,11 +462,27 @@ export function courseCard(
 		audience: courseAudience(course),
 		objectives: objectivesOf(course),
 		enrolled: has ? enrolled : null,
-		progress: progress && has ? { done: progress.completed, total: progress.total } : null,
+		progress: enrollment?.progress && has ? progressOf(enrollment) : null,
+		standing:
+			has && enrollment?.progress?.onlyActivityType === "scorm"
+				? packageStanding(enrolled === "completed", progressOf(enrollment), t)
+				: null,
 		price: isPaid(course) && !has ? tilePrice(offers, words) : null,
 		// `source` is newer than some versions of the SDK's types.
 		purchased: has && (enrollment as { source?: string }).source === "purchase",
 	};
+}
+
+/** How far a listed enrollment is, as the counts of a course. */
+function progressOf({ progress }: { progress?: EnrollmentProgress }): LessonState {
+	const { completed, total, started } = progress ?? { completed: 0, total: 0 };
+	return { done: completed, total, started: started ?? completed > 0 };
+}
+
+/** Where a user stands in a course that is one SCORM package, in a word. */
+function packageStanding(completed: boolean, progress: LessonState, t: Translate): string {
+	if (completed) return t("courseTile.completed");
+	return progress.started ? t("outline.inProgress") : t("outline.notStarted");
 }
 
 export function lessonDuration(lesson: Lesson, t: Translate): string | null {
@@ -471,7 +491,7 @@ export function lessonDuration(lesson: Lesson, t: Translate): string | null {
 }
 
 function lessonStatus(state: LessonState | undefined): LessonStatus {
-	if (!state || state.done === 0) return "todo";
+	if (!state?.started) return "todo";
 	return state.done >= state.total ? "done" : "started";
 }
 
@@ -479,7 +499,7 @@ function lessonStatusLabel(state: LessonState | undefined, t: Translate): string
 	if (!state) return "";
 	if (state.total === 0) return t("outline.nothingYet");
 	if (state.done >= state.total) return t("outline.done");
-	if (state.done === 0) return t("outline.notStarted");
+	if (state.done === 0) return state.started ? t("outline.inProgress") : t("outline.notStarted");
 	return t("outline.doneOf", { done: state.done, total: state.total });
 }
 
@@ -638,22 +658,16 @@ export function outline(
 		const [only, ...others] = section.lessons;
 		if (section.module && only && others.length === 0 && options.packages?.has(only.id)) {
 			// One package: the module's own row, its state the package's.
-			const shown = row(only);
-			const state = states.get(only.id);
-			const started = shown.status === "todo" && state?.started === true;
 			return {
 				moduleTitle: null,
 				moduleDescription: null,
 				moduleLang: null,
 				lessons: [
 					{
-						...shown,
+						...row(only),
 						title: section.module.title,
 						description: section.module.description ?? null,
 						lang: itemLang(section.module, lang),
-						status: started ? "started" : shown.status,
-						statusLabel:
-							shown.statusLabel && started ? words.t("outline.inProgress") : shown.statusLabel,
 						package: { duration: lessonDuration(only, words.t) },
 					},
 				],
@@ -686,7 +700,13 @@ async function standing(
 	course: Course,
 	enrollmentId: string,
 	words: Words,
-): Promise<{ progress: LessonState; nextHref: string | null; opensNext: string | null }> {
+): Promise<{
+	progress: LessonState;
+	/** The course is one SCORM package. */
+	onePackage: boolean;
+	nextHref: string | null;
+	opensNext: string | null;
+}> {
 	// The openings need only the outline, so they are asked for beside the
 	// progress, and the course's activities for `lessonStates` to find kept.
 	const [[sections, openings], done, activities] = await Promise.all([
@@ -699,9 +719,11 @@ async function standing(
 	const states = await lessonStates(course.id, sections, done);
 	const lessons = sections.flatMap((section) => section.lessons);
 	const next = nextLesson(lessons, states, openings);
+	const packages = packageLessons(activities);
 	return {
 		progress: totals(states),
-		nextHref: next ? lessonHref(course, next.id, packageLessons(activities)) : null,
+		onePackage: packageCourseLesson(sections, packages) !== null,
+		nextHref: next ? lessonHref(course, next.id, packages) : null,
 		opensNext: next ? null : waitingText(lessons, openings, words),
 	};
 }
@@ -952,8 +974,11 @@ export async function homePage(context: PageContext): Promise<PageResult<HomePag
 					href: `/courses/${currentCourse.slug}`,
 					nextHref: currentStanding.nextHref ?? `/courses/${currentCourse.slug}`,
 					progress: currentStanding.progress,
+					standing: currentStanding.onePackage
+						? packageStanding(false, currentStanding.progress, t)
+						: null,
 					opensNext: currentStanding.opensNext,
-					started: currentStanding.progress.done > 0,
+					started: currentStanding.progress.started === true,
 					required: requiredLine(currentCourse.id),
 				}
 			: null;
@@ -985,7 +1010,7 @@ export async function homePage(context: PageContext): Promise<PageResult<HomePag
 							{
 								title: card.title,
 								href: card.href,
-								started: (e.progress?.completed ?? 0) > 0,
+								started: progressOf(e).started === true,
 								required: requiredLine(e.courseId),
 							},
 						];
@@ -1562,6 +1587,7 @@ export interface CoursePage {
 	waiting: boolean;
 	/** Where someone with an access code for it goes: a paid course they do not hold, with access codes on. */
 	redeemHref: string | null;
+	/** Its lessons, module by module. None for a course that is one SCORM package. */
 	outline: Outline[];
 	hasLessons: boolean;
 	signedIn: boolean;
@@ -1727,25 +1753,33 @@ export async function coursePage(context: PageContext): Promise<PageResult<Cours
 		: [new Map<string, LessonState>(), new Map<string, LessonOpening>()];
 	const next = nextLesson(lessons, states, openings);
 	const packages = packageLessons(activities);
+	const progress = totals(states);
+	const completed = enrollment?.status === "completed";
+	const onePackage = packageCourseLesson(sections, packages) !== null;
 
 	return page({
 		required: requiredFor(await assignmentsRead, course.id, context.locals),
 		course: {
 			...courseCard(course, context.locals, enrollment ? { status: enrollment.status } : undefined),
+			standing:
+				enrollment && onePackage ? packageStanding(completed, progress, context.locals.t) : null,
 			rating: ratings.get(course.id) ?? null,
 		},
 		editHref: context.locals.admin ? `/admin/courses/${course.id}` : null,
 		languages: languageLinks(course, context),
-		outline: outline(course, sections, states, context.locals, undefined, {
-			openings,
-			packages,
-			reading: context.locals.reading,
-		}),
+		// One package: its only row would be the course's own name again.
+		outline: onePackage
+			? []
+			: outline(course, sections, states, context.locals, undefined, {
+					openings,
+					packages,
+					reading: context.locals.reading,
+				}),
 		hasLessons: lessons.length > 0,
 		signedIn: user !== null,
 		enrolled: enrollment !== null,
-		completed: enrollment?.status === "completed",
-		progress: enrollment ? totals(states) : null,
+		completed,
+		progress: enrollment ? progress : null,
 		nextHref: next ? lessonHref(course, next.id, packages) : null,
 		opensNext: next ? null : waitingText(lessons, openings, context.locals),
 		certificateHref: `${here}/complete`,
@@ -3585,7 +3619,7 @@ export async function myLearningPage(context: PageContext): Promise<PageResult<M
 	const items = enrollments.flatMap((enrollment): LearningItem[] => {
 		const course = courses.find((c) => c.id === enrollment.courseId);
 		if (!course) return [];
-		const progress = enrollment.progress ?? { completed: 0, total: 0 };
+		const progress = progressOf(enrollment);
 		// Only an activity's latest hand-in counts: a later pass ends an earlier "not passed".
 		const latest = new Map<string, HandIn>();
 		for (const item of handIns) {
@@ -3610,12 +3644,15 @@ export async function myLearningPage(context: PageContext): Promise<PageResult<M
 					: null;
 		return [
 			{
-				course: courseCard(course, context.locals, { status: enrollment.status }),
+				course: courseCard(course, context.locals, {
+					status: enrollment.status,
+					progress: enrollment.progress,
+				}),
 				// `source` is newer than some versions of the SDK's types.
 				purchased: (enrollment as { source?: string }).source === "purchase",
-				progress: { done: progress.completed, total: progress.total },
+				progress,
 				nextHref: `/courses/${course.slug}/continue`,
-				started: progress.completed > 0 || waiting !== null,
+				started: progress.started === true || waiting !== null,
 				waiting,
 				completedOn: enrollment.completedAt ? longDate(enrollment.completedAt, lang) : null,
 				certificateHref: `/courses/${course.slug}/complete`,

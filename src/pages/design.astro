@@ -89,7 +89,7 @@ const tile = (
 	title: string,
 	enrolled: CourseCard["enrolled"],
 	progress: CourseCard["progress"],
-	extra: Partial<Pick<CourseCard, "price" | "purchased" | "match" | "rating">> = {},
+	extra: Partial<Pick<CourseCard, "price" | "purchased" | "match" | "rating" | "standing">> = {},
 ): CourseCard => ({
 	id: title,
 	slug: title,
@@ -106,6 +106,7 @@ const tile = (
 	objectives: [],
 	enrolled,
 	progress,
+	standing: null,
 	price: null,
 	purchased: false,
 	...extra,
@@ -181,10 +182,19 @@ const forSale = (
 	waiting: false,
 	redeemHref: prices ? "/redeem" : null,
 });
+const onePackage = (standing: "In progress" | "Completed"): CoursePage => ({
+	...forSale(null),
+	course: tile("One package", "active", null, { standing }),
+	enrolled: true,
+	completed: standing === "Completed",
+	progress: { done: 0, total: 1, started: true },
+	nextHref: "#",
+});
 const tiles = [
 	tile("Not enrolled", null, null),
 	tile("Rated", null, null, { rating: { average: 4.6, count: 128 } }),
 	tile("In progress", "active", { done: 3, total: 8 }),
+	tile("One package", "active", { done: 0, total: 1, started: true }, { standing: "In progress" }),
 	tile("Completed", "completed", { done: 8, total: 8 }),
 	tile("With a price", null, null, { price: "$49.00", purchased: false }),
 	tile("With several prices", null, null, { price: "From $29.00", purchased: false }),
@@ -784,7 +794,7 @@ const handInSample = (status: "waiting" | "not_passed" | "passed"): HandInView =
 		</div>
 	</Section>
 
-	<Section title="A course's next step" description="Reference: shadcn/ui card (CourseAction). Free to enroll in; for sale at one price; at two (the first is the main action); paid for, but not on sale yet; sold only with a learning path.">
+	<Section title="A course's next step" description="Reference: shadcn/ui card (CourseAction). Free to enroll in; for sale at one price; at two (the first is the main action); paid for, but not on sale yet; sold only with a learning path; one SCORM package, under way and completed.">
 		<div class="flex flex-col gap-2">
 			<CourseAction page={forSale(null)} />
 			<CourseAction
@@ -798,6 +808,8 @@ const handInSample = (status: "waiting" | "not_passed" | "passed"): HandInView =
 			/>
 			<CourseAction page={forSale([])} />
 			<CourseAction page={forSale([], [{ title: "Certified developer", href: "#" }])} />
+			<CourseAction page={onePackage("In progress")} />
+			<CourseAction page={onePackage("Completed")} />
 			<ul class="mt-8 max-w-form">
 				<LearningRow title="A course that was paid for" href="#" meta="3 of 8 activities done" state="Purchased">
 					<ProgressRing slot="lead" value={3} max={8} />
