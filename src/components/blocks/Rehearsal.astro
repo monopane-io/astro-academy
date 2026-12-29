@@ -1,0 +1,149 @@
+---
+/**
+ * A course's rehearsal, on its page in the admin area: what one would go
+ * through and cost, the readers at work, and what the latest found, each
+ * finding linked to the lesson or quiz to change. Without `canChange` it is
+ * shown with no buttons.
+ */
+import type { FindingRow, RehearsalView } from "../../lib/admin/rehearsal";
+import Alert from "../ui/Alert.astro";
+import Badge from "../ui/Badge.astro";
+import Button from "../ui/Button.astro";
+import Icon from "../ui/Icon.astro";
+import TextLink from "../ui/TextLink.astro";
+import ImportProgress from "./ImportProgress.astro";
+import ItemList from "./ItemList.astro";
+import Section from "./Section.astro";
+
+interface Props {
+	rehearsal: RehearsalView;
+	canChange: boolean;
+}
+
+const { rehearsal, canChange } = Astro.props;
+const { running, latest } = rehearsal;
+// What is not dismissed first; the rest of it, and what is, behind a line each.
+const groups: { rows: FindingRow[]; folded?: string }[] = latest
+	? [
+			{ rows: latest.first },
+			{ rows: latest.rest, folded: `Show ${latest.rest.length} more` },
+			{ rows: latest.dismissed, folded: `Show ${latest.dismissed.length} dismissed` },
+		].filter(({ rows }) => rows.length > 0)
+	: [];
+const summary =
+	"flex w-fit cursor-pointer list-none items-center gap-2 py-2 font-medium text-sm outline-hidden hover:text-primary focus-visible:ring-[3px] focus-visible:ring-ring/50 rounded-md [&::-webkit-details-marker]:hidden";
+---
+
+{/* ImportProgress swaps this for the page's own once the readers have finished. */}
+<div class="mt-10 first:mt-0" data-import-area data-rehearsal>
+	<Section
+		title="Rehearsal"
+		description="AI readers take the course before people do and say what does not work. They are not people: what they find is advice, it never stops a publish, and real results decide."
+		id="rehearsal"
+	>
+		{
+			canChange && rehearsal.ready && !rehearsal.budget && running === null && (
+				<form method="post" slot="actions">
+					<input type="hidden" name="do" value="rehearse" />
+					<Button type="submit">{latest ? "Rehearse again" : "Rehearse"}</Button>
+				</form>
+			)
+		}
+		<div class="flex flex-col gap-4 text-sm">
+			{
+				running === null ? (
+					<p class="text-muted-foreground" data-rehearsal-estimate>{rehearsal.estimate}</p>
+				) : (
+					<ImportProgress
+						seconds={running}
+						label="What a rehearsal does"
+						steps={[
+							"Reading the lessons in order",
+							"Taking each quiz, with and without the lesson",
+							"Checking each answer against the course",
+						]}
+						starts={[0, 15, 60]}
+						usually="a few minutes"
+						ended="The rehearsal has finished: what the readers found is under Rehearsal."
+						every={10}
+					/>
+				)
+			}
+			{canChange && rehearsal.budget && <Alert data-rehearsal-budget>{rehearsal.budget}</Alert>}
+			{
+				rehearsal.failed && (
+					<Alert variant="error" data-import-failed>
+						{rehearsal.failed}
+					</Alert>
+				)
+			}
+			{
+				latest && (
+					<>
+						<p class="flex flex-wrap items-center gap-2" data-rehearsal-summary>
+							{latest.summary}
+							<span class="text-muted-foreground">Rehearsed on {latest.on}.</span>
+							{latest.changedSince && <Badge data-state>Changed since</Badge>}
+						</p>
+						{latest.stopped && <Alert>{latest.stopped}</Alert>}
+						{latest.unread && <p class="text-muted-foreground">{latest.unread}</p>}
+					</>
+				)
+			}
+			{
+				groups.map(({ rows, folded }) => {
+					const list = (
+						<ItemList>
+							{rows.map((row) => (
+								<li class="flex flex-wrap items-start gap-x-4 gap-y-2 p-4" data-finding={row.id}>
+									<div class="flex min-w-0 flex-1 basis-64 flex-col gap-2 wrap-anywhere">
+										<h3 class="font-medium">{row.title}</h3>
+										<p>
+											<TextLink href={row.href}>{row.about}</TextLink>
+										</p>
+										<p class="text-muted-foreground">{row.means}</p>
+										{row.quote && <blockquote class="border-border border-s-2 ps-3">{row.quote}</blockquote>}
+										{row.answers.map(({ answer, by, quote }) => (
+											<>
+												<p>
+													{answer} <span class="text-muted-foreground">({by})</span>
+												</p>
+												{quote && <blockquote class="border-border border-s-2 ps-3">{quote}</blockquote>}
+											</>
+										))}
+									</div>
+									{canChange && (
+										<form method="post">
+											<input type="hidden" name="do" value="dismiss-finding" />
+											<input type="hidden" name="id" value={row.id} />
+											<input type="hidden" name="dismissed" value={row.dismissed ? "no" : "yes"} />
+											<Button
+												size="sm"
+												type="submit"
+												aria-label={`${row.dismissed ? "Bring back" : "Dismiss"}: ${row.title}, ${row.about}`}
+											>
+												{row.dismissed ? "Bring back" : "Dismiss"}
+											</Button>
+										</form>
+									)}
+								</li>
+							))}
+						</ItemList>
+					);
+					return folded ? (
+						<details class="group/disclosure">
+							<summary class={summary}>
+								<Icon name="chevron-right" size="sm" class="transition group-open/disclosure:rotate-90" />
+								{folded}
+							</summary>
+							{list}
+						</details>
+					) : (
+						list
+					);
+				})
+			}
+		</div>
+	</Section>
+</div>
+<p class="sr-only" role="status" data-import-said></p>

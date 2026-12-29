@@ -450,6 +450,9 @@ choices and the right ones, a matching question's pairs one per line as the
 item, then = and what it matches, with extra matches, an ordering's items in
 the right order, a number with how far off still counts and its unit; and for
 every kind a picture, what it shows, and Remove the picture once it has one),
+`Rehearsal` (on a course's page, what AI readers found in it: the estimate, the
+job while it runs, then the findings, each linked to the lesson or quiz to
+change, the ten that matter most first; no buttons without `canChange`),
 `TranslationPair` (one field of a translation on a course's Translations tab:
 the original's words, read-only, beside the field for the same words in the
 other language, side by side on a wide screen and the original above on a
@@ -464,7 +467,8 @@ changes it), `PackageUpload` (a SCORM
 package's zip, sent from the browser straight to Monopane, then checked
 there; on a course's page, where a course or module is one package, its
 `fields` name the lesson and activity and `scope` keeps each form apart), `PackageOrder` (the zips chosen in a form's file field as a list to put in order, file-name order first, each row with Move up and Move down; the form sends them in that order: a course built from SCORM modules), `ImportProgress` (a job's steps on the track and the seconds since it
-started, while it runs: Import brand, a course drafted from a document; once
+started, while it runs: Import brand, a course drafted from a document, a
+course rehearsed; once
 it has ended, the page it sends on to, or the page's import area in its
 place), `BrandPreview` (the look in light and dark
 side by side, drawn by the tokens from the values given, under the filled

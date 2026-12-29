@@ -102,7 +102,7 @@ describe("a page of many rows", () => {
 		);
 		expect(result.data?.sections[0]?.lessons).toHaveLength(MANY);
 		expect(result.data?.drafts).toHaveLength(1);
-		expect(calls.length).toBeLessThan(11);
+		expect(calls.length).toBeLessThan(15);
 	});
 
 	it("a course's editor names the other courses of its modules in one read (#1130)", async () => {
@@ -129,7 +129,7 @@ describe("a page of many rows", () => {
 		expect(result.data?.sections.at(-1)?.module?.elsewhere).toEqual([
 			`Course crs_other${MANY - 1}`,
 		]);
-		expect(calls.length).toBeLessThan(12);
+		expect(calls.length).toBeLessThan(16);
 	});
 
 	it("Review reads everything in review without reading course by course (#1130)", async () => {

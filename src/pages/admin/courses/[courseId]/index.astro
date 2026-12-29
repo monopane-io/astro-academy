@@ -7,6 +7,7 @@ import ItemRow from "../../../../components/blocks/ItemRow.astro";
 import Notice from "../../../../components/blocks/Notice.astro";
 import PackageUpload from "../../../../components/blocks/PackageUpload.astro";
 import Prices from "../../../../components/blocks/Prices.astro";
+import Rehearsal from "../../../../components/blocks/Rehearsal.astro";
 import Section from "../../../../components/blocks/Section.astro";
 import Split from "../../../../components/blocks/Split.astro";
 import Alert from "../../../../components/ui/Alert.astro";
@@ -136,6 +137,8 @@ const packageFields = (pkg: { lessonId: string; activityId: string }) => ({
 			</Section>
 		)
 	}
+
+	{data.rehearsal && <Rehearsal rehearsal={data.rehearsal} canChange={canChange} />}
 
 	{
 		data.package && (

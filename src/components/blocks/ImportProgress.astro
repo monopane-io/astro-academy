@@ -1,8 +1,8 @@
 ---
 /**
  * A job Monopane runs while the person waits (Import brand under its
- * address, a course drafted from a document). It carries on when the person
- * leaves the page, with no way to report its progress: so its steps fill in
+ * address, a course drafted from a document, a course rehearsed). It carries
+ * on when the person leaves the page, with no way to report its progress: so its steps fill in
  * on the track at the times they usually start, counted from when it
  * started, the current one ringed, with the seconds so far. Every few
  * seconds it reads the page again: once the job has ended, a page that
@@ -22,6 +22,8 @@ interface Props {
 	usually?: string;
 	/** What the page says once the job has ended and the area is in place. */
 	ended?: string;
+	/** How often the page is read again to see whether the job has ended, in seconds. */
+	every?: number;
 }
 
 const {
@@ -36,6 +38,7 @@ const {
 	starts = [0, 6, 11, 16],
 	usually = "15 to 40 seconds",
 	ended = "Import brand has finished: what it found is under the address.",
+	every = 3,
 } = Astro.props;
 ---
 
@@ -46,6 +49,7 @@ const {
 	data-starts={starts.join(",")}
 	data-usually={usually}
 	data-ended={ended}
+	data-every={every}
 >
 	<ol class="track" aria-label={label}>
 		{
@@ -61,9 +65,6 @@ const {
 </div>
 
 <script>
-	/** How often the page is read again to see whether the import has ended. */
-	const ASK_EVERY = 3;
-
 	let timer: ReturnType<typeof setInterval> | undefined;
 
 	function follow() {
@@ -90,7 +91,7 @@ const {
 			if (time) {
 				time.textContent = `${seconds} ${seconds === 1 ? "second" : "seconds"} so far. It usually takes ${progress.dataset.usually}, and carries on if you leave this page.`;
 			}
-			if (seconds % ASK_EVERY === 0 && !asking) {
+			if (seconds % Number(progress.dataset.every) === 0 && !asking) {
 				asking = true;
 				ended().finally(() => {
 					asking = false;

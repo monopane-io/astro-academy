@@ -33,6 +33,7 @@ import {
 	text,
 } from "./pages";
 import { type ItemPrices, itemPrices, priceAction } from "./prices";
+import { type RehearsalView, rehearsalAction, rehearsalView } from "./rehearsal";
 import { activityResultsHref } from "./results";
 import { type State, flip, stateOf, toggledMessage } from "./state";
 import { languageName } from "./translations";
@@ -573,6 +574,8 @@ export interface CourseOutlineData extends AdminPage {
 	drafts: { title: string; kind: string }[];
 	/** What to look at before publishing: none when there is nothing to fix or finish. */
 	checks: CheckRow[];
+	/** What AI readers found in it, or would go through (rehearsal.ts). */
+	rehearsal: RehearsalView | null;
 	/** The course is one SCORM package: its facts and Replace package on this page. */
 	package: CoursePackage | null;
 	/** Its prices, while the academy has Stripe connected (prices.ts). */
@@ -592,6 +595,8 @@ async function outlineAction(
 	const id = text(form, "id");
 	const priced = await priceAction(api, { courseId }, form);
 	if (priced) return go(context, here, priced, "prices");
+	const rehearsed = await rehearsalAction(context, api, courseId, form);
+	if (rehearsed) return rehearsed;
 	const pkg = await packageAction(
 		context,
 		api,
@@ -797,11 +802,13 @@ export function courseOutlinePage(context: PageContext): Promise<PageResult<Cour
 				status: "published",
 				answers: "omit",
 			}),
+			rehearsalView(api, courseId),
 		]);
 		rest.catch(() => {});
 		const course = await found(context, api.get<ApiCourse>(`/courses/${courseId}`));
 		if (course instanceof Response) return course;
-		const [{ modules, lessons, elsewhere }, stats, prices, { findings }, activities] = await rest;
+		const [{ modules, lessons, elsewhere }, stats, prices, { findings }, activities, rehearsal] =
+			await rest;
 
 		// What learners see: published lessons, outside a module or in a published one.
 		const shown = lessons.filter(
@@ -882,6 +889,7 @@ export function courseOutlinePage(context: PageContext): Promise<PageResult<Cour
 				.filter((finding) => finding.code === "draft")
 				.map(({ title, kind }) => ({ title, kind })),
 			checks: checkRows(courseId, findings),
+			rehearsal,
 			package: whole,
 			prices,
 			typedPrice: result.typed?.do === "add-price" ? result.typed : undefined,

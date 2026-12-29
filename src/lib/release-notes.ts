@@ -20,6 +20,12 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: readonly ReleaseNote[] = [
 	{
+		date: "2026-12-29",
+		changes: [
+			"A course's page has a Rehearsal: AI readers take the course before people do and say what does not work, each finding linked to the lesson or quiz to change. It uses the monthly AI budget.",
+		],
+	},
+	{
 		date: "2026-12-28",
 		changes: [
 			"Import brand draws the top of the home page and the covers of courses without a picture from your website's own shapes, in your colours. A course keeps its cover when the list changes.",

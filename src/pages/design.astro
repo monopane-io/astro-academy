@@ -33,6 +33,7 @@ import PathOutline from "../components/blocks/PathOutline.astro";
 import PaymentStatus from "../components/blocks/PaymentStatus.astro";
 import QuestionFields from "../components/blocks/QuestionFields.astro";
 import Quiz from "../components/blocks/Quiz.astro";
+import Rehearsal from "../components/blocks/Rehearsal.astro";
 import Section from "../components/blocks/Section.astro";
 import SessionFields from "../components/blocks/SessionFields.astro";
 import Stats from "../components/blocks/Stats.astro";
@@ -358,6 +359,16 @@ const handInSample = (status: "waiting" | "not_passed" | "passed"): HandInView =
 	refusal: null,
 	typed: "",
 });
+
+const NOT_REHEARSED = {
+	running: null,
+	estimate:
+		"A rehearsal reads 4 lessons and answers 12 quiz questions, for about $0.06 of the monthly AI budget.",
+	ready: true,
+	budget: null,
+	failed: null,
+	latest: null,
+};
 ---
 
 <Document title="Design" class="mx-auto max-w-4xl px-4 py-10 sm:px-8">
@@ -925,6 +936,52 @@ const handInSample = (status: "waiting" | "not_passed" | "passed"): HandInView =
 				</FieldGroup>
 			</Card>
 		</div>
+	</Section>
+
+	<Section title="A course's rehearsal" description="Admin: Rehearsal, on a course's page under Before you publish. What the readers found, each linked to where it is changed; then one under way, as a viewer sees it; then no AI budget.">
+		<Rehearsal
+			canChange
+			rehearsal={{
+				...NOT_REHEARSED,
+				latest: {
+					summary: "2 findings, the ones that matter most first.",
+					on: "29 December 2026",
+					changedSince: true,
+					stopped: "The readers could not finish this time: these come from 3 lessons and 8 quiz questions.",
+					unread: "Not read, so the quiz after it is left out: The product tour (video).",
+					first: [
+						{
+							id: "one",
+							title: "Readers chose another answer",
+							means: "Every reader who quoted the course gave an answer that is not the one marked right. Check the marked answer, and whether the course says two things.",
+							about: "Roles: Who can invite a teammate?",
+							href: "#",
+							quote: null,
+							answers: [
+								{ answer: "Any member", by: "3 readers, not marked right", quote: "Every member of a workspace can invite a teammate." },
+								{ answer: "Only an owner", by: "marked right, no reader gave it", quote: null },
+							],
+							dismissed: false,
+						},
+					],
+					rest: [
+						{
+							id: "two",
+							title: "Not explained yet",
+							means: "The course uses this term before it says what it means.",
+							about: "Signing in: SCIM",
+							href: "#",
+							quote: "Turn on SCIM before you add your team.",
+							answers: [],
+							dismissed: false,
+						},
+					],
+					dismissed: [],
+				},
+			}}
+		/>
+		<Rehearsal canChange={false} rehearsal={{ ...NOT_REHEARSED, running: 20 }} />
+		<Rehearsal canChange rehearsal={{ ...NOT_REHEARSED, budget: "A rehearsal uses AI, which is off in this academy. An owner or admin of the project sets the monthly AI budget in Monopane's console, under Settings, AI." }} />
 	</Section>
 
 	<Section title="A field of a translation" description="Admin: TranslationPair, on a course's Translations tab. The original's words, read-only, beside the field for the same words in another language; a viewer sees both as words.">
