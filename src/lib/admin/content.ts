@@ -37,7 +37,7 @@ import { type RehearsalView, rehearsalAction, rehearsalView } from "./rehearsal"
 import { activityResultsHref } from "./results";
 import { type State, flip, stateOf, toggledMessage } from "./state";
 import { languageName } from "./translations";
-import { chosenFile, declaredType, uploadFile, withFile } from "./upload";
+import { type ApiUpload, chosenFile, declaredType, uploadFile, withFile } from "./upload";
 
 export type Status = "draft" | "in_review" | "published" | "archived";
 
@@ -1632,6 +1632,52 @@ async function packageAction(
 	return null;
 }
 
+/**
+ * VideoUpload's first post, on a video activity's page: the address the
+ * page's script sends the file to (it never passes through this site).
+ */
+async function videoAddress(api: AdminApi, form: FormData, lessonId: string): Promise<Response> {
+	const name = text(form, "fileName");
+	try {
+		if (!/\.(mp4|m4v)$/i.test(name)) {
+			throw new AdminRequestFailed(
+				400,
+				"Choose an MP4 file. Save any other kind of video as an MP4 with H.264 video and AAC sound first.",
+			);
+		}
+		const started = await api.send<{
+			upload: ApiUpload;
+			uploadUrl: string;
+			headers?: Record<string, string>;
+		}>("POST", "/uploads", {
+			name,
+			contentType: "video/mp4",
+			size: Number(text(form, "size")),
+			purpose: "lesson",
+			lessonId,
+		});
+		return Response.json({
+			uploadId: started.upload.id,
+			uploadUrl: started.uploadUrl,
+			headers: started.headers ?? {},
+		});
+	} catch (failure) {
+		if (!(failure instanceof AdminRequestFailed)) throw failure;
+		return Response.json({ error: failure.message }, { status: 400 });
+	}
+}
+
+/**
+ * The video a form's script sent, checked by Monopane, whose address becomes
+ * the form's: kept there too when the rest of the form is refused.
+ */
+async function takeVideo(api: AdminApi, form: FormData): Promise<void> {
+	const id = text(form, "uploadId");
+	if (!id) return;
+	const upload = await api.send<ApiUpload>("POST", `/uploads/${encodeURIComponent(id)}/complete`);
+	form.set("url", upload.url ?? "");
+}
+
 /** A number as typed: "1.5" or "1,5", spaces ignored; null when it is not one. */
 export function numberFrom(typed: string): number | null {
 	const compact = typed.replace(/\s+/g, "");
@@ -1998,6 +2044,8 @@ export function activityPage(context: PageContext): Promise<PageResult<ActivityD
 
 		const result = await handle(context, async (form) => {
 			const action = text(form, "do");
+			if (action === "video-address") return videoAddress(api, form, lessonId);
+			await takeVideo(api, form);
 			if (action === "add-activity") {
 				const type = text(form, "type");
 				let config: Record<string, unknown>;

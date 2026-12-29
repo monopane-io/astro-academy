@@ -1,6 +1,7 @@
 /**
- * How to show a video activity. Monopane stores only the video's address; this
- * works out, from the address alone, whether it can be played on the page.
+ * How to show a video activity. The activity holds the video's address, a
+ * file uploaded to Monopane among them; this works out, from the address
+ * alone, whether it can be played on the page.
  *
  *   - a page on a known host (YouTube, Vimeo, Loom, Wistia) becomes that
  *     host's embedded player
@@ -25,7 +26,9 @@ export function videoPlayer(address: string): VideoPlayer | null {
 	} catch {
 		return null;
 	}
-	if (url.protocol !== "https:") return null;
+	// A Monopane on this machine serves uploaded files over plain http.
+	const local = url.protocol === "http:" && url.hostname.endsWith(".localhost");
+	if (url.protocol !== "https:" && !local) return null;
 
 	const host = url.hostname.replace(/^www\./, "").toLowerCase();
 	const parts = url.pathname.split("/").filter(Boolean);

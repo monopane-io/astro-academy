@@ -407,7 +407,7 @@ Anything you publish in Monopane shows up on the site within about a minute. Fou
 - **The API or an SDK.** [`seed/seed.mjs`](seed/seed.mjs) is a complete example using `@monopane/sdk`. API reference: https://api.monopane.io/docs
 - **The Monopane console**, for looking at what is there.
 
-A course can have a cover image (`imageUrl`), topics (`tags`, which become the filter on the home page) and a length (`estimatedMinutes`). A `video` activity takes an `https` address: YouTube, Vimeo, Loom and Wistia links are embedded, a link to a video file plays in the browser's own player, and anything else is shown as a link.
+A course can have a cover image (`imageUrl`), topics (`tags`, which become the filter on the home page) and a length (`estimatedMinutes`). A `video` activity takes an `https` address: YouTube, Vimeo, Loom and Wistia links are embedded, a link to a video file plays in the browser's own player, an MP4 uploaded to Monopane among them, and anything else is shown as a link.
 
 Only published content appears: a course, lesson or activity must be published, and so must the module a lesson sits in. Drafts are not listed and their addresses return "Page not found".
 
@@ -484,7 +484,7 @@ What to know before you sell:
   - A course's Versions tab lists what learners saw after each change to the course (the 50 newest), with what changed. Restore one and it is published at once; anything else learners saw in the course is archived, drafts stay as they are, and what learners saw just before is kept, so a restore can be undone the same way. A module of the course that other courses also use is changed in them too.
 - **Learning paths.** Make a learning path, add courses to it, put them in order, mark a course optional, choose whether they are taken in order, and publish it.
 - **Content library.** Courses your company licenses from Go1, searched by words, topic and language. One added becomes one of your courses: enroll people, assign it and give certificates as for your own; it plays in Go1's player and its completion comes back from Go1. An owner or admin connects Go1 first, in the Monopane console.
-- **Files.** The pictures and PDFs uploaded for course covers and readings, newest first, with how much is kept in all.
+- **Files.** The pictures, PDFs and videos uploaded for your courses, newest first, with how much is kept in all. A video activity takes a video's address or an MP4 file (H.264, up to 500 MB), which goes from the browser straight to Monopane.
 - **People.** Everyone who can sign in, to search by name, email or reference and to order by name or by when they joined; then the courses and paths each is enrolled in, how far along they are, and what they did lately.
   - "Add a person" adds someone before they ever sign in, with their name and email address, optionally enrolled in a course or path and invited by email (a link that signs them in once, within 7 days). They are the same person when they sign in with that address.
   - "Upload a list" adds many from a spreadsheet saved as CSV, its first line naming the columns (`email`, and `name` or `first name` and `last name`), up to 500 a file, optionally all enrolled in a course or path. Every line is checked first: a file with a problem adds nobody and names each line to fix. Afterwards the page says who was added, who was there already, and any line not done.

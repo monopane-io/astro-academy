@@ -1,7 +1,7 @@
 /**
  * Sending a file to Monopane from the admin area: a course's cover picture,
  * or a picture or PDF for a reading (the Files page lists them,
- * ./files.ts).
+ * ./files.ts). A video goes from the browser instead (./send-file.ts).
  *
  * A file goes in three steps, all from this site's server, so a form works
  * without script: ask for an upload address, send the file there, then ask
@@ -26,7 +26,7 @@ export interface ApiUpload {
 	lessonTitle: string | null;
 	name: string;
 	contentType: string;
-	kind: "image" | "pdf";
+	kind: "image" | "pdf" | "video";
 	size: number;
 	status: "pending" | "ready";
 	url: string | null;

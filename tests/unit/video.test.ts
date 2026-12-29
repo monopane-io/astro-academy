@@ -42,6 +42,15 @@ describe("videoPlayer", () => {
 		});
 	});
 
+	it("plays a file uploaded to Monopane, on this machine too", () => {
+		for (const src of [
+			"https://prj-1--content.monopane.dev/f/0a/tour.mp4",
+			"http://prj-1--content.localhost:8787/f/0a/tour.mp4",
+		]) {
+			expect(videoPlayer(src)).toEqual({ kind: "file", src });
+		}
+	});
+
 	it("falls back to a link for a host it does not know", () => {
 		expect(videoPlayer("https://videos.example.com/watch/42")).toEqual({
 			kind: "link",

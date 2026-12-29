@@ -1,7 +1,7 @@
 /**
- * Sends a zip from the browser straight to Monopane's upload address, saying
- * how far it has got: a course package on its activity's page
- * (PackageUpload) and several at once on the import page.
+ * Sends a file from the browser straight to Monopane's upload address, saying
+ * how far it has got: a course package or a video (./send-file.ts), and
+ * several packages at once on the import page.
  */
 export function sendZip(
 	address: string,

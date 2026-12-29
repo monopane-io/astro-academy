@@ -9,6 +9,7 @@ import PackageUpload from "../../../../../../../../components/blocks/PackageUplo
 import PageHeader from "../../../../../../../../components/blocks/PageHeader.astro";
 import QuestionFields from "../../../../../../../../components/blocks/QuestionFields.astro";
 import Section from "../../../../../../../../components/blocks/Section.astro";
+import VideoUpload from "../../../../../../../../components/blocks/VideoUpload.astro";
 import Alert from "../../../../../../../../components/ui/Alert.astro";
 import Badge from "../../../../../../../../components/ui/Badge.astro";
 import Button from "../../../../../../../../components/ui/Button.astro";
@@ -109,6 +110,7 @@ const [canChange, canSchedule] = await Promise.all([
 						maxlength="2000"
 						hint="A YouTube, Vimeo, Loom or Wistia page, or an https link to a video file."
 					/>
+					<VideoUpload />
 					<Field label="A line about it" name="description" value={values.description} optional maxlength="500" />
 					<Field label="Length in minutes" name="durationMinutes" type="number" value={values.durationMinutes} optional min="1" max="1440" narrow />
 					<Field

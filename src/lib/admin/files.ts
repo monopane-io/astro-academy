@@ -1,6 +1,6 @@
 /**
- * The Files page (/admin/files): the pictures and PDFs kept with Monopane
- * for course covers and readings, the storage the project uses, and
+ * The Files page (/admin/files): the pictures, PDFs and videos kept with
+ * Monopane for course covers and lessons, the storage the project uses, and
  * deleting a file, after asking. Sending one is ./upload.ts.
  */
 import type { PageContext, PageResult } from "../pages";
@@ -32,7 +32,7 @@ export interface FileRow {
 	name: string;
 	url: string;
 	isImage: boolean;
-	/** "PDF" or "Image". */
+	/** "PDF", "Video" or "Image". */
 	kindLabel: string;
 	/** What uses it: "Cover of Photography", "Light, in Photography". */
 	usedFor: string;
@@ -71,7 +71,7 @@ export function fileRow(upload: ApiUpload): FileRow {
 		name: upload.name,
 		url: upload.url ?? "",
 		isImage: upload.kind === "image",
-		kindLabel: upload.kind === "pdf" ? "PDF" : "Image",
+		kindLabel: { image: "Image", pdf: "PDF", video: "Video" }[upload.kind],
 		usedFor:
 			upload.purpose === "course_cover"
 				? `Cover of ${upload.courseTitle}`

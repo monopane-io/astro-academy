@@ -21,7 +21,7 @@ interface Props {
 const { replace, fields, scope } = Astro.props;
 ---
 
-<FormCard do="complete-package" fields={fields} data-package-upload>
+<FormCard do="complete-package" fields={fields} data-send-file="package">
 	<Field
 		scope={scope}
 		label={replace ? "A new zip file" : "Zip file"}
@@ -31,7 +31,7 @@ const { replace, fields, scope } = Astro.props;
 		required
 		hint="A SCORM 1.2 or 2004 zip with imsmanifest.xml at its top, up to 500 MB. Monopane checks it and says what is wrong if it cannot play it."
 	/>
-	<p class="text-muted-foreground text-sm" role="status" aria-live="polite" hidden data-package-progress></p>
+	<p class="text-muted-foreground text-sm" role="status" aria-live="polite" hidden data-send-progress></p>
 	<noscript><p class="text-muted-foreground text-sm">Uploading a package needs JavaScript in this browser.</p></noscript>
 	<Fragment slot="actions">
 		<Button variant="secondary" type="submit">{replace ? "Replace package" : "Upload package"}</Button>
@@ -39,53 +39,5 @@ const { replace, fields, scope } = Astro.props;
 </FormCard>
 
 <script>
-	import { sendZip as send } from "../../lib/admin/send-zip";
-
-	// Before the page's own handling of forms (capture), so the form is sent
-	// only once the zip has arrived.
-	document.addEventListener(
-		"submit",
-		async (event) => {
-			const form = event.target as HTMLFormElement;
-			if (!form.closest("[data-package-upload]") || form.dataset.sent === "yes") return;
-			event.preventDefault();
-			event.stopPropagation();
-			const input = form.querySelector<HTMLInputElement>('input[type="file"]');
-			const status = form.querySelector<HTMLElement>("[data-package-progress]");
-			const button = form.querySelector<HTMLButtonElement>('button[type="submit"]');
-			const say = (text: string) => {
-				if (!status) return;
-				status.textContent = text;
-				status.hidden = false;
-			};
-			const file = input?.files?.[0];
-			if (!input || !file) return;
-			if (button) button.disabled = true;
-			try {
-				say("Getting an upload address…");
-				// The form's own hidden fields say which activity, never the zip.
-				const body = new FormData(form);
-				body.delete("package");
-				body.set("do", "package-address");
-				body.set("size", String(file.size));
-				const reply = await fetch(location.pathname, { method: "POST", body });
-				const answer = (await reply.json().catch(() => null)) as {
-					uploadUrl?: string;
-					headers?: Record<string, string>;
-					error?: string;
-				} | null;
-				if (!reply.ok || !answer?.uploadUrl) throw new Error(answer?.error ?? "The upload could not start.");
-				await send(answer.uploadUrl, answer.headers ?? {}, file, say);
-				say("Checking the package…");
-				// The zip is with Monopane: the form asks it to check the package.
-				form.dataset.sent = "yes";
-				input.disabled = true;
-				form.requestSubmit();
-			} catch (failure) {
-				say(failure instanceof Error ? failure.message : "The upload did not get through.");
-				if (button) button.disabled = false;
-			}
-		},
-		{ capture: true },
-	);
+	import "../../lib/admin/send-file";
 </script>

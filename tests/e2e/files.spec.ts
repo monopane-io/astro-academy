@@ -1,4 +1,5 @@
-import { expect, test } from "@playwright/test";
+import { readFileSync } from "node:fs";
+import { expect, test, webkit } from "@playwright/test";
 
 /**
  * Files kept with Monopane: an admin uploads a course's cover picture, adds
@@ -6,7 +7,8 @@ import { expect, test } from "@playwright/test";
  * one after being asked. The files are served from the project's content
  * address, never from this site, and a user sees the picture in the lesson.
  * And a quiz's questions of each kind, made and changed in the editor, one
- * with a picture sent with its form.
+ * with a picture sent with its form. And a video uploaded to a lesson, which
+ * plays in an iPhone's kind of browser.
  *
  * It needs Monopane's file storage (the bucket SCORM packages are kept in).
  * Against an API without it, the test skips itself, unless
@@ -174,7 +176,7 @@ test("an admin uploads a cover, a picture and a PDF, and deletes one from Files"
 	// --- The Files page: the three files, and one deleted after asking --------
 	await page.getByRole("link", { name: "Files", exact: true }).first().click();
 	await expect(heading).toHaveText("Files");
-	await expect(page.locator("[data-admin-storage]")).toContainText("Pictures and PDFs");
+	await expect(page.locator("[data-admin-storage]")).toContainText("Pictures, PDFs and videos");
 	const rows = page.locator(
 		'[data-admin-file="light-diagram.png"], [data-admin-file="Week-1-worksheet.pdf"], [data-admin-file="cover.png"]',
 	);
@@ -321,4 +323,89 @@ test("an admin makes and changes a question of each kind, one with a picture", a
 	await page.goto(quizUrl);
 	await rows.nth(1).getByRole("link").first().click();
 	await expect(page.getByLabel("Remove the picture")).toBeVisible();
+});
+
+test("an admin uploads a video, and a user plays it in the lesson", async ({ page, browser }) => {
+	test.skip(!EMAIL || !PASSWORD, "MONOPANE_ADMIN_EMAIL and MONOPANE_ADMIN_PASSWORD are not set");
+	const stamp = Date.now();
+	const slug = `moving-pictures-${stamp}`;
+	const done = page.locator("[data-admin-done]");
+	const clip = readFileSync(new URL("../support/clip.mp4", import.meta.url));
+
+	await page.goto("/admin");
+	await page.getByRole("link", { name: "Sign in with a Monopane account instead" }).click();
+	await page.getByLabel("Email", { exact: true }).fill(EMAIL);
+	await page.getByLabel("Password").fill(PASSWORD);
+	await page.getByRole("button", { name: "Sign in", exact: true }).click();
+	await page.getByRole("button", { name: "Allow" }).click();
+	await expect(page).toHaveURL(/\/admin$/);
+	await page.getByRole("link", { name: "Create course" }).first().click();
+	await page.getByLabel("Course title").fill(`Moving pictures ${stamp}`);
+	await page.getByLabel("What it covers").fill("Watching.");
+	await page.getByRole("button", { name: "Create course" }).click();
+	await expect(page).toHaveURL(/\/admin\/courses\/crs_/);
+	const courseUrl = page.url().split("?")[0] ?? "";
+	await page.getByLabel("New lesson").fill("Watch");
+	await page.getByRole("button", { name: "Add lesson" }).click();
+	await expect(page).toHaveURL(/\/lessons\/lsn_/);
+
+	await page.getByRole("link", { name: "Add video", exact: true }).click();
+	await page.getByLabel("Title").fill("The clip");
+	const file = page.getByLabel("Or upload the video");
+	const add = page.getByRole("button", { name: "Add video" });
+	const progress = page.locator("[data-send-progress]");
+	// One that is no MP4 is refused before it is sent, and the form stays.
+	await file.setInputFiles({ name: "clip.mov", mimeType: "video/quicktime", buffer: clip });
+	await add.click();
+	await expect(progress).toContainText("Choose an MP4 file");
+	await file.setInputFiles({ name: "clip.mp4", mimeType: "video/mp4", buffer: clip });
+	await add.click();
+	const unavailable = page.getByText("Uploads are not available yet");
+	await expect(done.or(unavailable)).toBeVisible();
+	if (await unavailable.count()) {
+		test.skip(process.env.SCORM_TEST !== "required", "This Monopane has no file storage");
+	}
+	await expect(done).toHaveText("Video added as a draft.");
+
+	await page.goto("/admin/files");
+	await expect(page.locator('[data-admin-file="clip.mp4"]').first()).toContainText("clip.mp4");
+	await page.goto(courseUrl);
+	await page.getByRole("button", { name: "Publish everything" }).click();
+	await page.getByRole("alertdialog").getByRole("button", { name: "Publish everything" }).click();
+	await expect(done).toHaveText("The course and everything in it is published.");
+
+	const userContext = await browser.newContext();
+	const user = await userContext.newPage();
+	await user.goto(`/sign-in?next=${encodeURIComponent(`/courses/${slug}`)}`);
+	await user.getByLabel("Your name").fill("Ansel Adams");
+	await user.getByLabel("Email address").fill(`ansel-video-${stamp}@example.com`);
+	await user.getByRole("button", { name: "Sign in", exact: true }).click();
+	// The page asks for the video by itself, a range of it.
+	const asked = user.waitForResponse((response) => response.url().endsWith("/clip.mp4"));
+	await user.getByRole("button", { name: "Enroll in this course" }).click();
+	const shown = user.locator("[data-activity=video] video");
+	await expect(shown).toHaveAttribute("src", /--content\.[^/]+\/f\/[0-9a-f]{32}\/clip\.mp4$/);
+	const src = (await shown.getAttribute("src")) ?? "";
+	expect((await asked).status()).toBe(206);
+	await userContext.close();
+
+	// Played to its end by WebKit, as an iPhone would; the Chromium of these
+	// tests may have no H.264. Only CI installs it.
+	if (process.env.SCORM_TEST === "required") {
+		const phone = await webkit.launch();
+		const tab = await phone.newPage();
+		await tab.setContent(`<video src="${src}" muted></video>`);
+		await expect
+			.poll(() =>
+				tab.evaluate(async () => {
+					const video = document.querySelector("video");
+					if (!video) return "no video";
+					if (video.error) return video.error.message || video.error.code;
+					if (video.paused && !video.ended) await video.play().catch(() => {});
+					return video.ended;
+				}),
+			)
+			.toBe(true);
+		await phone.close();
+	}
 });

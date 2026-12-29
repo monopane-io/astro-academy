@@ -924,6 +924,74 @@ describe("a saved activity", () => {
 	});
 });
 
+describe("uploading a video to its activity", () => {
+	const post = (form: Record<string, string>, checked: unknown = READY) => {
+		const calls = monopane({
+			"GET /courses/crs_1": { id: "crs_1", title: "Course", slug: "course", status: "draft" },
+			"GET /courses/crs_1/lessons/lsn_1": {
+				id: "lsn_1",
+				title: "Lesson",
+				status: "draft",
+				moduleId: null,
+			},
+			"GET /courses/crs_1/modules": list([]),
+			"GET /courses/crs_1/lessons/lsn_1/activities": list([]),
+			"POST /uploads": { upload: { id: "upl_1" }, uploadUrl: "https://upload.example.com/v" },
+			"POST /uploads/upl_1/complete": checked,
+			"POST /courses/crs_1/lessons/lsn_1/activities": { id: "act_1", type: "video" },
+		});
+		return activityPage(
+			adminPage("/admin/courses/crs_1/lessons/lsn_1/activities/new?type=video", {
+				params: { courseId: "crs_1", lessonId: "lsn_1", activityId: "new" },
+				form,
+			}),
+		).then((result) => ({ calls, result }));
+	};
+	const READY = { id: "upl_1", kind: "video", url: "https://c.example/f/k/tour.mp4" };
+	const FORM = { do: "add-activity", type: "video", title: "Tour", url: "", uploadId: "upl_1" };
+
+	it("hands the page's script an address for an MP4 of the lesson, and refuses another kind", async () => {
+		const { calls, result } = await post({
+			do: "video-address",
+			fileName: "tour.mp4",
+			size: "2048",
+		});
+		expect(await result.response?.json()).toEqual({
+			uploadId: "upl_1",
+			uploadUrl: "https://upload.example.com/v",
+			headers: {},
+		});
+		expect(calls.find((call) => call.path === "/uploads")?.body).toEqual({
+			name: "tour.mp4",
+			contentType: "video/mp4",
+			size: 2048,
+			purpose: "lesson",
+			lessonId: "lsn_1",
+		});
+		const mov = await post({ do: "video-address", fileName: "tour.mov", size: "2048" });
+		expect(mov.result.response?.status).toBe(400);
+		expect(mov.calls.some((call) => call.path === "/uploads")).toBe(false);
+	});
+
+	it("has Monopane check the file, whose address becomes the activity's", async () => {
+		const { calls } = await post(FORM);
+		const made = calls.find((call) => call.method === "POST" && call.path.endsWith("/activities"));
+		expect(made?.body).toMatchObject({ type: "video", config: { url: READY.url } });
+	});
+
+	it("says why a file is refused and makes nothing, and keeps the address when the rest is", async () => {
+		const refused = await post(FORM, refusal(422, "This video is HEVC (H.265)."));
+		expect(refused.result.data?.error).toContain("HEVC");
+		expect(refused.result.data?.values.title).toBe("Tour");
+		expect(
+			refused.calls.some((call) => call.path.endsWith("/activities") && call.method === "POST"),
+		).toBe(false);
+		const chapters = await post({ ...FORM, chapters: "not a time" });
+		expect(chapters.result.data?.error).toBeTruthy();
+		expect(chapters.result.data?.values.url).toBe(READY.url);
+	});
+});
+
 describe("deleting a quiz's only question", () => {
 	it("is refused, and the quiz's form shows the quiz as it is", async () => {
 		const quiz = {

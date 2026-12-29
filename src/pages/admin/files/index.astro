@@ -21,7 +21,7 @@ if (response) return response;
 	<Notice done={data.done} error={data.error} />
 	<PageHeader
 		title="Files"
-		description="The pictures and PDFs uploaded for course covers and readings. Monopane keeps them and serves them to your learners. Upload a cover on a course's Details tab, and a picture or PDF on a reading."
+		description="The pictures, PDFs and videos uploaded for your courses. Monopane keeps them and serves them to your learners. Upload a cover on a course's Details tab, a picture or PDF on a reading, and a video on a video activity."
 	/>
 	{
 		!data.canDelete && (
@@ -34,7 +34,7 @@ if (response) return response;
 	<Stats
 		aria-label="Storage"
 		items={[
-			{ label: "Pictures and PDFs", value: data.storage.uploads, hint: data.storage.uploadCount },
+			{ label: "Pictures, PDFs and videos", value: data.storage.uploads, hint: data.storage.uploadCount },
 			{ label: "SCORM packages", value: data.storage.packages, hint: data.storage.packageCount },
 		]}
 		data-admin-storage
@@ -64,7 +64,7 @@ if (response) return response;
 									<img src={file.url} alt="" loading="lazy" class="size-10 shrink-0 rounded-md border border-border object-cover" />
 								) : (
 									<span class="flex size-10 shrink-0 items-center justify-center rounded-md border border-border bg-muted text-muted-foreground">
-										<Icon name="file" />
+										<Icon name={file.kindLabel === "Video" ? "video" : "file"} />
 									</span>
 								)}
 								<span class="min-w-0">
@@ -95,7 +95,7 @@ if (response) return response;
 						icon="image"
 						bare
 						title="No files yet"
-						description="Upload a course's cover picture on its Details tab, or add a picture or PDF to a reading."
+						description="Upload a course's cover picture on its Details tab, add a picture or PDF to a reading, or upload a video to a video activity."
 					/>
 				)
 			}
@@ -116,7 +116,7 @@ if (response) return response;
 					of={file.id}
 					fields={{ fileId: file.id }}
 					name={file.name}
-					consequence="Its address stops working: a reading that shows or links it shows nothing there, and a course whose cover it is has none."
+					consequence="Its address stops working: a reading that shows or links it shows nothing there, a video activity has nothing to play, and a course whose cover it is has none."
 				/>
 			))
 	}

@@ -1,0 +1,35 @@
+---
+import Field from "../ui/Field.astro";
+
+/**
+ * A video file for the form of a video activity, in place of an address. It
+ * goes from the browser straight to Monopane's upload address
+ * (`src/lib/admin/send-file.ts`), then the form is saved with it. Needs
+ * script: without it, the form takes an address only.
+ */
+---
+
+<div class="flex flex-col gap-3" data-send-file="video">
+	<Field
+		label="Or upload the video"
+		name="video"
+		type="file"
+		accept=".mp4,.m4v,video/mp4"
+		optional
+		hint="An MP4 with H.264 video, up to 500 MB. Monopane keeps it and plays it in the lesson, in place of the address above. Everyone gets the same file, so a smaller one starts sooner on a phone."
+	/>
+	<p class="text-muted-foreground text-sm" role="status" aria-live="polite" hidden data-send-progress></p>
+	<noscript><p class="text-muted-foreground text-sm">Uploading a video needs JavaScript in this browser.</p></noscript>
+</div>
+
+<script>
+	import "../../lib/admin/send-file";
+
+	// With a file chosen, the form needs no address.
+	document.addEventListener("change", (event) => {
+		const input = event.target as HTMLInputElement;
+		if (!input.closest('[data-send-file="video"]')) return;
+		const address = input.form?.elements.namedItem("url") as HTMLInputElement | null;
+		if (address) address.required = !input.files?.length;
+	});
+</script>
