@@ -95,13 +95,13 @@ const { values, limit } = data;
 
 	<p class="mt-6 max-w-form text-muted-foreground text-sm" data-reminder-limit>
 		Reminder emails are limited to {limit.perDay} a day over all of Monopane; {limit.sentToday} went
-		today. Past the limit, the day's other reminders are not emailed.
+		today. Past the limit, reminders wait and are emailed on a later day, the longest waiting first.
 	</p>
 	{
 		limit.heldBackToday > 0 && (
 			<p class="mt-1 max-w-form font-medium text-sm" data-held-back>
-				{limit.heldBackToday} {limit.heldBackToday === 1 ? "reminder was" : "reminders were"} not
-				emailed today because of the limit.
+				{limit.heldBackToday} {limit.heldBackToday === 1 ? "reminder" : "reminders"} due today
+				{limit.heldBackToday === 1 ? "was" : "were"} held back by the limit.
 			</p>
 		)
 	}
