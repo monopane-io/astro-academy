@@ -86,6 +86,13 @@ describe("the agent's page", () => {
 		expect(data).toMatchObject({ typed: "Who?", chat: null });
 		expect(data?.error).toBeTruthy();
 		expect(data?.off).toContain("An owner or admin sets the monthly AI budget");
+		expect(data?.off).toContain("AI is off for this academy.");
+	});
+
+	it("says none is left this month, not that AI is off, once a budget is spent", async () => {
+		monopane({ ...answers, "GET /ai/budget": { monthlyLimit: 5, spent: 5 } }, MAY);
+		const { data } = await agentPage(adminPage(PATH));
+		expect(data?.off).toContain("There is no AI left to answer this month.");
 	});
 
 	it("approves and cancels the plan it is given", async () => {

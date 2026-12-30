@@ -264,10 +264,12 @@ function allowanceOf({ monthlyLimit, spent, included }: ApiBudget) {
 			off: null,
 		};
 	}
-	return {
-		allowance: null,
-		off: budget ? null : `There is no AI left to answer this month. ${WHO_SETS_AI_BUDGET}`,
-	};
+	// Never on: no budget was set and none is included, so no month brings any back.
+	const why =
+		monthlyLimit === 0 && !included?.amount
+			? "AI is off for this academy."
+			: "There is no AI left to answer this month.";
+	return { allowance: null, off: budget ? null : `${why} ${WHO_SETS_AI_BUDGET}` };
 }
 
 const PLAN_STATES: Record<ApiPlan["state"], Pick<AgentPlan, "state" | "badge" | "says">> = {
