@@ -74,11 +74,17 @@ const rebuildPath = (jobId: string) => `/courses/rebuilds/${encodeURIComponent(j
 const addressOf = (jobId: string, draftId?: string) =>
 	`${REBUILD_PATH}?job=${encodeURIComponent(jobId)}${draftId ? `&draft=${encodeURIComponent(draftId)}` : ""}`;
 
-/** Monopane's refusal, with who can turn AI on when that is what is wrong. */
-const plainly = (failure: unknown): unknown =>
-	failure instanceof AdminRequestFailed && failure.code === "AI_BUDGET_REACHED"
-		? new AdminRequestFailed(409, AI_OFF)
-		: failure;
+/** Monopane's refusal, with who can turn AI on, or give it more, when that is what is wrong. */
+function plainly(failure: unknown): unknown {
+	if (!(failure instanceof AdminRequestFailed) || failure.code !== "AI_BUDGET_REACHED") {
+		return failure;
+	}
+	// With details, its message says how much is left and how much is needed.
+	return new AdminRequestFailed(
+		409,
+		failure.details ? `${failure.message} ${WHO_SETS_AI_BUDGET}` : AI_OFF,
+	);
+}
 
 /** The upload's address, asked for by the page's script before it sends the zip. */
 async function uploadAddress(api: AdminApi, form: FormData): Promise<Response> {
@@ -125,8 +131,10 @@ async function act(context: PageContext, api: AdminApi, form: FormData): Promise
 
 /** Why a job ended with nothing, in words a person running an academy reads. */
 function whyNot(job: ApiJob<unknown>, otherwise: string): string {
-	if (job.error?.includes("AI budget")) return AI_OFF;
-	return job.error && unplainWords(job.error).length === 0 ? job.error : otherwise;
+	// A lesson's title, in quotes, is the person's own words, whatever they are.
+	const ours = job.error?.replace(/".*"/g, "") ?? "";
+	if (ours.includes("AI budget")) return AI_OFF;
+	return job.error && unplainWords(ours).length === 0 ? job.error : otherwise;
 }
 
 /** `/admin/courses/rebuild`: the form, the outline to approve, the report, or what is being done. */

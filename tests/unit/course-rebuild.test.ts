@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { WHO_SETS_AI_BUDGET } from "../../src/lib/admin/ai-budget";
 import { rebuildCoursePage } from "../../src/lib/admin/course-rebuild";
 import { adminPage, list, location, monopane, refusal } from "./admin-harness";
 
@@ -109,6 +110,28 @@ describe("Rebuild an old course", () => {
 		expect(location(yes)).toBe(`${PATH}?job=job_1&draft=job_2`);
 	});
 
+	it("says how much AI is left when it is less than the draft costs, and keeps the outline", async () => {
+		const message = "Making the draft is expected to cost about $0.15, and $0.02 of AI is left.";
+		const code = "AI_BUDGET_REACHED";
+		monopane(
+			{
+				"GET /jobs": list([]),
+				"GET /jobs/job_1": job("job_1", "completed", { result: OUTLINE }),
+				"POST /courses/rebuilds/job_1/approve": () =>
+					Response.json(
+						{ error: { code, message, details: { left: 0.02, estimate: 0.15 } } },
+						{ status: 409 },
+					),
+			},
+			WRITE,
+		);
+		const { data } = await rebuildCoursePage(
+			adminPage(`${PATH}?job=job_1`, { form: { do: "make-draft", job: "job_1" } }),
+		);
+		expect(data?.error).toBe(`${message} ${WHO_SETS_AI_BUDGET}`);
+		expect(data?.outline?.title).toBe(OUTLINE.title);
+	});
+
 	it("shows the report with the draft, or the outline again when it was not made", async () => {
 		const report = { check: ["Which?"], taken: [], written: [], leftOut: [] };
 		monopane(
@@ -152,6 +175,18 @@ describe("Rebuild an old course", () => {
 		);
 		const stalled = await rebuildCoursePage(adminPage(`${PATH}?job=job_1&draft=job_2`));
 		expect(stalled.data?.error).toBe("The draft could not be made. Try again.");
+
+		// A lesson's own title may hold words the page would not say itself.
+		const error = 'The lesson "Webhooks and your AI budget" could not be written. Try again.';
+		monopane(
+			{
+				"GET /jobs/job_1": job("job_1", "completed", { result: OUTLINE }),
+				"GET /jobs/job_2": job("job_2", "failed", { error }),
+			},
+			WRITE,
+		);
+		const failed = await rebuildCoursePage(adminPage(`${PATH}?job=job_1&draft=job_2`));
+		expect(failed.data?.error).toBe(error);
 		expect(stalled.data?.outline?.title).toBe(OUTLINE.title);
 	});
 
