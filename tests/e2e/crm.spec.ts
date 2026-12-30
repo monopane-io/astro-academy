@@ -234,9 +234,8 @@ test("an admin connects a Salesforce sandbox, and a person's completion reaches 
 	await settings.getByLabel("Extra field 1: name in Salesforce").fill("Type");
 	await settings.getByLabel("Extra field 1: kept as").fill("accountType");
 	await settings.getByRole("button", { name: "Save" }).click();
-	await expect(
-		page.locator("[data-crm-settings]").getByLabel("Add people from Salesforce"),
-	).toBeChecked();
+	// The attribute is the saved page's: what is typed or ticked sets only the property (#1311).
+	await expect(settings.getByLabel("Value it must have")).toHaveAttribute("value", stamp);
 	await page.getByRole("button", { name: "Send everyone again" }).click();
 	await expect
 		.poll(
@@ -267,8 +266,8 @@ test("an admin connects a Salesforce sandbox, and a person's completion reaches 
 	await settings.getByLabel("Who comes in").selectOption({ label: `List view: Academy ${stamp}` });
 	await expect(settings.getByLabel("Field name in Salesforce")).not.toHaveAttribute("required", "");
 	await settings.getByRole("button", { name: "Save" }).click();
-	await expect(page.getByText("Settings saved. They apply from the next send.")).toBeVisible();
-	await expect(settings.getByLabel("Who comes in").locator("option:checked")).toHaveText(
+	// The saved page's own choice, as above: the first save's toast may still show after the reload.
+	await expect(settings.getByLabel("Who comes in").locator("option[selected]")).toHaveText(
 		`List view: Academy ${stamp}`,
 	);
 	await page.getByRole("button", { name: "Send everyone again" }).click();
