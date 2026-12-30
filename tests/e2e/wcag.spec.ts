@@ -814,6 +814,14 @@ test.describe("the admin area, to WCAG 2.2 AA and in plain words", () => {
 		const plan = panel.locator("[data-agent-plan]");
 		await expect(plan).toContainText("Waits for you");
 		await expect(plan).toContainText("Fire safety");
+		await expect(plan).toContainText("Change the reading that step 3 makes: its text");
+		await expect(plan).toContainText("31 January");
+		// What each step writes is closed at first, and opens from the keyboard.
+		const right = plan.getByText("Right answer: Leave");
+		await expect(right).toBeHidden();
+		for (const summary of await plan.locator("summary").all()) await summary.press("Enter");
+		await expect(right).toBeVisible();
+		await expect(plan.getByText("Do not use the lift.")).toBeVisible();
 		const courses = () =>
 			api<{ data: { title: string }[] }>(request, "GET", "/courses?limit=100").then(({ data }) =>
 				data.filter((course) => course.title === "Fire safety"),

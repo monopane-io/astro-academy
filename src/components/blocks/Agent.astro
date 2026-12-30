@@ -142,7 +142,7 @@ const summary =
 								<p class="text-muted-foreground text-sm">{exchange.plan.says}</p>
 							</div>
 							<ol class="grid list-decimal gap-3 ps-5 text-sm" aria-label="Steps">
-								{exchange.plan.steps.map((step) => (
+								{exchange.plan.steps.map((step, at) => (
 									<li class="wrap-anywhere">
 										<span class:list={[step.leftOut && "text-muted-foreground line-through"]}>{step.line}</span>{" "}
 										{step.leftOut && <Badge variant="neutral">Left out</Badge>}
@@ -151,6 +151,22 @@ const summary =
 										{!step.leftOut && step.notes.map((note) => (
 											<span class="mt-1 block font-medium">{note}</span>
 										))}
+										{step.content && step.content.length > 0 && (
+											<details class="group/disclosure mt-1">
+												<summary class={summary}>
+													<Icon name="chevron-right" size="sm" class="transition group-open/disclosure:rotate-90" />
+													<span>Read what it says<span class="sr-only">, step {at + 1}</span></span>
+												</summary>
+												<dl class="mt-2 grid gap-2 border-border border-s ps-3">
+													{step.content.map(({ label, text }) => (
+														<div>
+															<dt class="font-medium">{label}</dt>
+															<dd class="whitespace-pre-wrap">{text}</dd>
+														</div>
+													))}
+												</dl>
+											</details>
+										)}
 										{step.undo && !step.jobId && <span class="mt-1 block text-muted-foreground">{step.undo}</span>}
 										{step.error && <span class="mt-1 block text-destructive">{step.error}</span>}
 									</li>

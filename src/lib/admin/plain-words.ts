@@ -13,7 +13,7 @@ export const ID_LIKE = /\b[a-z]{2,5}_[a-z0-9]{8,}\b/;
 
 /** Words of the API and of code that a person running an academy should not have to read, in any case. */
 export const API_WORDS =
-	/\b(?:APIs?|endpoints?|scopes?|tokens?|JSON|payloads?|webhooks?|HTTP|null|undefined|slug|UUID|IDs?|enum|boolean|Markdown|stack trace|validation)\b|\[object Object\]/i;
+	/\b(?:APIs?|endpoints?|scopes?|tokens?|JSON|payloads?|webhooks?|HTTP|null|undefined|slug|configs?|UUID|IDs?|enum|boolean|Markdown|stack trace|validation)\b|\[object Object\]/i;
 
 /**
  * Names as code writes them: a field (`expiresAt`) or a permission

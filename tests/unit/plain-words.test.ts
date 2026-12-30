@@ -23,6 +23,7 @@ describe("unplainWords (the admin area's plain words, #467)", () => {
 			"Send it to this endpoint",
 			"The answer was not JSON",
 			"Written in Markdown",
+			'Change the activity "A": config',
 			"Last seen: null",
 			"[object Object]",
 			"Course ID",

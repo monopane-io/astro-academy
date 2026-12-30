@@ -34,6 +34,8 @@ interface ApiPlan {
 	version?: number;
 	steps: {
 		line: string;
+		/** What it writes that the line does not say, to show as text. */
+		content?: { label: string; text: string }[];
 		notes: string[];
 		state: "pending" | "done" | "failed";
 		error: string | null;
@@ -111,6 +113,8 @@ export interface AgentPlan {
 	inConsole: boolean;
 	steps: {
 		line: string;
+		/** What it writes that the line does not say, to show as text. */
+		content?: { label: string; text: string }[];
 		notes: string[];
 		state: "pending" | "done" | "failed";
 		error?: string;
