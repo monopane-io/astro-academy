@@ -66,7 +66,10 @@ export interface AiBudgetData extends AdminPage {
 	spent: string;
 	/** The AI included for the organization that is left, in a sentence; null when none is included. */
 	included: string | null;
-	features: { name: string; cost: string }[];
+	/** Whether the list has a column for what included AI paid for. */
+	includedColumn: boolean;
+	/** This month by feature; an amount is empty where that one paid nothing. */
+	features: { name: string; included: string; cost: string }[];
 	errors: Record<string, string>;
 }
 
@@ -104,11 +107,14 @@ export function aiBudgetPage(context: PageContext): Promise<PageResult<AiBudgetD
 			api.get<ApiBudget>("/ai/budget"),
 			api.get<{ lines: { feature: string; cost: number; included?: boolean }[] }>("/ai/usage"),
 		]);
-		// Monopane answers a line for each feature and model: one for each feature here,
-		// of what the budget paid.
-		const costs = new Map<string, number>();
+		// Monopane answers a line for each feature, model and who paid: add them up by the first
+		// and the last.
+		const costs = new Map<string, { included?: number; budget?: number }>();
 		for (const { feature, cost, included } of usage.lines) {
-			if (!included) costs.set(feature, (costs.get(feature) ?? 0) + cost);
+			const sum = costs.get(feature) ?? {};
+			const by = included ? "included" : "budget";
+			sum[by] = (sum[by] ?? 0) + cost;
+			costs.set(feature, sum);
 		}
 		const month = new Date(`${budget.month}-01`).toLocaleDateString("en", {
 			month: "long",
@@ -138,9 +144,11 @@ export function aiBudgetPage(context: PageContext): Promise<PageResult<AiBudgetD
 			included: included
 				? `${dollars(included.left)} of the ${dollars(included.amount)} of AI included for your organization is left this month. The features your team uses take from it first, then from their budget; the tutor never does.`
 				: null,
-			features: [...costs].map(([feature, cost]) => ({
+			includedColumn: included !== null || usage.lines.some((line) => line.included),
+			features: [...costs].map(([feature, sum]) => ({
 				name: FEATURES[feature] ?? "Other",
-				cost: dollars(cost),
+				included: sum.included === undefined ? "" : dollars(sum.included),
+				cost: sum.budget === undefined ? "" : dollars(sum.budget),
 			})),
 			errors: result.errors ?? {},
 			error: result.error,

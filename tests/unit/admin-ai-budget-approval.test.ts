@@ -42,9 +42,10 @@ describe("the AI budget page", () => {
 			tutorBudget: "$5.00 a month",
 			shared: false,
 			spent: "Spent in December 2026: $1.50 by your team's features, less than $0.01 by the tutor",
+			includedColumn: false,
 			features: [
-				{ name: "Drafting courses", cost: "$1.50" },
-				{ name: "AI tutor", cost: "Less than $0.01" },
+				{ name: "Drafting courses", included: "", cost: "$1.50" },
+				{ name: "AI tutor", included: "", cost: "Less than $0.01" },
 			],
 		});
 	});
@@ -67,7 +68,25 @@ describe("the AI budget page", () => {
 		expect(data).toMatchObject({
 			budget: "None",
 			included: expect.stringContaining("$4.00 of the $10.00 of AI included"),
-			features: [{ name: "AI tutor", cost: "$1.00" }],
+			includedColumn: true,
+			features: [
+				{ name: "Drafting courses", included: "$6.00", cost: "" },
+				{ name: "AI tutor", included: "", cost: "$1.00" },
+			],
+		});
+	});
+
+	it("adds up apart what included AI and the budget paid for one feature", async () => {
+		const lines = [
+			{ feature: "drafting", model: "a", cost: 2, included: true },
+			{ feature: "drafting", model: "b", cost: 3, included: true },
+			{ feature: "drafting", model: "a", cost: 0.25, included: false },
+		];
+		// No included AI left on the plan, but a line of the month was paid by it.
+		monopane({ ...answers, "GET /ai/usage": { lines } }, MAY_SET);
+		expect((await aiBudgetPage(adminPage(BUDGET))).data).toMatchObject({
+			includedColumn: true,
+			features: [{ name: "Drafting courses", included: "$5.00", cost: "$0.25" }],
 		});
 	});
 

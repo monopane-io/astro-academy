@@ -78,17 +78,26 @@ if (response) return response;
 		)
 	}
 
-	<Section title="This month" description={`${data.spent}. Import brand is counted here and never stopped.`} id="spent">
+	<Section
+		title="This month"
+		description={`${data.spent}. Import brand is counted here and never stopped.${data.includedColumn && data.features.length > 0 ? " Every project of your organization shares its included AI, so this academy's included column can be less than what is gone." : ""}`}
+		id="spent"
+	>
 		{
 			data.features.length > 0 && (
 				<Table
 					label="Spent this month by feature"
-					columns={[{ label: "Feature" }, { label: "Spent", align: "right" }]}
+					columns={[
+						{ label: "Feature" },
+						...(data.includedColumn ? [{ label: "Included AI", align: "right" as const }] : []),
+						{ label: data.includedColumn ? "Budget" : "Spent", align: "right" },
+					]}
 					data-ai-spent
 				>
 					{data.features.map((feature) => (
 						<tr>
 							<td>{feature.name}</td>
+							{data.includedColumn && <td class="text-end tabular-nums">{feature.included}</td>}
 							<td class="text-end tabular-nums">{feature.cost}</td>
 						</tr>
 					))}
