@@ -7,33 +7,146 @@ import { AsyncLocalStorage } from "node:async_hooks";
  * All of it runs on the server. The browser never calls Monopane.
  */
 import {
+	type AccessCode,
+	type AccessCodeRedemption,
+	type AccessCodeValue,
 	type Activity,
+	type Assignment,
+	type ContentSearchHit,
 	type Course,
+	type CreateDiscussionReport,
+	type CreateHandInFile,
 	type Credential,
 	type CredentialVerification,
+	type Dispatch,
+	type DispatchLink,
+	type DispatchLinkPreview,
+	type DispatchUser,
 	type Enrollment,
+	type EnrollmentDiscussion,
+	type EnrollmentSurvey,
+	type HandInFile,
+	type Leaderboard,
 	type Lesson,
 	type Module,
+	type Order,
+	type PathCourse,
+	type PathEnrollment,
+	type PointsSettings,
 	type Progress,
+	type QuizAttempt,
+	type AssessmentResult as SdkAssessmentResult,
+	type CourseRating as SdkCourseRating,
+	type DiscussionPost as SdkDiscussionPost,
+	type DiscussionSettings as SdkDiscussionSettings,
+	type EnrollmentProgress as SdkEnrollmentProgress,
+	type LabStepStanding as SdkLabStepStanding,
+	type LiveSession as SdkLiveSession,
+	type LiveSessionRegistration as SdkLiveSessionRegistration,
+	type Path as SdkPath,
 	type Submission,
 	type SubmissionAnswer,
+	type SurveyAnswer,
+	type TeamEnrollment,
+	type TeamMember,
+	type TutorConversation,
+	type TutorMessage,
+	type TutorSource,
 	type User,
+	type UserPoints,
+	answerConnectorRequest,
+	cancelLiveSessionRegistration,
 	client,
+	createAcknowledgement,
+	createCheckoutSession,
 	createCredential,
+	createDiscussionPost,
+	createDispatchSetupLink,
 	createEnrollment,
+	createHandIn,
+	createHandInFile,
+	createPathEnrollment,
 	createProgress,
 	createSubmission,
+	createUserApiKey,
+	createUserToken,
+	deleteConnectorGrant,
+	deleteDiscussionPost,
+	deleteUserApiKey,
+	exchangeSsoCode,
+	getBranding,
+	getConnectorRequest,
 	getCurrentApiKey,
+	getDiscussionSettings,
 	getEnrollment,
+	getEnrollmentSurvey,
+	getHandInFileUrl,
+	getLiveSessionCalendar,
+	getOpenBadge,
+	getOrder,
+	getTemplateSettings,
+	getUser,
+	getUserPoints,
+	listAccessCodeRedemptions,
+	listAccessCodeValues,
+	listAccessCodes,
 	listActivities,
+	listActivityLiveSessions,
+	listAssessmentResults,
+	listConnectorGrants,
+	listCourseRatings,
 	listCourses,
+	listDiscussionReplies,
+	listDispatchUsers,
+	listDispatches,
+	listEnrollmentAcknowledgements,
+	listEnrollmentDiscussion,
+	listEnrollmentLessons,
+	listEnrollmentLiveSessions,
+	listLabChecks,
 	listLessons,
 	listModules,
+	listPaths,
 	listProgress,
 	listProjectActivities,
+	listProjectHandIns,
+	listTutorConversations,
+	listUserApiKeys,
+	listUserAssignments,
 	listUserEnrollments,
+	listUserLiveSessions,
+	listUserPathEnrollments,
+	listUserReports,
+	listUsers,
+	registerForLiveSession,
+	remindUserReports,
+	replaceAccessCodeValue,
+	reportDiscussionPost,
+	confirmDispatchLink as sdkConfirmDispatchLink,
+	getLeaderboard as sdkGetLeaderboard,
+	getPointsSettings as sdkGetPointsSettings,
+	issuePathCredential as sdkIssuePathCredential,
+	launchActivity as sdkLaunchActivity,
+	listDispatchLinks as sdkListDispatchLinks,
+	listHandIns as sdkListHandIns,
+	listOffers as sdkListOffers,
+	previewDispatchLink as sdkPreviewDispatchLink,
+	redeemAccessCode as sdkRedeemAccessCode,
+	removeDispatchLink as sdkRemoveDispatchLink,
+	runLabCheck as sdkRunLabCheck,
+	startQuizAttempt as sdkStartQuizAttempt,
+	searchContent,
+	sendAccessCodeValue,
+	sendTutorMessage,
+	setLeaderboardChoice,
+	startSsoSignIn,
+	submitSurveyResponse,
+	syncActivityProgress,
+	updateDiscussionPost,
+	updateDiscussionSettings,
 	updateEnrollment,
 	updateProgress,
+	updateUser,
 	upsertUser,
 	verifyCredential,
 } from "@monopane/sdk";
@@ -42,9 +155,37 @@ import type { Identity } from "./auth/types";
 import { BOOKMARK_HEADER, asNobody, bookmarkFor, noteBookmark } from "./bookmark";
 import { type Brand, NO_BRAND, toBrand } from "./brand";
 import { type Config, SetupError } from "./config";
-import type { QuizAnswer } from "./quiz";
 import type { Offer } from "./selling";
 import { SETTINGS_VERSION } from "./settings";
+
+/** What the pages use of the SDK's types, so that they import from this file alone. */
+export type {
+	TeamEnrollment,
+	TeamMember,
+	CreateDiscussionReport,
+	Activity,
+	Assignment,
+	Course,
+	Credential,
+	DispatchLink,
+	DispatchLinkPreview,
+	Enrollment,
+	EnrollmentSurvey,
+	HandInFile,
+	Leaderboard,
+	Lesson,
+	Module,
+	Order,
+	PathCourse,
+	PathEnrollment,
+	PointsSettings,
+	Progress,
+	QuizAttempt,
+	Submission,
+	SurveyAnswer,
+	TutorConversation,
+	TutorSource,
+};
 
 /** The scopes the site's API key needs. Listed in the README. */
 export const REQUIRED_SCOPES = [
@@ -379,9 +520,6 @@ async function all<T>(fetchPage: (cursor: string | undefined) => Promise<Page<T>
 	return items;
 }
 
-/** How a call made through the SDK's own client sends the API key. */
-const bearer = [{ scheme: "bearer" as const, type: "http" as const }];
-
 const byPosition = (a: { position: number }, b: { position: number }) => a.position - b.position;
 
 // --- Server-Timing ---------------------------------------------------------
@@ -700,22 +838,18 @@ export interface ReleaseRule {
 
 /**
  * The rule a lesson or module carries, or null when it opens with the
- * course. Read from the item as Monopane gives it: the SDK version this
- * site is on does not type the fields yet.
+ * course.
  */
 export function releaseRuleOf(item: Lesson | Module): ReleaseRule | null {
-	const { releaseAfterDays, releaseDate } = item as {
-		releaseAfterDays?: number | null;
-		releaseDate?: string | null;
-	};
+	const { releaseAfterDays, releaseDate } = item;
 	if (typeof releaseAfterDays === "number") return { afterDays: releaseAfterDays, date: null };
 	if (typeof releaseDate === "string") return { afterDays: null, date: releaseDate };
 	return null;
 }
 
-/** Whether the course's lessons are taken in order (newer than the SDK's types). */
+/** Whether the course's lessons are taken in order. */
 export function isSequential(course: Course): boolean {
-	return (course as { sequential?: boolean }).sequential === true;
+	return course.sequential === true;
 }
 
 /**
@@ -739,7 +873,7 @@ export function holdsLessonsBack(course: Course, sections: OutlineSection[]): bo
  * it opens. Monopane works it out from the enrollment, the lessons done and
  * the clock, so it is read fresh every time, never kept for others. Lessons
  * missing from the map are open; a course that holds nothing back asks
- * nothing. Newer than the SDK this site is on, so read through its client.
+ * nothing.
  */
 export async function lessonOpenings(
 	course: Course,
@@ -748,21 +882,13 @@ export async function lessonOpenings(
 ): Promise<Map<string, LessonOpening>> {
 	const openings = new Map<string, LessonOpening>();
 	if (!holdsLessonsBack(course, sections)) return openings;
-	const { data, response } = await client.get({
-		security: [{ scheme: "bearer", type: "http" }],
-		url: "/projects/{projectId}/enrollments/{enrollmentId}/lessons",
+	const { data, response } = await listEnrollmentLessons({
 		path: { projectId: project(), enrollmentId },
 	});
 	// A Monopane older than lessons that open later holds none back.
 	if (response?.status === 404 && !data) return openings;
 	if (!data) throw new Error(`Monopane answered ${response?.status} for an enrollment's lessons.`);
-	const rows = (data as { data?: unknown[] }).data ?? [];
-	for (const row of rows as {
-		lessonId: string;
-		state: string;
-		opensAt: string | null;
-		waitingFor: string | null;
-	}[]) {
+	for (const row of data.data ?? []) {
 		if (row.state === "waiting" && row.waitingFor) {
 			openings.set(row.lessonId, {
 				state: "waiting",
@@ -856,23 +982,18 @@ export class NotInvited extends Error {
  * their access has ended when they sign in, as under every value.
  */
 export async function isInvited(externalId: string): Promise<boolean> {
-	const { data } = await client.get({
-		security: bearer,
-		url: "/projects/{projectId}/users",
+	const { data } = await listUsers({
 		path: { projectId: project() },
 		query: { externalId, limit: 1 },
 		throwOnError: true,
 	});
-	return (data as { data: unknown[] }).data.length > 0;
+	return data.data.length > 0;
 }
 
 /** Keeps the language a user reads (#609): the language of Monopane's emails to them. */
 export async function setUserLanguage(userId: string, language: string): Promise<void> {
-	await client.patch({
-		security: bearer,
-		url: "/projects/{projectId}/users/{userId}",
+	await updateUser({
 		path: { projectId: project(), userId },
-		headers: { "Content-Type": "application/json" },
 		body: { language },
 		throwOnError: true,
 	});
@@ -884,43 +1005,34 @@ export async function setUserLanguage(userId: string, language: string): Promise
  * a user of this project and environment. Null when it refuses.
  */
 export async function userWithToken(userId: string, token: string): Promise<User | null> {
-	const { data } = await client.get({
-		security: bearer,
+	const { data } = await getUser({
 		auth: token,
-		url: "/projects/{projectId}/users/{userId}",
 		path: { projectId: project(), userId },
 	});
-	return (data as User | undefined) ?? null;
+	return data ?? null;
 }
 
 /**
  * Whether a signed-in user may stay signed in: `active`, `deactivated` (by
- * whoever runs the academy), or `gone` (deleted). Read through the SDK's own
- * client, since `deactivatedAt` is newer than the SDK this site is on.
+ * whoever runs the academy), or `gone` (deleted).
  */
 export async function userStanding(userId: string): Promise<"active" | "deactivated" | "gone"> {
-	const { data, response } = await client.get({
-		security: bearer,
-		url: "/projects/{projectId}/users/{userId}",
+	const { data, response } = await getUser({
 		path: { projectId: project(), userId },
 	});
 	if (response?.status === 404) return "gone";
 	if (!data) throw new Error(`Monopane answered ${response?.status} for a user.`);
-	return (data as { deactivatedAt?: string | null }).deactivatedAt ? "deactivated" : "active";
+	return data.deactivatedAt ? "deactivated" : "active";
 }
 
 // --- Single sign-on through a client company's identity provider ------------
 //
-// Newer than the SDK this site is on, so called through the SDK's own client,
-// with the same key and environment (auth/single-sign-on.ts says how it goes).
+// auth/single-sign-on.ts says how it goes.
 
 /** Where to send the person to sign in through their company, or null when none serves them. */
 export async function startSingleSignOn(input: SsoStartInput): Promise<string | null> {
-	const { data, error, response } = await client.post({
-		security: bearer,
-		url: "/projects/{projectId}/sso/start",
+	const { data, error, response } = await startSsoSignIn({
 		path: { projectId: project() },
-		headers: { "Content-Type": "application/json" },
 		body: input,
 	});
 	// A connection that does not exist or is off: no sign-in, as for an address none serves.
@@ -930,7 +1042,7 @@ export async function startSingleSignOn(input: SsoStartInput): Promise<string | 
 		throw new Error(
 			`Monopane answered ${response?.status} for a single sign-on: ${JSON.stringify(error)}`,
 		);
-	return (data as { url: string | null }).url;
+	return data.url;
 }
 
 /** The user a code Monopane sent back stands for; throws when it is not good. */
@@ -939,35 +1051,28 @@ export async function finishSingleSignOn(input: {
 	codeVerifier: string;
 	redirectUri: string;
 }): Promise<User> {
-	const { data } = await client.post({
-		security: bearer,
-		url: "/projects/{projectId}/sso/token",
+	const { data } = await exchangeSsoCode({
 		path: { projectId: project() },
-		headers: { "Content-Type": "application/json" },
 		// The site keeps its own session: the user token is not used, so it is short.
 		body: { ...input, expiresIn: 60 },
 		throwOnError: true,
 	});
-	return (data as { user: User }).user;
+	return data.user;
 }
 
 // --- Enrollment and progress ------------------------------------------------
 
 /** How far a user is through an enrollment's course: activities completed of those to complete. */
-export interface EnrollmentProgress {
-	completed: number;
-	total: number;
+export type EnrollmentProgress = SdkEnrollmentProgress & {
+	// The last two are not in the types of SDK 0.6.0.
 	/** The user has opened or done any of them. */
 	started?: boolean;
 	/** The type of the course's activity when it has just one. */
 	onlyActivityType?: string | null;
-}
-
-/** An enrollment, with its progress and when it last had any, when the API gives them. */
-export type EnrollmentWithProgress = Enrollment & {
-	progress?: EnrollmentProgress;
-	lastActivityAt?: string | null;
 };
+
+/** An enrollment, with its progress when the API gives it. */
+export type EnrollmentWithProgress = Enrollment & { progress?: EnrollmentProgress };
 
 /**
  * The user's enrollments, each with its progress. Progress is asked for
@@ -989,11 +1094,7 @@ function everyEnrollment(userId: string, courseId?: string): Promise<EnrollmentW
 			path: { projectId: project(), userId },
 			query: { limit: 100, cursor, include: "progress", courseId },
 		});
-		return data as {
-			data: EnrollmentWithProgress[];
-			nextCursor: string | null;
-			hasMore: boolean;
-		};
+		return data;
 	});
 }
 
@@ -1033,12 +1134,10 @@ function unmetPrerequisites(error: unknown): string[] | null {
 
 /**
  * The courses a user completes before enrolling in this one, in order: their
- * IDs, published or not. Read from the course as Monopane gives it; the SDK
- * version this was written against does not type the field yet.
+ * IDs, published or not.
  */
 export function prerequisitesOf(course: Course): string[] {
-	const ids = (course as { prerequisites?: unknown }).prerequisites;
-	return Array.isArray(ids) ? ids.filter((id): id is string => typeof id === "string") : [];
+	return course.prerequisites ?? [];
 }
 
 /**
@@ -1090,14 +1189,12 @@ export async function readEnrollment(enrollmentId: string): Promise<Enrollment> 
 /** Progress records of an enrollment, keyed by activity ID. All of them, a page at a time. */
 export async function progressByActivity(enrollmentId: string): Promise<Map<string, Progress>> {
 	const records = await all(async (cursor) => {
-		// The SDK version this was written against does not type the list's two
-		// query parameters yet, hence the cast.
 		const { data } = await listProgress({
 			throwOnError: true,
 			path: { projectId: project(), enrollmentId },
-			query: { limit: 100, ...(cursor ? { cursor } : {}) } as never,
+			query: { limit: 100, ...(cursor ? { cursor } : {}) },
 		});
-		return data as Page<Progress>;
+		return data;
 	});
 	return byActivity(records);
 }
@@ -1136,23 +1233,7 @@ export async function completeActivity(enrollmentId: string, activityId: string)
 // A quiz may limit its attempts, make a user wait after a failed one, and
 // serve each attempt questions drawn from a larger set. Monopane keeps all of
 // it: an attempt is started (or the open one handed back) before the quiz is
-// shown, and the answers name it. The SDK this site was written against
-// predates attempts, so they are called through the SDK's own client.
-
-/** A graded submission, with what newer versions of Monopane add to it. */
-export type GradedSubmission = Omit<Submission, "results"> & {
-	attemptNumber?: number | null;
-	results: { questionId: string; correct: boolean; explanation?: string }[];
-};
-
-/** An attempt at a quiz: the questions it serves (no answers) and how many attempts are left. */
-export interface QuizAttempt {
-	id: string;
-	questions: { id: string; type: string; text: string; options?: string[] }[];
-	attemptNumber: number;
-	maxAttempts: number | null;
-	attemptsLeft: number | null;
-}
+// shown, and the answers name it.
 
 /** Why a quiz cannot be answered now. */
 export type QuizRefusal =
@@ -1192,9 +1273,7 @@ export async function startQuizAttempt(
 	activityId: string,
 	language: string | null,
 ): Promise<{ attempt: QuizAttempt } | QuizRefusal> {
-	const result = await client.post<{ 201: QuizAttempt }, unknown, false>({
-		security: bearer,
-		url: "/projects/{projectId}/enrollments/{enrollmentId}/activities/{activityId}/attempts",
+	const result = await sdkStartQuizAttempt({
 		path: { projectId: project(), enrollmentId, activityId },
 		...(language ? { query: { language } } : {}),
 	});
@@ -1209,25 +1288,21 @@ export async function startQuizAttempt(
 export async function submitQuiz(
 	enrollmentId: string,
 	activityId: string,
-	answers: QuizAnswer[],
+	answers: SubmissionAnswer[],
 	attemptId: string | null,
 	language: string | null,
-): Promise<{ submission: GradedSubmission } | QuizRefusal> {
+): Promise<{ submission: Submission } | QuizRefusal> {
 	const result = await createSubmission({
 		path: { projectId: project(), enrollmentId },
-		// `attemptId`, `language` and the newer kinds of answer are newer than
-		// the SDK's types. A quiz is graded in the language it was shown in.
+		// A quiz is graded in the language it was shown in.
 		body: {
 			activityId,
 			answers,
 			...(attemptId ? { attemptId } : {}),
 			...(language ? { language } : {}),
-		} as unknown as {
-			activityId: string;
-			answers: SubmissionAnswer[];
 		},
 	});
-	if (result.data) return { submission: result.data as GradedSubmission };
+	if (result.data) return { submission: result.data };
 	const refusal = quizRefusal(result.error);
 	if (refusal.problem === "unavailable") {
 		throw new Error(`Could not submit the quiz (${result.response?.status}).`);
@@ -1239,18 +1314,14 @@ export async function submitQuiz(
 //
 // A `scorm` activity plays a package an admin uploaded to Monopane. Monopane
 // keeps it and serves it, with a player that saves what it reports, from the
-// project's content address; this site shows that player in a frame. The
-// SDK this site was written against predates it, so it is called through the
-// SDK's own client, by address.
+// project's content address; this site shows that player in a frame.
 
 /** A SCORM activity's player for this enrollment, or why there is none. */
 export type Launch = { url: string } | { problem: "no-package" | "unavailable" };
 
 /** Asks Monopane for the player of a SCORM activity, good for one enrollment for 8 hours. */
 export async function launchActivity(enrollmentId: string, activityId: string): Promise<Launch> {
-	const result = await client.post<{ 201: { url: string; expiresAt: string } }, unknown, false>({
-		security: bearer,
-		url: "/projects/{projectId}/enrollments/{enrollmentId}/activities/{activityId}/launch",
+	const result = await sdkLaunchActivity({
 		path: { projectId: project(), enrollmentId, activityId },
 	});
 	if (result.data?.url) return { url: result.data.url };
@@ -1275,9 +1346,7 @@ export async function launchProviderCourse(
 	enrollmentId: string,
 	activityId: string,
 ): Promise<ProviderLaunch> {
-	const result = await client.post<{ 201: { url: string; expiresAt: string } }, unknown, false>({
-		security: bearer,
-		url: "/projects/{projectId}/enrollments/{enrollmentId}/activities/{activityId}/launch",
+	const result = await sdkLaunchActivity({
 		path: { projectId: project(), enrollmentId, activityId },
 	});
 	if (result.data?.url) return { url: result.data.url };
@@ -1303,9 +1372,7 @@ export async function syncProviderProgress(
 	enrollmentId: string,
 	activityId: string,
 ): Promise<void> {
-	await client.post<{ 200: { status: string } }, unknown, false>({
-		security: bearer,
-		url: "/projects/{projectId}/enrollments/{enrollmentId}/activities/{activityId}/sync",
+	await syncActivityProgress({
 		path: { projectId: project(), enrollmentId, activityId },
 	});
 }
@@ -1317,33 +1384,20 @@ export async function syncProviderProgress(
 // backend whether this user has done it (a signed request; see
 // seed/lab-check-endpoint.mjs) and records the answer. In `embed` mode the
 // lab runs at a lab provider and is shown in a frame; the project's backend
-// reports it done. The SDK this site was written against predates labs, so
-// these call the API through the SDK's own client, by address.
+// reports it done.
 
 /** Where a user stands on one step of a lab. */
-export interface LabStepStanding {
-	stepId: string;
-	title: string;
-	status: "not_checked" | "passed" | "failed" | "error";
-	/** What the project's check endpoint said. Plain text. */
-	message: string | null;
-	attempts: number;
-	/** In a lab done in order: the step before has not passed yet. */
-	locked: boolean;
-}
+export type LabStepStanding = Pick<
+	SdkLabStepStanding,
+	"stepId" | "title" | "status" | "message" | "attempts" | "locked"
+>;
 
 /** Every step of a lab with where the user stands on it, or null when it cannot be read. */
 export async function labStanding(
 	enrollmentId: string,
 	activityId: string,
 ): Promise<{ steps: LabStepStanding[]; completed: boolean } | null> {
-	const result = await client.get<
-		{ 200: { steps: LabStepStanding[]; completed: boolean } },
-		unknown,
-		false
-	>({
-		security: bearer,
-		url: "/projects/{projectId}/enrollments/{enrollmentId}/activities/{activityId}/checks",
+	const result = await listLabChecks({
 		path: { projectId: project(), enrollmentId, activityId },
 		query: { limit: 1 },
 	});
@@ -1369,12 +1423,9 @@ export async function runLabCheck(
 	activityId: string,
 	stepId: string,
 ): Promise<LabCheckRun> {
-	const result = await client.post<{ 200: unknown; 201: unknown }, unknown, false>({
-		security: bearer,
-		url: "/projects/{projectId}/enrollments/{enrollmentId}/activities/{activityId}/checks",
+	const result = await sdkRunLabCheck({
 		path: { projectId: project(), enrollmentId, activityId },
 		body: { stepId },
-		headers: { "Content-Type": "application/json" },
 	});
 	const status = result.response?.status ?? 0;
 	if (status === 200 || status === 201) return { ran: true };
@@ -1390,29 +1441,23 @@ export async function runLabCheck(
 // --- Practice tasks -----------------------------------------------------------
 //
 // A practice task is graded by the project's own backend, which reports each
-// attempt's result to Monopane. The SDK this site was written against has no
-// function for reading them yet, so this calls the API by address.
+// attempt's result to Monopane.
 
 /** The result of one attempt at a practice task, as the project's backend reported it. Plain text throughout. */
-export interface AssessmentResult {
-	id: string;
-	attempt: number;
-	passed: boolean;
-	score: number | null;
-	headline: string | null;
-	fields: {
-		id: string;
-		label: string;
-		state: "right" | "wrong" | "blank" | "unclear";
-		given?: string;
-		note?: string;
-	}[];
-	didWell: { text: string; quote?: string }[];
-	revisit: { topic: string; note: string; dimensionId?: string }[];
-	dimensions: { id: string; label: string; level: number; maxLevel: number; rationale?: string }[];
-	generatedBy: "ai" | "human" | "rules" | null;
-	reportedAt: string;
-}
+export type AssessmentResult = Pick<
+	SdkAssessmentResult,
+	| "id"
+	| "attempt"
+	| "passed"
+	| "score"
+	| "headline"
+	| "fields"
+	| "didWell"
+	| "revisit"
+	| "dimensions"
+	| "generatedBy"
+	| "reportedAt"
+>;
 
 /**
  * The latest result reported for this enrollment's practice task: null when
@@ -1422,9 +1467,7 @@ export async function latestPracticeResult(
 	enrollmentId: string,
 	activityId: string,
 ): Promise<AssessmentResult | null | undefined> {
-	const result = await client.get<{ 200: { data: AssessmentResult[] } }, unknown, false>({
-		security: bearer,
-		url: "/projects/{projectId}/enrollments/{enrollmentId}/activities/{activityId}/assessments",
+	const result = await listAssessmentResults({
 		path: { projectId: project(), enrollmentId, activityId },
 		query: { limit: 1 },
 	});
@@ -1436,19 +1479,12 @@ export async function latestPracticeResult(
 //
 // Work graded by a person: the user hands in text, files or both, someone at
 // the academy grades it in the admin area, and the lesson shows the grade.
-// The SDK this site was written against has no functions for them yet, so
-// these call the API by address, with the site's key acting for the user's
-// own enrollment. The site's key never grades.
+// The site's key acts for the user's own enrollment, and never grades.
 
-/** A file handed in. Read through `handInFileUrl`, never kept. */
-export interface HandInFile {
-	id: string;
-	name: string;
-	contentType: string;
-	size: number;
-}
-
-/** One hand-in. Its text and its grade's words are plain text. */
+/**
+ * One hand-in. Its text and its grade's words are plain text. Written out
+ * because the types of SDK 0.6.0 leave out that `result` can be null.
+ */
 export interface HandIn {
 	id: string;
 	enrollmentId: string;
@@ -1474,9 +1510,7 @@ export async function listHandIns(
 	enrollmentId: string,
 	activityId: string,
 ): Promise<HandIn[] | undefined> {
-	const result = await client.get<{ 200: { data: HandIn[] } }, unknown, false>({
-		security: bearer,
-		url: "/projects/{projectId}/enrollments/{enrollmentId}/activities/{activityId}/hand-ins",
+	const result = await sdkListHandIns({
 		path: { projectId: project(), enrollmentId, activityId },
 		query: { limit: 100 },
 	});
@@ -1487,9 +1521,7 @@ export async function listHandIns(
 export async function listUserHandIns(userId: string): Promise<HandIn[]> {
 	const read = (status: HandIn["status"]) =>
 		all(async (cursor) => {
-			const result = await client.get<{ 200: Page<HandIn> }, unknown, false>({
-				security: bearer,
-				url: "/projects/{projectId}/hand-ins",
+			const result = await listProjectHandIns({
 				path: { projectId: project() },
 				query: { userId, status, limit: 100, cursor },
 			});
@@ -1523,21 +1555,14 @@ export async function handIn(
 	enrollmentId: string,
 	activityId: string,
 	text: string,
-	files: { file: File; type: string }[],
+	files: { file: File; type: CreateHandInFile["contentType"] }[],
 ): Promise<HandIn> {
 	const path = { projectId: project(), enrollmentId, activityId };
 	const fileIds: string[] = [];
 	for (const { file, type } of files) {
-		const started = await client.post<
-			{ 201: { id: string; uploadUrl: string; headers?: Record<string, string> } },
-			unknown,
-			false
-		>({
-			security: bearer,
-			url: "/projects/{projectId}/enrollments/{enrollmentId}/activities/{activityId}/hand-in-files",
+		const started = await createHandInFile({
 			path,
 			body: { name: file.name, contentType: type, size: file.size },
-			headers: { "Content-Type": "application/json" },
 		});
 		if (!started.data) throw handInRefusal(started);
 		// The address is the authority: only the headers Monopane named go with it.
@@ -1549,12 +1574,9 @@ export async function handIn(
 		if (!sent.ok) throw new HandInRefused("unavailable");
 		fileIds.push(started.data.id);
 	}
-	const made = await client.post<{ 201: HandIn }, unknown, false>({
-		security: bearer,
-		url: "/projects/{projectId}/enrollments/{enrollmentId}/activities/{activityId}/hand-ins",
+	const made = await createHandIn({
 		path,
 		body: { ...(text.trim() ? { text } : {}), ...(fileIds.length > 0 ? { fileIds } : {}) },
-		headers: { "Content-Type": "application/json" },
 	});
 	if (!made.data) throw handInRefusal(made);
 	return made.data;
@@ -1566,9 +1588,7 @@ export async function handInFileUrl(
 	handInId: string,
 	fileId: string,
 ): Promise<string | null> {
-	const result = await client.get<{ 200: { url: string } }, unknown, false>({
-		security: bearer,
-		url: "/projects/{projectId}/enrollments/{enrollmentId}/hand-ins/{handInId}/files/{fileId}",
+	const result = await getHandInFileUrl({
 		path: { projectId: project(), enrollmentId, handInId, fileId },
 	});
 	return result.data?.url ?? null;
@@ -1576,62 +1596,31 @@ export async function handInFileUrl(
 
 // --- Learning paths -----------------------------------------------------------
 //
-// A path is courses in order that end in a credential. The SDK this site was
-// written against has no functions for paths yet, so these call the API
-// through the SDK's own client, with the key and environment it already has.
+// A path is courses in order that end in a credential.
 
-export interface PathCourse {
-	courseId: string;
-	position: number;
-	required: boolean;
-}
-
-export interface Path {
-	id: string;
-	title: string;
-	slug: string;
-	description?: string;
-	imageUrl: string | null;
-	status: "draft" | "published" | "archived";
-	sequential: boolean;
-	/** In order. Only the published ones reach a user's pages. */
-	courses: PathCourse[];
-}
+export type Path = Pick<
+	SdkPath,
+	| "id"
+	| "title"
+	| "slug"
+	| "description"
+	| "imageUrl"
+	| "status"
+	| "sequential"
+	| "courses"
+	| "access"
+>;
 
 /** `to_buy`: the course has a price and the user has not bought it. */
 export type PathCourseState = "completed" | "in_progress" | "not_started" | "locked" | "to_buy";
-
-export interface PathEnrollment {
-	id: string;
-	pathId: string;
-	userId: string;
-	status: "active" | "completed" | "dropped";
-	completedAt: string | null;
-	/** Required courses completed, of all required. */
-	progress?: { completed: number; total: number };
-	courses?: {
-		courseId: string;
-		required: boolean;
-		state: PathCourseState;
-		enrollmentId: string | null;
-		/**
-		 * For a `locked` course: the courses it waits for, in order (those
-		 * before it in a sequential path, then its own prerequisites). Missing
-		 * from an API older than prerequisites.
-		 */
-		waitingFor?: string[];
-	}[];
-}
 
 /** Published paths, newest first. */
 export function listPublishedPaths(): Promise<Path[]> {
 	const language = inLanguage();
 	return cached(`paths@${language.language ?? ""}`, () =>
 		all(async (cursor) => {
-			const { data } = await client.get<{ 200: Page<Path> }, unknown, true>({
-				security: bearer,
+			const { data } = await listPaths({
 				throwOnError: true,
-				url: "/projects/{projectId}/paths",
 				path: { projectId: project() },
 				query: { status: "published", limit: 100, cursor, ...language },
 			});
@@ -1651,10 +1640,8 @@ export async function getPublishedPath(slug: string): Promise<Path | null> {
 	if (listed) return listed;
 	const language = inLanguage();
 	return cached(`path:${slug}@${language.language ?? ""}`, async () => {
-		const { data } = await client.get<{ 200: Page<Path> }, unknown, true>({
-			security: bearer,
+		const { data } = await listPaths({
 			throwOnError: true,
-			url: "/projects/{projectId}/paths",
 			path: { projectId: project() },
 			query: { status: "published", slug, limit: 1, ...language },
 		});
@@ -1663,30 +1650,12 @@ export async function getPublishedPath(slug: string): Promise<Path | null> {
 }
 
 // --- Searching the catalogue --------------------------------------------------
-//
-// Newer than the SDK this site is on, so called through the SDK's own client.
 
 /** The most characters a search may have. */
 export const SEARCH_MAX_LENGTH = 200;
 
-/** A lesson where a course matched a search, with the words around the match. */
-export interface SearchLesson {
-	id: string;
-	title: string;
-	/** Plain text; null for a paid course's activities, which are never quoted. */
-	excerpt: string | null;
-}
-
 /** A course or learning path a search found, best first. */
-export interface SearchHit {
-	kind: "course" | "path";
-	id: string;
-	slug: string;
-	title: string;
-	excerpt: string | null;
-	/** For a course found through its lessons, up to three of them. */
-	lessons: SearchLesson[];
-}
+export type SearchHit = ContentSearchHit;
 
 /**
  * The published courses and paths that match the words, best first (with a
@@ -1697,10 +1666,8 @@ export async function searchCatalog(
 	query: string,
 	options: { tag?: string; kind?: "course" | "path"; limit?: number } = {},
 ): Promise<SearchHit[]> {
-	const { data } = await client.get<{ 200: { data: SearchHit[] } }, unknown, true>({
-		security: bearer,
+	const { data } = await searchContent({
 		throwOnError: true,
-		url: "/projects/{projectId}/search",
 		path: { projectId: project() },
 		query: {
 			q: query.slice(0, SEARCH_MAX_LENGTH),
@@ -1716,10 +1683,8 @@ export async function searchCatalog(
 /** The user's path enrollments, each with where they stand in every course. */
 export async function listPathEnrollments(userId: string): Promise<PathEnrollment[]> {
 	const enrollments = await all(async (cursor) => {
-		const { data } = await client.get<{ 200: Page<PathEnrollment> }, unknown, true>({
-			security: bearer,
+		const { data } = await listUserPathEnrollments({
 			throwOnError: true,
-			url: "/projects/{projectId}/users/{userId}/path-enrollments",
 			path: { projectId: project(), userId },
 			query: { limit: 100, cursor },
 		});
@@ -1736,12 +1701,9 @@ export async function listPathEnrollments(userId: string): Promise<PathEnrollmen
 export async function enrolInPath(userId: string, pathId: string): Promise<void> {
 	const existing = (await listPathEnrollments(userId)).find((e) => e.pathId === pathId);
 	if (existing) return;
-	const created = await client.post<{ 201: PathEnrollment }, unknown, false>({
-		security: bearer,
-		url: "/projects/{projectId}/paths/{pathId}/enrollments",
+	const created = await createPathEnrollment({
 		path: { projectId: project(), pathId },
 		body: { userId },
-		headers: { "Content-Type": "application/json" },
 	});
 	if (created.data || created.response?.status === 409) return;
 	throw new Error(`Could not enroll in the path (${created.response?.status}).`);
@@ -1749,9 +1711,7 @@ export async function enrolInPath(userId: string, pathId: string): Promise<void>
 
 /** The credential for a completed path enrollment. Asking again returns the same one. */
 export async function issuePathCredential(pathEnrollmentId: string): Promise<Credential | null> {
-	const result = await client.post<{ 200: Credential; 201: Credential }, unknown, false>({
-		security: bearer,
-		url: "/projects/{projectId}/path-enrollments/{pathEnrollmentId}/credentials",
+	const result = await sdkIssuePathCredential({
 		path: { projectId: project(), pathEnrollmentId },
 	});
 	return result.data ?? null;
@@ -1760,21 +1720,11 @@ export async function issuePathCredential(pathEnrollmentId: string): Promise<Cre
 // --- Selling a course ---------------------------------------------------------
 //
 // A course with a price is bought through the project's own Stripe account:
-// Monopane makes the payment page, and enrols the user once it is paid. These
-// routes are newer than the SDK version this was written against, so they
-// are called through the SDK's client, by address, as the paths above are.
-
-/** One purchase. `paid` means the user is enrolled. */
-export interface Order {
-	id: string;
-	courseId: string;
-	userId: string;
-	status: "pending" | "paid" | "refunded" | "cancelled" | "expired";
-}
+// Monopane makes the payment page, and enrols the user once it is paid.
 
 /** Whether enrolling in the course takes a payment. An API too old to say leaves it open. */
 export function isPaid(item: Course | Path): boolean {
-	return (item as { access?: string }).access === "paid";
+	return item.access === "paid";
 }
 
 /**
@@ -1785,9 +1735,7 @@ export function isPaid(item: Course | Path): boolean {
  */
 export function listOffers(id: string, on: "course" | "path" = "course"): Promise<Offer[]> {
 	return cached(`offers:${id}`, async () => {
-		const result = await client.get<{ 200: Page<Offer> }, unknown, false>({
-			security: bearer,
-			url: "/projects/{projectId}/offers",
+		const result = await sdkListOffers({
 			path: { projectId: project() },
 			query: { [on === "path" ? "pathId" : "courseId"]: id, status: "active", limit: 100 },
 		});
@@ -1806,9 +1754,7 @@ export function listAllOffers(): Promise<Offer[]> {
 	return cached("offers", async () => {
 		try {
 			return await all(async (cursor) => {
-				const result = await client.get<{ 200: Page<Offer> }, unknown, false>({
-					security: bearer,
-					url: "/projects/{projectId}/offers",
+				const result = await sdkListOffers({
 					path: { projectId: project() },
 					query: { status: "active", limit: 100, ...(cursor ? { cursor } : {}) },
 				});
@@ -1852,12 +1798,9 @@ export async function startCheckout(
 	 */
 	team?: { seats: number; seatsFor?: string; accessCodeId?: string; dispatchId?: string },
 ): Promise<Checkout> {
-	const result = await client.post<{ 201: { url: string } }, unknown, false>({
-		security: bearer,
-		url: "/projects/{projectId}/checkout-sessions",
+	const result = await createCheckoutSession({
 		path: { projectId: project() },
 		body: { offerId, userId, ...urls, ...team },
-		headers: { "Content-Type": "application/json" },
 	});
 	if (result.data) return { url: result.data.url };
 	const error = (result.error as { error?: { code?: unknown; message?: unknown } } | undefined)
@@ -1882,16 +1825,9 @@ export type Redeemed = { courseId: string | null; pathId: string | null } | { re
  * code (CODE_NOT_FOUND, CODE_FULL, ...), for the page to say in its words.
  */
 export async function redeemAccessCode(userId: string, code: string): Promise<Redeemed> {
-	const result = await client.post<
-		{ 200: { courseId: string | null; pathId: string | null } },
-		unknown,
-		false
-	>({
-		security: bearer,
-		url: "/projects/{projectId}/access-codes/redeem",
+	const result = await sdkRedeemAccessCode({
 		path: { projectId: project() },
 		body: { code, userId },
-		headers: { "Content-Type": "application/json" },
 	});
 	if (result.data) return { courseId: result.data.courseId, pathId: result.data.pathId };
 	const error = (result.error as { error?: { code?: unknown } } | undefined)?.error;
@@ -1901,61 +1837,26 @@ export async function redeemAccessCode(userId: string, code: string): Promise<Re
 // --- Seats bought for a team ---------------------------------------------------
 
 /** Access codes a user bought as seats for others: each a set of one-person codes. */
-export interface BoughtCode {
-	id: string;
-	courseId: string | null;
-	pathId: string | null;
-	/** Who the seats are for: "Acme Corp". */
-	name: string;
-	kind: "shared" | "single_use";
-	/** Whether its codes work: `off` and `expired` ones do not. */
-	state: "active" | "off" | "expired" | "full";
-}
+export type BoughtCode = AccessCode;
 
 /** One seat: its code, and where it went. */
-export interface Seat {
-	code: string;
-	used: boolean;
-	sentTo: string | null;
-}
+export type Seat = AccessCodeValue;
 
 /** Someone who used a seat, and how far they are in the course. Nothing else of theirs. */
-export interface SeatUser {
-	userName: string | null;
-	code: string;
-	status: "active" | "completed" | "dropped" | null;
-	progress: { completed: number; total: number } | null;
-	completedAt: string | null;
-}
+export type SeatUser = AccessCodeRedemption;
 
 /** Seats a user bought for their organization's own LMS, as Monopane gives them. */
-export interface BoughtDispatch {
-	id: string;
-	courseId: string;
-	/** Who the seats are for: "Acme Corp". */
-	name: string;
-	state: "active" | "off" | "expired" | "full";
-	maxUsers: number | null;
-	expiresAt: string | null;
-	userCount: number;
-}
+export type BoughtDispatch = Dispatch;
 
 /** A person the buyer's LMS sent, by the name it gave, and how far they are. */
-export interface LmsPerson {
-	id: string;
-	name: string | null;
-	status: "active" | "completed" | "dropped" | null;
-	progress: { completed: number; total: number } | null;
-}
+export type LmsPerson = DispatchUser;
 
 /**
  * The seats a user bought for their own LMS, newest first. Empty when they
  * bought none, and when the site's key may not read them (dispatches:read).
  */
 export async function listBoughtDispatches(userId: string): Promise<BoughtDispatch[]> {
-	const result = await client.get<{ 200: Page<BoughtDispatch> }, unknown, false>({
-		security: bearer,
-		url: "/projects/{projectId}/dispatches",
+	const result = await listDispatches({
 		path: { projectId: project() },
 		query: { buyerId: userId, limit: 100 },
 	});
@@ -1967,9 +1868,7 @@ export async function listBoughtDispatches(userId: string): Promise<BoughtDispat
 /** The people the buyer's LMS sent through their seats. */
 export function lmsPeopleOf(dispatchId: string): Promise<LmsPerson[]> {
 	return all(async (cursor) => {
-		const result = await client.get<{ 200: Page<LmsPerson> }, unknown, false>({
-			security: bearer,
-			url: "/projects/{projectId}/dispatches/{dispatchId}/users",
+		const result = await listDispatchUsers({
 			path: { projectId: project(), dispatchId },
 			query: { limit: 100, ...(cursor ? { cursor } : {}) },
 		});
@@ -1986,12 +1885,9 @@ export async function lmsSetupLink(
 	userId: string,
 	dispatchId: string,
 ): Promise<{ url: string; expiresAt: string } | null> {
-	const result = await client.post<{ 201: { url: string; expiresAt: string } }, unknown, false>({
-		security: bearer,
-		url: "/projects/{projectId}/dispatches/{dispatchId}/setup-links",
+	const result = await createDispatchSetupLink({
 		path: { projectId: project(), dispatchId },
 		body: { byUserId: userId },
-		headers: { "Content-Type": "application/json" },
 	});
 	if (result.data) return result.data;
 	console.error(`A set-up link could not be made (${result.response?.status}).`);
@@ -2005,9 +1901,7 @@ export async function lmsSetupLink(
  * (it needs offers:read).
  */
 export async function listBoughtCodes(userId: string): Promise<BoughtCode[]> {
-	const result = await client.get<{ 200: Page<BoughtCode> }, unknown, false>({
-		security: bearer,
-		url: "/projects/{projectId}/access-codes",
+	const result = await listAccessCodes({
 		path: { projectId: project() },
 		query: { buyerId: userId, limit: 100 },
 	});
@@ -2018,18 +1912,16 @@ export async function listBoughtCodes(userId: string): Promise<BoughtCode[]> {
 
 /** Every seat of a bought code, and who used each. */
 export async function seatsOf(accessCodeId: string): Promise<{ seats: Seat[]; users: SeatUser[] }> {
-	const list = <T>(what: string) =>
-		all(async (cursor) => {
-			const result = await client.get<{ 200: Page<T> }, unknown, false>({
-				security: bearer,
-				url: `/projects/{projectId}/access-codes/{accessCodeId}/${what}`,
-				path: { projectId: project(), accessCodeId },
-				query: { limit: 100, ...(cursor ? { cursor } : {}) },
-			});
-			if (result.data) return result.data;
-			throw new Error(`Could not read the seats (${result.response?.status}).`);
-		});
-	const [seats, users] = await Promise.all([list<Seat>("codes"), list<SeatUser>("redemptions")]);
+	const path = { projectId: project(), accessCodeId };
+	const query = (cursor?: string) => ({ limit: 100, ...(cursor ? { cursor } : {}) });
+	const pageOf = <T>(result: { data?: Page<T>; response?: Response }): Page<T> => {
+		if (result.data) return result.data;
+		throw new Error(`Could not read the seats (${result.response?.status}).`);
+	};
+	const [seats, users] = await Promise.all([
+		all(async (cursor) => pageOf(await listAccessCodeValues({ path, query: query(cursor) }))),
+		all(async (cursor) => pageOf(await listAccessCodeRedemptions({ path, query: query(cursor) }))),
+	]);
 	return { seats, users };
 }
 
@@ -2045,13 +1937,11 @@ export async function handOutSeat(
 	code: string,
 	what: { send: { email: string; link: string } } | { replace: true },
 ): Promise<string | null> {
-	const result = await client.post<{ 200: unknown }, unknown, false>({
-		security: bearer,
-		url: `/projects/{projectId}/access-codes/{accessCodeId}/codes/{code}/${"send" in what ? "send" : "replace"}`,
-		path: { projectId: project(), accessCodeId, code },
-		body: { byUserId: userId, ...("send" in what ? what.send : {}) },
-		headers: { "Content-Type": "application/json" },
-	});
+	const path = { projectId: project(), accessCodeId, code };
+	const result =
+		"send" in what
+			? await sendAccessCodeValue({ path, body: { byUserId: userId, ...what.send } })
+			: await replaceAccessCodeValue({ path, body: { byUserId: userId } });
 	if (result.response?.ok) return null;
 	const error = (result.error as { error?: { code?: unknown } } | undefined)?.error;
 	return typeof error?.code === "string" ? error.code : "UNKNOWN";
@@ -2065,9 +1955,7 @@ export async function handOutSeat(
  */
 export async function readOrder(orderId: string): Promise<Order | null> {
 	if (!/^ord_[a-z0-9]{10,64}$/.test(orderId)) return null;
-	const result = await client.get<{ 200: Order }, unknown, false>({
-		security: bearer,
-		url: "/projects/{projectId}/orders/{orderId}",
+	const result = await getOrder({
 		path: { projectId: project(), orderId },
 	});
 	return result.data ?? null;
@@ -2088,9 +1976,7 @@ export function readBranding(): Promise<Brand> {
 		"branding",
 		async () => {
 			try {
-				const result = await client.get<{ 200: Record<string, unknown> }, unknown, false>({
-					security: bearer,
-					url: "/projects/{projectId}/branding",
+				const result = await getBranding({
 					path: { projectId: project() },
 				});
 				return result.data ? toBrand(result.data) : { ...NO_BRAND };
@@ -2126,9 +2012,7 @@ export function readTemplateSettings(preview: boolean): Promise<unknown | null> 
 /** The template's settings as Monopane has them now, never a kept copy; null when they cannot be read. */
 export async function loadTemplateSettings(preview: boolean): Promise<unknown | null> {
 	try {
-		const result = await client.get<{ 200: unknown }, unknown, false>({
-			security: bearer,
-			url: "/projects/{projectId}/template-settings",
+		const result = await getTemplateSettings({
 			path: { projectId: project() },
 			// In the shape this code reads, whatever Monopane stores.
 			query: {
@@ -2160,26 +2044,21 @@ export async function verify(code: string): Promise<CredentialVerification> {
 /**
  * A valid credential as a signed Open Badge: a compact JWS, the text of a
  * `.jwt` file. Null when there is none (an unknown or revoked code, or a
- * Monopane that does not sign badges). Needs no API key. The SDK this site
- * was written against has no function for it yet.
+ * Monopane that does not sign badges). Needs no API key.
  */
 export async function openBadge(code: string): Promise<string | null> {
-	const result = await client.get<{ 200: string }, unknown, false>({
-		url: "/credentials/{code}/open-badge",
+	const result = await getOpenBadge({
 		path: { code },
 		parseAs: "text",
 	});
 	return result.response?.status === 200 && typeof result.data === "string" ? result.data : null;
 }
 
-export type { Activity, Course, Credential, Enrollment, Lesson, Module, Progress, Submission };
-
 // --- A user's own agent -------------------------------------------------------
 //
 // Keys a signed-in user gives their own AI agent, to use the project's
 // connector for users (lib/agent.ts). Each acts as that user only, and lasts
-// until it is revoked. The SDK this site was written against has no functions
-// for them yet, so they are called through the SDK's own client.
+// until it is revoked.
 
 export interface AgentKey {
 	id: string;
@@ -2201,9 +2080,7 @@ function agentKeyOf(key: AgentKey): AgentKey {
 
 /** The user's active keys, newest first. */
 export async function listAgentKeys(userId: string): Promise<AgentKey[]> {
-	const { data } = await client.get<{ 200: { data: AgentKey[] } }, unknown, true>({
-		security: bearer,
-		url: "/projects/{projectId}/users/{userId}/api-keys",
+	const { data } = await listUserApiKeys({
 		path: { projectId: project(), userId },
 		throwOnError: true,
 	});
@@ -2212,12 +2089,9 @@ export async function listAgentKeys(userId: string): Promise<AgentKey[]> {
 
 /** Makes a key for the user; null when they already have as many as they may. */
 export async function makeAgentKey(userId: string, name: string): Promise<NewAgentKey | null> {
-	const result = await client.post<{ 201: NewAgentKey }, unknown, false>({
-		security: bearer,
-		url: "/projects/{projectId}/users/{userId}/api-keys",
+	const result = await createUserApiKey({
 		path: { projectId: project(), userId },
 		body: { name },
-		headers: { "Content-Type": "application/json" },
 	});
 	if (result.data) return { ...agentKeyOf(result.data), rawKey: result.data.rawKey };
 	if (result.response?.status === 409) return null;
@@ -2226,9 +2100,7 @@ export async function makeAgentKey(userId: string, name: string): Promise<NewAge
 
 /** Revokes one of the user's keys. Revoking one already gone is not an error. */
 export async function revokeAgentKey(userId: string, keyId: string): Promise<void> {
-	const result = await client.delete<{ 200: unknown }, unknown, false>({
-		security: bearer,
-		url: "/projects/{projectId}/users/{userId}/api-keys/{keyId}",
+	const result = await deleteUserApiKey({
 		path: { projectId: project(), userId, keyId },
 	});
 	const status = result.response?.status ?? 0;
@@ -2241,8 +2113,7 @@ export async function revokeAgentKey(userId: string, keyId: string): Promise<voi
 // connect, and Monopane sends the person to this site's connect page
 // (`/connect`, lib/pages.ts). The site signs them in its own way and answers
 // with its key, for that user or refused; the agent then acts as that user
-// only, until they disconnect it. Newer than the SDK this site was written
-// against, so called through the SDK's own client.
+// only, until they disconnect it.
 
 /** An agent's request to connect, as the connect page shows it. */
 export interface ConnectRequest {
@@ -2263,9 +2134,7 @@ export interface ConnectedAgent {
 
 /** The request, or null when there is none, or it was answered or ended. */
 export async function connectRequest(requestId: string): Promise<ConnectRequest | null> {
-	const result = await client.get<{ 200: ConnectRequest }, unknown, false>({
-		security: bearer,
-		url: "/projects/{projectId}/connector-requests/{requestId}",
+	const result = await getConnectorRequest({
 		path: { projectId: project(), requestId },
 	});
 	if (result.data) {
@@ -2286,12 +2155,9 @@ export async function answerConnectRequest(
 	requestId: string,
 	answer: { userId: string } | { refused: true },
 ): Promise<string | null> {
-	const result = await client.post<{ 200: { redirectTo: string } }, unknown, false>({
-		security: bearer,
-		url: "/projects/{projectId}/connector-requests/{requestId}/answer",
+	const result = await answerConnectorRequest({
 		path: { projectId: project(), requestId },
 		body: answer,
-		headers: { "Content-Type": "application/json" },
 	});
 	if (result.data) return result.data.redirectTo;
 	const status = result.response?.status ?? 0;
@@ -2301,9 +2167,7 @@ export async function answerConnectRequest(
 
 /** The agents the user allowed, newest first. */
 export async function listConnectedAgents(userId: string): Promise<ConnectedAgent[]> {
-	const { data } = await client.get<{ 200: { data: ConnectedAgent[] } }, unknown, true>({
-		security: bearer,
-		url: "/projects/{projectId}/users/{userId}/connector-grants",
+	const { data } = await listConnectorGrants({
 		path: { projectId: project(), userId },
 		throwOnError: true,
 	});
@@ -2317,9 +2181,7 @@ export async function listConnectedAgents(userId: string): Promise<ConnectedAgen
 
 /** Disconnects one of the user's agents. One already gone is not an error. */
 export async function disconnectAgent(userId: string, grantId: string): Promise<void> {
-	const result = await client.delete<{ 204: unknown }, unknown, false>({
-		security: bearer,
-		url: "/projects/{projectId}/users/{userId}/connector-grants/{grantId}",
+	const result = await deleteConnectorGrant({
 		path: { projectId: project(), userId, grantId },
 	});
 	const status = result.response?.status ?? 0;
@@ -2330,58 +2192,17 @@ export async function disconnectAgent(userId: string, grantId: string): Promise<
 // --- Required training ------------------------------------------------------
 //
 // A course or path the academy requires of a user, with a due date (and, for
-// training that recurs, a renewal), and a statement the user confirms. Newer
-// than the SDK this site is on, so called through the SDK's own client.
+// training that recurs, a renewal), and a statement the user confirms.
 // Reading a user's required training takes the key's `assignments:read`
 // scope; a key without it shows no required training, and nothing breaks.
 
-/** One of a user's required courses or paths, as Monopane reports it. */
-export interface Assignment {
-	id: string;
-	courseId: string | null;
-	pathId: string | null;
-	title: string | null;
-	kind: "initial" | "renewal" | "recompletion";
-	state: "assigned" | "completed" | "overdue" | "excused" | "expired" | "withdrawn";
-	dueAt: string;
-	completedAt: string | null;
-	validUntil: string | null;
-}
-
 /** The user's current required training; empty when the key may not read it. */
 export async function listMyAssignments(userId: string): Promise<Assignment[]> {
-	const result = await client.get<{ 200: { data: Assignment[] } }, unknown, false>({
-		security: bearer,
-		url: "/projects/{projectId}/users/{userId}/assignments",
+	const result = await listUserAssignments({
 		path: { projectId: project(), userId },
 		query: { limit: 100 },
 	});
 	return result.data?.data ?? [];
-}
-
-/** A course one of the user's direct reports is enrolled in, and how far they are. */
-export interface TeamEnrollment {
-	courseId: string;
-	status: "active" | "completed" | "dropped";
-	completedAt: string | null;
-	progress: { completed: number; total: number };
-}
-
-/**
- * One of the user's direct reports, as a manager may see them: who they are,
- * their required training and their courses. Nothing else of theirs.
- */
-export interface TeamMember {
-	id: string;
-	displayName: string | null;
-	email: string | null;
-	title: string | null;
-	department: string | null;
-	/** Who they report to: the user, or with their teams one of the user's reports. */
-	managerId: string | null;
-	deactivated: boolean;
-	assignments: Assignment[];
-	enrollments: TeamEnrollment[];
 }
 
 /**
@@ -2398,13 +2219,7 @@ export async function listMyTeam(
 	const members: TeamMember[] = [];
 	let cursor: string | undefined;
 	do {
-		const result = await client.get<
-			{ 200: { data: TeamMember[]; nextCursor: string | null; hasMore: boolean } },
-			unknown,
-			false
-		>({
-			security: bearer,
-			url: "/projects/{projectId}/users/{userId}/reports",
+		const result = await listUserReports({
 			path: { projectId: project(), userId },
 			query: {
 				limit: Math.min(limit, 100),
@@ -2437,12 +2252,9 @@ export async function remindMyTeam(
 	userIds: string[] | null,
 	indirect: boolean,
 ): Promise<{ sent: number; skipped: number }> {
-	const result = await client.post<{ 200: { sent: number; skipped: number } }, unknown, false>({
-		security: bearer,
-		url: "/projects/{projectId}/users/{userId}/reports/reminders",
+	const result = await remindUserReports({
 		path: { projectId: project(), userId },
 		body: { ...(userIds ? { userIds } : {}), ...(indirect ? { include: "indirect" } : {}) },
-		headers: { "Content-Type": "application/json" },
 	});
 	if (!result.data) {
 		throw new Error(`Could not send the reminders (${result.response?.status ?? "no answer"}).`);
@@ -2460,12 +2272,9 @@ export async function acknowledge(
 	statement: string,
 	language: string | null,
 ): Promise<"done" | "changed"> {
-	const result = await client.post<{ 201: unknown }, unknown, false>({
-		security: bearer,
-		url: "/projects/{projectId}/enrollments/{enrollmentId}/acknowledgements",
+	const result = await createAcknowledgement({
 		path: { projectId: project(), enrollmentId },
 		body: { activityId, statement, ...(language ? { language } : {}) },
-		headers: { "Content-Type": "application/json" },
 	});
 	const status = result.response?.status ?? 0;
 	if (status === 201) return "done";
@@ -2478,9 +2287,7 @@ export async function acknowledgedAt(
 	enrollmentId: string,
 	activityId: string,
 ): Promise<string | null> {
-	const result = await client.get<{ 200: { data: { acknowledgedAt: string }[] } }, unknown, false>({
-		security: bearer,
-		url: "/projects/{projectId}/enrollments/{enrollmentId}/acknowledgements",
+	const result = await listEnrollmentAcknowledgements({
 		path: { projectId: project(), enrollmentId },
 		query: { activityId, limit: 1 },
 	});
@@ -2494,56 +2301,52 @@ export async function acknowledgedAt(
  * `joinUrl` comes only with the person's own registration while they hold a
  * place.
  */
-export interface LiveSession {
-	id: string;
-	courseId: string;
-	lessonId: string;
-	activityId: string;
-	/** The activity's title: what is taught. */
-	title: string;
-	startsAt: string;
-	endsAt: string;
-	timeZone: string;
-	durationMinutes: number;
-	capacity: number | null;
-	registered: number;
-	waitlisted: number;
-	/** Null: no limit. */
-	placesLeft: number | null;
-	joinUrl?: string | null;
-	location: string | null;
-	host: string | null;
-	recordingUrl: string | null;
-	status: "scheduled" | "cancelled";
-	cancelledAt: string | null;
-	cancelMessage: string | null;
-}
+export type LiveSession = Pick<
+	SdkLiveSession,
+	| "id"
+	| "courseId"
+	| "lessonId"
+	| "activityId"
+	| "title"
+	| "startsAt"
+	| "endsAt"
+	| "timeZone"
+	| "durationMinutes"
+	| "capacity"
+	| "registered"
+	| "waitlisted"
+	| "placesLeft"
+	| "joinUrl"
+	| "location"
+	| "host"
+	| "recordingUrl"
+	| "status"
+	| "cancelledAt"
+	| "cancelMessage"
+>;
 
 /** A person's place in a session, or on its waiting list, and their attendance. */
-export interface LiveSessionRegistration {
-	id: string;
-	sessionId: string;
-	activityId: string;
-	enrollmentId: string;
-	userId: string;
-	status: "registered" | "waitlisted" | "cancelled";
-	/** On the waiting list: 1 is next. */
-	waitlistPosition: number | null;
-	cancelledBy: "user" | "academy" | "session" | null;
-	attendance: "attended" | "absent" | null;
-	registeredAt: string;
-	updatedAt: string;
-	session?: LiveSession;
-}
+export type LiveSessionRegistration = Pick<
+	SdkLiveSessionRegistration,
+	| "id"
+	| "sessionId"
+	| "activityId"
+	| "enrollmentId"
+	| "userId"
+	| "status"
+	| "waitlistPosition"
+	| "cancelledBy"
+	| "attendance"
+	| "registeredAt"
+	| "updatedAt"
+> & { session?: LiveSession };
 
 /** A live session activity's sessions that end from `from` (now) on, soonest first; no join link. */
 export async function activitySessions(
 	ids: { courseId: string; lessonId: string; activityId: string },
 	from?: string,
 ): Promise<LiveSession[]> {
-	const result = await client.get<{ 200: { data: LiveSession[] } }, unknown, false>({
-		security: bearer,
-		url: "/projects/{projectId}/courses/{courseId}/lessons/{lessonId}/activities/{activityId}/live-sessions",
+	const result = await listActivityLiveSessions({
 		path: { projectId: project(), ...ids },
 		query: from ? { from } : {},
 	});
@@ -2553,9 +2356,7 @@ export async function activitySessions(
 
 /** An enrollment's registrations, newest first, each with its session. */
 export async function enrollmentSessions(enrollmentId: string): Promise<LiveSessionRegistration[]> {
-	const result = await client.get<{ 200: { data: LiveSessionRegistration[] } }, unknown, false>({
-		security: bearer,
-		url: "/projects/{projectId}/enrollments/{enrollmentId}/live-sessions",
+	const result = await listEnrollmentLiveSessions({
 		path: { projectId: project(), enrollmentId },
 	});
 	if (!result.data) {
@@ -2566,9 +2367,7 @@ export async function enrollmentSessions(enrollmentId: string): Promise<LiveSess
 
 /** A user's coming sessions across courses, soonest first: what "My learning" lists. */
 export async function userSessions(userId: string): Promise<LiveSessionRegistration[]> {
-	const result = await client.get<{ 200: { data: LiveSessionRegistration[] } }, unknown, false>({
-		security: bearer,
-		url: "/projects/{projectId}/users/{userId}/live-sessions",
+	const result = await listUserLiveSessions({
 		path: { projectId: project(), userId },
 	});
 	return result.data?.data ?? [];
@@ -2584,20 +2383,13 @@ export async function changeSessionPlace(
 	enrollmentId: string,
 	sessionId: string,
 ): Promise<string | null> {
-	const result = await client[method]<
-		Record<number, unknown>,
-		Record<number, { error?: { code?: string } }>,
-		false
-	>({
-		security: bearer,
-		url: "/projects/{projectId}/enrollments/{enrollmentId}/live-sessions/{sessionId}",
-		path: { projectId: project(), enrollmentId, sessionId },
-	});
+	const change = method === "put" ? registerForLiveSession : cancelLiveSessionRegistration;
+	const result = await change({ path: { projectId: project(), enrollmentId, sessionId } });
 	const status = result.response?.status ?? 0;
 	if (status >= 200 && status < 300) return null;
 	if (status >= 500 || status === 0)
 		throw new Error(`Monopane did not take the change (${status}).`);
-	return result.error?.error?.code ?? String(status);
+	return (result.error as { error?: { code?: string } } | undefined)?.error?.code ?? String(status);
 }
 
 /** The registered person's calendar file; null when they hold no place in the session. */
@@ -2605,9 +2397,7 @@ export async function sessionCalendar(
 	enrollmentId: string,
 	sessionId: string,
 ): Promise<string | null> {
-	const result = await client.get<{ 200: string }, unknown, false>({
-		security: bearer,
-		url: "/projects/{projectId}/enrollments/{enrollmentId}/live-sessions/{sessionId}/calendar.ics",
+	const result = await getLiveSessionCalendar({
 		path: { projectId: project(), enrollmentId, sessionId },
 		parseAs: "text",
 	});
@@ -2617,40 +2407,31 @@ export async function sessionCalendar(
 // --- A course's discussion -----------------------------------------------------
 
 /** A post of a course's discussion, as the enrollment's user may see it. */
-export interface DiscussionPost {
-	id: string;
-	courseId: string;
-	lessonId: string | null;
-	threadId: string | null;
-	author: { type: "user" | "team"; userId: string | null; name: string } | null;
-	body: string | null;
-	status: "visible" | "hidden" | "deleted";
-	editedAt: string | null;
-	mine?: boolean;
-	reportedByMe?: boolean;
-	createdAt: string;
-}
+export type DiscussionPost = Pick<
+	SdkDiscussionPost,
+	| "id"
+	| "courseId"
+	| "lessonId"
+	| "threadId"
+	| "author"
+	| "body"
+	| "status"
+	| "editedAt"
+	| "mine"
+	| "reportedByMe"
+	| "createdAt"
+>;
 
-export interface DiscussionThread extends DiscussionPost {
-	replies: DiscussionPost[];
-}
+export type DiscussionThread = DiscussionPost & { replies: DiscussionPost[] };
 
-export interface DiscussionRead {
-	data: DiscussionThread[];
-	hasMore: boolean;
-	nextCursor: string | null;
-	discussion: "off" | "open" | "read_only";
-	canPost: boolean;
-}
+export type DiscussionRead = Omit<EnrollmentDiscussion, "data"> & { data: DiscussionThread[] };
 
 /** The course's threads, newest activity first, as the user may see them; null while it is off. */
 export async function readDiscussion(
 	enrollmentId: string,
 	query: { lessonId?: string; threadId?: string; cursor?: string } = {},
 ): Promise<DiscussionRead | null> {
-	const result = await client.get<{ 200: DiscussionRead }, unknown, false>({
-		security: bearer,
-		url: "/projects/{projectId}/enrollments/{enrollmentId}/discussion-posts",
+	const result = await listEnrollmentDiscussion({
 		path: { projectId: project(), enrollmentId },
 		query: { ...query, limit: 30 },
 	});
@@ -2665,34 +2446,22 @@ export async function readDiscussion(
  * Monopane made it, else its refusal's code for the page to put in words.
  */
 async function discussionChange(
-	method: "post" | "patch" | "delete",
-	url: string,
-	path: Record<string, string>,
-	body?: unknown,
+	change: Promise<{ error?: unknown; response?: Response }>,
 ): Promise<string | null> {
-	const result = await client[method]<
-		Record<number, unknown>,
-		Record<number, { error?: { code?: string } }>,
-		false
-	>({
-		security: bearer,
-		url,
-		path: { projectId: project(), ...path },
-		...(body === undefined ? {} : { body, headers: { "Content-Type": "application/json" } }),
-	});
-	const status = result.response?.status ?? 0;
+	const { error, response } = await change;
+	const status = response?.status ?? 0;
 	if (status >= 200 && status < 300) return null;
 	if (status >= 500 || status === 0) throw new Error(`Monopane did not take the post (${status}).`);
-	return result.error?.error?.code ?? String(status);
+	return (error as { error?: { code?: string } } | undefined)?.error?.code ?? String(status);
 }
-
-const POSTS = "/projects/{projectId}/enrollments/{enrollmentId}/discussion-posts";
 
 export function postInDiscussion(
 	enrollmentId: string,
 	post: { body: string; lessonId?: string; replyTo?: string },
 ): Promise<string | null> {
-	return discussionChange("post", POSTS, { enrollmentId }, post);
+	return discussionChange(
+		createDiscussionPost({ path: { projectId: project(), enrollmentId }, body: post }),
+	);
 }
 
 export function editPost(
@@ -2700,33 +2469,32 @@ export function editPost(
 	postId: string,
 	body: string,
 ): Promise<string | null> {
-	return discussionChange("patch", `${POSTS}/{postId}`, { enrollmentId, postId }, { body });
+	return discussionChange(
+		updateDiscussionPost({ path: { projectId: project(), enrollmentId, postId }, body: { body } }),
+	);
 }
 
 export function deletePost(enrollmentId: string, postId: string): Promise<string | null> {
-	return discussionChange("delete", `${POSTS}/{postId}`, { enrollmentId, postId });
+	return discussionChange(
+		deleteDiscussionPost({ path: { projectId: project(), enrollmentId, postId } }),
+	);
 }
 
 export function reportPost(
 	enrollmentId: string,
 	postId: string,
-	report: { reason: string; note?: string },
+	report: CreateDiscussionReport,
 ): Promise<string | null> {
-	return discussionChange("post", `${POSTS}/{postId}/reports`, { enrollmentId, postId }, report);
+	return discussionChange(
+		reportDiscussionPost({ path: { projectId: project(), enrollmentId, postId }, body: report }),
+	);
 }
 
-export interface DiscussionSettings {
-	replyEmails: boolean;
-	seenAt: string | null;
-}
-
-const SETTINGS = "/projects/{projectId}/users/{userId}/discussion-settings";
+export type DiscussionSettings = Pick<SdkDiscussionSettings, "replyEmails" | "seenAt">;
 
 /** Whether the user gets the daily email of new replies, and when they last looked at them. */
 export async function discussionSettings(userId: string): Promise<DiscussionSettings> {
-	const result = await client.get<{ 200: DiscussionSettings }, unknown, false>({
-		security: bearer,
-		url: SETTINGS,
+	const result = await getDiscussionSettings({
 		path: { projectId: project(), userId },
 	});
 	return result.data ?? { replyEmails: true, seenAt: null };
@@ -2736,12 +2504,9 @@ export async function changeDiscussionSettings(
 	userId: string,
 	change: { replyEmails?: boolean; seenAt?: string },
 ): Promise<void> {
-	const result = await client.patch<{ 200: unknown }, unknown, false>({
-		security: bearer,
-		url: SETTINGS,
+	const result = await updateDiscussionSettings({
 		path: { projectId: project(), userId },
 		body: change,
-		headers: { "Content-Type": "application/json" },
 	});
 	if (!result.response?.ok) {
 		throw new Error(`Could not save the setting (${result.response?.status}).`);
@@ -2750,9 +2515,7 @@ export async function changeDiscussionSettings(
 
 /** Replies by others in the user's threads and those they replied in, since they last looked. */
 export async function newReplies(userId: string): Promise<DiscussionPost[]> {
-	const result = await client.get<{ 200: { data: DiscussionPost[] } }, unknown, false>({
-		security: bearer,
-		url: "/projects/{projectId}/users/{userId}/discussion-replies",
+	const result = await listDiscussionReplies({
 		path: { projectId: project(), userId },
 		query: { limit: 20 },
 	});
@@ -2761,12 +2524,16 @@ export async function newReplies(userId: string): Promise<DiscussionPost[]> {
 
 // --- The survey after a course ----------------------------------------------------
 
-/** A question of the survey asked once a course is completed; the first is the overall rating. */
+/**
+ * A question of the survey asked once a course is completed; the first is the
+ * overall rating. One shape for every type, where the SDK has one per type:
+ * the admin area's editor builds a question field by field.
+ */
 export interface SurveyQuestion {
 	id: string;
 	type: "rating" | "choice" | "text";
 	text: string;
-	required: boolean;
+	required?: boolean;
 	/** A rating's words for 1 and for 5. */
 	lowLabel?: string;
 	highLabel?: string;
@@ -2775,28 +2542,9 @@ export interface SurveyQuestion {
 	multiple?: boolean;
 }
 
-/** A rating is a number, a choice the options chosen, a text its words. */
-export interface SurveyAnswer {
-	questionId: string;
-	value: number | string | string[];
-}
-
-export interface EnrollmentSurvey {
-	/** Whether a survey is asked after this course. */
-	asked: boolean;
-	/** Kept without the person's name: it cannot be changed. */
-	anonymous: boolean;
-	questions: SurveyQuestion[];
-	answered: boolean;
-	/** The person's own answers, when the survey keeps names. */
-	answers: SurveyAnswer[] | null;
-}
-
 /** The survey asked after an enrollment's course; null when it cannot be read. */
 export async function enrollmentSurvey(enrollmentId: string): Promise<EnrollmentSurvey | null> {
-	const result = await client.get<{ 200: EnrollmentSurvey }, unknown, false>({
-		security: bearer,
-		url: "/projects/{projectId}/enrollments/{enrollmentId}/survey",
+	const result = await getEnrollmentSurvey({
 		path: { projectId: project(), enrollmentId },
 	});
 	return result.data ?? null;
@@ -2810,12 +2558,9 @@ export async function answerSurvey(
 	enrollmentId: string,
 	answers: SurveyAnswer[],
 ): Promise<"done" | "refused"> {
-	const result = await client.put<{ 200: unknown; 201: unknown }, unknown, false>({
-		security: bearer,
-		url: "/projects/{projectId}/enrollments/{enrollmentId}/survey-response",
+	const result = await submitSurveyResponse({
 		path: { projectId: project(), enrollmentId },
 		body: { answers },
-		headers: { "Content-Type": "application/json" },
 	});
 	const status = result.response?.status ?? 0;
 	if (status === 200 || status === 201) return "done";
@@ -2823,11 +2568,7 @@ export async function answerSurvey(
 	throw new Error(`Could not save the survey (${status}).`);
 }
 
-export interface CourseRating {
-	/** 1 to 5, to two decimal places at most. */
-	average: number;
-	count: number;
-}
+export type CourseRating = Pick<SdkCourseRating, "average" | "count">;
 
 /**
  * Each published course's average rating, by course, while the academy shows
@@ -2838,13 +2579,7 @@ export function courseRatings(): Promise<Map<string, CourseRating>> {
 	return cached(
 		"course-ratings",
 		async () => {
-			const result = await client.get<
-				{ 200: { data: ({ courseId: string } & CourseRating)[] } },
-				unknown,
-				false
-			>({
-				security: bearer,
-				url: "/projects/{projectId}/course-ratings",
+			const result = await listCourseRatings({
 				path: { projectId: project() },
 			});
 			// Kept as the rows Monopane gave: what the site's copies share is JSON.
@@ -2863,25 +2598,13 @@ export function courseRatings(): Promise<Map<string, CourseRating>> {
 
 // --- Points and the leaderboard ---------------------------------------------
 
-/** Whether the academy awards points, and shows a leaderboard, with the values. */
-export interface PointsSettings {
-	enabled: boolean;
-	leaderboard: boolean;
-	pointsPerActivity: number;
-	pointsPerCourse: number;
-	pointsPerPath: number;
-	timeZone: string;
-}
-
 /**
  * The academy's points settings, the same for everyone and kept as content
  * is; null when Monopane cannot say (they are then taken as off).
  */
 export function getPointsSettings(): Promise<PointsSettings | null> {
 	return cached("points-settings", async () => {
-		const result = await client.get<{ 200: PointsSettings }, unknown, false>({
-			security: bearer,
-			url: "/projects/{projectId}/points-settings",
+		const result = await sdkGetPointsSettings({
 			path: { projectId: project() },
 		});
 		if (result.data) return result.data;
@@ -2892,35 +2615,20 @@ export function getPointsSettings(): Promise<PointsSettings | null> {
 }
 
 /** A person's points, the last 30 days', and their streak; null while points are off. */
-export interface MyPoints {
-	points: number;
-	last30Days: number;
-	streak: { current: number; longest: number };
-	onLeaderboard: boolean;
-}
+export type MyPoints = UserPoints;
 
 export async function getMyPoints(userId: string): Promise<MyPoints | null> {
-	const result = await client.get<{ 200: MyPoints }, unknown, false>({
-		security: bearer,
-		url: "/projects/{projectId}/users/{userId}/points",
+	const result = await getUserPoints({
 		path: { projectId: project(), userId },
 	});
 	return result.data ?? null;
-}
-
-/** The leaderboard over a period, with the person's own rank; null while it is off. */
-export interface Leaderboard {
-	entries: { rank: number; name: string; points: number }[];
-	me: { rank: number | null; points: number; hidden: boolean } | null;
 }
 
 export async function getLeaderboard(
 	period: "30d" | "all",
 	userId: string,
 ): Promise<Leaderboard | null> {
-	const result = await client.get<{ 200: Leaderboard }, unknown, false>({
-		security: bearer,
-		url: "/projects/{projectId}/leaderboard",
+	const result = await sdkGetLeaderboard({
 		path: { projectId: project() },
 		query: { period, userId },
 	});
@@ -2929,12 +2637,9 @@ export async function getLeaderboard(
 
 /** The person's own choice to leave the leaderboard, or come back. */
 export async function setLeaderboardHidden(userId: string, hidden: boolean): Promise<void> {
-	const result = await client.put<{ 200: unknown }, unknown, false>({
-		security: bearer,
-		url: "/projects/{projectId}/users/{userId}/leaderboard",
+	const result = await setLeaderboardChoice({
 		path: { projectId: project(), userId },
 		body: { hidden },
-		headers: { "Content-Type": "application/json" },
 	});
 	if (!result.response?.ok) {
 		throw new Error(`Could not save the choice (${result.response?.status ?? "no answer"}).`);
@@ -2943,28 +2648,8 @@ export async function setLeaderboardHidden(userId: string, hidden: boolean): Pro
 
 // --- The AI tutor ------------------------------------------------------------
 
-/** A lesson an answer of the tutor came from, as it was titled then. */
-export interface TutorSource {
-	courseSlug: string;
-	courseTitle: string;
-	lessonId: string;
-	lessonTitle: string;
-}
-
 /** A question to the tutor and its answer, which cites `sources` as [1], [2]. */
-export interface TutorExchange {
-	id: string;
-	message: string;
-	answer: string;
-	sources: TutorSource[];
-	/** The lesson it was asked from; null on the catalogue. */
-	lessonId: string | null;
-}
-
-export interface TutorConversation {
-	id: string;
-	messages: TutorExchange[];
-}
+export type TutorExchange = TutorMessage;
 
 /**
  * What Monopane sends for the user's latest conversation with the tutor (of
@@ -2973,9 +2658,7 @@ export interface TutorConversation {
  */
 export function tutorConversations(userId: string): Promise<TutorConversation[] | null> {
 	return startedAhead(`tutor:${userId}`, async () => {
-		const result = await client.get<{ 200: { data: TutorConversation[] } }, unknown, false>({
-			security: bearer,
-			url: "/projects/{projectId}/users/{userId}/tutor/conversations",
+		const result = await listTutorConversations({
 			path: { projectId: project(), userId },
 			query: { limit: 1 },
 		});
@@ -2993,13 +2676,7 @@ export async function askTutor(
 	question: { message: string; conversationId?: string; courseId?: string; lessonId?: string },
 	stream = false,
 ): Promise<string | ReadableStream<Uint8Array> | null> {
-	const result = await client.post<
-		{ 200: unknown },
-		Record<number, { error?: { code?: string } }>,
-		false
-	>({
-		security: bearer,
-		url: "/projects/{projectId}/users/{userId}/tutor/messages",
+	const result = await sendTutorMessage({
 		path: { projectId: project(), userId },
 		body: question,
 		headers: {
@@ -3008,31 +2685,12 @@ export async function askTutor(
 		},
 		parseAs: stream ? "stream" : "json",
 	});
-	if (result.response?.ok) return stream ? (result.data as ReadableStream<Uint8Array>) : null;
+	if (result.response?.ok)
+		return stream ? (result.data as unknown as ReadableStream<Uint8Array>) : null;
 	return result.error?.error?.code ?? String(result.response?.status ?? 0);
 }
 
 // --- A course taken in another learning system, linked by the person (#979) ------
-
-/** What a link code from the course's player in another learning system names. */
-export interface DispatchLinkPreview {
-	/** The person as that learning system sent them to Monopane. */
-	userId: string;
-	/** Who the course was sent to: "Acme Corp". */
-	dispatchName: string;
-	courseId: string;
-	courseTitle: string;
-	/** Whether it is linked already: to this user, or to someone else. */
-	linked: "no" | "you" | "another";
-}
-
-/** A course taken in another learning system whose progress counts for this user. */
-export interface DispatchLink {
-	userId: string;
-	courseId: string;
-	courseTitle: string;
-	linkedAt: string | null;
-}
 
 type Refused = { refused: string };
 
@@ -3046,15 +2704,12 @@ function refusedOf(error: unknown): Refused {
  * their link, never the site's key on their behalf.
  */
 async function ownToken(userId: string): Promise<string> {
-	const { data } = await client.post({
-		security: bearer,
-		url: "/projects/{projectId}/users/{userId}/token",
+	const { data } = await createUserToken({
 		path: { projectId: project(), userId },
-		headers: { "Content-Type": "application/json" },
 		body: { expiresIn: 60 },
 		throwOnError: true,
 	});
-	return (data as { token: string }).token;
+	return data.token;
 }
 
 /** What a link code names, or why it is refused. */
@@ -3062,23 +2717,18 @@ export async function previewDispatchLink(
 	userId: string,
 	code: string,
 ): Promise<DispatchLinkPreview | Refused> {
-	const result = await client.get({
-		security: bearer,
-		url: "/projects/{projectId}/users/{userId}/dispatch-links/preview",
+	const result = await sdkPreviewDispatchLink({
 		path: { projectId: project(), userId },
 		query: { code },
 	});
-	return result.data ? (result.data as DispatchLinkPreview) : refusedOf(result.error);
+	return result.data ?? refusedOf(result.error);
 }
 
 /** The user confirms with their own token: what they finish there counts here. */
 export async function confirmDispatchLink(userId: string, code: string): Promise<true | Refused> {
-	const result = await client.post({
-		security: bearer,
+	const result = await sdkConfirmDispatchLink({
 		auth: await ownToken(userId),
-		url: "/projects/{projectId}/users/{userId}/dispatch-links",
 		path: { projectId: project(), userId },
-		headers: { "Content-Type": "application/json" },
 		body: { code },
 	});
 	return result.data ? true : refusedOf(result.error);
@@ -3086,13 +2736,11 @@ export async function confirmDispatchLink(userId: string, code: string): Promise
 
 /** The courses taken in another learning system that count for the user. */
 export async function listDispatchLinks(userId: string): Promise<DispatchLink[]> {
-	const { data } = await client.get({
-		security: bearer,
-		url: "/projects/{projectId}/users/{userId}/dispatch-links",
+	const { data } = await sdkListDispatchLinks({
 		path: { projectId: project(), userId },
 		throwOnError: true,
 	});
-	return (data as { data: DispatchLink[] }).data;
+	return data.data;
 }
 
 /**
@@ -3100,10 +2748,8 @@ export async function listDispatchLinks(userId: string): Promise<DispatchLink[]>
  * more. One gone already (a second press) is left as it is.
  */
 export async function removeDispatchLink(userId: string, dispatchUserId: string): Promise<void> {
-	const { response } = await client.delete({
-		security: bearer,
+	const { response } = await sdkRemoveDispatchLink({
 		auth: await ownToken(userId),
-		url: "/projects/{projectId}/users/{userId}/dispatch-links/{dispatchUserId}",
 		path: { projectId: project(), userId, dispatchUserId },
 	});
 	if (!response?.ok && response?.status !== 404) {

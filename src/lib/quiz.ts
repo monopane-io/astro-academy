@@ -42,16 +42,6 @@ const TYPES: readonly string[] = [
 	"numeric",
 ];
 
-/**
- * An answer as Monopane takes it. Matching, ordering and numeric answers are
- * newer than the SDK's types this site was written against.
- */
-export type QuizAnswer =
-	| SubmissionAnswer
-	| { questionId: string; type: "matching"; matches: { prompt: string; match: string }[] }
-	| { questionId: string; type: "ordering"; order: string[] }
-	| { questionId: string; type: "numeric"; answer: string };
-
 const strings = (value: unknown): string[] =>
 	Array.isArray(value) ? value.filter((item): item is string => typeof item === "string") : [];
 
@@ -100,8 +90,8 @@ export function fieldName(questionId: string): string {
  * Read a submitted quiz form into the answers Monopane expects. Every question
  * gets an answer; one left blank is sent blank, and is marked wrong.
  */
-export function answersFromForm(questions: Question[], form: FormData): QuizAnswer[] {
-	return questions.map((question): QuizAnswer => {
+export function answersFromForm(questions: Question[], form: FormData): SubmissionAnswer[] {
+	return questions.map((question): SubmissionAnswer => {
 		const values = form
 			.getAll(fieldName(question.id))
 			.filter((value): value is string => typeof value === "string");
@@ -163,7 +153,7 @@ function orderFrom(question: Question, values: string[]): string[] {
  * matching question's choices in the prompts' order, an ordering's items in
  * their order, anything else its value or values.
  */
-export function quizGiven(answer: QuizAnswer): string[] {
+export function quizGiven(answer: SubmissionAnswer): string[] {
 	if ("answers" in answer) return answer.answers;
 	if ("matches" in answer) return answer.matches.map((m) => m.match);
 	if ("order" in answer) return answer.order;

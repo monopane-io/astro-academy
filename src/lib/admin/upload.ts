@@ -10,6 +10,7 @@
  * (an SVG among them), and serves it from the project's own content address,
  * never from this site.
  */
+import type { CreateHandInFile } from "@monopane/sdk";
 import { type AdminApi, AdminRequestFailed } from "./api";
 
 /** What the file fields accept: the types Monopane keeps. */
@@ -45,7 +46,9 @@ export interface ApiStorage {
 	scormPackages: StorageUse;
 }
 
-const TYPES_BY_EXTENSION: Record<string, string> = {
+type KeptType = CreateHandInFile["contentType"];
+
+const TYPES_BY_EXTENSION: Record<string, KeptType> = {
 	png: "image/png",
 	jpg: "image/jpeg",
 	jpeg: "image/jpeg",
@@ -54,7 +57,7 @@ const TYPES_BY_EXTENSION: Record<string, string> = {
 	avif: "image/avif",
 	pdf: "application/pdf",
 };
-const ACCEPTED = new Set(Object.values(TYPES_BY_EXTENSION));
+const ACCEPTED = new Set<string>(Object.values(TYPES_BY_EXTENSION));
 
 /** The file a form sent under `name`, when one was chosen. */
 export function chosenFile(form: FormData, name: string): File | null {
@@ -81,8 +84,8 @@ export function declaredType(file: { name: string; type: string }): string {
 }
 
 /** A file's type, from what the browser said or its extension, when it is one Monopane keeps; null otherwise. */
-export function keptType(file: { name: string; type: string }): string | null {
-	if (ACCEPTED.has(file.type)) return file.type;
+export function keptType(file: { name: string; type: string }): KeptType | null {
+	if (ACCEPTED.has(file.type)) return file.type as KeptType;
 	if (file.type === "image/svg+xml") return null;
 	const extension = file.name.split(".").pop()?.toLowerCase() ?? "";
 	return TYPES_BY_EXTENSION[extension] ?? null;

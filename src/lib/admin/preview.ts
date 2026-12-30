@@ -253,7 +253,7 @@ async function lessonPreview(
 	const live = new Map<string, LiveSessionState | null>(
 		await Promise.all(
 			activities
-				.filter((activity) => (activity.type as string) === "live_session")
+				.filter((activity) => activity.type === "live_session")
 				.map(async (activity) => {
 					const sessions = await source.liveSessions(lesson.id, activity.id);
 					return [activity.id, sessions && { sessions, registrations: [] }] as const;

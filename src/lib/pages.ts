@@ -111,7 +111,6 @@ import {
 	type DispatchLinkPreview,
 	type Enrollment,
 	type EnrollmentProgress,
-	type GradedSubmission,
 	type LabStepStanding,
 	type Leaderboard,
 	type Lesson,
@@ -129,6 +128,7 @@ import {
 	type ReleaseRule,
 	SEARCH_MAX_LENGTH,
 	type SearchHit,
+	type Submission,
 	type SurveyAnswer,
 	type SurveyQuestion,
 	type TeamMember,
@@ -442,7 +442,7 @@ function catalogHref(query: string, tag: string | null): string {
 export function courseCard(
 	course: Course,
 	words: Words,
-	enrollment?: Pick<Enrollment, "status"> & { progress?: EnrollmentProgress },
+	enrollment?: Pick<Enrollment, "status" | "source"> & { progress?: EnrollmentProgress },
 	offers: Offer[] = [],
 ): CourseCard {
 	const { t, lang } = words;
@@ -469,8 +469,7 @@ export function courseCard(
 				? packageStanding(enrolled === "completed", progressOf(enrollment), t)
 				: null,
 		price: isPaid(course) && !has ? tilePrice(offers, words) : null,
-		// `source` is newer than some versions of the SDK's types.
-		purchased: has && (enrollment as { source?: string }).source === "purchase",
+		purchased: has && enrollment?.source === "purchase",
 	};
 }
 
@@ -1262,8 +1261,7 @@ export async function pathPage(context: PageContext): Promise<PageResult<PathPag
 	// Back from paying: reading the order makes sure of the payment first.
 	const orderId = context.url.searchParams.get(ORDER_PARAM);
 	const order = user && orderId ? await readOrder(orderId) : null;
-	const theirs =
-		order && user && order.userId === user.userId && (order as Paying).pathId === path.id;
+	const theirs = order && user && order.userId === user.userId && order.pathId === path.id;
 	if (theirs && order.status === "paid") forgetContent();
 	const [published, enrollment, pathOffers] = await Promise.all([
 		listPublishedCourses(),
@@ -1357,9 +1355,6 @@ async function buySeats<T>(
 	return refused;
 }
 
-/** An order as the API gives it, with the path it is for (newer than some versions of the SDK's types). */
-type Paying = { pathId?: string | null };
-
 /**
  * Sends a signed-in user to pay for a course or path at the offer the form
  * names (or its first price), and back to `here` afterwards: there, the
@@ -1439,7 +1434,7 @@ async function certificateOf(
 	// The issuer is the project's name, as on the credential's public page.
 	const result = await verify(credential.code).catch(() => null);
 	const issuedBy = result?.projectName || context.locals.config.siteName;
-	const signed = (credential as { openBadgeUrl?: string | null }).openBadgeUrl;
+	const signed = credential.openBadgeUrl;
 	return {
 		code: credential.code,
 		issuedOn: longDate(credential.issuedAt, context.locals.lang),
@@ -2582,7 +2577,7 @@ export function activityView(
 	activity: Activity,
 	words: Words,
 	record: Progress | undefined,
-	graded: { activityId: string; submission: GradedSubmission } | null,
+	graded: { activityId: string; submission: Submission } | null,
 	given: Map<string, string[]>,
 	quizzes: Map<string, { attempt: QuizAttempt } | QuizRefusal>,
 	stale: string | null,
@@ -2636,8 +2631,7 @@ export function activityView(
 			card: linkCard(config),
 		};
 	}
-	// `embed` is newer than some versions of the SDK's types.
-	if ((activity.type as string) === "embed") {
+	if (activity.type === "embed") {
 		return {
 			...base,
 			type: "embed",
@@ -2735,8 +2729,7 @@ export function activityView(
 						: null,
 		};
 	}
-	// `provider` is newer than some versions of the SDK's types.
-	if ((activity.type as string) === "provider") {
+	if (activity.type === "provider") {
 		const name = config.provider === "go1" ? "Go1" : t("lessonPage.theProvider");
 		const refusal = providerProblems.get(activity.id) ?? null;
 		return {
@@ -2749,8 +2742,7 @@ export function activityView(
 				: (refusal?.text ?? null),
 		};
 	}
-	// `scorm` is newer than some versions of the SDK's types.
-	if ((activity.type as string) === "scorm") {
+	if (activity.type === "scorm") {
 		return {
 			...base,
 			type: "scorm",
@@ -2759,8 +2751,7 @@ export function activityView(
 			playHref: preview ? null : `${live.here}/play/${activity.id}`,
 		};
 	}
-	// `lab` is newer than some versions of the SDK's types.
-	if ((activity.type as string) === "lab") {
+	if (activity.type === "lab") {
 		const description = text(config.description);
 		if (isEmbeddedLab(config)) {
 			const embed = labEmbed(config);
@@ -2804,8 +2795,7 @@ export function activityView(
 			problem: standing || preview ? null : t("lessonPage.labUnread"),
 		};
 	}
-	// `practice` is newer than some versions of the SDK's types.
-	if ((activity.type as string) === "practice") {
+	if (activity.type === "practice") {
 		const state = practices.get(activity.id);
 		const result = state?.result ? resultView(state.result, words) : null;
 		return {
@@ -2826,8 +2816,8 @@ export function activityView(
 						: null,
 		};
 	}
-	// `hand_in` is newer than the SDK's types: work a person at the academy grades.
-	if ((activity.type as string) === "hand_in") {
+	// Work a person at the academy grades.
+	if (activity.type === "hand_in") {
 		const list = handIns.lists.get(activity.id);
 		const maxScore = maxScoreOf(config);
 		// Two hand-ins made in one second list in either order: the one handed in
@@ -2865,8 +2855,8 @@ export function activityView(
 			typed: refused?.typed ?? (latest?.status === "not_passed" ? (latest.text ?? "") : ""),
 		};
 	}
-	// `acknowledgement` is newer than the SDK's types (required training).
-	if ((activity.type as string) === "acknowledgement") {
+	// Required training.
+	if (activity.type === "acknowledgement") {
 		const description = text(config.description);
 		const confirmedAt = acknowledgements.confirmed.get(activity.id) ?? null;
 		return {
@@ -2883,8 +2873,8 @@ export function activityView(
 			notice: acknowledgements.changed === activity.id ? t("lessonPage.ackChanged") : null,
 		};
 	}
-	// `live_session` is newer than the SDK's types. Done once the academy marks the person attended.
-	if ((activity.type as string) === "live_session") {
+	// Done once the academy marks the person attended.
+	if (activity.type === "live_session") {
 		return liveSessionView(
 			base,
 			config,
@@ -2944,8 +2934,7 @@ export async function lessonPage(context: PageContext): Promise<PageResult<Lesso
 	// where each lab checked step by step stands, each practice task's latest result, live sessions and work handed in.
 	const enrollmentId = enrollment.id;
 	const activities = await listLessonActivities(course.id, lesson.id);
-	const ofType = (type: string) =>
-		activities.filter((activity) => (activity.type as string) === type);
+	const ofType = (type: string) => activities.filter((activity) => activity.type === type);
 	const ofKinds = () =>
 		Promise.all([
 			Promise.all(
@@ -3055,7 +3044,7 @@ export async function lessonPage(context: PageContext): Promise<PageResult<Lesso
 		});
 	}
 
-	let graded: { activityId: string; submission: GradedSubmission } | null = null;
+	let graded: { activityId: string; submission: Submission } | null = null;
 	let stale: string | null = null;
 	let refused: CheckRefused | null = null;
 	let changedStatement: string | null = null;
@@ -3129,7 +3118,7 @@ export async function lessonPage(context: PageContext): Promise<PageResult<Lesso
 				stale = activity.id;
 			}
 			// A wait or no attempt left shows on the quiz as it is drawn below.
-		} else if ((activity.type as string) === "lab") {
+		} else if (activity.type === "lab") {
 			// "Check my work": Monopane asks the project's backend, and the page
 			// shows what it said. Nothing here can mark a lab done.
 			const stepId = form.get("stepId");
@@ -3137,7 +3126,7 @@ export async function lessonPage(context: PageContext): Promise<PageResult<Lesso
 			const run = await runLabCheck(enrollment.id, activity.id, stepId);
 			if (run.ran) return respond(context.redirect(`${here}#${activity.id}`, 303));
 			refused = { activityId: activity.id, stepId, text: checkProblemText(run, context.locals.t) };
-		} else if ((activity.type as string) === "provider") {
+		} else if (activity.type === "provider") {
 			// "Start the course": a link to the provider's player that works
 			// once, asked for now. The form opens in a new window, which goes on
 			// to the player, or back to the lesson saying why it did not open.
@@ -3147,11 +3136,11 @@ export async function lessonPage(context: PageContext): Promise<PageResult<Lesso
 			if (launched.message) console.warn("The provider refused a launch:", launched.message);
 			const query = new URLSearchParams({ problem: launched.problem, activity: activity.id });
 			return respond(context.redirect(`${here}?${query}#${activity.id}`, 303));
-		} else if ((activity.type as string) === "hand_in") {
+		} else if (activity.type === "hand_in") {
 			// Each file is sent to Monopane from here, then the work is handed in.
 			handInProblem = await handInFromForm(enrollment.id, activity, form, context.locals);
 			if (!handInProblem) return respond(context.redirect(`${here}#${activity.id}`, 303));
-		} else if ((activity.type as string) === "acknowledgement") {
+		} else if (activity.type === "acknowledgement") {
 			// The statement as the page showed it: Monopane records it if it is
 			// still the activity's, and says so if it changed meanwhile.
 			const statement = form.get("statement");
@@ -3166,7 +3155,7 @@ export async function lessonPage(context: PageContext): Promise<PageResult<Lesso
 			// package says itself when it is done, and a practice task is done
 			// when the project's backend reports a passed result: this site's
 			// key could mark either done, so nothing here may.
-			if (SELF_REPORTED.has(activity.type as string)) {
+			if (SELF_REPORTED.has(activity.type)) {
 				await completeActivity(enrollment.id, activity.id);
 			}
 			return respond(context.redirect(`${here}#${activity.id}`, 303));
@@ -3352,7 +3341,7 @@ export async function playPage(context: PageContext): Promise<PageResult<PlayPag
 	]);
 	if (openings.has(lesson.id)) return respond(context.redirect(here));
 	const activity = activities.find(
-		(item) => item.id === context.params.activityId && (item.type as string) === "scorm",
+		(item) => item.id === context.params.activityId && item.type === "scorm",
 	);
 	if (!activity) return notFound(context);
 	const launch = await launchActivity(enrollment.id, activity.id);
@@ -3640,8 +3629,7 @@ export async function myLearningPage(context: PageContext): Promise<PageResult<M
 					status: enrollment.status,
 					progress: enrollment.progress,
 				}),
-				// `source` is newer than some versions of the SDK's types.
-				purchased: (enrollment as { source?: string }).source === "purchase",
+				purchased: enrollment.source === "purchase",
 				progress,
 				nextHref: `/courses/${course.slug}/continue`,
 				started: progress.started === true || waiting !== null,
@@ -4331,7 +4319,7 @@ const surveyFields = (questions: SurveyQuestion[], given: Map<string, string[]>)
 		field: `q-${question.id}`,
 		type: question.type,
 		text: question.text,
-		required: question.required,
+		required: question.required ?? false,
 		options: question.options ?? [],
 		multiple: question.multiple ?? false,
 		lowLabel: question.lowLabel ?? null,
@@ -4474,7 +4462,7 @@ export async function credentialPage(context: PageContext): Promise<PageResult<C
 	const courseTitle = result.courseTitle ?? "";
 	const issuedBy = result.projectName ?? "";
 	const issuedOn = longDate(credential.issuedAt, lang);
-	const kind = (credential as { kind?: string }).kind === "path" ? "path" : "course";
+	const kind = credential.kind === "path" ? "path" : "course";
 	// The course's title in the visitor's language where it is translated, with
 	// its language: a published course's, read from the kept list. The badge
 	// and what is shared to LinkedIn keep the course's own words.
@@ -4485,9 +4473,7 @@ export async function credentialPage(context: PageContext): Promise<PageResult<C
 	const shownTitle = course?.title ?? courseTitle;
 	// Monopane says whether the credential can be had as a signed badge. One
 	// that cannot (an older API, a credential outside production) has no link.
-	const signed = (credential as { openBadgeUrl?: string | null }).openBadgeUrl
-		? await openBadge(credential.code)
-		: null;
+	const signed = credential.openBadgeUrl ? await openBadge(credential.code) : null;
 	const badge = signed ? badgeSummary(signed) : null;
 	return page({
 		credential: {
@@ -4815,9 +4801,7 @@ export async function ssoCallbackPage(context: PageContext): Promise<PageResult<
 	const email = user.email ?? "";
 	const [manager] = await Promise.all([
 		managesSomeone(user.id),
-		(user as { language?: string | null }).language
-			? null
-			: keepUserLanguage(user.id, context.locals.lang),
+		user.language ? null : keepUserLanguage(user.id, context.locals.lang),
 	]);
 	await keepSession(
 		{

@@ -15,6 +15,8 @@
 import { dateLocale } from "./format";
 import type { MessageKey, Translate, Words } from "./i18n";
 import {
+	type Course,
+	type CreateDiscussionReport,
 	type DiscussionPost,
 	type DiscussionRead,
 	type DiscussionThread,
@@ -222,11 +224,8 @@ export function discussionView(
 }
 
 /** A course whose discussion is on: open, or read only. */
-export const discussionOn = (course: object) => {
-	// `discussion` is newer than some versions of the SDK's types.
-	const setting = (course as { discussion?: string }).discussion;
-	return setting === "open" || setting === "read_only";
-};
+export const discussionOn = ({ discussion }: { discussion?: Course["discussion"] }) =>
+	discussion === "open" || discussion === "read_only";
 
 /** Whether a form sent to the page is about its discussion. */
 export const isDiscussionForm = (form: FormData) =>
@@ -268,7 +267,8 @@ export async function discussionAction(
 	} else if (task === "discussion-report") {
 		const note = String(form.get("note") ?? "").trim();
 		refused = await reportPost(enrollmentId, postId, {
-			reason: String(form.get("reason") ?? "other"),
+			// Monopane refuses a reason it does not know.
+			reason: String(form.get("reason") ?? "other") as CreateDiscussionReport["reason"],
 			...(note ? { note } : {}),
 		});
 		done = "reported";

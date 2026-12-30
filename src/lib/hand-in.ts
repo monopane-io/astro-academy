@@ -150,7 +150,7 @@ export async function handInFromForm(
 	});
 	if (!typed && chosen.length === 0) return problem("handIn.empty");
 	if (chosen.length > HAND_IN_FILES) return problem("handIn.tooManyFiles");
-	const files: { file: File; type: string }[] = [];
+	const files: Parameters<typeof handIn>[3] = [];
 	for (const file of chosen) {
 		const type = keptType(file);
 		if (!type) return problem("handIn.fileType", { name: file.name });

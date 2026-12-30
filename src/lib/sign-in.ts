@@ -147,10 +147,10 @@ export async function signIn(
 ): Promise<User> {
 	const record = await findOrCreateUser(identity, { emailVerified: adapter.forProduction });
 	// Deactivated in the admin area: they stay signed out.
-	if ((record as { deactivatedAt?: string | null }).deactivatedAt) throw new AccessEnded();
+	if (record.deactivatedAt) throw new AccessEnded();
 	const [manager] = await Promise.all([
 		managesSomeone(record.id),
-		(record as { language?: string | null }).language ? null : keepUserLanguage(record.id, lang),
+		record.language ? null : keepUserLanguage(record.id, lang),
 	]);
 	const user: User = { ...identity, userId: record.id, manager };
 	await keepSession(user, config, cookies, url);
