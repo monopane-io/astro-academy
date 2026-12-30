@@ -4,7 +4,7 @@ import { type Page, expect, test } from "@playwright/test";
 /**
  * The AI tutor, against a real Monopane API that has no AI model to ask.
  * While it is off, neither the catalogue nor a lesson shows it. An admin
- * turns it on in Settings, AI tutor, and gives the academy an AI budget
+ * turns it on in Settings, AI tutor, and gives it an AI budget
  * (through Monopane, as the console would); a signed-in person then finds it
  * on both pages. A question no lesson covers is answered so, and a question
  * of the quiz they have open is refused, neither of which needs a model.
@@ -41,10 +41,10 @@ async function api(method: string, path: string, body?: unknown, token = KEY) {
 	return json as Record<string, unknown> & { id: string };
 }
 
-/** The academy's monthly AI budget, which only an owner or admin sets, as themselves. */
-async function setBudget(monthlyLimit: number) {
+/** The tutor's monthly AI budget, which only an owner or admin sets, as themselves. */
+async function setBudget(tutorMonthlyLimit: number) {
 	const { token } = await api("POST", "/auth/login", { email: EMAIL, password: PASSWORD });
-	await api("PUT", "/ai/budget", { monthlyLimit }, token as string);
+	await api("PUT", "/ai/budget", { monthlyLimit: 0, tutorMonthlyLimit }, token as string);
 }
 
 async function signInAsAdmin(page: Page) {

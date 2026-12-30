@@ -11,7 +11,12 @@ afterEach(() => vi.unstubAllGlobals());
 const BUDGET = "/admin/settings/ai-budget";
 const APPROVAL = "/admin/settings/approval";
 const answers = {
-	"GET /ai/budget": { monthlyLimit: 25, month: "2026-12", spent: 1.504 },
+	"GET /ai/budget": {
+		monthlyLimit: 25,
+		month: "2026-12",
+		spent: 1.5,
+		tutor: { monthlyLimit: 5, spent: 0.004 },
+	},
 	"GET /ai/usage": {
 		lines: [
 			{ feature: "drafting", model: "a", cost: 1 },
@@ -22,8 +27,8 @@ const answers = {
 	"PUT /ai/budget": {},
 };
 const MAY_SET = ["project.ai.manage"];
-const setBudget = (monthlyLimit: string) =>
-	aiBudgetPage(adminPage(BUDGET, { form: { monthlyLimit } }));
+const setBudget = (monthlyLimit: string, tutorMonthlyLimit = "5") =>
+	aiBudgetPage(adminPage(BUDGET, { form: { monthlyLimit, tutorMonthlyLimit } }));
 
 describe("the AI budget page", () => {
 	it("shows the budget and what each feature spent, its models added up", async () => {
@@ -33,7 +38,10 @@ describe("the AI budget page", () => {
 			canChange: true,
 			value: "25.00",
 			budget: "$25.00 a month",
-			spent: "$1.50 spent in December 2026",
+			tutorValue: "5.00",
+			tutorBudget: "$5.00 a month",
+			shared: false,
+			spent: "Spent in December 2026: $1.50 by your team's features, less than $0.01 by the tutor",
 			features: [
 				{ name: "Drafting courses", cost: "$1.50" },
 				{ name: "AI tutor", cost: "Less than $0.01" },
@@ -69,7 +77,21 @@ describe("the AI budget page", () => {
 		const empty = await setBudget(" ");
 		expect(empty.data?.errors.monthlyLimit).toContain("Type an amount");
 		const sent = calls.filter((call) => call.method === "PUT").map((call) => call.body);
-		expect(sent).toEqual([{ monthlyLimit: 12.5 }]);
+		expect(sent).toEqual([{ monthlyLimit: 12.5, tutorMonthlyLimit: 5 }]);
+		expect((await setBudget("5", " ")).data?.errors.tutorMonthlyLimit).toContain("Type an amount");
+	});
+
+	it("leaves a tutor that uses the team's budget so, until one is typed", async () => {
+		const shared = { monthlyLimit: 25, month: "2026-12", spent: 2, tutor: null };
+		const calls = monopane({ ...answers, "GET /ai/budget": shared }, MAY_SET);
+		expect((await aiBudgetPage(adminPage(BUDGET))).data).toMatchObject({
+			tutorValue: "",
+			shared: true,
+			spent: "$2.00 spent in December 2026",
+		});
+		expect(location(await setBudget("30", ""))).toContain(BUDGET);
+		const sent = calls.filter((call) => call.method === "PUT").map((call) => call.body);
+		expect(sent).toEqual([{ monthlyLimit: 30 }]);
 	});
 
 	it("says why Monopane refused, with what was typed", async () => {

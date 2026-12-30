@@ -89,7 +89,7 @@ test("a course's page says what a rehearsal goes through, and why there can be n
 
 		// The sentence leads to the budget, set there.
 		await section.getByRole("link", { name: "Open AI budget" }).click();
-		const amount = page.getByLabel("US dollars a month");
+		const amount = page.getByLabel("Your team, US dollars a month");
 		await expect(amount).toHaveValue("0.00");
 		await amount.fill("1");
 		await page.getByRole("button", { name: "Save" }).click();

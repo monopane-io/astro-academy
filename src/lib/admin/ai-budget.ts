@@ -1,7 +1,7 @@
 /**
- * Settings, AI budget: what the academy's AI features (the tutor, drafting,
- * rebuilding, translating, rehearsing) may spend in a month, and what each has spent in
- * this one. Monopane keeps it, and stops them once it is spent. Whoever holds
+ * Settings, AI budget: what the AI features the team uses (drafting,
+ * rebuilding, translating, rehearsing) may spend in a month, what the tutor may
+ * (its own budget), and what each has spent in this one. Monopane keeps it, and stops them once it is spent. Whoever holds
  * `project.ai.manage` changes it; anyone else signed in sees it as text.
  */
 import { formatPrice } from "../format";
@@ -45,11 +45,23 @@ const dollars = (amount: number) =>
 		? "Less than $0.01"
 		: formatPrice(Math.round(amount * 100), "usd", "en");
 
+interface ApiBudget {
+	monthlyLimit: number;
+	month: string;
+	spent: number;
+	tutor?: { monthlyLimit: number; spent: number } | null;
+	included?: { amount: number; left: number };
+}
+
 export interface AiBudgetData extends AdminPage {
 	canChange: boolean;
-	/** The amount in the form. */
+	/** The amounts in the form; the tutor's is empty while it uses the team's budget. */
 	value: string;
+	tutorValue: string;
 	budget: string;
+	tutorBudget: string;
+	/** Whether the tutor still uses the team's budget, from before it could have its own. */
+	shared: boolean;
 	/** What was spent in which month, in a sentence. */
 	spent: string;
 	/** The AI included for the organization that is left, in a sentence; null when none is included. */
@@ -64,26 +76,32 @@ export function aiBudgetPage(context: PageContext): Promise<PageResult<AiBudgetD
 		const result = canChange
 			? await handle(context, async (form) => {
 					const typed = text(form, "monthlyLimit");
-					// An empty box is not $0, which would turn every AI feature off.
-					if (typed === "" || Number.isNaN(Number(typed))) {
-						throw new FieldRefused("monthlyLimit", "Type an amount in US dollars, or 0 for none.");
+					const tutor = text(form, "tutorMonthlyLimit");
+					// An empty box is not $0, which would turn AI features off. The tutor's may be
+					// empty while it uses the team's budget, and then stays so.
+					const refuse = (field: string) =>
+						new FieldRefused(field, "Type an amount in US dollars, or 0 for none.");
+					if (typed === "" || Number.isNaN(Number(typed))) throw refuse("monthlyLimit");
+					if (Number.isNaN(Number(tutor))) throw refuse("tutorMonthlyLimit");
+					if (tutor === "" && (await api.get<ApiBudget>("/ai/budget")).tutor) {
+						throw refuse("tutorMonthlyLimit");
 					}
-					await api.send("PUT", "/ai/budget", { monthlyLimit: Number(typed) });
+					await api.send("PUT", "/ai/budget", {
+						monthlyLimit: Number(typed),
+						...(tutor !== "" && { tutorMonthlyLimit: Number(tutor) }),
+					});
 					return go(
 						context,
 						AI_BUDGET_PATH,
-						Number(typed) > 0 ? "AI budget saved" : "Saved: there is no AI budget",
+						Number(typed) > 0 || Number(tutor) > 0
+							? "AI budget saved"
+							: "Saved: there is no AI budget",
 					);
 				})
 			: {};
 		if (result instanceof Response) return result;
 		const [budget, usage] = await Promise.all([
-			api.get<{
-				monthlyLimit: number;
-				month: string;
-				spent: number;
-				included?: { amount: number; left: number };
-			}>("/ai/budget"),
+			api.get<ApiBudget>("/ai/budget"),
 			api.get<{ lines: { feature: string; cost: number; included?: boolean }[] }>("/ai/usage"),
 		]);
 		// Monopane answers a line for each feature and model: one for each feature here,
@@ -101,15 +119,24 @@ export function aiBudgetPage(context: PageContext): Promise<PageResult<AiBudgetD
 		return {
 			canChange,
 			value: result.typed?.monthlyLimit ?? budget.monthlyLimit.toFixed(2),
+			tutorValue: result.typed?.tutorMonthlyLimit ?? budget.tutor?.monthlyLimit.toFixed(2) ?? "",
+			tutorBudget: !budget.tutor
+				? "Uses the team's"
+				: budget.tutor.monthlyLimit > 0
+					? `${dollars(budget.tutor.monthlyLimit)} a month`
+					: "None: the tutor is off",
+			shared: !budget.tutor,
 			budget:
 				budget.monthlyLimit > 0
 					? `${dollars(budget.monthlyLimit)} a month`
 					: included
 						? "None"
-						: "None: AI is off",
-			spent: `${dollars(budget.spent)} spent in ${month}`,
+						: "None: these features are off",
+			spent: budget.tutor
+				? `Spent in ${month}: ${dollars(budget.spent).toLowerCase()} by your team's features, ${dollars(budget.tutor.spent).toLowerCase()} by the tutor`
+				: `${dollars(budget.spent)} spent in ${month}`,
 			included: included
-				? `${dollars(included.left)} of the ${dollars(included.amount)} of AI included for your organization is left this month. These features use it first, then this budget; the tutor uses this budget only.`
+				? `${dollars(included.left)} of the ${dollars(included.amount)} of AI included for your organization is left this month. The features your team uses take from it first, then from their budget; the tutor never does.`
 				: null,
 			features: [...costs].map(([feature, cost]) => ({
 				name: FEATURES[feature] ?? "Other",

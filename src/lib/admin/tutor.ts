@@ -2,8 +2,8 @@ import type { PageContext, PageResult } from "../pages";
 /**
  * Settings, AI tutor: whether signed-in people may ask the tutor about the
  * academy's courses, on the catalogue and on each lesson. Monopane keeps the
- * setting per environment and answers only while the academy also has a
- * monthly AI budget, which an owner or admin sets beside it (Settings, AI budget).
+ * setting per environment and answers only while the tutor also has a
+ * monthly AI budget of its own, which an owner or admin sets beside it (Settings, AI budget).
  * Owners and admins change it; anyone else signed in sees it as text.
  */
 import { AdminRequestFailed } from "./api";
@@ -27,9 +27,7 @@ export function tutorPage(context: PageContext): Promise<PageResult<TutorData>> 
 				return go(
 					context,
 					TUTOR_PATH,
-					on
-						? "Saved: the tutor is on while the academy has an AI budget"
-						: "Saved: the tutor is off",
+					on ? "Saved: the tutor is on while it has an AI budget" : "Saved: the tutor is off",
 				);
 			} catch (failure) {
 				if (!(failure instanceof AdminRequestFailed)) throw failure;
