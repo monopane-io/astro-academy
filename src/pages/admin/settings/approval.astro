@@ -42,10 +42,12 @@ if (response) return response;
 					checked={data.enabled}
 				/>
 				<p class="text-muted-foreground text-sm">
-					Everyone but owners and admins then changes drafts and submits them for review. Only an
-					owner or admin publishes, or changes what is published or in review. Coding agents never
-					approve. A publishing date set earlier by someone who may not approve, or by a coding
-					agent, is skipped while this is on; an owner or admin has to set it again.
+					While this is on, others can change drafts and submit them for review. Only owners and
+					admins can publish, or change what is published or in review. An AI agent cannot approve.
+				</p>
+				<p class="text-muted-foreground text-sm">
+					A publishing date set earlier by an AI agent, or by someone who may not approve, is skipped
+					while this is on. An owner or admin has to set it again.
 				</p>
 				<Button slot="actions" variant="primary" type="submit">
 					Save

@@ -303,7 +303,9 @@ test("a user sees required training first and confirms an acknowledgement; an ad
 	// The switch's box is hidden behind its drawing: its label is what is pressed.
 	await page.getByRole("link", { name: "Reminders", exact: true }).click();
 	await expect(page).toHaveURL(/\/admin\/training\/reminders$/);
-	await expect(page.locator("[data-reminder-limit]")).toContainText("a day over all of Monopane");
+	await expect(page.locator("[data-reminder-limit]")).toContainText(
+		"All of Monopane's customers together",
+	);
 	const reminders = page.locator("[data-reminders-form]");
 	const enabled = reminders.getByRole("switch", { name: /Email reminders/ });
 	await expect(enabled).toBeChecked();

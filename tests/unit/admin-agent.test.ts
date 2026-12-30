@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { agentPage, answerHtml, linksHere } from "../../src/lib/admin/agent";
+import { localTime } from "../../src/lib/local-time";
 import { adminPage, location, monopane, refusal } from "./admin-harness";
 
 /** The agent in the admin area (src/lib/admin/agent.ts). */
@@ -57,8 +58,14 @@ describe("the agent's page", () => {
 			answer: "<p><strong>Kai</strong> is.</p>",
 			links: [{ label: "People", href: "/admin/users" }],
 			charts: [{ value: "Finished (%)", rows: [{ label: "Welcome", value: 45.6 }] }],
-			plan: { waits: true, state: "Waits for you" },
+			plan: { waits: true, state: "Waits for you", until: expect.stringMatching(/Z$/) },
 		});
+	});
+
+	it("gives when a plan stops waiting in the reader's own time", () => {
+		const iso = "2026-12-31T06:31:00Z";
+		expect(localTime(iso, "America/Toronto")).toBe("31 December 2026 at 01:31");
+		expect(localTime(iso, "Asia/Tokyo")).toBe("31 December 2026 at 15:31");
 	});
 
 	it("asks in the chat, from the page they are on, and goes to the answer", async () => {

@@ -38,6 +38,19 @@ const here = Astro.url.pathname === AGENT_PATH;
 
 <script>
 	import { navigate } from "astro:transitions/client";
+	import { localTime } from "../../lib/local-time";
+
+	// The reader's own time, also for a chat drawn into the panel later.
+	customElements.define(
+		"local-time",
+		class extends HTMLElement {
+			connectedCallback() {
+				const time = this.querySelector("time");
+				if (!time) return;
+				time.textContent = localTime(time.dateTime);
+			}
+		},
+	);
 
 	/**
 	 * What is sent from the agent is sent to its page, whose reply holds the

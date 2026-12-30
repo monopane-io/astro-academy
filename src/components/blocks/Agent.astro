@@ -1,5 +1,5 @@
 ---
-import { AGENT_PATH, type AgentData, FIRST_QUESTIONS, GO_ON } from "../../lib/admin/agent";
+import { AGENT_PATH, type AgentData, FIRST_QUESTIONS, GO_ON, at } from "../../lib/admin/agent";
 import { surface } from "../../lib/ui";
 import Alert from "../ui/Alert.astro";
 import Badge from "../ui/Badge.astro";
@@ -139,7 +139,17 @@ const summary =
 									Plan
 									<Badge variant={exchange.plan.badge}>{exchange.plan.state}</Badge>
 								</h2>
-								<p class="text-muted-foreground text-sm">{exchange.plan.says}</p>
+								<p class="text-muted-foreground text-sm">
+									{exchange.plan.says}{" "}
+									{exchange.plan.until && (
+										<>
+											It waits until{" "}
+											<local-time>
+												<time datetime={exchange.plan.until}>{at(exchange.plan.until)}</time>
+											</local-time>.
+										</>
+									)}
+								</p>
 							</div>
 							<ol class="grid list-decimal gap-3 ps-5 text-sm" aria-label="Steps">
 								{exchange.plan.steps.map((step, at) => (

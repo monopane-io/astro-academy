@@ -108,6 +108,8 @@ export interface AgentPlan {
 	state: string;
 	badge: "neutral" | "success" | "destructive" | "primary";
 	says: string;
+	/** While it waits: when it stops waiting. */
+	until?: string;
 	version: number;
 	/** It drafts a course from a file: approved in the console, where the file is. */
 	inConsole: boolean;
@@ -146,7 +148,8 @@ function askedFrom(context: PageContext): string {
 	return /^\/admin(\/|$)/.test(path) && path !== AGENT_PATH ? path.slice(0, 300) : "";
 }
 
-const at = (iso: string) =>
+/** UTC, which `<local-time>` turns into the reader's own time. */
+export const at = (iso: string) =>
 	`${new Date(iso).toLocaleString("en-GB", { dateStyle: "long", timeStyle: "short", timeZone: "UTC" })} UTC`;
 
 export function agentPage(context: PageContext): Promise<PageResult<AgentData>> {
@@ -311,7 +314,8 @@ function planHere(plan: ApiPlan): AgentPlan {
 					}
 				: { says: `${kept} ran.` })),
 		...(waits && {
-			says: `Nothing changes until you approve it. It waits until ${at(plan.expiresAt)}.`,
+			says: "Nothing changes until you approve it.",
+			until: plan.expiresAt,
 		}),
 		steps: plan.steps.map(({ error, ...step }) => ({
 			...step,

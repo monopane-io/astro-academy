@@ -816,6 +816,9 @@ test.describe("the admin area, to WCAG 2.2 AA and in plain words", () => {
 		await expect(plan).toContainText("Fire safety");
 		await expect(plan).toContainText("Change the reading that step 3 makes: its text");
 		await expect(plan).toContainText("31 January");
+		// The time it stops waiting is in the reader's own zone once the script has it.
+		await expect(plan.locator("local-time time")).not.toContainText("UTC");
+		await expect(plan).toContainText("approve it. It waits until");
 		// What each step writes is closed at first, and opens from the keyboard.
 		const right = plan.getByText("Right answer: Leave");
 		await expect(right).toBeHidden();
