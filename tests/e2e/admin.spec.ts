@@ -1557,7 +1557,8 @@ test("a viewer is offered no change on any admin page (#480)", async ({ page }) 
 	// changes something (only signing out), nor a link to a page that makes
 	// something.
 	const origin = new URL(page.url()).origin;
-	const skip = /\/admin\/(sign-in|sign-out|callback)|\/preview|\.csv$/;
+	// The agent's page has forms for a viewer too: asking it changes nothing.
+	const skip = /\/admin\/(sign-in|sign-out|callback|agent)|\/preview|\.csv$/;
 	const kindOf = (path: string) => path.replace(/\/[a-z]{3}_[A-Za-z0-9]+/g, "/:id");
 	const seen = new Set<string>(["/admin"]);
 	const perKind = new Map<string, number>();

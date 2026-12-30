@@ -1,7 +1,9 @@
 ---
 import AdminNav from "../components/blocks/AdminNav.astro";
+import AgentPanel from "../components/blocks/AgentPanel.astro";
 import Notice from "../components/blocks/Notice.astro";
 import PageSkeleton from "../components/blocks/PageSkeleton.astro";
+import { MAY_ASK } from "../lib/admin/agent";
 import { resendNotice } from "../lib/admin/pages";
 import { ADMIN_SKELETONS } from "../lib/skeleton";
 import Document from "./Document.astro";
@@ -9,8 +11,9 @@ import Document from "./Document.astro";
 /**
  * The frame of the admin area: its own navigation down the side (across the
  * top on a narrow screen), a way back to the site, and how long the sign-in
- * has left, and, after signing in again, that a form was not sent. It does not carry the site's header: this is a different place,
- * for the people who run the academy.
+ * has left, and, after signing in again, that a form was not sent, and the
+ * agent beside the page for whoever may ask it. It does not carry the site's
+ * header: this is a different place, for the people who run the academy.
  */
 interface Props {
 	title: string;
@@ -21,14 +24,16 @@ interface Props {
 const { title, minutesLeft } = Astro.props;
 // Back from signing in again after a form was not sent: say so, on every admin page.
 const resend = resendNotice(Astro.url);
+const asks = (await Astro.locals.adminMay)?.has(MAY_ASK);
 ---
 
-<Document title={`${title} (admin)`} class="min-h-dvh lg:grid lg:grid-cols-[17.5rem_minmax(0,1fr)]">
+<Document title={`${title} (admin)`} class="min-h-dvh lg:grid lg:grid-cols-[17.5rem_minmax(0,1fr)] xl:has-[[data-agent-panel]:not([hidden])]:grid-cols-[17.5rem_minmax(0,1fr)_26rem]">
 	<AdminNav minutesLeft={minutesLeft} />
 	<main id="main" class="w-full max-w-5xl px-4 py-8 min-[600px]:px-6 lg:py-10">
 		{resend && <Notice error={resend} />}
 		<slot />
 	</main>
+	{asks && <AgentPanel />}
 	{ADMIN_SKELETONS.map((kind) => <PageSkeleton kind={kind} template />)}
 	<script>
 		// The visual editor over every <Field as="textarea" rich>. Delete this

@@ -1,0 +1,261 @@
+---
+import { AGENT_PATH, type AgentData, FIRST_QUESTIONS, GO_ON } from "../../lib/admin/agent";
+import { surface } from "../../lib/ui";
+import Alert from "../ui/Alert.astro";
+import Badge from "../ui/Badge.astro";
+import Button from "../ui/Button.astro";
+import Field from "../ui/Field.astro";
+import Icon from "../ui/Icon.astro";
+import TextLink from "../ui/TextLink.astro";
+import DeleteAction from "./DeleteAction.astro";
+import Notice from "./Notice.astro";
+import Table from "./Table.astro";
+import Trend from "./Trend.astro";
+
+/**
+ * A chat with the agent: past chats, each question with its answer, the
+ * charts and pages behind it and the plan under it, then the box to ask in.
+ * A plan is what the agent would change, step by step, and nothing changes
+ * until Approve. It works as plain forms; AgentPanel's script draws an
+ * answer as it is written, on /admin/agent and beside any other page.
+ */
+interface Props {
+	agent: AgentData;
+}
+
+const { agent } = Astro.props;
+const { exchanges } = agent;
+// One main button: Approve while a plan waits, Ask otherwise.
+const waiting = exchanges.findLast((one) => one.plan?.waits)?.plan?.id;
+const asked =
+	"justify-self-end whitespace-pre-line rounded-lg bg-muted px-3 py-2 text-sm wrap-anywhere";
+const summary =
+	"flex min-h-6 w-fit cursor-pointer list-none items-center gap-2 rounded-md text-sm outline-hidden hover:text-primary focus-visible:ring-[3px] focus-visible:ring-ring/50 [&::-webkit-details-marker]:hidden";
+---
+
+<div class="grid min-w-0 grid-cols-1 gap-6" data-agent data-chat={agent.chat ?? ""}>
+	<Notice done={agent.done} error={agent.error} />
+	{
+		(agent.chats.length > 0 || exchanges.length > 0) && (
+			<div class="flex flex-wrap items-start justify-between gap-x-6 gap-y-3">
+				<details class="group/disclosure min-w-0 flex-1" data-agent-chats>
+					<summary class={`${summary} font-medium`}>
+						<Icon name="chevron-right" size="sm" class="transition group-open/disclosure:rotate-90" />
+						Past chats
+					</summary>
+					<ul class="mt-2 grid gap-2 text-sm">
+						{agent.chats.map((chat) => (
+							<li class="min-w-0">
+								<TextLink href={chat.href} aria-current={chat.current ? "true" : undefined}>
+									{chat.title}
+								</TextLink>
+								<span class="block text-muted-foreground">
+									{chat.current ? `${chat.on}, this chat` : chat.on}
+								</span>
+							</li>
+						))}
+						<li class="text-muted-foreground">Chats are kept for 30 days, and only you see yours.</li>
+					</ul>
+				</details>
+				{exchanges.length > 0 && (
+					<div class="flex flex-wrap gap-2">
+						<Button size="sm" href={`${AGENT_PATH}?chat=new`} data-agent-new>
+							New chat
+						</Button>
+						<Button size="sm" variant="ghost" data-dialog-open="confirm-delete-chat">
+							Delete chat
+						</Button>
+					</div>
+				)}
+			</div>
+		)
+	}
+
+	<ol class="grid grid-cols-1 gap-8 empty:hidden" aria-label="Conversation" data-agent-exchanges>
+		{
+			exchanges.map((exchange, i) => (
+				<li
+					class="grid min-w-0 grid-cols-1 gap-4"
+					id={i === exchanges.length - 1 ? "agent-latest" : undefined}
+					data-agent-exchange
+				>
+					<p class={asked}>{exchange.asked}</p>
+					<div class="agent-answer" data-agent-answer set:html={exchange.answer} />
+					{exchange.charts.map((chart) =>
+						chart.kind === "time" ? (
+							<Trend
+								title={chart.title}
+								label={chart.title}
+								latest={chart.rows.at(-1)?.label ?? ""}
+								periodLabel={chart.label}
+								points={chart.rows}
+							/>
+						) : (
+							<Table
+								label={chart.title}
+								title={chart.title}
+								columns={[{ label: chart.label }, { label: chart.value, align: "right" }]}
+							>
+								{chart.rows.map((row) => (
+									<tr>
+										<td>{row.label}</td>
+										<td class="text-end tabular-nums">{row.value ?? "Not recorded"}</td>
+									</tr>
+								))}
+							</Table>
+						),
+					)}
+					{exchange.links.length > 0 && (
+						<ul class="flex flex-wrap gap-x-4 gap-y-1 text-sm" aria-label="Pages about this answer" data-agent-links>
+							{exchange.links.map((link) => (
+								<li>
+									<TextLink href={link.href}>{link.label}</TextLink>
+								</li>
+							))}
+						</ul>
+					)}
+					{exchange.progress.length > 0 && (
+						<details class="group/disclosure text-muted-foreground text-sm">
+							<summary class={summary}>
+								<Icon name="chevron-right" size="sm" class="transition group-open/disclosure:rotate-90" />
+								What it looked at
+							</summary>
+							<ol class="mt-2 grid list-decimal gap-1 ps-5">
+								{exchange.progress.map((line) => (
+									<li>{line}</li>
+								))}
+							</ol>
+						</details>
+					)}
+					{exchange.plan && (
+						<section
+							class={`${surface} grid gap-4 p-5 outline-hidden focus-visible:ring-[3px] focus-visible:ring-ring/50`}
+							aria-labelledby={`plan-${exchange.plan.id}`}
+							tabindex="-1"
+							data-agent-plan={exchange.plan.id}
+						>
+							<div class="grid gap-1">
+								<h2 class="flex flex-wrap items-center gap-2 text-subheading" id={`plan-${exchange.plan.id}`}>
+									Plan
+									<Badge variant={exchange.plan.badge}>{exchange.plan.state}</Badge>
+								</h2>
+								<p class="text-muted-foreground text-sm">{exchange.plan.says}</p>
+							</div>
+							<ol class="grid list-decimal gap-3 ps-5 text-sm" aria-label="Steps">
+								{exchange.plan.steps.map((step) => (
+									<li class="wrap-anywhere">
+										{step.line}{" "}
+										{step.state === "done" && <Badge variant="success">Done</Badge>}
+										{step.state === "failed" && <Badge variant="destructive">Failed</Badge>}
+										{step.notes.map((note) => (
+											<span class="mt-1 block font-medium">{note}</span>
+										))}
+										{step.error && <span class="mt-1 block text-destructive">{step.error}</span>}
+									</li>
+								))}
+							</ol>
+							{exchange.plan.waits && !agent.mayDecide && (
+								<p class="text-sm" data-admin-read-only>
+									Only a member, admin or owner of the project can approve this.
+								</p>
+							)}
+							{exchange.plan.waits && agent.mayDecide && (
+								<form method="post" action={AGENT_PATH} class="flex flex-wrap gap-2">
+									<input type="hidden" name="chat" value={agent.chat} />
+									<input type="hidden" name="plan" value={exchange.plan.id} />
+									<Button
+										variant={exchange.plan.id === waiting ? "primary" : "secondary"}
+										type="submit"
+										name="do"
+										value="approve-plan"
+									>
+										Approve
+									</Button>
+									<Button type="submit" name="do" value="cancel-plan">
+										Cancel
+									</Button>
+								</form>
+							)}
+						</section>
+					)}
+				</li>
+			))
+		}
+	</ol>
+
+	{
+		(exchanges.length === 0 || agent.goOn) && (
+			<div class="grid gap-3" data-agent-begin>
+				{exchanges.length === 0 && (
+					<p class="text-muted-foreground text-sm">
+						Ask about your academy. The agent is AI and can be wrong. It reads what you may read; what
+						it would change waits here as a plan, and nothing changes until you approve it.
+					</p>
+				)}
+				<form method="post" action={AGENT_PATH} class="grid justify-items-start gap-2">
+					<input type="hidden" name="do" value="ask" />
+					<input type="hidden" name="chat" value={agent.chat ?? ""} />
+					<input type="hidden" name="page" value={agent.page} />
+					{exchanges.length === 0 ? (
+						FIRST_QUESTIONS.map((question) => (
+							<Button class="h-auto whitespace-normal py-2 text-start" type="submit" name="question" value={question}>
+								{question}
+							</Button>
+						))
+					) : (
+						<Button type="submit" name="question" value={GO_ON}>
+							Go on
+						</Button>
+					)}
+				</form>
+			</div>
+		)
+	}
+
+	{/* What the script draws a question with while it is answered, and says when it was not. */}
+	<template data-agent-asking>
+		<li class="grid min-w-0 grid-cols-1 gap-4" data-agent-pending>
+			<p class={asked} data-agent-asked></p>
+			<p class="whitespace-pre-line text-sm wrap-anywhere" data-agent-writing></p>
+			<Button size="sm" class="justify-self-start" data-agent-stop>Stop</Button>
+		</li>
+	</template>
+	<template data-agent-failed>
+		<Alert variant="error" role="alert" data-agent-error>
+			The agent could not answer just now. Try again in a moment.
+		</Alert>
+	</template>
+	<p class="text-muted-foreground text-sm empty:sr-only" role="status" data-agent-doing></p>
+
+	<form method="post" action={AGENT_PATH} class="grid gap-3" data-agent-form>
+		<input type="hidden" name="do" value="ask" />
+		<input type="hidden" name="chat" value={agent.chat ?? ""} />
+		<input type="hidden" name="page" value={agent.page} />
+		{agent.off && <Notice error={agent.off} />}
+		<Field
+			label="Ask the agent"
+			name="question"
+			scope="agent"
+			as="textarea"
+			rows={3}
+			value={agent.typed}
+			maxlength="4000"
+			hint={agent.allowance ?? undefined}
+			required
+		/>
+		<Button class="justify-self-end" variant={waiting ? "secondary" : "primary"} type="submit">Ask</Button>
+	</form>
+
+	{
+		exchanges.length > 0 && (
+			<DeleteAction
+				part="dialog"
+				do="delete-chat"
+				action={AGENT_PATH}
+				fields={{ chat: agent.chat ?? "" }}
+				name="this chat"
+				consequence="Its answers and any plan that still waits go with it. What an approved plan changed stays."
+			/>
+		)
+	}
+</div>

@@ -576,6 +576,47 @@
 		@apply border-dashed;
 	}
 
+	/* An answer of the agent: paragraphs, lists and tables (answerHtml in lib/admin/agent.ts). */
+	.agent-answer {
+		@apply grid min-w-0 grid-cols-1 gap-3 text-sm wrap-anywhere;
+	}
+
+	.agent-answer :is(p, li) {
+		@apply whitespace-pre-line;
+	}
+
+	.agent-answer :is(ul, ol) {
+		@apply grid gap-1 ps-5;
+	}
+
+	.agent-answer ul {
+		@apply list-disc;
+	}
+
+	.agent-answer ol {
+		@apply list-decimal;
+	}
+
+	.agent-answer [role="region"] {
+		@apply overflow-x-auto rounded-lg border border-border bg-card outline-hidden focus-visible:ring-[3px] focus-visible:ring-ring/50;
+	}
+
+	.agent-answer table {
+		@apply w-full tabular-nums;
+	}
+
+	.agent-answer :is(th, td) {
+		@apply min-w-24 px-3 py-2 text-start align-top;
+	}
+
+	.agent-answer th {
+		@apply bg-muted font-semibold text-muted-foreground;
+	}
+
+	.agent-answer td {
+		@apply border-border border-t;
+	}
+
 	/* What an author wrote: headings, paragraphs and lists inside a reading. */
 	.reading {
 		@apply max-w-prose text-lg leading-8;

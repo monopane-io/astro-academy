@@ -1,0 +1,14 @@
+---
+import Agent from "../../components/blocks/Agent.astro";
+import PageHeader from "../../components/blocks/PageHeader.astro";
+import Admin from "../../layouts/Admin.astro";
+import { agentPage } from "../../lib/admin/agent";
+
+const { response, data } = await agentPage(Astro);
+if (response) return response;
+---
+
+<Admin title="Agent" minutesLeft={data.minutesLeft}>
+	<PageHeader title="Agent" />
+	<div class="max-w-prose"><Agent agent={data} /></div>
+</Admin>

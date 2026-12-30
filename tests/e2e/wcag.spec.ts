@@ -60,6 +60,9 @@ const LOOKS = [
 ] as const;
 const SCHEMES = ["light", "dark"] as const;
 
+const AGENT = "admin/agent.astro";
+const AGENT_REQUIRED = process.env.AGENT_TEST === "required";
+
 const wildcards = (pattern: RegExp) => pattern.source.split("[^/]+").length;
 
 /** The kinds of admin page: each file under src/pages/admin that shows a page, as a pattern of its addresses. */
@@ -78,6 +81,8 @@ function adminPageKinds(): { file: string; pattern: RegExp }[] {
 		files
 			// Signing in comes back here: admin.spec.ts checks it.
 			.filter((file) => file !== "admin/callback.astro")
+			// Where Monopane has the agent open, and a model to ask (AGENT_TEST=required).
+			.filter((file) => file !== AGENT || AGENT_REQUIRED)
 			// Only a recipient of one company is shown My company: their own test checks it.
 			.filter((file) => !file.startsWith("admin/company/"))
 			.map((file) => {
@@ -335,6 +340,12 @@ async function controlEdges(page: Page, path: string, look: string): Promise<Fin
 	}));
 }
 
+/** Colours as they settle: a transition caught halfway reads as low contrast. */
+const stillColours = (page: Page) =>
+	page.addStyleTag({
+		content: "*, *::before, *::after { transition: none !important; animation: none !important; }",
+	});
+
 /** One page in every look: axe's findings, and any ID or API word it shows. */
 async function check(
 	page: Page,
@@ -350,10 +361,7 @@ async function check(
 	if (learner?.status) expect(response?.status(), `${path} answered`).toBe(learner.status);
 	else expect(response?.status(), `${path} answered`).toBeLessThan(400);
 	await expect(page.locator(learner ? "h1" : "main h1").first()).toBeVisible();
-	// Colours as they settle: a transition caught halfway reads as low contrast.
-	await page.addStyleTag({
-		content: "*, *::before, *::after { transition: none !important; animation: none !important; }",
-	});
+	await stillColours(page);
 	for (const look of looks) {
 		await page.setViewportSize({ width: look.width, height: look.height });
 		findings.push(...(await plainWords(page, path, look.name)));
@@ -752,6 +760,92 @@ test.describe("the admin area, to WCAG 2.2 AA and in plain words", () => {
 	);
 	test.describe.configure({ mode: "serial" });
 
+	test("as an owner: the agent, asked beside a page, proposes, and changes what is approved", async ({
+		browser,
+		request,
+	}) => {
+		test.skip(!AGENT_REQUIRED, "AGENT_TEST is not set: Monopane's agent needs a model");
+		test.setTimeout(300_000);
+		// Only an owner or admin sets the AI budget, as themselves.
+		const login = await request.post(`${API_URL}/auth/login`, {
+			data: { email: OWNER[0], password: OWNER[1] },
+		});
+		const { token } = (await login.json()) as { token: string };
+		const setBudget = async (monthlyLimit: number) => {
+			const set = await request.put(`${API_URL}/projects/${PROJECT}/ai/budget`, {
+				headers: { Authorization: `Bearer ${token}` },
+				data: { monthlyLimit },
+			});
+			expect(set.ok(), await set.text()).toBe(true);
+		};
+		await setBudget(5);
+		const page = await signIn(browser, OWNER);
+		await page.setViewportSize({ width: 1440, height: 900 });
+		await page.goto("/admin/courses");
+		const panel = page.locator("[data-agent-panel]");
+		const opener = page.locator("aside [data-agent-open]");
+		await opener.click();
+		await panel
+			.getByRole("button", { name: "Which courses do people finish least often?" })
+			.click();
+		await expect(panel.locator("[data-agent-answer]")).toContainText("Two courses have people");
+		await expect(panel.getByRole("table")).toBeVisible();
+		await expect(panel.getByRole("link", { name: "Courses", exact: true })).toHaveAttribute(
+			"href",
+			"/admin/courses",
+		);
+
+		// It stays as it is on the next page, and closes and opens from the keyboard.
+		await page
+			.getByRole("navigation", { name: "Admin" })
+			.getByRole("link", { name: "People" })
+			.click();
+		await expect(page).toHaveURL(/\/admin\/users$/);
+		await expect(panel.locator("[data-agent-answer]")).toHaveCount(1);
+		await panel.getByLabel("Ask the agent").press("Escape");
+		await expect(panel).toBeHidden();
+		await expect(opener).toBeFocused();
+		await opener.press("Enter");
+		await expect(panel.getByLabel("Ask the agent")).toBeFocused();
+
+		// What it would change waits, and runs once approved.
+		await panel.getByLabel("Ask the agent").fill("Make a draft course about fire safety");
+		await panel.getByRole("button", { name: "Ask", exact: true }).click();
+		const plan = panel.locator("[data-agent-plan]");
+		await expect(plan).toContainText("Waits for you");
+		await expect(plan).toContainText("Fire safety");
+		const courses = () =>
+			api<{ data: { title: string }[] }>(request, "GET", "/courses?limit=100").then(({ data }) =>
+				data.filter((course) => course.title === "Fire safety"),
+			);
+		expect(await courses()).toHaveLength(0);
+
+		// With the panel open and as a page of its own, a plan waiting in both.
+		const findings: Finding[] = [];
+		await stillColours(page);
+		for (const scheme of SCHEMES) {
+			await page.emulateMedia({ colorScheme: scheme });
+			const results = await new AxeBuilder({ page }).withTags(WCAG_22_AA).analyze();
+			for (const violation of results.violations) {
+				findings.push({
+					page: "/admin/users",
+					look: `the agent beside it, ${scheme}`,
+					problem: `${violation.id}: ${violation.nodes.map((node) => node.target.join(" ")).join(", ")}`,
+				});
+			}
+		}
+		findings.push(...(await plainWords(page, "/admin/users", "the agent beside it")));
+		findings.push(...(await check(page, "/admin/agent")));
+		expect(findings, report(findings)).toEqual([]);
+
+		await page.locator("[data-agent-plan]").getByRole("button", { name: "Approve" }).click();
+		await expect(page.locator("[data-agent-plan]")).toContainText("Every step ran.");
+		expect(await courses()).toHaveLength(1);
+		// Without a budget the page says who sets one: the walk below sees it so.
+		await setBudget(0);
+		await page.context().close();
+	});
+
 	test("as an owner: every page", async ({ browser }) => {
 		test.setTimeout(900_000);
 		const page = await signIn(browser, OWNER);
@@ -767,7 +861,8 @@ test.describe("the admin area, to WCAG 2.2 AA and in plain words", () => {
 			...(quiz ? [quiz] : []),
 		]);
 		findings.push(...notConnected);
-		for (const [kind, path] of seen) ADDRESSES.set(kind, path);
+		// The agent is no page for the local admins, who may walk after this.
+		for (const [kind, path] of seen) if (kind !== AGENT) ADDRESSES.set(kind, path);
 		for (const path of RESULTS) findings.push(...(await check(page, path)));
 		for (const path of narrowedReports) findings.push(...(await check(page, path)));
 		if (TEMPLATE_SITE) {

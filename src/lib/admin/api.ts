@@ -89,6 +89,8 @@ export interface AdminApi {
 		query?: Record<string, string | number | undefined>,
 		accept?: string,
 	): Promise<Response>;
+	/** What Monopane answers as it is written (the agent), as its reply, to hand on to the browser. */
+	stream(path: string, body: unknown): Promise<Response>;
 }
 
 /** One page of a list, as Monopane answers it. */
@@ -162,6 +164,7 @@ export function adminApi(config: Config, session: AdminSession): AdminApi {
 	return {
 		get: (path, query) => request("GET", withQuery(path, query)),
 		send: (method, path, body) => request(method, path, body),
+		stream: (path, body) => call("POST", path, body, "text/event-stream"),
 		download: (path, query, accept) => call("GET", withQuery(path, query), undefined, accept),
 		async all<T>(path: string, query?: Record<string, string | number | undefined>) {
 			const items: T[] = [];

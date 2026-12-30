@@ -37,7 +37,7 @@ const FEATURES: Record<string, string> = {
 	rehearsal: "Rehearsing courses",
 	rebuild: "Rebuilding old courses",
 	upkeep: "Keeping lessons up to date",
-	assistant: "The agent in Monopane's console",
+	assistant: "The agent",
 };
 
 const dollars = (amount: number) =>

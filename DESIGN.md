@@ -436,7 +436,14 @@ next one is on its way.
 
 ### Blocks for the admin area
 
-`AdminNav` (with `AdminNavBody`), `PageHeader` (with `Breadcrumbs`), `Tabs`,
+`AdminNav` (with `AdminNavBody`; the Agent button is at its head, in the bar
+across the top of a narrow window, for whoever may ask the agent), `Agent` (a
+chat with Monopane's agent: past chats, each question with its answer, charts
+as `Trend` or `Table`, the pages behind it, the plan that waits for Approve,
+and the box to ask in; its one primary button is Approve while a plan waits,
+Ask otherwise), `AgentPanel` (the same beside any page in a wide window, open
+from page to page until closed; in a narrower one the button opens
+`/admin/agent`), `PageHeader` (with `Breadcrumbs`), `Tabs`,
 `FormCard` (`upload` when it sends a file, as the list of people does),
 `DeleteAction`, `ScheduleFields` (the publish and unpublish times of a course, module, lesson or path, inside its `FormCard`), `LtiRegistrationFields` (what an LMS gives you for an LTI 1.3
 registration, inside a `FormCard`), `TrainingAudienceFields` (the work detail,

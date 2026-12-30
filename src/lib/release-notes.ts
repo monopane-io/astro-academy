@@ -20,6 +20,13 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: readonly ReleaseNote[] = [
 	{
+		date: "2026-12-30",
+		changes: [
+			"Once Monopane opens its agent to your academy, the menu has an Agent button for people with a Monopane account. Ask it about your courses, people and training. It uses the same AI budget as the rest.",
+			"What the agent would change waits for you as a plan, step by step, and nothing changes until you approve it.",
+		],
+	},
+	{
 		date: "2026-12-29",
 		changes: [
 			"Settings has an AI budget tab: what the academy's AI may spend each month, and what each feature has spent in this one. Owners and admins with a Monopane account change it here instead of in Monopane's console.",

@@ -78,7 +78,8 @@ const columns = (first: string) => [
 								<a class="inline-flex min-h-6 items-center font-medium hover:text-primary" href={course.href}>
 									{course.title}
 								</a>
-								{course.state && <Badge class="ms-2 align-middle">{course.state}</Badge>}
+								{" "}
+								{course.state && <Badge class="ms-1 align-middle">{course.state}</Badge>}
 								{course.peopleHref && (
 									<span class="block">
 										<a class="inline-flex min-h-6 items-center text-muted-foreground text-xs hover:text-primary" href={course.peopleHref}>
@@ -109,7 +110,8 @@ const columns = (first: string) => [
 								<a class="inline-flex min-h-6 items-center font-medium hover:text-primary" href={path.href}>
 									{path.title}
 								</a>
-								{path.state && <Badge class="ms-2 align-middle">{path.state}</Badge>}
+								{" "}
+								{path.state && <Badge class="ms-1 align-middle">{path.state}</Badge>}
 							</td>
 							<td class="text-end tabular-nums" data-enrolled>{path.enrolled}</td>
 							<td class="hidden text-end tabular-nums md:table-cell" data-in-progress>{path.inProgress}</td>

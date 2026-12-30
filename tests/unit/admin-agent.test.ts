@@ -1,0 +1,145 @@
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { agentPage, answerHtml, linksHere } from "../../src/lib/admin/agent";
+import { adminPage, location, monopane, refusal } from "./admin-harness";
+
+/** The agent in the admin area (src/lib/admin/agent.ts). */
+
+vi.mock("cloudflare:workers", () => ({ env: {} }));
+afterEach(() => vi.unstubAllGlobals());
+
+const MAY = ["project.assistant.ask", "project.assistant_plans.decide"];
+const message = {
+	id: "asm_1",
+	conversationId: "asc_1",
+	text: "Who is overdue?",
+	answer: "**Kai** is.",
+	links: [{ label: "Users", href: "/app/users" }],
+	progress: ["Looking at required training"],
+	charts: [
+		{
+			kind: "category",
+			title: "Finished, by course",
+			label: "Course",
+			value: "Finished",
+			format: "percent",
+			rows: [{ label: "Welcome", value: 0.456 }],
+		},
+	],
+	plan: {
+		id: "asp_1",
+		state: "proposed",
+		steps: [{ line: "Enrol Kai in Welcome", notes: [], state: "pending", error: null }],
+		expiresAt: "2026-12-31T09:00:00Z",
+	},
+	limitReached: false,
+};
+const answers = {
+	"GET /assistant/messages": { conversationId: "asc_1", messages: [message] },
+	"GET /assistant/conversations": {
+		data: [{ id: "asc_1", title: "Who is overdue?", updatedAt: "2026-12-30T09:00:00Z" }],
+	},
+	"GET /ai/budget": { monthlyLimit: 5, spent: 1 },
+};
+const PATH = "/admin/agent";
+
+describe("the agent's page", () => {
+	it("is no page for someone Monopane does not let ask", async () => {
+		monopane(answers, []);
+		expect((await agentPage(adminPage(PATH))).response?.status).toBe(404);
+	});
+
+	it("shows the chat as the academy has it", async () => {
+		monopane(answers, MAY);
+		const { data } = await agentPage(adminPage(`${PATH}?page=/admin/courses/crs_1`));
+		expect(data).toMatchObject({ chat: "asc_1", page: "/admin/courses/crs_1", mayDecide: true });
+		expect(data).toMatchObject({ off: null, allowance: null });
+		expect(data?.exchanges[0]).toMatchObject({
+			answer: "<p><strong>Kai</strong> is.</p>",
+			links: [{ label: "People", href: "/admin/users" }],
+			charts: [{ value: "Finished (%)", rows: [{ label: "Welcome", value: 45.6 }] }],
+			plan: { waits: true, state: "Waits for you" },
+		});
+	});
+
+	it("asks in the chat, from the page they are on, and goes to the answer", async () => {
+		const calls = monopane({ ...answers, "POST /assistant/messages": message }, MAY);
+		const form = { do: "ask", question: "Who?", chat: "asc_1", page: "/admin/users" };
+		const asked = await agentPage(adminPage(PATH, { form }));
+		expect(location(asked)).toBe(`${PATH}?chat=asc_1&page=%2Fadmin%2Fusers#agent-latest`);
+		expect(calls.find((call) => call.method === "POST")?.body).toEqual({
+			text: "Who?",
+			conversationId: "asc_1",
+			page: "/admin/users",
+		});
+	});
+
+	it("keeps the question when it is refused, and says who can change that", async () => {
+		monopane(
+			{
+				...answers,
+				"GET /ai/budget": { monthlyLimit: 0, spent: 0 },
+				"POST /assistant/messages": refusal(409, "AI_BUDGET_REACHED", "No budget"),
+			},
+			MAY,
+		);
+		const { data } = await agentPage(adminPage(PATH, { form: { do: "ask", question: "Who?" } }));
+		expect(data).toMatchObject({ typed: "Who?", chat: null });
+		expect(data?.error).toBeTruthy();
+		expect(data?.off).toContain("An owner or admin sets the monthly AI budget");
+	});
+
+	it("approves and cancels the plan it is given", async () => {
+		const calls = monopane(
+			{
+				...answers,
+				"POST /assistant/plans/asp_1/approve": { ...message.plan, state: "done" },
+				"DELETE /assistant/plans/asp_1": undefined,
+			},
+			MAY,
+		);
+		for (const task of ["approve-plan", "cancel-plan"]) {
+			const form = { do: task, plan: "asp_1", chat: "asc_1" };
+			const done = await agentPage(adminPage(PATH, { form }));
+			expect(location(done)).toContain(`${PATH}?chat=asc_1`);
+		}
+		expect(calls.filter(({ method }) => method !== "GET")).toHaveLength(2);
+	});
+});
+
+describe("an answer's links", () => {
+	it("open the academy's pages, and never the console's", () => {
+		const links = [
+			{ label: "Welcome", href: "/app/courses/crs_1" },
+			{ label: "Kai", href: "/app/users?q=Kai" },
+			{ label: "Insights", href: "/app/insights" },
+			{ label: "Insights: required training", href: "/app/insights" },
+			{ label: "Webhooks", href: "/app/webhooks" },
+			{ label: "A guide", href: "/docs/webhooks.md" },
+			{ label: "Elsewhere", href: "https://example.com/app/courses" },
+		];
+		expect(linksHere(links)).toEqual([
+			{ label: "Welcome", href: "/admin/courses/crs_1" },
+			{ label: "Kai", href: "/admin/users?q=Kai" },
+			{ label: "Reports", href: "/admin/reports" },
+			{ label: "Required training", href: "/admin/training" },
+		]);
+	});
+});
+
+describe("an answer's words", () => {
+	it("are paragraphs, bold, lists and tables", () => {
+		expect(answerHtml("One\ntwo\n\n- a\n- **b**\n\n3. c")).toBe(
+			'<p>One\ntwo</p><ul><li>a</li><li><strong>b</strong></li></ul><ol start="3"><li>c</li></ol>',
+		);
+		const table = answerHtml("| Name | Late |\n|---|---:|\n| Kai \\| Bo | 2 |\n| Ann |");
+		expect(table).toContain('<th scope="col">Name</th><th scope="col">Late</th>');
+		expect(table).toContain("<td>Kai | Bo</td><td>2</td>");
+		expect(table).toContain("<td>Ann</td><td></td>");
+	});
+
+	it("never become a link, a picture or HTML", () => {
+		const html = answerHtml('<img src=x onerror="go()"> [a](https://b.test)\n\n| <b>x</b> |');
+		expect(html).not.toMatch(/<(img|a|b)\b/);
+		expect(html).toContain("[a](https://b.test)");
+	});
+});

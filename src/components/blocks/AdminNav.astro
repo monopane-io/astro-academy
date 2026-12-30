@@ -1,11 +1,14 @@
 ---
+import { AGENT_PATH, MAY_ASK } from "../../lib/admin/agent";
+import Button from "../ui/Button.astro";
 import Drawer from "../ui/Drawer.astro";
+import Icon from "../ui/Icon.astro";
 import AdminNavBody from "./AdminNavBody.astro";
 
 /**
  * The admin area's navigation: a column down the side of a wide window; in a
  * narrow one, a bar across the top with one menu button that slides the same
- * column in as a drawer.
+ * column in as a drawer. The Agent button is at its head, for whoever may ask it.
  */
 interface Props {
 	minutesLeft: number;
@@ -13,6 +16,7 @@ interface Props {
 
 const { minutesLeft } = Astro.props;
 const { config } = Astro.locals;
+const asks = (await Astro.locals.adminMay)?.has(MAY_ASK);
 ---
 
 <div
@@ -23,9 +27,17 @@ const { config } = Astro.locals;
 		{config.siteName}
 		<span class="ms-1 font-medium text-muted-foreground text-sm">Admin</span>
 	</p>
-	<Drawer id="admin-menu" label="Menu">
-		<AdminNavBody minutesLeft={minutesLeft} />
-	</Drawer>
+	<div class="flex items-center gap-2">
+		{asks && (
+			<Button size="sm" href={AGENT_PATH} aria-current={Astro.url.pathname === AGENT_PATH ? "page" : undefined} data-astro-prefetch="false" data-agent-open>
+				<Icon name="message" />
+				Agent
+			</Button>
+		)}
+		<Drawer id="admin-menu" label="Menu">
+			<AdminNavBody minutesLeft={minutesLeft} />
+		</Drawer>
+	</div>
 </div>
 
 <aside

@@ -1,5 +1,6 @@
 ---
 import Acknowledgement from "../components/blocks/Acknowledgement.astro";
+import Agent from "../components/blocks/Agent.astro";
 import Banner from "../components/blocks/Banner.astro";
 import BrandPreview from "../components/blocks/BrandPreview.astro";
 import Breadcrumbs from "../components/blocks/Breadcrumbs.astro";
@@ -73,6 +74,7 @@ import ThemeSwitch from "../components/ui/ThemeSwitch.astro";
 import Toggle from "../components/ui/Toggle.astro";
 import Tooltip from "../components/ui/Tooltip.astro";
 import Document from "../layouts/Document.astro";
+import { answerHtml } from "../lib/admin/agent";
 import { NO_BRAND } from "../lib/brand";
 import { discussionView } from "../lib/discussion";
 import type { CourseCard, CoursePage, HandInView, PathPage } from "../lib/pages";
@@ -935,6 +937,56 @@ const NOT_REHEARSED = {
 					/>
 				</FieldGroup>
 			</Card>
+		</div>
+	</Section>
+
+	<Section title="A chat with the agent" description="Admin: Agent, at /admin/agent and in the panel beside any admin page. An answer with a chart as a table and the pages behind it, then the plan it proposed, which waits for Approve.">
+		<div class="max-w-prose">
+			<Agent
+				agent={{
+					chat: "sample",
+					page: "",
+					exchanges: [
+						{
+							id: "one",
+							asked: "Who is overdue on required training?",
+							answer: answerHtml("**Two people** are late:\n\n- Kai Berg, by 3 days\n- Ana Ruiz, by 1 day"),
+							progress: ["Looking at required training"],
+							charts: [
+								{
+									kind: "category",
+									title: "Late, by course",
+									label: "Course",
+									value: "People",
+									rows: [{ label: "Product basics", value: 2 }],
+								},
+							],
+							links: [{ label: "Required training", href: "#" }],
+							plan: {
+								id: "sample",
+								waits: true,
+								state: "Waits for you",
+								badge: "primary",
+								says: "Nothing changes until you approve it. It waits until 31 December 2026 at 09:00 UTC.",
+								steps: [
+									{
+										line: "Remind Kai Berg and Ana Ruiz of “Product basics”",
+										notes: ["Emails 2 people."],
+										state: "pending",
+									},
+								],
+							},
+						},
+					],
+					goOn: false,
+					chats: [{ href: "#", title: "Who is overdue on required training?", on: "30 December 2026", current: true }],
+					mayDecide: true,
+					allowance: "80% of this month's included AI is left. After it, the AI budget pays.",
+					off: null,
+					typed: "",
+					minutesLeft: 60,
+				}}
+			/>
 		</div>
 	</Section>
 

@@ -1,0 +1,241 @@
+---
+import { AGENT_PATH } from "../../lib/admin/agent";
+import Button from "../ui/Button.astro";
+import Icon from "../ui/Icon.astro";
+
+/**
+ * The agent beside the page, in a wide window: the Agent link in the admin
+ * navigation (data-agent-open) opens it, and it stays as it is from page to
+ * page. It shows what /admin/agent shows (Agent), fetched from there. In a
+ * narrower window, or without JavaScript, the link opens that page instead,
+ * where this has only its script.
+ */
+const here = Astro.url.pathname === AGENT_PATH;
+---
+
+{
+	!here && (
+		<aside
+			class="sticky top-0 hidden h-dvh flex-col border-border border-s bg-background xl:flex [&[hidden]]:hidden"
+			aria-label="Agent"
+			hidden
+			data-agent-panel
+			transition:persist="agent"
+		>
+			<div class="flex items-center justify-between gap-3 border-border border-b px-5 py-3">
+				<h2 class="text-subheading">Agent</h2>
+				<Button variant="ghost" size="sm" icon aria-label="Close agent" data-agent-close>
+					<Icon name="x" />
+				</Button>
+			</div>
+			<div class="min-h-0 flex-1 overflow-y-auto p-5" data-agent-room>
+				<p class="text-muted-foreground text-sm">Opening the agent…</p>
+			</div>
+		</aside>
+	)
+}
+
+<script>
+	/**
+	 * What is sent from the agent is sent to its page, whose reply holds the
+	 * agent drawn again, which takes its place here. A question is answered with
+	 * Monopane's events instead (`progress` and `text` as the agent works, then
+	 * `message`), shown as they come; once answered, the chat is drawn again.
+	 */
+	const PAGE = "/admin/agent";
+	const WIDE = matchMedia("(min-width: 80rem)");
+	const panel = () => document.querySelector<HTMLElement>("[data-agent-panel]");
+	const agentNow = () => document.querySelector<HTMLElement>("[data-agent]");
+	const BOX = "[data-agent-form] textarea";
+	/** Ends the answer being written; set while something sent is on its way. */
+	let sending: AbortController | null = null;
+
+	function say(words: string) {
+		const line = agentNow()?.querySelector("[data-agent-doing]");
+		if (line) line.textContent = words;
+	}
+
+	/**
+	 * Draws the agent as `reply`, a page that has it, shows it. What was typed
+	 * meanwhile stays, and focus goes to `focus` only from inside the agent:
+	 * they may be typing in the page beside it.
+	 */
+	async function draw(reply: Response, focus = BOX) {
+		// They have left the admin area: the chat is there when they come back.
+		if (!(agentNow() || panel())) return;
+		const html = await reply.text();
+		const fresh = new DOMParser().parseFromString(html, "text/html").querySelector<HTMLElement>("[data-agent]");
+		// The page without the agent: the sign-in has ended, say.
+		if (!fresh) return location.assign(reply.url);
+		const old = agentNow();
+		const room = panel()?.querySelector("[data-agent-room]");
+		// On nothing: a button pressed in Safari takes no focus.
+		const within = old?.contains(document.activeElement) || document.activeElement === document.body;
+		const typed = old?.querySelector<HTMLTextAreaElement>(BOX)?.value;
+		const box = fresh.querySelector<HTMLTextAreaElement>(BOX);
+		if (box && typed) box.value = typed;
+		// The page they came to the agent from, which only the first reply knew.
+		const from = old?.querySelector<HTMLInputElement>("input[name=page]")?.value;
+		for (const input of fresh.querySelectorAll<HTMLInputElement>("input[name=page]")) {
+			if (from) input.value = from;
+		}
+		if (old) old.replaceWith(fresh);
+		else room?.replaceChildren(fresh);
+		if (location.pathname === PAGE) {
+			history.replaceState(history.state, "", `${PAGE}?chat=${fresh.dataset.chat || "new"}`);
+		}
+		const next = fresh.querySelector<HTMLElement>(focus) ?? box;
+		// The box is under the answer, which they are about to read from its start.
+		if (within) next?.focus({ preventScroll: next === box });
+	}
+
+	/** Shows an answer as its events come. Returns whether it came to its end, and its chat. */
+	async function write(body: NonNullable<Response["body"]>, note: (chat: string) => void) {
+		const reader = body.pipeThrough(new TextDecoderStream()).getReader();
+		let buffer = "";
+		let answered = false;
+		for (;;) {
+			const { value, done } = await reader.read();
+			if (done) return answered;
+			buffer += value;
+			const events = buffer.split("\n\n");
+			buffer = events.pop() ?? "";
+			for (const event of events) {
+				// By the line's start, not a pattern: JSON may hold U+2028, which ends a pattern's line.
+				const field = (start: string) =>
+					event.split("\n").find((line) => line.startsWith(start))?.slice(start.length);
+				const name = field("event: ");
+				const data = JSON.parse(field("data: ") ?? "null");
+				if (name === "conversation") note(data.conversationId);
+				if (name === "progress") say(`${data.text}…`);
+				if (name === "text") {
+					const writing = agentNow()?.querySelector("[data-agent-writing]:not([data-over])");
+					if (writing) writing.textContent += data.text.replaceAll("**", "");
+					if (data.text.trim()) say("");
+				}
+				if (name === "message") answered = true;
+			}
+		}
+	}
+
+	async function send(body: FormData, button: HTMLElement | null) {
+		const agent = agentNow();
+		const asks = body.get("do") === "ask";
+		const stop = new AbortController();
+		sending = stop;
+		button?.setAttribute("aria-busy", "true");
+		agent?.querySelector("[data-agent-error]")?.remove();
+		let pending: Element | null | undefined;
+		let chat = String(body.get("chat") ?? "");
+		// Emptied for the next question; the words come back if this one is not answered.
+		const box = asks ? button?.closest("form")?.querySelector("textarea") : null;
+		const typed = box?.value ?? "";
+		if (box) box.value = "";
+		if (asks) {
+			const asking = agent?.querySelector<HTMLTemplateElement>("[data-agent-asking]")?.content;
+			agent?.querySelector("[data-agent-exchanges]")?.append(asking?.cloneNode(true) ?? "");
+			pending = agent?.querySelector("[data-agent-exchanges]")?.lastElementChild;
+			const words = pending?.querySelector("[data-agent-asked]");
+			if (words) words.textContent = String(body.get("question") ?? "");
+			const begin = agent?.querySelector("[data-agent-begin]");
+			if (begin?.contains(document.activeElement)) agent?.querySelector<HTMLElement>(BOX)?.focus();
+			begin?.setAttribute("hidden", "");
+			say("Reading…");
+			pending?.scrollIntoView({ block: "nearest" });
+		}
+		try {
+			const reply = await fetch(PAGE, {
+				method: "POST",
+				body,
+				signal: stop.signal,
+				headers: asks ? { Accept: "text/event-stream" } : {},
+			});
+			const events = reply.headers.get("Content-Type")?.startsWith("text/event-stream");
+			if (!events || !reply.body) {
+				return await draw(reply, body.has("plan") ? `[data-agent-plan="${body.get("plan")}"]` : BOX);
+			}
+			const answered = await write(reply.body, (id) => {
+				chat = id;
+			});
+			if (!answered) throw new Error("The agent did not answer");
+			// Not even asked for once they have left: without a sign-in it would begin one.
+			if (!(agentNow() || panel())) return;
+			await draw(await fetch(`${PAGE}?chat=${encodeURIComponent(chat)}`));
+			setTimeout(() => say("The agent has answered."), 150);
+		} catch {
+			button?.removeAttribute("aria-busy");
+			say(stop.signal.aborted ? "Stopped." : "");
+			if (stop.signal.aborted) {
+				// Monopane keeps what was said before a stop: the next question goes on with it.
+				for (const input of agent?.querySelectorAll<HTMLInputElement>("input[name=chat]") ?? []) input.value = chat;
+				pending?.querySelector("[data-agent-stop]")?.remove();
+				pending?.querySelector("[data-agent-writing]")?.setAttribute("data-over", "");
+				agent?.querySelector<HTMLElement>(BOX)?.focus();
+				return;
+			}
+			pending?.remove();
+			if (box && !box.value) box.value = typed;
+			agent?.querySelector("[data-agent-begin]")?.removeAttribute("hidden");
+			const failed = agent?.querySelector<HTMLTemplateElement>("[data-agent-failed]")?.content;
+			agent?.querySelector("[data-agent-form]")?.before(failed?.cloneNode(true) ?? "");
+		} finally {
+			sending = null;
+		}
+	}
+
+	async function open(href = PAGE) {
+		const beside = panel();
+		if (!beside) return;
+		beside.hidden = false;
+		if (!agentNow() || href !== PAGE) {
+			await fetch(href).then((reply) => draw(reply), () => location.assign(href));
+		}
+		agentNow()?.querySelector<HTMLElement>(BOX)?.focus();
+	}
+
+	function close() {
+		const beside = panel();
+		if (beside) beside.hidden = true;
+		for (const opener of document.querySelectorAll<HTMLElement>("[data-agent-open]")) opener.focus();
+	}
+
+	// Both before the page's router, which would follow the link or send the form as a page.
+	document.addEventListener(
+		"click",
+		(event) => {
+			const target = event.target instanceof Element ? event.target : null;
+			if (target?.closest("[data-agent-stop]")) return sending?.abort();
+			if (target?.closest("[data-agent-close]")) return close();
+			const link = target?.closest<HTMLAnchorElement>("a[href]");
+			if (!link || event.button || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+			const beside = panel();
+			if (link.matches("[data-agent-open]") && beside && WIDE.matches) {
+				event.preventDefault();
+				if (beside.hidden) void open();
+				else close();
+			} else if (beside?.contains(link) && link.pathname === PAGE) {
+				event.preventDefault();
+				if (!sending) void open(link.href);
+			}
+		},
+		true,
+	);
+	document.addEventListener(
+		"submit",
+		(event) => {
+			const form = event.target instanceof HTMLFormElement ? event.target : null;
+			if (!form?.closest("[data-agent]") || form.method === "dialog") return;
+			event.preventDefault();
+			// One at a time: a second press while something is on its way sends nothing.
+			if (sending) return;
+			const body = new FormData(form, event.submitter);
+			if (location.pathname !== PAGE) body.set("page", location.pathname);
+			void send(body, event.submitter);
+		},
+		true,
+	);
+	document.addEventListener("keydown", (event) => {
+		const target = event.target instanceof Element ? event.target : null;
+		if (event.key === "Escape" && panel()?.contains(target) && !target?.closest("dialog")) close();
+	});
+</script>
