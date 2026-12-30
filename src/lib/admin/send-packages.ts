@@ -1,6 +1,7 @@
 /**
  * Several SCORM packages from one form (`[data-package-import]`): the import
- * page's and the course pages' "from SCORM" forms. Before the page's own
+ * page's and the course pages' "from SCORM" forms, and the zip of an old
+ * course to rebuild. Before the page's own
  * handling of forms (capture), it asks this site for the upload addresses
  * with the form's other fields, sends each zip to Monopane with `sendZip`,
  * then sends the form, which asks Monopane to check them all. With a
@@ -59,7 +60,7 @@ document.addEventListener(
 					say(`${file.name} (${index + 1} of ${files.length}): ${text}`),
 				).catch(() => undefined);
 			}
-			say("Checking the packages…");
+			say("Checking what arrived…");
 			job.value = answer.job.id;
 			form.dataset.sent = "yes";
 			input.disabled = true;

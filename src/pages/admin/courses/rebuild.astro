@@ -1,0 +1,215 @@
+---
+import DeleteAction from "../../../components/blocks/DeleteAction.astro";
+import Empty from "../../../components/blocks/Empty.astro";
+import FormCard from "../../../components/blocks/FormCard.astro";
+import ImportProgress from "../../../components/blocks/ImportProgress.astro";
+import ItemList from "../../../components/blocks/ItemList.astro";
+import ItemRow from "../../../components/blocks/ItemRow.astro";
+import Notice from "../../../components/blocks/Notice.astro";
+import PageHeader from "../../../components/blocks/PageHeader.astro";
+import Section from "../../../components/blocks/Section.astro";
+import Alert from "../../../components/ui/Alert.astro";
+import Badge from "../../../components/ui/Badge.astro";
+import Button from "../../../components/ui/Button.astro";
+import Checkbox from "../../../components/ui/Checkbox.astro";
+import Field from "../../../components/ui/Field.astro";
+import Admin from "../../../layouts/Admin.astro";
+import { rebuildCoursePage } from "../../../lib/admin/course-rebuild";
+import { mayChange } from "../../../lib/admin/pages";
+
+const { response, data } = await rebuildCoursePage(Astro);
+if (response) return response;
+const canChange = await mayChange(Astro, "project.content.write");
+const { values, working, outline, rebuilt, earlier } = data;
+const job = Astro.url.searchParams.get("job") ?? "";
+const PROGRESS = {
+	reading: {
+		title: "Reading",
+		label: "What reading an old course does",
+		steps: [
+			"Opening the files",
+			"Reading the text, pictures and recordings",
+			"Proposing an outline",
+		],
+		starts: [0, 5, 120],
+		usually: "two to ten minutes",
+		ended: "The outline is ready.",
+	},
+	writing: {
+		title: "Making a draft course from",
+		label: "What making the draft does",
+		steps: ["Writing the lessons and quizzes", "Making the draft course"],
+		starts: [0, 240],
+		usually: "two to fifteen minutes",
+		ended: "The draft course is ready, with its report.",
+	},
+};
+// Each list the outline or the report ends with; what needs a person comes first.
+const lists = (
+	rebuilt
+		? [
+				{
+					title: "Check these answers",
+					about:
+						'The old files do not say which answer is right. Each of these questions starts with "[Check the answer]" in its quiz: settle the answer, then take those words out.',
+					lines: rebuilt.report.check,
+				},
+				{
+					title: "Left out",
+					about: "What was in the files and is not in the draft.",
+					lines: rebuilt.report.leftOut,
+				},
+				{
+					title: "Written by AI",
+					about: "Not in the old files: read these closely.",
+					lines: rebuilt.report.written,
+				},
+				{
+					title: "Taken from the old course",
+					about: "And the file each came from.",
+					lines: rebuilt.report.taken,
+				},
+			]
+		: outline
+			? [
+					{ title: "Good to know", about: undefined, lines: outline.notes },
+					{ title: "Would be left out", about: undefined, lines: outline.leftOut },
+				]
+			: []
+).filter(({ lines }) => lines.length > 0);
+---
+
+<Admin title="Rebuild an old course" minutesLeft={data.minutesLeft}>
+	<Notice done={data.done} />
+	<PageHeader
+		title="Rebuild an old course"
+		trail={[{ href: "/admin/courses", label: "Courses" }]}
+		description="For a course that no longer runs, or whose source is lost. AI reads its files and proposes an outline; once you approve it, it makes a new draft course. Nothing is published."
+	/>
+	{
+		canChange ? (
+			<>
+				{/* ImportProgress swaps this for the page's own once the files are read or the draft is made. */}
+				<div data-import-area>
+					{data.error && (
+						<Alert variant="error" class="mb-6" data-import-failed>
+							{data.error}
+						</Alert>
+					)}
+					{working ? (
+						<Section title={`${PROGRESS[working.step].title} ${working.file}`}>
+							<ImportProgress {...PROGRESS[working.step]} seconds={working.seconds} every={5} />
+						</Section>
+					) : rebuilt ? (
+						<Section
+							title={rebuilt.title}
+							description={`The draft course is made. It cost ${rebuilt.cost} of the monthly AI budget, reading the files included, and the old files are deleted. Users do not see the course until you have read it through and published it.`}
+							data-rebuild-report
+						>
+							<Button slot="actions" variant="primary" href={rebuilt.href}>
+								Open the draft
+							</Button>
+						</Section>
+					) : outline ? (
+						<>
+							<Section title={outline.title} description={outline.summary}>
+								<ItemList ordered data-rebuild-outline>
+									{outline.lessons.map((lesson) => (
+										<ItemRow title={lesson.title} meta={lesson.about}>
+											{lesson.quiz && <Badge slot="status">With a quiz</Badge>}
+										</ItemRow>
+									))}
+								</ItemList>
+								<p class="mt-4 max-w-prose text-muted-foreground text-sm" data-rebuild-cost>
+									Reading the files cost {outline.spent} of the monthly AI budget. Making the draft is expected
+									to cost about {outline.estimate} more.
+								</p>
+								<form method="post" class="mt-4 flex flex-wrap items-center gap-2">
+									<input type="hidden" name="do" value="make-draft" />
+									<input type="hidden" name="job" value={job} />
+									<Button variant="primary" type="submit">
+										Make the draft course
+									</Button>
+									<Button variant="ghost" type="button" data-dialog-open="confirm-delete-files">
+										Delete the files
+									</Button>
+								</form>
+							</Section>
+							<DeleteAction
+								part="dialog"
+								do="delete-files"
+								fields={{ job }}
+								question="Delete the old course's files?"
+								consequence="The draft can then not be made from this outline: you would send the files again."
+							/>
+						</>
+					) : (
+						<FormCard do="read-files" fields={{ job: "" }} data-package-import>
+							<Field
+								label="Zip file"
+								name="packages"
+								type="file"
+								accept=".zip,application/zip"
+								required
+								hint="The course's own project or the package made for your old system, with any scripts, pictures and narration you still have. Up to 500 MB: leave out the videos. A course left only as Flash files (.swf) cannot be read yet."
+							/>
+							<Field
+								label="What to know about it"
+								name="notes"
+								as="textarea"
+								value={values.notes}
+								optional
+								maxlength="2000"
+								hint="Such as: it is for new support agents, and the part about the old ticket tool can go."
+							/>
+							<Checkbox
+								label="I have the right to adapt this course, and its files may be read by the services below"
+								name="rights"
+								required
+							/>
+							<p class="text-muted-foreground text-sm">
+								Its text and pictures are read by Anthropic's Claude, and its recordings are turned into text by
+								Cloudflare Workers AI. Monopane deletes the files once the draft is made, when you ask, and after 7
+								days at the latest. Reading them counts towards the project's monthly AI budget; you see what the
+								rest would cost before you approve it.
+							</p>
+							<p class="text-muted-foreground text-sm" role="status" aria-live="polite" hidden data-package-progress></p>
+							<noscript><p class="text-muted-foreground text-sm">Sending the files needs JavaScript in this browser.</p></noscript>
+							<Fragment slot="actions">
+								<Button href="/admin/courses" variant="ghost">Cancel</Button>
+								<Button variant="primary" type="submit">Read the files</Button>
+							</Fragment>
+						</FormCard>
+					)}
+					{lists.map(({ title, about, lines }) => (
+						<Section title={title} description={about}>
+							<ItemList data-rebuild-list>
+								{lines.map((line) => <li class="wrap-anywhere p-4 text-sm">{line}</li>)}
+							</ItemList>
+						</Section>
+					))}
+					{earlier.length > 0 && (
+						<Section title="Read before" description="Open one to see its outline, or the report once its draft is made.">
+							<ItemList>
+								{earlier.map((one) => <ItemRow title={one.title} href={one.href} meta={`Sent on ${one.on}`} />)}
+							</ItemList>
+						</Section>
+					)}
+				</div>
+				<p class="sr-only" role="status" data-import-said></p>
+			</>
+		) : (
+			<Empty
+				icon="book"
+				title="You cannot create courses here"
+				description="Your role in this project lets you see courses, not create or change them."
+			>
+				<Button href="/admin/courses">Back to courses</Button>
+			</Empty>
+		)
+	}
+</Admin>
+
+<script>
+	import "../../../lib/admin/send-packages";
+</script>

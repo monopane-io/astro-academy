@@ -470,7 +470,7 @@ there; on a course's page, where a course or module is one package, its
 video's file inside a video activity's form, sent the same way, in place of
 its address), `PackageOrder` (the zips chosen in a form's file field as a list to put in order, file-name order first, each row with Move up and Move down; the form sends them in that order: a course built from SCORM modules), `ImportProgress` (a job's steps on the track and the seconds since it
 started, while it runs: Import brand, a course drafted from a document, a
-course rehearsed; once
+course rehearsed, an old course rebuilt; once
 it has ended, the page it sends on to, or the page's import area in its
 place), `BrandPreview` (the look in light and dark
 side by side, drawn by the tokens from the values given, under the filled
