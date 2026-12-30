@@ -79,7 +79,8 @@ import type { CourseCard, CoursePage, HandInView, PathPage } from "../lib/pages"
 import type { QuestionType } from "../lib/quiz";
 import { ADMIN_SKELETONS, USER_SKELETONS } from "../lib/skeleton";
 
-// Every component in every variant, on one page, to look the system over.
+// Most components and blocks on one page, to look the system over. DESIGN.md's
+// "The pieces" is the complete list.
 // It exists only while developing (npm run dev); a built site answers 404.
 if (!import.meta.env.DEV) return new Response(null, { status: 404 });
 

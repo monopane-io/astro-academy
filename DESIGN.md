@@ -95,8 +95,10 @@ Rules that follow from this:
   page or a block, but for `Trend`'s chart, which draws a number over time.
 - Add no dependency, font, script or stylesheet from another host for the
   sake of a page.
-- `npm run dev`, then `/design`, shows every component and block. Anything
-  new goes there too.
+- `npm run dev`, then `/design`, shows most components and blocks, drawn from
+  sample values, but not all: `Tabs`, `Split`, `ItemList` and the layouts, for
+  example, are not there. The complete list is "The pieces" below: look there
+  before building anything.
 
 ## Work in four passes
 
@@ -318,7 +320,7 @@ catch one, go back to pass 1.
 ## The pieces
 
 Use these names. A piece not listed here does not exist yet; build it in its
-layer and add it here and on `/design`.
+layer and add it here, and on `/design` if it can be drawn there on its own.
 
 ### Layouts
 
@@ -546,7 +548,9 @@ the player),
 more than one language: each named in the page's language, a link that makes
 it the visitor's with `?lang=`, the one shown marked; never fetched ahead),
 `Objectives` (what a course or lesson teaches: a quiet
-heading and a plain list, nothing when there are none), `PathAction`, `PathOutline`, `TeamSale` (seats of a course or path for a team: how many, who for, and Buy seats, under the course's action or the path's courses), `LearningList`, `LearningRow` (`state` for a word beside
+heading and a plain list, nothing when there are none), `PathAction`, `PathOutline`,
+`PriceList` (the prices with their buy buttons, inside `CourseAction` or `PathAction`),
+`PaymentStatus` (above that card, how a payment just made stands), `TeamSale` (seats of a course or path for a team: how many, who for, and Buy seats, under the course's action or the path's courses), `LearningList`, `LearningRow` (`state` for a word beside
 the name: "Purchased"; `tone="destructive"` when it needs doing now:
 "Overdue"), `LessonOutline` (with
 `LessonOutlineList`; a lesson not open yet shows as `CourseOutline`'s does,

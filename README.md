@@ -683,8 +683,9 @@ habits to refuse. Read it before adding a page. A coding agent is sent to it by
 [`AGENTS.md`](AGENTS.md), which most load by themselves (`CLAUDE.md` has Claude
 Code read the same file).
 
-`npm run dev` and open `/design` to see every component in every variant on
-one page. A built site does not have that page.
+`npm run dev` and open `/design` to see most of the components and blocks on
+one page; the complete list is "The pieces" in `DESIGN.md`. A built site does
+not have that page.
 
 To change how every button looks, change `Button.astro`; to add a screen,
 put blocks in a layout. A page should not need a list of classes of its own
