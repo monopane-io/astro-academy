@@ -24,6 +24,7 @@ if (response) return response;
 		description="What the academy's AI features may spend each month: the tutor, drafting, rebuilding, translating and rehearsing courses, and keeping lessons up to date. They stop once it is spent, until the next month or a higher budget."
 	/>
 	<Tabs label="Settings" items={settingsTabs(Astro.url.pathname)} />
+	{data.included && <Alert class="mb-6" data-ai-included>{data.included}</Alert>}
 
 	{
 		data.canChange ? (
@@ -40,7 +41,7 @@ if (response) return response;
 					narrow
 					value={data.value}
 					error={data.errors.monthlyLimit}
-					hint="0 turns these features off. Amounts are what the AI models cost at their list price."
+					hint={data.included ? "0 for no budget: these features stop when the included AI is used up, and the tutor is off. Amounts are what the AI models cost at their list price." : "0 turns these features off. Amounts are what the AI models cost at their list price."}
 				/>
 				<Button slot="actions" variant="primary" type="submit">
 					Save

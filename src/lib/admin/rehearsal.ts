@@ -195,7 +195,9 @@ export async function rehearsalView(
 				return failure.status === 404 ? null : undefined;
 			}),
 		api.get<Page<ApiJob>>("/jobs", { type: "course_rehearsal", limit: 100 }).catch(orNull),
-		api.get<{ monthlyLimit: number; spent: number }>("/ai/budget").catch(orNull),
+		api
+			.get<{ monthlyLimit: number; spent: number; included?: { left: number } }>("/ai/budget")
+			.catch(orNull),
 	]);
 	// Jobs not read are not "none running": the page following one would say it has finished.
 	if (!estimate || latest === undefined || !jobs) return null;
@@ -219,11 +221,11 @@ export async function rehearsalView(
 				? Math.max(0, Math.floor((Date.now() - Date.parse(job.createdAt)) / 1000))
 				: null,
 		estimate: ready
-			? `A rehearsal reads ${lessons} and answers ${questions}, for ${cost} of the monthly AI budget.`
+			? `A rehearsal reads ${lessons} and answers ${questions}, for ${cost} of AI.`
 			: "Nothing to rehearse yet: the readers need a reading, a video with a transcript or a quiz.",
 		ready,
 		budget:
-			budget && budget.spent >= budget.monthlyLimit
+			budget && !((budget.included?.left ?? 0) > 0) && budget.spent >= budget.monthlyLimit
 				? `${
 						budget.monthlyLimit === 0
 							? "A rehearsal uses AI, which is off in this academy."

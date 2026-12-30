@@ -41,6 +41,28 @@ describe("the AI budget page", () => {
 		});
 	});
 
+	it("says what is left of the included AI, and keeps it out of what the budget paid", async () => {
+		const included = { amount: 10, left: 4 };
+		const lines = [
+			{ feature: "drafting", model: "a", cost: 6, included: true },
+			{ feature: "tutor", model: "a", cost: 1, included: false },
+		];
+		monopane(
+			{
+				...answers,
+				"GET /ai/budget": { monthlyLimit: 0, month: "2026-12", spent: 1, included },
+				"GET /ai/usage": { lines },
+			},
+			MAY_SET,
+		);
+		const { data } = await aiBudgetPage(adminPage(BUDGET));
+		expect(data).toMatchObject({
+			budget: "None",
+			included: expect.stringContaining("$4.00 of the $10.00 of AI included"),
+			features: [{ name: "AI tutor", cost: "$1.00" }],
+		});
+	});
+
 	it("saves an amount, and never takes an empty box for $0", async () => {
 		const calls = monopane(answers, MAY_SET);
 		expect(location(await setBudget("12.50"))).toContain(BUDGET);

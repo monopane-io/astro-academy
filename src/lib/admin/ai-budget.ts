@@ -52,6 +52,8 @@ export interface AiBudgetData extends AdminPage {
 	budget: string;
 	/** What was spent in which month, in a sentence. */
 	spent: string;
+	/** The AI included for the organization that is left, in a sentence; null when none is included. */
+	included: string | null;
 	features: { name: string; cost: string }[];
 	errors: Record<string, string>;
 }
@@ -70,31 +72,45 @@ export function aiBudgetPage(context: PageContext): Promise<PageResult<AiBudgetD
 					return go(
 						context,
 						AI_BUDGET_PATH,
-						Number(typed) > 0 ? "AI budget saved" : "Saved: AI features are off",
+						Number(typed) > 0 ? "AI budget saved" : "Saved: there is no AI budget",
 					);
 				})
 			: {};
 		if (result instanceof Response) return result;
 		const [budget, usage] = await Promise.all([
-			api.get<{ monthlyLimit: number; month: string; spent: number }>("/ai/budget"),
-			api.get<{ lines: { feature: string; cost: number }[] }>("/ai/usage"),
+			api.get<{
+				monthlyLimit: number;
+				month: string;
+				spent: number;
+				included?: { amount: number; left: number };
+			}>("/ai/budget"),
+			api.get<{ lines: { feature: string; cost: number; included?: boolean }[] }>("/ai/usage"),
 		]);
-		// Monopane answers a line for each feature and model: one for each feature here.
+		// Monopane answers a line for each feature and model: one for each feature here,
+		// of what the budget paid.
 		const costs = new Map<string, number>();
-		for (const { feature, cost } of usage.lines) {
-			costs.set(feature, (costs.get(feature) ?? 0) + cost);
+		for (const { feature, cost, included } of usage.lines) {
+			if (!included) costs.set(feature, (costs.get(feature) ?? 0) + cost);
 		}
 		const month = new Date(`${budget.month}-01`).toLocaleDateString("en", {
 			month: "long",
 			year: "numeric",
 			timeZone: "UTC",
 		});
+		const included = budget.included && budget.included.amount > 0 ? budget.included : null;
 		return {
 			canChange,
 			value: result.typed?.monthlyLimit ?? budget.monthlyLimit.toFixed(2),
 			budget:
-				budget.monthlyLimit > 0 ? `${dollars(budget.monthlyLimit)} a month` : "None: AI is off",
+				budget.monthlyLimit > 0
+					? `${dollars(budget.monthlyLimit)} a month`
+					: included
+						? "None"
+						: "None: AI is off",
 			spent: `${dollars(budget.spent)} spent in ${month}`,
+			included: included
+				? `${dollars(included.left)} of the ${dollars(included.amount)} of AI included for your organization is left this month. These features use it first, then this budget; the tutor uses this budget only.`
+				: null,
 			features: [...costs].map(([feature, cost]) => ({
 				name: FEATURES[feature] ?? "Other",
 				cost: dollars(cost),

@@ -108,7 +108,7 @@ const lists = (
 					) : rebuilt ? (
 						<Section
 							title={rebuilt.title}
-							description={`The draft course is made. It cost ${rebuilt.cost} of the monthly AI budget, reading the files included, and the old files are deleted. Users do not see the course until you have read it through and published it.`}
+							description={`The draft course is made. It cost ${rebuilt.cost} of AI, reading the files included, and the old files are deleted. Users do not see the course until you have read it through and published it.`}
 							data-rebuild-report
 						>
 							<Button slot="actions" variant="primary" href={rebuilt.href}>
@@ -126,7 +126,7 @@ const lists = (
 									))}
 								</ItemList>
 								<p class="mt-4 max-w-prose text-muted-foreground text-sm" data-rebuild-cost>
-									Reading the files cost {outline.spent} of the monthly AI budget. Making the draft is expected
+									Reading the files cost {outline.spent} of AI. Making the draft is expected
 									to cost about {outline.estimate} more.
 								</p>
 								<form method="post" class="mt-4 flex flex-wrap items-center gap-2">
@@ -175,8 +175,8 @@ const lists = (
 							<p class="text-muted-foreground text-sm">
 								Its text and pictures are read by Anthropic's Claude, and its recordings are turned into text by
 								Cloudflare Workers AI. Monopane deletes the files once the draft is made, when you ask, and after 7
-								days at the latest. Reading them counts towards the monthly{" "}
-								<TextLink href={AI_BUDGET_PATH}>AI budget</TextLink>; you see what the
+								days at the latest. Reading them counts towards the academy's{" "}
+								<TextLink href={AI_BUDGET_PATH}>use of AI</TextLink>; you see what the
 								rest would cost before you approve it.
 							</p>
 							<p class="text-muted-foreground text-sm" role="status" aria-live="polite" hidden data-package-progress></p>

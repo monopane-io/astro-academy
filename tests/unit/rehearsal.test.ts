@@ -74,8 +74,7 @@ describe("a course's rehearsal", () => {
 		const { view } = await open();
 		expect(view).toEqual({
 			running: null,
-			estimate:
-				"A rehearsal reads 2 lessons and answers 1 quiz question, for about $0.03 of the monthly AI budget.",
+			estimate: "A rehearsal reads 2 lessons and answers 1 quiz question, for about $0.03 of AI.",
 			ready: true,
 			budget: null,
 			failed: null,
@@ -105,6 +104,10 @@ describe("a course's rehearsal", () => {
 		expect(off.view?.budget).toMatch(/off in this academy. An owner or admin .* in Settings\.$/);
 		const spent = await open({ "GET /ai/budget": { monthlyLimit: 5, spent: 5.2 } });
 		expect(spent.view?.budget).toMatch(/budget is spent. An owner or admin/);
+		// The organization's included AI pays with no budget set.
+		const included = { amount: 10, left: 4 };
+		const ready = await open({ "GET /ai/budget": { monthlyLimit: 0, spent: 0, included } });
+		expect(ready.view?.budget).toBeNull();
 		expect((await open({ "GET /ai/budget": refusal(403, "No") })).view?.budget).toBeNull();
 	});
 
