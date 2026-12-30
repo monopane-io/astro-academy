@@ -35,6 +35,10 @@ interface ApiPlan {
 		notes: string[];
 		state: "pending" | "done" | "failed";
 		error: string | null;
+		/** The file a course is drafted from, which only the console can send. */
+		document?: string | null;
+		/** A course being drafted: the step is done once that has started. */
+		jobId?: string | null;
 	}[];
 	expiresAt: string;
 }
@@ -97,7 +101,15 @@ export interface AgentPlan {
 	state: string;
 	badge: "neutral" | "success" | "destructive" | "primary";
 	says: string;
-	steps: { line: string; notes: string[]; state: "pending" | "done" | "failed"; error?: string }[];
+	/** It drafts a course from a file: approved in the console, where the file is. */
+	inConsole: boolean;
+	steps: {
+		line: string;
+		notes: string[];
+		state: "pending" | "done" | "failed";
+		error?: string;
+		jobId?: string | null;
+	}[];
 }
 
 /** Questions to begin with, each of which the agent can look up. */
@@ -160,7 +172,7 @@ export function agentPage(context: PageContext): Promise<PageResult<AgentData>> 
 					const { state } = await api.send<ApiPlan>("POST", `${plan}/approve`);
 					// One that stopped says so itself, at the step that failed.
 					return state === "done"
-						? go(context, chatHref(chat), "Plan approved: every step ran")
+						? go(context, chatHref(chat), "Plan approved")
 						: context.redirect(chatHref(chat), 303);
 				}
 				case "cancel-plan":
@@ -270,7 +282,13 @@ function planHere(plan: ApiPlan): AgentPlan {
 	return {
 		id: plan.id,
 		waits,
+		inConsole: waits && plan.steps.some((step) => step.document),
 		...PLAN_STATES[plan.state],
+		...(plan.state === "done" &&
+			plan.steps.some((step) => step.jobId) && {
+				state: "Approved",
+				says: "Every step started. The draft is under Courses once it is written.",
+			}),
 		...(waits && {
 			says: `Nothing changes until you approve it. It waits until ${at(plan.expiresAt)}.`,
 		}),

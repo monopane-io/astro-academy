@@ -26,7 +26,7 @@ interface Props {
 const { agent } = Astro.props;
 const { exchanges } = agent;
 // One main button: Approve while a plan waits, Ask otherwise.
-const waiting = exchanges.findLast((one) => one.plan?.waits)?.plan?.id;
+const waiting = exchanges.findLast((one) => one.plan?.waits && !one.plan.inConsole)?.plan?.id;
 const asked =
 	"justify-self-end whitespace-pre-line rounded-lg bg-muted px-3 py-2 text-sm wrap-anywhere";
 const summary =
@@ -145,7 +145,7 @@ const summary =
 								{exchange.plan.steps.map((step) => (
 									<li class="wrap-anywhere">
 										{step.line}{" "}
-										{step.state === "done" && <Badge variant="success">Done</Badge>}
+										{step.state === "done" && !step.jobId && <Badge variant="success">Done</Badge>}
 										{step.state === "failed" && <Badge variant="destructive">Failed</Badge>}
 										{step.notes.map((note) => (
 											<span class="mt-1 block font-medium">{note}</span>
@@ -159,18 +159,23 @@ const summary =
 									Only a member, admin or owner of the project can approve this.
 								</p>
 							)}
+							{exchange.plan.inConsole && agent.mayDecide && (
+								<p class="text-sm">Approve this in Monopane's console: it needs the file again.</p>
+							)}
 							{exchange.plan.waits && agent.mayDecide && (
 								<form method="post" action={AGENT_PATH} class="flex flex-wrap gap-2">
 									<input type="hidden" name="chat" value={agent.chat} />
 									<input type="hidden" name="plan" value={exchange.plan.id} />
-									<Button
-										variant={exchange.plan.id === waiting ? "primary" : "secondary"}
-										type="submit"
-										name="do"
-										value="approve-plan"
-									>
-										Approve
-									</Button>
+									{!exchange.plan.inConsole && (
+										<Button
+											variant={exchange.plan.id === waiting ? "primary" : "secondary"}
+											type="submit"
+											name="do"
+											value="approve-plan"
+										>
+											Approve
+										</Button>
+									)}
 									<Button type="submit" name="do" value="cancel-plan">
 										Cancel
 									</Button>

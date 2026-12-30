@@ -104,6 +104,32 @@ describe("the agent's page", () => {
 		}
 		expect(calls.filter(({ method }) => method !== "GET")).toHaveLength(2);
 	});
+
+	it("leaves a plan with a file to the console, and never says a draft still being written is done", async () => {
+		const step = {
+			line: "Draft a course",
+			notes: [],
+			state: "pending",
+			error: null,
+			document: "a.pdf",
+		};
+		const plan = { ...message.plan, steps: [step] };
+		const shows = async (changed: object) => {
+			const messages = [{ ...message, plan: { ...plan, ...changed } }];
+			monopane(
+				{ ...answers, "GET /assistant/messages": { conversationId: "asc_1", messages } },
+				MAY,
+			);
+			return (await agentPage(adminPage(PATH))).data?.exchanges[0]?.plan;
+		};
+		expect(await shows({})).toMatchObject({ waits: true, inConsole: true });
+		const started = { state: "done", steps: [{ ...step, state: "done", jobId: "job_1" }] };
+		expect(await shows(started)).toMatchObject({
+			inConsole: false,
+			state: "Approved",
+			says: "Every step started. The draft is under Courses once it is written.",
+		});
+	});
 });
 
 describe("an answer's links", () => {
