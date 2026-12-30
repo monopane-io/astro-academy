@@ -23,14 +23,32 @@ if (response) return response;
 		description="An AI tutor on the catalogue and on each lesson that answers people's questions from the academy's own courses, and names the lessons it used."
 	/>
 	<Tabs label="Settings" items={settingsTabs(Astro.url.pathname)} />
+	{
+		data.budget && (
+			<Alert class="mb-6" data-tutor-budget>
+				{data.budget.text}
+				{data.budget.needed && (
+					<>
+						{" "}
+						<TextLink href={AI_BUDGET_PATH}>Open AI budget</TextLink>
+					</>
+				)}
+			</Alert>
+		)
+	}
 
 	{
 		data.canChange ? (
 			<FormCard do="tutor" data-tutor-form>
 				<Checkbox label="Let signed-in people ask the tutor" name="enabled" checked={data.enabled} />
 				<p class="text-muted-foreground text-sm">
-					It answers only while it also has a monthly{" "}
-					<TextLink href={AI_BUDGET_PATH}>AI budget</TextLink> of its own, which an owner or admin sets. It never answers a question of a quiz someone has open. Each
+					{!data.budget && (
+						<>
+							It answers only while it also has a monthly{" "}
+							<TextLink href={AI_BUDGET_PATH}>AI budget</TextLink> of its own, which an owner or admin sets.{" "}
+						</>
+					)}
+					It never answers a question of a quiz someone has open. Each
 					conversation is kept 30 days, for the person only; the questions asked are in Monopane,
 					without names.
 				</p>

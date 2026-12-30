@@ -24,7 +24,8 @@ export const RELEASE_NOTES: readonly ReleaseNote[] = [
 		changes: [
 			"Settings, AI budget, lists what the included AI paid for by feature, beside what your budget paid.",
 			"The AI tutor has a monthly budget of its own in Settings, AI budget, so what people ask it no longer takes from what your team drafts and translates with. A tutor that is already on keeps using the team's budget until you set one.",
-			"Once Monopane opens its agent to your academy, the menu has an Agent button for people with a Monopane account. Ask it about your courses, people and training. It uses the same AI budget as the rest.",
+			"Settings, AI tutor, says whether a tutor that is on is answering, and from which budget, or why it answers nobody.",
+			"Once Monopane opens its agent to your academy, the menu has an Agent button for people with a Monopane account. Ask it about your courses, people and training. It uses the team's AI budget.",
 			"What the agent would change waits for you as a plan, step by step, and nothing changes until you approve it.",
 			"A lab from a lab company such as Skillable or Instruqt can open from its lesson in a new window, with the person signed in already, and their score comes back by itself. Your developer connects the lab company in Monopane's console.",
 			"With approval off, Settings, Approval now says how many parts still wait for review, so nothing is left unseen.",
