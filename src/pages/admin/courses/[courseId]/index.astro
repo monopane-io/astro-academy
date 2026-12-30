@@ -38,7 +38,7 @@ const packageFields = (pkg: { lessonId: string; activityId: string }) => ({
 ---
 
 <Admin title={course.title} minutesLeft={data.minutesLeft}>
-	<Notice done={data.done} error={data.error} />
+	<Notice done={data.done} keep={data.keep} error={data.error} />
 	<CourseHeader
 		course={course}
 		tab="lessons"

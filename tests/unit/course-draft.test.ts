@@ -92,6 +92,29 @@ describe("Draft a course", () => {
 		expect(location(done)).toMatch(/^\/admin\/courses\/crs_1\?done=Draft/);
 	});
 
+	it("says on the finished draft what was read of the document and what was not", async () => {
+		const kept = async (source: Record<string, unknown>) => {
+			monopane(
+				{
+					"GET /jobs/job_1": job("completed", 90, {
+						payload: { source },
+						result: { courseId: "crs_1" },
+					}),
+				},
+				WRITE,
+			);
+			const done = await draftCoursePage(adminPage("/admin/courses/draft?job=job_1"));
+			return new URL(location(done) ?? "", "http://localhost").searchParams.get("keep");
+		};
+		expect(
+			await kept({ kind: "pptx", pages: 10, littleText: 3, hiddenSlides: 2, speakerNotes: true }),
+		).toBe(
+			"The speaker notes were used too, not only what the slides show. 2 hidden slides were left out. 3 slides held too little text to use: pictures and scans are not read.",
+		);
+		expect(await kept({ kind: "pdf", pages: 8, littleText: 2 })).toBeNull();
+		expect(await kept({ kind: "text", pages: null })).toBeNull();
+	});
+
 	it("says why a draft was not made, in plain words only", async () => {
 		monopane(
 			{

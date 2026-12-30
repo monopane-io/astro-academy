@@ -28,9 +28,20 @@ const DRAFT_STALLED_SECONDS = 10 * 60;
 
 const AI_OFF = `Drafting a course uses AI, which is off in this academy or has used this month's budget. ${WHO_SETS_AI_BUDGET}`;
 
+/** What Monopane read of the document. */
+interface Source {
+	name?: string | null;
+	kind?: string;
+	pages?: number | null;
+	/** Pages, or slides that are shown, with too little text to use. */
+	littleText?: number;
+	hiddenSlides?: number;
+	speakerNotes?: boolean;
+}
+
 interface ApiJob {
 	status: "pending" | "running" | "completed" | "failed" | "cancelled";
-	payload: { source?: { name?: string | null } };
+	payload: { source?: Source };
 	result: { courseId?: string } | null;
 	error: string | null;
 	createdAt: string;
@@ -40,6 +51,27 @@ export interface DraftData extends AdminPage {
 	values: Record<string, string>;
 	/** The draft being written, from what, and for how long so far. */
 	drafting: { from: string; seconds: number } | null;
+}
+
+/** What the draft was written from that its author may not expect, and what was not read; "" when there is nothing to say. */
+function readingOf(source: Source = {}): string {
+	const { kind, pages, littleText = 0, hiddenSlides = 0, speakerNotes } = source;
+	const said: string[] = [];
+	if (speakerNotes) said.push("The speaker notes were used too, not only what the slides show.");
+	if (hiddenSlides > 0) {
+		said.push(
+			hiddenSlides === 1
+				? "1 hidden slide was left out."
+				: `${hiddenSlides} hidden slides were left out.`,
+		);
+	}
+	if (littleText > ((pages ?? 0) - hiddenSlides) / 4) {
+		const part = kind === "pptx" ? "slide" : "page";
+		said.push(
+			`${littleText} ${part}${littleText === 1 ? "" : "s"} held too little text to use: pictures and scans are not read.`,
+		);
+	}
+	return said.join(" ");
 }
 
 /** Sends the form's document or text to Monopane, and follows the job it starts. */
@@ -107,6 +139,8 @@ export function draftCoursePage(context: PageContext): Promise<PageResult<DraftD
 				context,
 				`/admin/courses/${encodeURIComponent(job.result.courseId)}`,
 				"Draft written. Read it through and change what it needs before you publish it.",
+				"",
+				readingOf(job.payload.source),
 			);
 		}
 		const seconds = Math.max(0, Math.floor((Date.now() - Date.parse(job.createdAt)) / 1000));

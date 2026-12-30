@@ -127,6 +127,22 @@ describe("the agent's page", () => {
 		});
 	});
 
+	it("says why a step failed in plain words, and never to try again", async () => {
+		const errorOf = async (error: string) => {
+			const steps = [{ ...message.plan.steps[0], state: "failed", error }];
+			const messages = [{ ...message, plan: { ...message.plan, state: "failed", steps } }];
+			const shown = { conversationId: "asc_1", messages };
+			monopane({ ...answers, "GET /assistant/messages": shown }, MAY);
+			return (await agentPage(adminPage(PATH))).data?.exchanges[0]?.plan;
+		};
+		const kept = await errorOf('A course with the address "ladders" already exists');
+		expect(kept?.steps[0]?.error).toBe('A course with the address "ladders" already exists');
+		expect(kept?.says).toContain("Any steps before it were done");
+		const coded = await errorOf('Request validation failed: {"formErrors":[]}');
+		expect(coded?.steps[0]?.error).toContain("could not do this step");
+		expect(JSON.stringify(coded)).not.toMatch(/try again|formErrors/i);
+	});
+
 	it("leaves a plan with a file to the console, and never says a draft still being written is done", async () => {
 		const step = {
 			line: "Draft a course",

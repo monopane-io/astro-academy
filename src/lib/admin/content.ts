@@ -27,6 +27,7 @@ import {
 	found,
 	go,
 	handle,
+	keepMessage,
 	mayChange,
 	minutesLeft,
 	signedIn,
@@ -895,6 +896,7 @@ export function courseOutlinePage(context: PageContext): Promise<PageResult<Cour
 			prices,
 			typedPrice: result.typed?.do === "add-price" ? result.typed : undefined,
 			done: doneMessage(context),
+			keep: keepMessage(context),
 			error: result.error,
 			minutesLeft: minutesLeft(session.expires),
 		};

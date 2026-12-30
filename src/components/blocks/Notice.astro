@@ -28,7 +28,7 @@ dismissed.searchParams.delete("done");
 {
 	keep && (
 		<Alert class="mb-6" data-admin-keep>
-			{keep} <a class="underline" href={`${dismissed.pathname}${dismissed.search}`}>{Astro.locals.t("notice.dismiss")}</a>
+			{keep}{" "}<a class="underline" href={`${dismissed.pathname}${dismissed.search}`}>{Astro.locals.t("notice.dismiss")}</a>
 		</Alert>
 	)
 }

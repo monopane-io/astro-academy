@@ -21,7 +21,7 @@ import {
 	signedIn,
 	text,
 } from "./pages";
-import { plainRefusal } from "./plain-words";
+import { unplainWords } from "./plain-words";
 
 export const AGENT_PATH = "/admin/agent";
 /** What Monopane lets someone do who may ask the agent: listed only where it is open to them. */
@@ -277,7 +277,7 @@ const PLAN_STATES: Record<ApiPlan["state"], Pick<AgentPlan, "state" | "badge" | 
 	failed: {
 		state: "Stopped",
 		badge: "destructive",
-		says: "It stopped at the step that failed. The steps after it did not run.",
+		says: "It stopped at the step that failed. Any steps before it were done; those after it did not run.",
 	},
 	cancelled: { state: "Cancelled", badge: "neutral", says: "Nothing was changed." },
 	expired: {
@@ -309,7 +309,12 @@ function planHere(plan: ApiPlan): AgentPlan {
 		}),
 		steps: plan.steps.map(({ error, ...step }) => ({
 			...step,
-			...(error ? { error: plainRefusal(0, error) } : {}),
+			// Never "try again": the steps before it would run a second time.
+			...(error && {
+				error: unplainWords(error).length
+					? "Monopane could not do this step. Ask the agent for what is left."
+					: error,
+			}),
 		})),
 	};
 }
