@@ -70,6 +70,7 @@ import {
 	isEmbeddedLab,
 	labEmbed,
 	labSteps,
+	opensAtProvider,
 	stepLabel,
 	stepMessage,
 } from "./labs";
@@ -165,7 +166,7 @@ import {
 	labStanding,
 	latestPracticeResult,
 	launchActivity,
-	launchProviderCourse,
+	launchAtProvider,
 	lessonOpenings,
 	listAgentKeys,
 	listAllOffers,
@@ -2397,10 +2398,12 @@ export interface LabStepView {
 export interface LabView extends ActivityBase {
 	type: "lab";
 	description: string | null;
-	/** A lab checked step by step; empty for an embedded one. */
+	/** A lab checked step by step; empty for any other. */
 	steps: LabStepView[];
-	/** "2 of 3 steps passed", or null for an embedded lab. */
+	/** "2 of 3 steps passed", or null for a lab with no steps. */
 	summary: string | null;
+	/** It opens at a lab provider, in a new window. */
+	opens: boolean;
 	/** An embedded lab's frame. */
 	embed: LabEmbed | null;
 	/** Why the lab cannot be shown, in words for the user. */
@@ -2753,6 +2756,18 @@ export function activityView(
 	}
 	if (activity.type === "lab") {
 		const description = text(config.description);
+		if (opensAtProvider(config)) {
+			return {
+				...base,
+				type: "lab",
+				description,
+				steps: [],
+				summary: null,
+				opens: true,
+				embed: null,
+				problem: providerProblems.has(activity.id) ? t("lessonPage.labUnavailable") : null,
+			};
+		}
 		if (isEmbeddedLab(config)) {
 			const embed = labEmbed(config);
 			return {
@@ -2761,6 +2776,7 @@ export function activityView(
 				description,
 				steps: [],
 				summary: null,
+				opens: false,
 				embed,
 				problem: embed ? null : t("lessonPage.labUnavailable"),
 			};
@@ -2791,6 +2807,7 @@ export function activityView(
 			description,
 			steps,
 			summary: t("lessonPage.labPassed", { passed, count: steps.length }),
+			opens: false,
 			embed: null,
 			problem: standing || preview ? null : t("lessonPage.labUnread"),
 		};
@@ -2939,7 +2956,7 @@ export async function lessonPage(context: PageContext): Promise<PageResult<Lesso
 		Promise.all([
 			Promise.all(
 				ofType("lab")
-					.filter((activity) => !isEmbeddedLab(activity.config))
+					.filter(({ config }) => !isEmbeddedLab(config) && !opensAtProvider(config))
 					.map(
 						async (activity) =>
 							[
@@ -3118,7 +3135,7 @@ export async function lessonPage(context: PageContext): Promise<PageResult<Lesso
 				stale = activity.id;
 			}
 			// A wait or no attempt left shows on the quiz as it is drawn below.
-		} else if (activity.type === "lab") {
+		} else if (activity.type === "lab" && !opensAtProvider(activity.config)) {
 			// "Check my work": Monopane asks the project's backend, and the page
 			// shows what it said. Nothing here can mark a lab done.
 			const stepId = form.get("stepId");
@@ -3126,11 +3143,11 @@ export async function lessonPage(context: PageContext): Promise<PageResult<Lesso
 			const run = await runLabCheck(enrollment.id, activity.id, stepId);
 			if (run.ran) return respond(context.redirect(`${here}#${activity.id}`, 303));
 			refused = { activityId: activity.id, stepId, text: checkProblemText(run, context.locals.t) };
-		} else if (activity.type === "provider") {
-			// "Start the course": a link to the provider's player that works
+		} else if (activity.type === "provider" || activity.type === "lab") {
+			// "Start the course" or "Open the lab": a link to the provider that works
 			// once, asked for now. The form opens in a new window, which goes on
-			// to the player, or back to the lesson saying why it did not open.
-			const launched = await launchProviderCourse(enrollment.id, activity.id);
+			// there, or back to the lesson saying why it did not open.
+			const launched = await launchAtProvider(enrollment.id, activity.id);
 			if ("url" in launched) return respond(context.redirect(launched.url, 303));
 			// What the provider said is logged: words in the address could be anyone's.
 			if (launched.message) console.warn("The provider refused a launch:", launched.message);

@@ -609,6 +609,10 @@ export default {
 	"lab.notDone": "Non terminé",
 	"lab.checkMyWork": "Vérifier mon travail",
 	"lab.passStepBefore": "Réussissez d’abord l’étape précédente.",
+	"lab.open": "Ouvrir l’atelier",
+	"lab.openAgain": "Rouvrir l’atelier",
+	"lab.opensInNewWindow":
+		"L’atelier s’ouvre dans une nouvelle fenêtre, où vous êtes déjà connecté. Votre résultat est renvoyé ici : rechargez cette page pour le voir.",
 	"labs.notChecked": "Non vérifiée",
 	"labs.passed": "Réussie",
 	"labs.notPassedYet": "Pas encore réussie",

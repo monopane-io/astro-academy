@@ -1336,13 +1336,13 @@ export async function launchActivity(enrollmentId: string, activityId: string): 
 // player, in a new window: Monopane hands out a link to it that works once,
 // for this user, and reads their completion back from the provider.
 
-/** The provider's player for this user, or why it cannot open. */
+/** The provider's player or lab for this user, or why it cannot open. */
 export type ProviderLaunch =
 	| { url: string }
 	| { problem: "withdrawn" | "not-connected" | "refused" | "unavailable"; message: string | null };
 
-/** Asks Monopane for a link to the provider's player: it works once, so ask at each start. */
-export async function launchProviderCourse(
+/** Asks Monopane for a link to a content or lab provider: it works once, so ask at each start. */
+export async function launchAtProvider(
 	enrollmentId: string,
 	activityId: string,
 ): Promise<ProviderLaunch> {
@@ -1358,6 +1358,7 @@ export async function launchProviderCourse(
 		case "PROVIDER_COURSE_WITHDRAWN":
 			return { problem: "withdrawn", message: null };
 		case "CONTENT_CONNECTION_MISSING":
+		case "LAB_PROVIDER_NOT_READY":
 		case "PROVIDER_CREDENTIAL_REFUSED":
 			return { problem: "not-connected", message: null };
 		case "PROVIDER_REFUSED":

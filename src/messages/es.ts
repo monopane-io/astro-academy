@@ -599,6 +599,10 @@ export default {
 	"lab.notDone": "Sin hacer",
 	"lab.checkMyWork": "Comprobar mi trabajo",
 	"lab.passStepBefore": "Primero supera el paso anterior.",
+	"lab.open": "Abrir el laboratorio",
+	"lab.openAgain": "Volver a abrir el laboratorio",
+	"lab.opensInNewWindow":
+		"El laboratorio se abre en una ventana nueva, donde ya has iniciado sesión. Tu resultado se envía aquí: recarga esta página para verlo.",
 	"labs.notChecked": "Sin comprobar",
 	"labs.passed": "Superado",
 	"labs.notPassedYet": "Aún no superado",

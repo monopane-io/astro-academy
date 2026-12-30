@@ -6,7 +6,8 @@
  * this user has done the step and keeps the answer (seed/lab-check-endpoint.mjs
  * is such a backend). A lab in `embed` mode runs at a lab provider and is
  * shown here in a frame; the project's backend reports it done to Monopane
- * when the provider says so.
+ * when the provider says so. A lab in `lti` mode opens at a lab provider in a
+ * new window, signed in, and the provider sends its score to Monopane.
  */
 import { httpsFrame } from "./embeds";
 import type { MessageKey, Translate } from "./i18n";
@@ -52,6 +53,11 @@ type Config = Record<string, unknown>;
 /** Whether a lab is shown from a lab provider rather than checked step by step. */
 export function isEmbeddedLab(config: Config | undefined): boolean {
 	return config?.mode === "embed";
+}
+
+/** Whether a lab opens at a lab provider in a new window, signed in there. */
+export function opensAtProvider(config: Config | undefined): boolean {
+	return config?.mode === "lti";
 }
 
 /** An embedded lab's frame, or null unless its address is an https one. */

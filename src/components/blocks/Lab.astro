@@ -10,7 +10,8 @@ import ActivityHeader from "./ActivityHeader.astro";
  * A hands-on lab. Checked step by step: each step on the track, with what to
  * do, where the user stands, what the check said, and "Check my work" (sent
  * in place, so the page does not reload). Embedded: the lab provider's page
- * in a frame, which the project's backend reports done.
+ * in a frame, which the project's backend reports done. Or opened at the lab
+ * provider in a new window: browsers block the provider's cookies in a frame.
  */
 interface Props {
 	lab: LabView;
@@ -104,6 +105,20 @@ const track = { not_checked: "todo", passed: "done", failed: "started", error: "
 			loading="lazy"
 			data-lab-frame
 		/>
+	)
+}
+
+{
+	lab.opens && (
+		<>
+			{!lab.done && <p class="text-muted-foreground">{t("lab.opensInNewWindow")}</p>}
+			<form method="post" action={action} target="_blank" data-astro-reload>
+				<input type="hidden" name="activityId" value={lab.id} />
+				<Button size="lg" type="submit" disabled={preview}>
+					{lab.done ? t("lab.openAgain") : t("lab.open")}
+				</Button>
+			</form>
+		</>
 	)
 }
 

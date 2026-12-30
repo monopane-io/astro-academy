@@ -605,6 +605,10 @@ export default {
 	"lab.notDone": "Nicht erledigt",
 	"lab.checkMyWork": "Meine Arbeit prüfen",
 	"lab.passStepBefore": "Bestehen Sie zuerst den Schritt davor.",
+	"lab.open": "Übungslabor öffnen",
+	"lab.openAgain": "Übungslabor erneut öffnen",
+	"lab.opensInNewWindow":
+		"Das Übungslabor öffnet sich in einem neuen Fenster, in dem Sie bereits angemeldet sind. Ihr Ergebnis wird hierher gesendet: Laden Sie diese Seite neu, um es zu sehen.",
 	"labs.notChecked": "Nicht geprüft",
 	"labs.passed": "Bestanden",
 	"labs.notPassedYet": "Noch nicht bestanden",

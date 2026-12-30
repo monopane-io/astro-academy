@@ -228,6 +228,61 @@ describe("a lesson", () => {
 		warn.mockRestore();
 		expect(location(result)).toBe("/courses/sql/lsn_1?problem=refused&activity=act_1#act_1");
 	});
+
+	it("opens a lab at its provider, or comes back saying it cannot be shown", async () => {
+		const lab = {
+			id: "act_1",
+			type: "lab",
+			title: "Restore it",
+			position: 0,
+			status: "published",
+			config: { mode: "lti", providerId: "lbp_1", launchUrl: "https://labs.example.com/42" },
+		};
+		const answers = {
+			"GET /courses": list([COURSE]),
+			"GET /courses/crs_1/modules": list([]),
+			"GET /courses/crs_1/lessons": list([
+				{ id: "lsn_1", title: "One", moduleId: null, position: 0, status: "published" },
+			]),
+			"GET /users/usr_1/enrollments": list([
+				{ id: "enr_1", courseId: "crs_1", userId: "usr_1", status: "active" },
+			]),
+			"GET /courses/crs_1/lessons/lsn_1/activities": list([lab]),
+			"GET /activities": list([{ ...lab, lessonId: "lsn_1" }]),
+			"GET /users/usr_1/assignments": list([]),
+			"GET /enrollments/enr_1/progress": list([]),
+		};
+		const open = (launch: unknown) => {
+			monopane({ ...answers, "POST /enrollments/enr_1/activities/act_1/launch": launch });
+			return lessonPage(
+				userPage("/courses/sql/lsn_1", {
+					form: { activityId: "act_1" },
+					params: { slug: "sql", lessonId: "lsn_1" },
+				}).context,
+			);
+		};
+		const url = "https://labs.example.com/login?iss=x";
+		expect(location(await open({ url, expiresAt: "2027-01-01T00:00:00Z" }))).toBe(url);
+		const refused = new Response(JSON.stringify({ error: { code: "LAB_PROVIDER_NOT_READY" } }), {
+			status: 409,
+			headers: { "Content-Type": "application/json" },
+		});
+		expect(location(await open(refused))).toBe(
+			"/courses/sql/lsn_1?problem=not-connected&activity=act_1#act_1",
+		);
+
+		monopane(answers);
+		const page = await lessonPage(
+			userPage("/courses/sql/lsn_1?problem=not-connected&activity=act_1", {
+				params: { slug: "sql", lessonId: "lsn_1" },
+			}).context,
+		);
+		expect(page.data?.activities).toMatchObject([
+			{ type: "lab", opens: true, steps: [], problem: "This lab cannot be shown right now." },
+		]);
+		// It has no steps to check, so nothing asks where they stand.
+		expect(calls.some((call) => call.pathname.endsWith("/checks"))).toBe(false);
+	});
 });
 
 describe("a course or module that is one SCORM package", () => {

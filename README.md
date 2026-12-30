@@ -417,10 +417,11 @@ A path is courses taken one after another, with a certificate at the end (`/path
 
 ### Hands-on labs
 
-A `lab` activity is work the user does in your real product, checked by your product. It comes in two forms:
+A `lab` activity is work the user does in your real product, checked by your product, or done at a lab provider. It comes in three forms:
 
 - **Checked step by step** (`"mode": "check"`). Each step has instructions and a `checkUrl` on your own backend. When the user presses "Check my work", Monopane sends that address a signed request naming the user (`externalId`, your own ID for them) and the step; your backend looks at its own data and answers `{ "passed": true }` or `{ "passed": false, "message": "..." }`. The lesson shows each step's state and your message, without reloading the page. When every step has passed, the activity is done. [`seed/lab-check-endpoint.mjs`](seed/lab-check-endpoint.mjs) is such an endpoint, with the signature check; it says what the request holds. The signing secret is made in the Monopane console (project Settings, Webhooks, under Lab checks); without one, checks are refused.
 - **Embedded** (`"mode": "embed"`, an `embedUrl` and an optional `height`): a lab from a lab provider (or your own sandbox), shown in a frame. When the provider tells your backend the user finished, your backend marks the activity completed through Monopane's progress API with the project's key. The frame gets the `sandbox` and `allow` that lab providers' embed codes ask for (`src/lib/labs.ts`, where to add one a provider needs), and only that lesson's page may frame the lab's address: it is always loaded whole, never swapped in place, so the browser applies its own Content-Security-Policy.
+- **Opened at a lab provider** (`"mode": "lti"`, a `providerId`, a `launchUrl` and an optional `passingThreshold`): a lab at a provider that takes LTI 1.3, such as Skillable or Instruqt. "Open the lab" opens it in a new window, where the user is signed in already, and the provider sends the score to Monopane, which marks the activity done. An owner or admin registers the provider in the Monopane console (project Settings, Webhooks, under Lab providers). See https://monopane.io/docs/labs.md.
 
 Labs are made through the API, an SDK or the connector (`createActivity` with `"type": "lab"`); the admin area shows them and changes their titles.
 

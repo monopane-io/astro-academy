@@ -587,6 +587,10 @@ export default {
 	"lab.notDone": "Not done",
 	"lab.checkMyWork": "Check my work",
 	"lab.passStepBefore": "Pass the step before this one first.",
+	"lab.open": "Open the lab",
+	"lab.openAgain": "Open the lab again",
+	"lab.opensInNewWindow":
+		"The lab opens in a new window, where you are signed in already. Your result is sent back here: reload this page to see it.",
 	"labs.notChecked": "Not checked",
 	"labs.passed": "Passed",
 	"labs.notPassedYet": "Not passed yet",

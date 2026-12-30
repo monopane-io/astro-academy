@@ -25,6 +25,7 @@ export const RELEASE_NOTES: readonly ReleaseNote[] = [
 			"The AI tutor has a monthly budget of its own in Settings, AI budget, so what people ask it no longer takes from what your team drafts and translates with. A tutor that is already on keeps using the team's budget until you set one.",
 			"Once Monopane opens its agent to your academy, the menu has an Agent button for people with a Monopane account. Ask it about your courses, people and training. It uses the same AI budget as the rest.",
 			"What the agent would change waits for you as a plan, step by step, and nothing changes until you approve it.",
+			"A lab from a lab company such as Skillable or Instruqt can open from its lesson in a new window, with the person signed in already, and their score comes back by itself. Your developer connects the lab company in Monopane's console.",
 		],
 	},
 	{
