@@ -679,8 +679,9 @@ There are four layers, and a page only uses the one above it:
 
 [`DESIGN.md`](DESIGN.md) is the guide to building a page from these: who the
 pages are for, which shape fits which content, the pieces by name, and the
-habits to refuse. Give it to a coding agent before asking it for a page, and
-read it yourself before adding one.
+habits to refuse. Read it before adding a page. A coding agent is sent to it by
+[`AGENTS.md`](AGENTS.md), which most load by themselves (`CLAUDE.md` has Claude
+Code read the same file).
 
 `npm run dev` and open `/design` to see every component in every variant on
 one page. A built site does not have that page.
