@@ -33,6 +33,7 @@ import {
 	listUserEnrollments,
 	updateEnrollment,
 	updateProgress,
+	upsertUser,
 	verifyCredential,
 } from "@monopane/sdk";
 import type { SsoStartInput } from "./auth/single-sign-on";
@@ -828,20 +829,15 @@ export async function findOrCreateUser(
 ): Promise<User> {
 	const metadata: Record<string, unknown> = { ...identity.metadata };
 	if (identity.emailVerified !== undefined) metadata.emailVerified = identity.emailVerified;
-	// `upsertUser` is newer than the SDK version this site is on, so the route
-	// is called through the SDK's own client, with the same key and environment.
-	const { data, error } = await client.put({
-		security: bearer,
-		url: "/projects/{projectId}/users/by-external-id/{externalId}",
+	const { data, error } = await upsertUser({
 		path: { projectId: project(), externalId: identity.id },
-		headers: { "Content-Type": "application/json" },
 		body: {
 			displayName: identity.name,
 			...(options.emailVerified ? { email: identity.email } : {}),
 			...(Object.keys(metadata).length > 0 ? { metadata } : {}),
 		},
 	});
-	if (data) return data as User;
+	if (data) return data;
 	// The academy lets in only people it knows (`signIn.access`), and this is not one.
 	if ((error as { error?: { code?: string } })?.error?.code === "NOT_INVITED")
 		throw new NotInvited();
@@ -988,12 +984,10 @@ export async function listEnrollments(userId: string): Promise<EnrollmentWithPro
 function everyEnrollment(userId: string): Promise<EnrollmentWithProgress[]> {
 	return startedAhead(`enrollments:${userId}`, () =>
 		all(async (cursor) => {
-			// Passed as a variable: `include` is newer than some versions of the SDK's types.
-			const query = { limit: 100, cursor, include: "progress" };
 			const { data } = await listUserEnrollments({
 				throwOnError: true,
 				path: { projectId: project(), userId },
-				query,
+				query: { limit: 100, cursor, include: "progress" },
 			});
 			return data as {
 				data: EnrollmentWithProgress[];
