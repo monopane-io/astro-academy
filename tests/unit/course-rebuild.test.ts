@@ -70,11 +70,11 @@ describe("Rebuild an old course", () => {
 			adminPage(PATH, { form: { do: "package-addresses", packages: "[]", rights: "on" } }),
 		);
 		expect(response?.status).toBe(400);
-		expect(await response?.text()).toContain("under Settings, AI");
+		expect(await response?.text()).toContain("sets the monthly AI budget in Settings.");
 		const read = await rebuildCoursePage(
 			adminPage(PATH, { form: { do: "read-files", job: "job_1" } }),
 		);
-		expect(read.data?.error).toContain("under Settings, AI");
+		expect(read.data?.error).toContain("sets the monthly AI budget in Settings.");
 		// A job that met the limit part way.
 		monopane(
 			{
@@ -84,7 +84,7 @@ describe("Rebuild an old course", () => {
 			WRITE,
 		);
 		const failed = await rebuildCoursePage(adminPage(`${PATH}?job=job_1`));
-		expect(failed.data?.error).toContain("under Settings, AI");
+		expect(failed.data?.error).toContain("sets the monthly AI budget in Settings.");
 	});
 
 	it("shows the outline with what it cost and what the draft would, and makes it on a yes", async () => {

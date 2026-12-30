@@ -5,6 +5,7 @@
  * finding linked to the lesson or quiz to change. Without `canChange` it is
  * shown with no buttons.
  */
+import { aiBudgetLink } from "../../lib/admin/ai-budget";
 import type { FindingRow, RehearsalView } from "../../lib/admin/rehearsal";
 import Alert from "../ui/Alert.astro";
 import Badge from "../ui/Badge.astro";
@@ -22,6 +23,7 @@ interface Props {
 
 const { rehearsal, canChange } = Astro.props;
 const { running, latest } = rehearsal;
+const budgetLink = aiBudgetLink(rehearsal.budget ?? undefined);
 // What is not dismissed first; the rest of it, and what is, behind a line each.
 const groups: { rows: FindingRow[]; folded?: string }[] = latest
 	? [
@@ -69,7 +71,14 @@ const summary =
 					/>
 				)
 			}
-			{canChange && rehearsal.budget && <Alert data-rehearsal-budget>{rehearsal.budget}</Alert>}
+			{
+				canChange && rehearsal.budget && (
+					<Alert data-rehearsal-budget>
+						{rehearsal.budget}
+						{budgetLink && <> <TextLink href={budgetLink.href}>{budgetLink.label}</TextLink></>}
+					</Alert>
+				)
+			}
 			{
 				rehearsal.failed && (
 					<Alert variant="error" data-import-failed>

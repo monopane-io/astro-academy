@@ -1,0 +1,56 @@
+---
+import Facts from "../../../components/blocks/Facts.astro";
+import FormCard from "../../../components/blocks/FormCard.astro";
+import Notice from "../../../components/blocks/Notice.astro";
+import PageHeader from "../../../components/blocks/PageHeader.astro";
+import Tabs from "../../../components/blocks/Tabs.astro";
+import Alert from "../../../components/ui/Alert.astro";
+import Button from "../../../components/ui/Button.astro";
+import Checkbox from "../../../components/ui/Checkbox.astro";
+import Admin from "../../../layouts/Admin.astro";
+import { approvalPage } from "../../../lib/admin/approval";
+import { settingsTabs } from "../../../lib/admin/settings";
+
+const { response, data } = await approvalPage(Astro);
+if (response) return response;
+---
+
+<Admin title="Approval" minutesLeft={data.minutesLeft}>
+	<Notice done={data.done} error={data.error} />
+	<PageHeader
+		title="Approval"
+		description="A second pair of eyes before anything is published. What is submitted waits on the Review page until an owner or admin approves it or sends it back."
+	/>
+	<Tabs label="Settings" items={settingsTabs(Astro.url.pathname)} />
+
+	{
+		data.canChange ? (
+			<FormCard do="approval" data-approval-form>
+				<Checkbox
+					label="Publishing waits for approval"
+					name="enabled"
+					checked={data.enabled}
+				/>
+				<p class="text-muted-foreground text-sm">
+					Everyone but owners and admins then changes drafts and submits them for review. Only an
+					owner or admin publishes, or changes what is published or in review. Coding agents never
+					approve.
+				</p>
+				<Button slot="actions" variant="primary" type="submit">
+					Save
+				</Button>
+			</FormCard>
+		) : (
+			<>
+				<Facts
+					class="max-w-form"
+					items={[{ name: "Publishing waits for approval", value: data.enabled ? "Yes" : "No" }]}
+					data-approval-settings
+				/>
+				<Alert class="mt-10" data-settings-read-only>
+					Only the academy's owners and admins with a Monopane account can change this.
+				</Alert>
+			</>
+		)
+	}
+</Admin>

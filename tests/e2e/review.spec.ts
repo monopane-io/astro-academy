@@ -1,8 +1,7 @@
 import { type Page, expect, test } from "@playwright/test";
 
 /**
- * Approval before publishing. An owner turns it on (through Monopane, as the
- * console would); the site's key, as an agent would, makes a course with a
+ * Approval before publishing. An owner turns it on in Settings, Approval; the site's key, as an agent would, makes a course with a
  * lesson and submits both for review. In the admin area the owner finds
  * Review in the menu, the course and lesson in it with "In review" on the
  * course list, approves the course, which publishes it, and sends the lesson
@@ -34,10 +33,10 @@ async function api(method: string, path: string, body?: unknown, token = KEY) {
 	return json as Record<string, unknown> & { id: string };
 }
 
-/** Approval on or off, which only an owner or admin sets, as themselves. */
-async function setApproval(on: boolean) {
+/** Approval off again, which only an owner or admin sets, as themselves. */
+async function approvalOff() {
 	const { token } = await api("POST", "/auth/login", { email: EMAIL, password: PASSWORD });
-	await api("PATCH", "", { contentApproval: on }, token as string);
+	await api("PATCH", "", { contentApproval: false }, token as string);
 }
 
 async function signInAsAdmin(page: Page) {
@@ -55,13 +54,18 @@ const ready = Boolean(API && KEY && PROJECT && EMAIL && PASSWORD);
 test.describe("approval before publishing", () => {
 	test.skip(!ready, "Monopane's address, a key or an admin is not set");
 	test.afterAll(async () => {
-		if (ready) await setApproval(false);
+		if (ready) await approvalOff();
 	});
 
 	test("a key submits a course for review, and an owner approves it on the Review page", async ({
 		page,
 	}) => {
-		await setApproval(true);
+		await signInAsAdmin(page);
+		await page.goto("/admin/settings/approval");
+		await page.getByLabel("Publishing waits for approval").check();
+		await page.getByRole("button", { name: "Save" }).click();
+		await expect(page.getByText("Saved: publishing waits for approval")).toBeVisible();
+
 		const stamp = Date.now().toString(36);
 		const course = await api("POST", "/courses", {
 			title: `Reviewed ${stamp}`,
@@ -77,7 +81,6 @@ test.describe("approval before publishing", () => {
 		await api("PATCH", `/courses/${course.id}`, { status: "in_review" });
 		await api("PATCH", `/courses/${course.id}/lessons/${lesson.id}`, { status: "in_review" });
 
-		await signInAsAdmin(page);
 		await page.goto("/admin/courses");
 		await expect(
 			page.locator(`[data-admin-course="reviewed-${stamp}"]`).getByText("In review"),

@@ -102,7 +102,7 @@ describe("a course's rehearsal", () => {
 
 	it("says there is no AI budget, or that it is spent, before the press", async () => {
 		const off = await open({ "GET /ai/budget": { monthlyLimit: 0, spent: 0 } });
-		expect(off.view?.budget).toMatch(/off in this academy. An owner or admin .* Settings, AI\.$/);
+		expect(off.view?.budget).toMatch(/off in this academy. An owner or admin .* in Settings\.$/);
 		const spent = await open({ "GET /ai/budget": { monthlyLimit: 5, spent: 5.2 } });
 		expect(spent.view?.budget).toMatch(/budget is spent. An owner or admin/);
 		expect((await open({ "GET /ai/budget": refusal(403, "No") })).view?.budget).toBeNull();
@@ -121,7 +121,9 @@ describe("a course's rehearsal", () => {
 			},
 			WRITE,
 		);
-		expect((await post({ do: "rehearse" })).data?.error).toContain("under Settings, AI");
+		expect((await post({ do: "rehearse" })).data?.error).toContain(
+			"sets the monthly AI budget in Settings.",
+		);
 	});
 
 	it("shows one under way, and another course's not", async () => {

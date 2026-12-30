@@ -1,0 +1,81 @@
+---
+import Facts from "../../../components/blocks/Facts.astro";
+import FormCard from "../../../components/blocks/FormCard.astro";
+import Notice from "../../../components/blocks/Notice.astro";
+import PageHeader from "../../../components/blocks/PageHeader.astro";
+import Section from "../../../components/blocks/Section.astro";
+import Table from "../../../components/blocks/Table.astro";
+import Tabs from "../../../components/blocks/Tabs.astro";
+import Alert from "../../../components/ui/Alert.astro";
+import Button from "../../../components/ui/Button.astro";
+import Field from "../../../components/ui/Field.astro";
+import Admin from "../../../layouts/Admin.astro";
+import { aiBudgetPage } from "../../../lib/admin/ai-budget";
+import { settingsTabs } from "../../../lib/admin/settings";
+
+const { response, data } = await aiBudgetPage(Astro);
+if (response) return response;
+---
+
+<Admin title="AI budget" minutesLeft={data.minutesLeft}>
+	<Notice done={data.done} error={data.error} />
+	<PageHeader
+		title="AI budget"
+		description="What the academy's AI features may spend each month: the tutor, drafting, rebuilding, translating and rehearsing courses, and keeping lessons up to date. They stop once it is spent, until the next month or a higher budget."
+	/>
+	<Tabs label="Settings" items={settingsTabs(Astro.url.pathname)} />
+
+	{
+		data.canChange ? (
+			<FormCard do="ai-budget" data-ai-budget-form>
+				<Field
+					label="US dollars a month"
+					name="monthlyLimit"
+					type="number"
+					inputmode="decimal"
+					min="0"
+					max="100000"
+					step="0.01"
+					required
+					narrow
+					value={data.value}
+					error={data.errors.monthlyLimit}
+					hint="0 turns these features off. Amounts are what the AI models cost at their list price."
+				/>
+				<Button slot="actions" variant="primary" type="submit">
+					Save
+				</Button>
+			</FormCard>
+		) : (
+			<>
+				<Facts
+					class="max-w-form"
+					items={[{ name: "AI budget", value: data.budget }]}
+					data-ai-budget-settings
+				/>
+				<Alert class="mt-10" data-settings-read-only>
+					Only the academy's owners and admins with a Monopane account can change the AI budget.
+				</Alert>
+			</>
+		)
+	}
+
+	<Section title="This month" description={`${data.spent}. Import brand is counted here and never stopped.`} id="spent">
+		{
+			data.features.length > 0 && (
+				<Table
+					label="Spent this month by feature"
+					columns={[{ label: "Feature" }, { label: "Spent", align: "right" }]}
+					data-ai-spent
+				>
+					{data.features.map((feature) => (
+						<tr>
+							<td>{feature.name}</td>
+							<td class="text-end tabular-nums">{feature.cost}</td>
+						</tr>
+					))}
+				</Table>
+			)
+		}
+	</Section>
+</Admin>

@@ -39,6 +39,8 @@ export const SETTINGS_PATH = "/admin/settings";
 export const DOMAIN_PATH = `${SETTINGS_PATH}/domain`;
 export const POINTS_PATH = `${SETTINGS_PATH}/points`;
 export const TUTOR_PATH = `${SETTINGS_PATH}/tutor`;
+export const AI_BUDGET_PATH = `${SETTINGS_PATH}/ai-budget`;
+export const APPROVAL_PATH = `${SETTINGS_PATH}/approval`;
 export const SANITY_PATH = `${SETTINGS_PATH}/sanity`;
 export const WRITING_STYLE_PATH = `${SETTINGS_PATH}/writing-style`;
 
@@ -54,6 +56,8 @@ export function settingsTabs(path: string) {
 		},
 		{ href: POINTS_PATH, label: "Points", current: path.startsWith(POINTS_PATH) },
 		{ href: TUTOR_PATH, label: "AI tutor", current: path.startsWith(TUTOR_PATH) },
+		{ href: AI_BUDGET_PATH, label: "AI budget", current: path.startsWith(AI_BUDGET_PATH) },
+		{ href: APPROVAL_PATH, label: "Approval", current: path.startsWith(APPROVAL_PATH) },
 		{ href: SANITY_PATH, label: "Sanity", current: path.startsWith(SANITY_PATH) },
 		{
 			href: WRITING_STYLE_PATH,

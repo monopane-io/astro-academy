@@ -13,12 +13,16 @@ import Badge from "../../../components/ui/Badge.astro";
 import Button from "../../../components/ui/Button.astro";
 import Checkbox from "../../../components/ui/Checkbox.astro";
 import Field from "../../../components/ui/Field.astro";
+import TextLink from "../../../components/ui/TextLink.astro";
 import Admin from "../../../layouts/Admin.astro";
+import { aiBudgetLink } from "../../../lib/admin/ai-budget";
 import { rebuildCoursePage } from "../../../lib/admin/course-rebuild";
 import { mayChange } from "../../../lib/admin/pages";
+import { AI_BUDGET_PATH } from "../../../lib/admin/settings";
 
 const { response, data } = await rebuildCoursePage(Astro);
 if (response) return response;
+const budgetLink = aiBudgetLink(data.error);
 const canChange = await mayChange(Astro, "project.content.write");
 const { values, working, outline, rebuilt, earlier } = data;
 const job = Astro.url.searchParams.get("job") ?? "";
@@ -94,6 +98,7 @@ const lists = (
 					{data.error && (
 						<Alert variant="error" class="mb-6" data-import-failed>
 							{data.error}
+							{budgetLink && <> <TextLink href={budgetLink.href}>{budgetLink.label}</TextLink></>}
 						</Alert>
 					)}
 					{working ? (
@@ -170,7 +175,8 @@ const lists = (
 							<p class="text-muted-foreground text-sm">
 								Its text and pictures are read by Anthropic's Claude, and its recordings are turned into text by
 								Cloudflare Workers AI. Monopane deletes the files once the draft is made, when you ask, and after 7
-								days at the latest. Reading them counts towards the project's monthly AI budget; you see what the
+								days at the latest. Reading them counts towards the monthly{" "}
+								<TextLink href={AI_BUDGET_PATH}>AI budget</TextLink>; you see what the
 								rest would cost before you approve it.
 							</p>
 							<p class="text-muted-foreground text-sm" role="status" aria-live="polite" hidden data-package-progress></p>

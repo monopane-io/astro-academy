@@ -22,6 +22,8 @@ export const RELEASE_NOTES: readonly ReleaseNote[] = [
 	{
 		date: "2026-12-29",
 		changes: [
+			"Settings has an AI budget tab: what the academy's AI may spend each month, and what each feature has spent in this one. Owners and admins with a Monopane account change it here instead of in Monopane's console.",
+			"Settings has an Approval tab, where an owner or admin with a Monopane account turns approval before publishing on or off.",
 			"Required training says, under the report, how many of your company's AI agents have passed every course marked for agents.",
 			"A course's page has a Rehearsal: AI readers take the course before people do and say what does not work, each finding linked to the lesson or quiz to change. It uses the monthly AI budget.",
 		],

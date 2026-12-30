@@ -490,7 +490,7 @@ name. Learners is People, Required training, Grading, Live sessions,
 Discussions and Reports: live training's day-to-day work is people (who registered, who is
 waiting, who came), while what a session teaches is a lesson's activity,
 edited under Content. Review, under Content, is in the menu only while the
-academy asks for approval before publishing: a course, module, lesson,
+academy asks for approval before publishing (Settings, Approval): a course, module, lesson,
 activity or path is then Draft, In review or Published (`STATES` in
 `src/lib/admin/state.ts`, its badge on every list and editor), and its
 publish button reads "Submit for review" for someone who may not approve

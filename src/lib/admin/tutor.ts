@@ -3,7 +3,7 @@ import type { PageContext, PageResult } from "../pages";
  * Settings, AI tutor: whether signed-in people may ask the tutor about the
  * academy's courses, on the catalogue and on each lesson. Monopane keeps the
  * setting per environment and answers only while the academy also has a
- * monthly AI budget, which an owner or admin sets in Monopane's console.
+ * monthly AI budget, which an owner or admin sets beside it (Settings, AI budget).
  * Owners and admins change it; anyone else signed in sees it as text.
  */
 import { AdminRequestFailed } from "./api";

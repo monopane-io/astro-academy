@@ -8,6 +8,7 @@
  * this site's server to Monopane with the form, and neither keeps it.
  */
 import type { PageContext, PageResult } from "../pages";
+import { WHO_SETS_AI_BUDGET } from "./ai-budget";
 import { type AdminApi, AdminRequestFailed } from "./api";
 import { type AdminPage, doneMessage, go, handle, minutesLeft, signedIn, text } from "./pages";
 import { unplainWords } from "./plain-words";
@@ -25,8 +26,7 @@ const LARGEST_DOCUMENT = 10 * 1024 * 1024;
 /** Still running after this long, a draft was cut short (Monopane restarted under it). */
 const DRAFT_STALLED_SECONDS = 10 * 60;
 
-const AI_OFF =
-	"Drafting a course uses AI, which is off in this academy or has used this month's budget. An owner or admin of the project sets the monthly AI budget in Monopane's console, under Settings, AI.";
+const AI_OFF = `Drafting a course uses AI, which is off in this academy or has used this month's budget. ${WHO_SETS_AI_BUDGET}`;
 
 interface ApiJob {
 	status: "pending" | "running" | "completed" | "failed" | "cancelled";

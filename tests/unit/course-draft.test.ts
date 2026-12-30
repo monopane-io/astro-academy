@@ -78,7 +78,7 @@ describe("Draft a course", () => {
 				form: { do: "draft-course", text: "Fire safety", audience: "Drivers" },
 			}),
 		);
-		expect(result.data?.error).toContain("under Settings, AI");
+		expect(result.data?.error).toContain("sets the monthly AI budget in Settings.");
 	});
 
 	it("shows the draft while it is written, and opens it once it is", async () => {

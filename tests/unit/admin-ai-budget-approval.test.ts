@@ -1,0 +1,97 @@
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { WHO_SETS_AI_BUDGET, aiBudgetLink, aiBudgetPage } from "../../src/lib/admin/ai-budget";
+import { approvalPage } from "../../src/lib/admin/approval";
+import { adminPage, location, monopane, refusal } from "./admin-harness";
+
+/** Settings, AI budget and Approval (src/lib/admin/ai-budget.ts and approval.ts). */
+
+vi.mock("cloudflare:workers", () => ({ env: {} }));
+afterEach(() => vi.unstubAllGlobals());
+
+const BUDGET = "/admin/settings/ai-budget";
+const APPROVAL = "/admin/settings/approval";
+const answers = {
+	"GET /ai/budget": { monthlyLimit: 25, month: "2026-12", spent: 1.504 },
+	"GET /ai/usage": {
+		lines: [
+			{ feature: "drafting", model: "a", cost: 1 },
+			{ feature: "drafting", model: "b", cost: 0.5 },
+			{ feature: "tutor", model: "b", cost: 0.004 },
+		],
+	},
+	"PUT /ai/budget": {},
+};
+const MAY_SET = ["project.ai.manage"];
+const setBudget = (monthlyLimit: string) =>
+	aiBudgetPage(adminPage(BUDGET, { form: { monthlyLimit } }));
+
+describe("the AI budget page", () => {
+	it("shows the budget and what each feature spent, its models added up", async () => {
+		monopane(answers, MAY_SET);
+		const { data } = await aiBudgetPage(adminPage(BUDGET));
+		expect(data).toMatchObject({
+			canChange: true,
+			value: "25.00",
+			budget: "$25.00 a month",
+			spent: "$1.50 spent in December 2026",
+			features: [
+				{ name: "Drafting courses", cost: "$1.50" },
+				{ name: "AI tutor", cost: "Less than $0.01" },
+			],
+		});
+	});
+
+	it("saves an amount, and never takes an empty box for $0", async () => {
+		const calls = monopane(answers, MAY_SET);
+		expect(location(await setBudget("12.50"))).toContain(BUDGET);
+		const empty = await setBudget(" ");
+		expect(empty.data?.errors.monthlyLimit).toContain("Type an amount");
+		const sent = calls.filter((call) => call.method === "PUT").map((call) => call.body);
+		expect(sent).toEqual([{ monthlyLimit: 12.5 }]);
+	});
+
+	it("says why Monopane refused, with what was typed", async () => {
+		const plan = "AI features need the Pro plan or higher; this organization is on Starter.";
+		monopane({ ...answers, "PUT /ai/budget": refusal(402, plan) }, MAY_SET);
+		expect((await setBudget("5")).data).toMatchObject({ error: plan, value: "5" });
+	});
+
+	it("sends nothing for someone who may not change it, who reads it", async () => {
+		const calls = monopane(answers);
+		const { data } = await setBudget("5");
+		expect(data).toMatchObject({ canChange: false, budget: "$25.00 a month" });
+		expect(calls.some((call) => call.method === "PUT")).toBe(false);
+	});
+
+	it("is linked from a sentence that says who sets it, and no other", () => {
+		expect(aiBudgetLink(`AI is off. ${WHO_SETS_AI_BUDGET}`)?.href).toBe(BUDGET);
+		expect(aiBudgetLink("That is too large.")).toBeUndefined();
+		expect(aiBudgetLink(undefined)).toBeUndefined();
+	});
+});
+
+describe("the approval page", () => {
+	const project = (permissions: string[]) => ({
+		"GET ": { id: "prj_test", contentApproval: true, permissions },
+		"PATCH ": {},
+	});
+
+	it("turns approval on and off, sending that field alone", async () => {
+		const calls = monopane(project(["project.content_approval.manage"]));
+		expect((await approvalPage(adminPage(APPROVAL))).data).toMatchObject({
+			canChange: true,
+			enabled: true,
+		});
+		await approvalPage(adminPage(APPROVAL, { form: { enabled: "on" } }));
+		await approvalPage(adminPage(APPROVAL, { form: {} }));
+		const sent = calls.filter((call) => call.method === "PATCH").map((call) => call.body);
+		expect(sent).toEqual([{ contentApproval: true }, { contentApproval: false }]);
+	});
+
+	it("sends nothing for someone who may approve and not change the setting", async () => {
+		const calls = monopane(project(["project.content.publish"]));
+		const { data } = await approvalPage(adminPage(APPROVAL, { form: {} }));
+		expect(data).toMatchObject({ canChange: false, enabled: true });
+		expect(calls.some((call) => call.method === "PATCH")).toBe(false);
+	});
+});

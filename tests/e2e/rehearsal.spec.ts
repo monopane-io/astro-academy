@@ -3,7 +3,7 @@ import { type Page, expect, test } from "@playwright/test";
 /**
  * The Rehearsal section of a course's page in the admin area, against a
  * Monopane that has no AI model: what a rehearsal would go through, that
- * there is no AI budget and who sets it, the refusal once there is one, and
+ * there is no AI budget and who sets it, setting it in Settings, the refusal once there is one, and
  * a viewer, who gets no button. What the readers find is tested from a
  * recorded answer (tests/unit/rehearsal.test.ts).
  *
@@ -82,12 +82,22 @@ test("a course's page says what a rehearsal goes through, and why there can be n
 		await expect(section.locator("[data-rehearsal-estimate]")).toContainText(
 			"reads 1 lesson and answers 0 quiz questions",
 		);
-		await expect(section.locator("[data-rehearsal-budget]")).toContainText("under Settings, AI");
+		await expect(section.locator("[data-rehearsal-budget]")).toContainText(
+			"An owner or admin sets the monthly AI budget",
+		);
 		await expect(rehearse).toHaveCount(0);
 
+		// The sentence leads to the budget, set there.
+		await section.getByRole("link", { name: "Open AI budget" }).click();
+		const amount = page.getByLabel("US dollars a month");
+		await expect(amount).toHaveValue("0.00");
+		await amount.fill("1");
+		await page.getByRole("button", { name: "Save" }).click();
+		await expect(page.getByText("AI budget saved")).toBeVisible();
+		await expect(amount).toHaveValue("1.00");
+
 		// With a budget it can be pressed; this Monopane has no model, and says so.
-		await setBudget(1);
-		await page.reload();
+		await page.goto(`/admin/courses/${course.id}`);
 		await expect(section.locator("[data-rehearsal-budget]")).toHaveCount(0);
 		await rehearse.click();
 		await expect(page.getByText("Rehearsing a course is not available here yet")).toBeVisible();
@@ -97,6 +107,11 @@ test("a course's page says what a rehearsal goes through, and why there can be n
 		await viewer.goto(`/admin/courses/${course.id}`);
 		await expect(viewer.locator("[data-rehearsal-estimate]")).toBeVisible();
 		await expect(viewer.locator("[data-rehearsal]").getByRole("button")).toHaveCount(0);
+		// The budget is there to read, with who can change it.
+		await viewer.goto("/admin/settings/ai-budget");
+		await expect(viewer.locator("[data-ai-budget-settings]")).toContainText("$1.00 a month");
+		await expect(viewer.locator("[data-settings-read-only]")).toContainText("owners and admins");
+		await expect(viewer.locator("[data-ai-budget-form]")).toHaveCount(0);
 	} finally {
 		await setBudget(0);
 		await viewer.context().close();

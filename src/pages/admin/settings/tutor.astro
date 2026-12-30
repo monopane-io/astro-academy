@@ -7,8 +7,9 @@ import Tabs from "../../../components/blocks/Tabs.astro";
 import Alert from "../../../components/ui/Alert.astro";
 import Button from "../../../components/ui/Button.astro";
 import Checkbox from "../../../components/ui/Checkbox.astro";
+import TextLink from "../../../components/ui/TextLink.astro";
 import Admin from "../../../layouts/Admin.astro";
-import { settingsTabs } from "../../../lib/admin/settings";
+import { AI_BUDGET_PATH, settingsTabs } from "../../../lib/admin/settings";
 import { tutorPage } from "../../../lib/admin/tutor";
 
 const { response, data } = await tutorPage(Astro);
@@ -28,8 +29,8 @@ if (response) return response;
 			<FormCard do="tutor" data-tutor-form>
 				<Checkbox label="Let signed-in people ask the tutor" name="enabled" checked={data.enabled} />
 				<p class="text-muted-foreground text-sm">
-					It answers only while the academy also has a monthly AI budget, which an owner or admin
-					sets in Monopane's console. It never answers a question of a quiz someone has open. Each
+					It answers only while the academy also has a monthly{" "}
+					<TextLink href={AI_BUDGET_PATH}>AI budget</TextLink>, which an owner or admin sets. It never answers a question of a quiz someone has open. Each
 					conversation is kept 30 days, for the person only; the questions asked are in Monopane,
 					without names.
 				</p>

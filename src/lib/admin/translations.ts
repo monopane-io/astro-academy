@@ -10,6 +10,7 @@
  * academy's own agent writes it through Monopane.
  */
 import type { PageContext, PageResult } from "../pages";
+import { WHO_SETS_AI_BUDGET } from "./ai-budget";
 import { type AdminApi, AdminRequestFailed } from "./api";
 import { type ApiCourse, type CourseHead, TYPE_LABELS, byPosition, courseHead } from "./content";
 import {
@@ -300,7 +301,7 @@ async function translationsAction(
 				if (failure instanceof AdminRequestFailed && failure.code === "AI_BUDGET_REACHED") {
 					throw new AdminRequestFailed(
 						409,
-						"Translating uses AI, which is off in this academy or has used this month's budget. An owner or admin of the project sets the monthly AI budget in Monopane's console, under Settings, AI.",
+						`Translating uses AI, which is off in this academy or has used this month's budget. ${WHO_SETS_AI_BUDGET}`,
 					);
 				}
 				throw failure;

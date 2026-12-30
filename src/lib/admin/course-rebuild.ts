@@ -9,6 +9,7 @@
  */
 import { formatPrice } from "../format";
 import type { PageContext, PageResult } from "../pages";
+import { WHO_SETS_AI_BUDGET } from "./ai-budget";
 import { type AdminApi, AdminRequestFailed, type Page } from "./api";
 import {
 	type AdminPage,
@@ -27,8 +28,7 @@ export const REBUILD_PATH = "/admin/courses/rebuild";
 /** Still running after this long, a job was cut short (Monopane restarted under it). */
 const STALLED_SECONDS = 35 * 60;
 
-const AI_OFF =
-	"Rebuilding a course uses AI, which is off in this academy or has used this month's budget. An owner or admin of the project sets the monthly AI budget in Monopane's console, under Settings, AI.";
+const AI_OFF = `Rebuilding a course uses AI, which is off in this academy or has used this month's budget. ${WHO_SETS_AI_BUDGET}`;
 
 interface ApiJob<Result> {
 	id: string;

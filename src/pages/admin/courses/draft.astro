@@ -8,7 +8,9 @@ import Section from "../../../components/blocks/Section.astro";
 import Alert from "../../../components/ui/Alert.astro";
 import Button from "../../../components/ui/Button.astro";
 import Field from "../../../components/ui/Field.astro";
+import TextLink from "../../../components/ui/TextLink.astro";
 import Admin from "../../../layouts/Admin.astro";
+import { aiBudgetLink } from "../../../lib/admin/ai-budget";
 import { DOCUMENT_ACCEPT, draftCoursePage } from "../../../lib/admin/course-draft";
 import { mayChange } from "../../../lib/admin/pages";
 
@@ -16,6 +18,7 @@ const { response, data } = await draftCoursePage(Astro);
 if (response) return response;
 const canChange = await mayChange(Astro, "project.content.write");
 const { values, drafting } = data;
+const budgetLink = aiBudgetLink(data.error);
 ---
 
 <Admin title="Draft a course" minutesLeft={data.minutesLeft}>
@@ -33,6 +36,7 @@ const { values, drafting } = data;
 					{data.error && (
 						<Alert variant="error" class="mb-6" data-import-failed>
 							{data.error}
+							{budgetLink && <> <TextLink href={budgetLink.href}>{budgetLink.label}</TextLink></>}
 						</Alert>
 					)}
 					{drafting ? (

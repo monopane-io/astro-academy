@@ -6,15 +6,13 @@
  */
 import { formatPrice } from "../format";
 import type { PageContext } from "../pages";
+import { WHO_SETS_AI_BUDGET } from "./ai-budget";
 import { type AdminApi, AdminRequestFailed, type Page } from "./api";
 import { go, longDate, text } from "./pages";
 import { unplainWords } from "./plain-words";
 
 /** How many findings show before the rest are asked for. */
 const SHOWN = 10;
-
-const WHO_SETS_IT =
-	"An owner or admin of the project sets the monthly AI budget in Monopane's console, under Settings, AI.";
 
 interface ApiCoverage {
 	lessons: number;
@@ -230,7 +228,7 @@ export async function rehearsalView(
 						budget.monthlyLimit === 0
 							? "A rehearsal uses AI, which is off in this academy."
 							: "A rehearsal uses AI, and this month's AI budget is spent."
-					} ${WHO_SETS_IT}`
+					} ${WHO_SETS_AI_BUDGET}`
 				: null,
 		failed:
 			failed &&
@@ -258,7 +256,7 @@ export async function rehearsalAction(
 				if (failure instanceof AdminRequestFailed && failure.code === "AI_BUDGET_REACHED") {
 					throw new AdminRequestFailed(
 						409,
-						`A rehearsal uses AI, which is off in this academy or has used this month's budget. ${WHO_SETS_IT}`,
+						`A rehearsal uses AI, which is off in this academy or has used this month's budget. ${WHO_SETS_AI_BUDGET}`,
 					);
 				}
 				throw failure;
