@@ -44,6 +44,9 @@ export interface FileRow {
 
 export interface FilesData extends AdminPage {
 	files: FileRow[];
+	/** Files that have not arrived: on their way, or an upload or a course import that was cut off. */
+	missing: FileRow[];
+	moreMissing: boolean;
 	storage: {
 		total: string;
 		uploads: string;
@@ -97,12 +100,15 @@ export function filesPage(context: PageContext): Promise<PageResult<FilesData>> 
 		if (result instanceof Response) return result;
 
 		const cursor = context.url.searchParams.get("after") ?? undefined;
-		const [list, project] = await Promise.all([
+		const [list, missing, project] = await Promise.all([
 			api.get<ApiUploadList>("/uploads", { limit: PAGE_SIZE, cursor }),
+			api.get<ApiUploadList>("/uploads", { limit: 100, status: "pending" }),
 			projectOf(api),
 		]);
 		return {
 			files: list.data.map(fileRow),
+			missing: missing.data.map(fileRow),
+			moreMissing: missing.hasMore,
 			storage: {
 				total: sizeOf(list.storage.bytes),
 				uploads: sizeOf(list.storage.uploads.bytes),

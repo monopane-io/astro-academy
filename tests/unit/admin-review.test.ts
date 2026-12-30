@@ -56,6 +56,19 @@ describe("the Review page", () => {
 		}
 	});
 
+	it("knows when what waits was left over from approval, and not when it cannot tell", async () => {
+		const off = json({ id: "prj_test", contentApproval: false, permissions: [] });
+		for (const [project, approvalOff] of [
+			[off, true],
+			[answers([])["GET "], false],
+			[refusal(500, "Down"), false],
+		] as const) {
+			monopane({ ...answers([]), "GET ": project });
+			const { data } = await reviewPage(adminPage("/admin/review"));
+			expect(data?.approvalOff).toBe(approvalOff);
+		}
+	});
+
 	it("is read-only for someone who may not approve", async () => {
 		monopane(answers(["project.content.write"]));
 		const { data } = await reviewPage(adminPage("/admin/review"));

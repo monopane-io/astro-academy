@@ -9,6 +9,7 @@ import Button from "../../../components/ui/Button.astro";
 import Checkbox from "../../../components/ui/Checkbox.astro";
 import Admin from "../../../layouts/Admin.astro";
 import { approvalPage } from "../../../lib/admin/approval";
+import { REVIEW_PATH } from "../../../lib/admin/review";
 import { settingsTabs } from "../../../lib/admin/settings";
 
 const { response, data } = await approvalPage(Astro);
@@ -22,6 +23,15 @@ if (response) return response;
 		description="A second pair of eyes before anything is published. What is submitted waits on the Review page until an owner or admin approves it or sends it back."
 	/>
 	<Tabs label="Settings" items={settingsTabs(Astro.url.pathname)} />
+	{
+		data.waiting > 0 && (
+			<Alert class="mb-6" data-approval-waiting>
+				{data.waiting === 1 ? "1 part still waits" : `${data.waiting} parts still wait`} for review,
+				and learners do not see {data.waiting === 1 ? "it" : "them"}.{" "}
+				<a class="font-medium underline underline-offset-4" href={REVIEW_PATH}>Open Review</a>
+			</Alert>
+		)
+	}
 
 	{
 		data.canChange ? (
@@ -34,7 +44,8 @@ if (response) return response;
 				<p class="text-muted-foreground text-sm">
 					Everyone but owners and admins then changes drafts and submits them for review. Only an
 					owner or admin publishes, or changes what is published or in review. Coding agents never
-					approve.
+					approve. A publishing date set earlier by someone who may not approve, or by a coding
+					agent, is skipped while this is on; an owner or admin has to set it again.
 				</p>
 				<Button slot="actions" variant="primary" type="submit">
 					Save

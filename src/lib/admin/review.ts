@@ -16,6 +16,7 @@ import {
 	longDate,
 	mayChange,
 	minutesLeft,
+	projectOf,
 	signedIn,
 	text,
 } from "./pages";
@@ -54,6 +55,8 @@ export interface ReviewData extends AdminPage {
 	canApprove: boolean;
 	/** May change drafts and submit them; a viewer may not. */
 	canSubmit: boolean;
+	/** The academy no longer asks for approval: what is listed was left over. */
+	approvalOff: boolean;
 }
 
 const KIND_LABELS: Record<Kind, string> = {
@@ -89,7 +92,7 @@ function apiPath(form: FormData): string {
  * module, lesson and activity says its course (a module shared by several
  * courses, its home course).
  */
-async function inReview(api: AdminApi): Promise<ReviewRow[]> {
+export async function inReview(api: AdminApi): Promise<ReviewRow[]> {
 	const inReviewOnly = { status: "in_review" };
 	const [courses, modules, lessons, activities, paths] = await Promise.all([
 		api.all<ApiItem>("/courses"),
@@ -156,7 +159,12 @@ export function reviewPage(context: PageContext): Promise<PageResult<ReviewData>
 			return go(context, REVIEW_PATH, approve ? "Approved and published" : "Sent back to draft");
 		});
 		if (result instanceof Response) return result;
+		// Read here, not from `adminApproval`, which is off when the read fails.
+		const project = await projectOf<{ contentApproval?: boolean; permissions?: string[] }>(
+			api,
+		).catch(() => null);
 		return {
+			approvalOff: project?.contentApproval === false,
 			items: await inReview(api),
 			canApprove: await mayChange(context, "project.content.publish"),
 			canSubmit: await mayChange(context, "project.content.write"),

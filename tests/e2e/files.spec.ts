@@ -350,6 +350,8 @@ test("an admin uploads a video, and a user plays it in the lesson", async ({ pag
 	await expect(page).toHaveURL(/\/lessons\/lsn_/);
 
 	await page.getByRole("link", { name: "Add video", exact: true }).click();
+	await expect(page).toHaveURL(/type=video/);
+	const addVideoUrl = page.url();
 	await page.getByLabel("Title").fill("The clip");
 	const file = page.getByLabel("Or upload the video");
 	const add = page.getByRole("button", { name: "Add video" });
@@ -373,8 +375,21 @@ test("an admin uploads a video, and a user plays it in the lesson", async ({ pag
 	}
 	await expect(done).toHaveText("Video added as a draft.");
 
+	// An upload started whose file never comes: listed apart, with where it goes.
+	const started = await page.request.post(addVideoUrl, {
+		headers: { Origin: new URL(page.url()).origin },
+		multipart: {
+			do: "video-address",
+			type: "video",
+			fileName: `cut-off-${stamp}.mp4`,
+			size: "2048",
+		},
+	});
+	expect(started.ok()).toBe(true);
 	await page.goto("/admin/files");
 	await expect(page.locator('[data-admin-file="clip.mp4"]').first()).toContainText("clip.mp4");
+	await expect(page.locator("[data-admin-files-missing]")).toContainText(`cut-off-${stamp}.mp4`);
+	await expect(page.locator(`[data-admin-file="cut-off-${stamp}.mp4"]`)).toHaveCount(0);
 	await page.goto(courseUrl);
 	await page.getByRole("button", { name: "Publish everything" }).click();
 	await page.getByRole("alertdialog").getByRole("button", { name: "Publish everything" }).click();

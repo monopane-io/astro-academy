@@ -90,6 +90,7 @@ test.describe("approval before publishing", () => {
 			.getByRole("link", { name: "Review" })
 			.click();
 		await expect(page).toHaveURL(/\/admin\/review$/);
+		await expect(page.getByText("This academy publishes content after approval")).toBeVisible();
 		const courseRow = page.locator(`[data-admin-review="${course.title}"]`);
 		const lessonRow = page.locator(`[data-admin-review="${lesson.title}"]`);
 		await expect(courseRow).toBeVisible();
@@ -104,5 +105,16 @@ test.describe("approval before publishing", () => {
 
 		expect((await api("GET", `/courses/${course.id}`)).status).toBe("published");
 		expect((await api("GET", `/courses/${course.id}/lessons/${lesson.id}`)).status).toBe("draft");
+
+		// Turned off with something still in review: the page says so and leads to it (#1334).
+		await api("PATCH", `/courses/${course.id}/lessons/${lesson.id}`, { status: "in_review" });
+		await page.goto("/admin/settings/approval");
+		await page.getByLabel("Publishing waits for approval").uncheck();
+		await page.getByRole("button", { name: "Save" }).click();
+		const notice = page.locator("[data-approval-waiting]");
+		await expect(notice).toContainText("for review, and learners do not see");
+		await notice.getByRole("link", { name: "Open Review" }).click();
+		await expect(page.getByText("submitted before approval was turned off")).toBeVisible();
+		await expect(lessonRow).toBeVisible();
 	});
 });

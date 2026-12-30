@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { WHO_SETS_AI_BUDGET, aiBudgetLink, aiBudgetPage } from "../../src/lib/admin/ai-budget";
 import { approvalPage } from "../../src/lib/admin/approval";
-import { adminPage, location, monopane, refusal } from "./admin-harness";
+import { adminPage, list, location, monopane, refusal } from "./admin-harness";
 
 /** Settings, AI budget and Approval (src/lib/admin/ai-budget.ts and approval.ts). */
 
@@ -130,6 +130,32 @@ describe("the approval page", () => {
 		await approvalPage(adminPage(APPROVAL, { form: {} }));
 		const sent = calls.filter((call) => call.method === "PATCH").map((call) => call.body);
 		expect(sent).toEqual([{ contentApproval: true }, { contentApproval: false }]);
+	});
+
+	it.each([
+		["how many parts wait while it is off", false, "in_review", 2],
+		["nothing while nothing waits", false, "published", 0],
+		["nothing while it is on", true, "in_review", 0],
+	])("says %s", async (_, contentApproval, status, waiting) => {
+		const part = { id: "x_1", courseId: "crs_1", title: "Alarms", status, updatedAt: "" };
+		const items = status === "in_review" ? [part] : [];
+		monopane({
+			"GET ": { id: "prj_test", contentApproval, permissions: [] },
+			"GET /courses": list([{ ...part, id: "crs_1" }]),
+			"GET /modules": list([]),
+			"GET /lessons": list(items),
+			"GET /activities": list([]),
+			"GET /paths": list([]),
+		});
+		expect((await approvalPage(adminPage(APPROVAL))).data?.waiting).toBe(waiting);
+	});
+
+	it("still shows the switch when a list of what waits fails", async () => {
+		monopane({
+			"GET ": { id: "prj_test", contentApproval: false, permissions: [] },
+			"GET /lessons": refusal(500, "Down"),
+		});
+		expect((await approvalPage(adminPage(APPROVAL))).data).toMatchObject({ waiting: 0 });
 	});
 
 	it("sends nothing for someone who may approve and not change the setting", async () => {

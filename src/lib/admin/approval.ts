@@ -15,11 +15,14 @@ import {
 	projectOf,
 	signedIn,
 } from "./pages";
+import { inReview } from "./review";
 import { APPROVAL_PATH } from "./settings";
 
 export interface ApprovalData extends AdminPage {
 	canChange: boolean;
 	enabled: boolean;
+	/** Parts still in review with approval off, which nothing publishes by itself. */
+	waiting: number;
 }
 
 export function approvalPage(context: PageContext): Promise<PageResult<ApprovalData>> {
@@ -45,6 +48,14 @@ export function approvalPage(context: PageContext): Promise<PageResult<ApprovalD
 		return {
 			canChange,
 			enabled: project.contentApproval === true,
+			// A list that fails leaves the notice out, not the switch.
+			waiting:
+				project.contentApproval === false
+					? await inReview(api).then(
+							(items) => items.length,
+							() => 0,
+						)
+					: 0,
 			error: result.error,
 			done: doneMessage(context),
 			minutesLeft: minutesLeft(session.expires),

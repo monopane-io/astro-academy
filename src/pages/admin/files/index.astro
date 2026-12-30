@@ -40,6 +40,25 @@ if (response) return response;
 		data-admin-storage
 	/>
 
+	{
+		data.missing.length > 0 && (
+			<Section
+				title="Files that have not arrived"
+				id="missing"
+				description="They may still be on their way. If nobody is uploading or importing now, it was cut off: add each file again where it is used, or delete the imported draft course and import it again. A file leaves this list once it arrives, or after a week at most, also when you added it again."
+			>
+				<ul class="list-disc ps-6" data-admin-files-missing>
+					{data.missing.map((file) => (
+						<li>
+							{file.name}: <a class="underline hover:text-primary" href={file.usedHref}>{file.usedFor}</a>
+						</li>
+					))}
+					{data.moreMissing && <li>And more</li>}
+				</ul>
+			</Section>
+		)
+	}
+
 	<Section
 		title="All files"
 		id="files"
