@@ -221,16 +221,45 @@ describe("the report's line on agents (#1237)", () => {
 		return (await reportPage(adminPage("/admin/training"))).data?.agents;
 	};
 
-	it("counts the agents that passed every course on its version now", async () => {
-		const said = await line(
-			list([
-				{ courses: [{ status: "passed" }, { status: "passed" }] },
-				{ courses: [{ status: "passed" }, { status: "out_of_date" }] },
-				{ courses: [{ status: "passed" }, { status: "no_quiz" }] },
-			]),
+	/** One agent for each list of statuses, all with the same courses, as the API answers. */
+	const agents = (...statuses: string[][]) =>
+		list(
+			statuses.map((each) => ({
+				courses: each.map((status, i) => ({ courseId: `crs_${i}`, status })),
+			})),
 		);
-		expect(said).toContain("1 of 3 agents");
+
+	it("counts the agents that passed every course on its version now", async () => {
+		const said = await line(agents(["passed", "passed"], ["passed", "out_of_date"]));
+		expect(said).toContain("1 of 2 agents have passed every course marked for agents, on");
 		expect(said).toContain("was given this version and passed its quizzes");
+		expect(said).not.toContain("no quiz");
+	});
+
+	it("leaves out a course with no quiz, and says so", async () => {
+		// The first agent passed before the quiz was deleted: out of date there, not no_quiz.
+		const said = await line(
+			agents(["passed", "out_of_date"], ["passed", "no_quiz"], ["not_passed", "no_quiz"]),
+		);
+		expect(said).toContain(
+			"2 of 3 agents have passed every course marked for agents that has a quiz",
+		);
+		expect(said).toContain(
+			"1 course marked for agents has no quiz, so there is nothing to pass in it.",
+		);
+		expect(await line(agents(["passed", "no_quiz", "no_quiz"]))).toContain(
+			"2 courses marked for agents have no quiz, so there is nothing to pass in them.",
+		);
+	});
+
+	it("gives no count when no marked course has a quiz", async () => {
+		const one = await line(agents(["no_quiz"]));
+		expect(one).toContain("not counted among the people in this report");
+		expect(one).toContain("The course marked for agents has no quiz to pass.");
+		expect(one).not.toContain(" of ");
+		expect(await line(agents(["no_quiz", "no_quiz"]))).toContain(
+			"The courses marked for agents have no quiz to pass.",
+		);
 	});
 
 	it("says nothing of a past date", async () => {

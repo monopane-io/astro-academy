@@ -479,15 +479,32 @@ const remindedText = (a: ApiAssignment) =>
 /** What the report says of the company's agents, or null when there is nothing to say. */
 async function agentsLine(api: AdminApi): Promise<string | null> {
 	try {
-		const { data } = await api.get<{ data: { courses: { status: string }[] }[] }>(
-			"/agents/training",
-		);
+		const { data } = await api.get<{
+			data: { courses: { courseId: string; status: string }[] }[];
+		}>("/agents/training");
 		// No agents, or no course marked for them: nothing to count.
-		if (!data[0]?.courses.length) return null;
+		const marked = data[0]?.courses.length;
+		if (!marked) return null;
+		// `no_quiz` is given per agent: an agent that passed before the quiz was deleted is out of date.
+		const noQuiz = new Set(
+			data
+				.flatMap((agent) => agent.courses)
+				.filter((course) => course.status === "no_quiz")
+				.map((course) => course.courseId),
+		);
+		const intro = "AI agents are not counted among the people in this report.";
+		if (noQuiz.size === marked) {
+			return `${intro} The ${marked === 1 ? "course marked for agents has" : "courses marked for agents have"} no quiz to pass.`;
+		}
 		const passed = data.filter((agent) =>
-			agent.courses.every((course) => course.status === "passed"),
+			agent.courses.every((course) => noQuiz.has(course.courseId) || course.status === "passed"),
 		).length;
-		return `AI agents are not counted among the people in this report. ${passed} of ${data.length} ${data.length === 1 ? "agent has" : "agents have"} passed every course marked for agents, on its version now: an agent passes a course when it was given this version and passed its quizzes. The Agents page of the Monopane console lists them.`;
+		const without = !noQuiz.size
+			? ""
+			: noQuiz.size === 1
+				? " 1 course marked for agents has no quiz, so there is nothing to pass in it."
+				: ` ${noQuiz.size} courses marked for agents have no quiz, so there is nothing to pass in them.`;
+		return `${intro} ${passed} of ${data.length} ${data.length === 1 ? "agent has" : "agents have"} passed every course marked for agents${noQuiz.size ? " that has a quiz" : ""}, on its version now: an agent passes a course when it was given this version and passed its quizzes.${without} The Agents page of the Monopane console lists them.`;
 	} catch (failure) {
 		// Refused, or a Monopane without agents: the page says nothing of them.
 		if (!(failure instanceof AdminRequestFailed)) throw failure;

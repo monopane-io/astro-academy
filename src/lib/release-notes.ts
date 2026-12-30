@@ -29,6 +29,7 @@ export const RELEASE_NOTES: readonly ReleaseNote[] = [
 			"What the agent would change waits for you as a plan, step by step, and nothing changes until you approve it.",
 			"A lab from a lab company such as Skillable or Instruqt can open from its lesson in a new window, with the person signed in already, and their score comes back by itself. Your developer connects the lab company in Monopane's console.",
 			"With approval off, Settings, Approval now says how many parts still wait for review, so nothing is left unseen.",
+			"The line on AI agents under Required training counts only the courses that have a quiz, and says how many have none.",
 		],
 	},
 	{
