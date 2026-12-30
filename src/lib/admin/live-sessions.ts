@@ -31,6 +31,7 @@ interface ApiRegistration {
 	status: "registered" | "waitlisted" | "cancelled";
 	waitlistPosition: number | null;
 	attendance: "attended" | "absent" | null;
+	attendedMinutes?: number | null;
 	registeredAt: string;
 	user?: { displayName: string | null; email: string | null };
 }
@@ -107,12 +108,16 @@ const ZONES = Intl.supportedValuesOf("timeZone");
 function sessionFields(form: FormData) {
 	const zone = text(form, "timeZone");
 	const capacity = text(form, "capacity");
+	// Zoom gives the link of a meeting made there, so none is sent with it.
+	const zoom = text(form, "meeting") === "zoom";
 	return {
 		startsAt: instantIn(text(form, "date"), text(form, "time"), zone),
 		timeZone: zone,
 		durationMinutes: Number(text(form, "durationMinutes")),
 		capacity: capacity ? Number(capacity) : null,
-		joinUrl: text(form, "joinUrl") || null,
+		...(zoom
+			? { attendancePercent: Number(text(form, "attendancePercent")) }
+			: { joinUrl: text(form, "joinUrl") || null }),
 		location: text(form, "location") || null,
 		host: text(form, "host") || null,
 	};
@@ -127,10 +132,65 @@ function sessionValues(session: LiveSession): Record<string, string> {
 		durationMinutes: String(session.durationMinutes),
 		capacity: session.capacity === null ? "" : String(session.capacity),
 		joinUrl: session.joinUrl ?? "",
+		attendancePercent: String(session.attendancePercent ?? ""),
 		location: session.location ?? "",
 		host: session.host ?? "",
 		recordingUrl: session.recordingUrl ?? "",
 	};
+}
+
+// --- The meeting at Zoom ----------------------------------------------------------
+
+const RECONNECT =
+	"Zoom no longer accepts the connection. An owner or admin connects it again in the Monopane console, under Settings, Meetings.";
+const OTHER_ACCOUNT =
+	"The meeting belongs to another Zoom account than the one connected now. An owner or admin connects that account again in the Monopane console, under Settings, Meetings.";
+
+/** What differs between a session and its meeting at Zoom, and what to do; null while they agree. */
+export function meetingTrouble(meeting: LiveSession["meeting"]): string | null {
+	if (!meeting || meeting.state === "synced") return null;
+	const differs = "The meeting at Zoom does not have this session's latest changes.";
+	switch (meeting.reason) {
+		case "reconnect":
+			return `${differs} ${RECONNECT}`;
+		case "other_account":
+			return `${differs} ${OTHER_ACCOUNT}`;
+		case "meeting_deleted":
+			return "Someone deleted this session's meeting at Zoom, so its links no longer work. Cancel the session and schedule another.";
+		case "rate_limited":
+			return `${differs} Zoom limits how many changes it takes in a day, so Monopane tries again later.`;
+		case "plan":
+			return `${differs} The Zoom plan does not allow it. Change the meeting at Zoom by hand.`;
+		case "refused":
+			return `${differs} Zoom refused them. Change the meeting at Zoom by hand.`;
+		default:
+			return `${differs} Monopane tries again by itself.`;
+	}
+}
+
+/** Why nobody is marked from Zoom once a session is over; null when they are, or it is not over. */
+export function attendanceTrouble(meeting: LiveSession["meeting"], ended: boolean): string | null {
+	if (!meeting || !ended || meeting.attendance === "read") return null;
+	const waiting = meeting.attendance === "waiting";
+	const byHand = "Mark who came by hand, or upload an attendance file.";
+	switch (meeting.attendanceReason) {
+		case "plan":
+			return `This Zoom plan does not say who came to a meeting. ${byHand}`;
+		case "reconnect":
+			return `Who came is not read from Zoom yet. ${RECONNECT}`;
+		case "other_account":
+			return `Who came is not read from Zoom yet. ${OTHER_ACCOUNT}`;
+		case "meeting_deleted":
+			return `Someone deleted the meeting at Zoom, so it does not say who came. ${byHand}`;
+		case "not_held":
+			return waiting
+				? "Zoom has no record of anyone in the meeting yet. Monopane asks again by itself."
+				: `Zoom has no record of anyone in the meeting. ${byHand}`;
+		default:
+			return waiting
+				? "Who came is read from Zoom a quarter of an hour after the session ends, or once the meeting is over."
+				: `Zoom did not say who came. ${byHand}`;
+	}
 }
 
 // --- The list -------------------------------------------------------------------
@@ -217,6 +277,8 @@ export interface ScheduleData extends AdminPage {
 	course: string;
 	activities: { value: string; label: string }[];
 	zones: string[];
+	/** Whether a Zoom account is connected that can make the meeting. */
+	zoom: boolean;
 	values: Record<string, string>;
 }
 
@@ -232,13 +294,16 @@ export function schedulePage(context: PageContext): Promise<PageResult<ScheduleD
 			const made = await api.send<LiveSession>(
 				"POST",
 				`/courses/${encodeURIComponent(text(form, "course"))}/lessons/${encodeURIComponent(lessonId)}/activities/${encodeURIComponent(activityId)}/live-sessions`,
-				sessionFields(form),
+				{
+					...sessionFields(form),
+					...(text(form, "meeting") === "zoom" && { meetingProvider: "zoom" }),
+				},
 			);
 			return go(context, sessionHref(made.id), "Session scheduled");
 		});
 		if (result instanceof Response) return result;
 		const course = result.typed?.course ?? asked.get("course") ?? "";
-		const [courses, activities, next] = await Promise.all([
+		const [courses, activities, next, meetings] = await Promise.all([
 			api.all<{ id: string; title: string }>("/courses"),
 			course
 				? api.all<{ id: string; lessonId: string; title: string }>("/activities", {
@@ -248,7 +313,11 @@ export function schedulePage(context: PageContext): Promise<PageResult<ScheduleD
 				: Promise.resolve([]),
 			// The time zone of the next session ahead is offered first.
 			api.get<Page<LiveSession>>("/live-sessions", { limit: 1, from: new Date().toISOString() }),
+			course
+				? api.get<{ data: { state: string }[] }>("/meeting-connections").catch(() => ({ data: [] }))
+				: { data: [] },
 		]);
+		const zoom = meetings.data.some((item) => item.state === "active");
 		const lastZone = next.data[0]?.timeZone ?? "UTC";
 		return {
 			courses: courses.map((item) => ({ value: item.id, label: item.title })),
@@ -258,10 +327,12 @@ export function schedulePage(context: PageContext): Promise<PageResult<ScheduleD
 				label: item.title,
 			})),
 			zones: [lastZone, ...ZONES.filter((zone) => zone !== lastZone)],
+			zoom,
 			values: result.typed ?? {
 				activity: asked.get("activity") ?? "",
 				timeZone: lastZone,
 				durationMinutes: "60",
+				meeting: zoom ? "zoom" : "own",
 			},
 			error: result.error,
 			minutesLeft: minutesLeft(session.expires),
@@ -280,6 +351,8 @@ export interface PersonRow {
 	place: string;
 	attendance: "attended" | "absent" | null;
 	attendanceLabel: string;
+	/** "45 minutes in the meeting", or "". */
+	stayed: string;
 }
 
 export interface AttendanceCheck {
@@ -305,11 +378,18 @@ export interface SessionData extends AdminPage {
 	values: Record<string, string>;
 	zones: string[];
 	check: AttendanceCheck | null;
+	/** What is wrong at Zoom, for a session whose meeting Monopane made there. */
+	meetingTrouble: string | null;
+	attendanceTrouble: string | null;
+	/** Who came to the meeting and matches nobody registered. */
+	strangers: { id: string; name: string; email: string; minutes: string }[];
 	downloadHref: string;
 }
 
 const nameOf = (user: { displayName?: string | null; email?: string | null } | null | undefined) =>
 	user?.displayName?.trim() || user?.email || "Someone";
+
+const minutes = (count: number) => `${count} ${count === 1 ? "minute" : "minutes"}`;
 
 /** A session's details and people. Each form changes one thing and comes back here. */
 export function sessionPage(context: PageContext): Promise<PageResult<SessionData>> {
@@ -339,6 +419,17 @@ export function sessionPage(context: PageContext): Promise<PageResult<SessionDat
 					await mark({ marks: [{ userId: text(form, "user"), attended }] });
 					return go(context, here, attended ? "Marked attended" : "Marked absent", "people");
 				}
+				case "match":
+					await mark({
+						marks: [
+							{
+								userId: text(form, "user"),
+								attended: true,
+								participantId: text(form, "participant"),
+							},
+						],
+					});
+					return go(context, here, "Marked attended", "people");
 				case "mark-all": {
 					const all = text(form, "all") === "attended" ? "attended" : "absent";
 					await mark({ all });
@@ -416,7 +507,9 @@ export function sessionPage(context: PageContext): Promise<PageResult<SessionDat
 					: item.attendance === "absent"
 						? "Absent"
 						: "Not marked",
+			stayed: item.attendedMinutes == null ? "" : `${minutes(item.attendedMinutes)} in the meeting`,
 		});
+		const ended = Date.parse(live.endsAt) <= Date.now();
 		// Once the session is cancelled, everyone who was in it, its rows kept.
 		const kept = registrations.filter(
 			(item) => item.status !== "cancelled" || item.attendance || live.status === "cancelled",
@@ -431,6 +524,14 @@ export function sessionPage(context: PageContext): Promise<PageResult<SessionDat
 				value: [live.location, live.joinUrl && "Online"].filter(Boolean).join(", "),
 			},
 			...(live.joinUrl ? [{ name: "Meeting link", value: live.joinUrl }] : []),
+			...(live.meeting
+				? [
+						{
+							name: "Meeting",
+							value: `Made at Zoom. Someone attended once they stayed ${live.attendancePercent}% of the time.`,
+						},
+					]
+				: []),
 			...(live.host ? [{ name: "Host", value: live.host }] : []),
 			...(live.cancelMessage
 				? [{ name: "Message to those registered", value: live.cancelMessage }]
@@ -443,12 +544,21 @@ export function sessionPage(context: PageContext): Promise<PageResult<SessionDat
 			facts,
 			people: kept.filter((item) => item.status !== "waitlisted").map(rowOf),
 			waiting: kept.filter((item) => item.status === "waitlisted").map(rowOf),
-			ended: Date.parse(live.endsAt) <= Date.now(),
+			ended,
 			cancelled: live.status === "cancelled",
 			editing: asked === "change" || asked === "cancel" ? asked : null,
 			values: result.typed ?? sessionValues(live),
 			zones: ZONES,
 			check,
+			meetingTrouble: meetingTrouble(live.meeting),
+			attendanceTrouble:
+				live.status === "cancelled" ? null : attendanceTrouble(live.meeting, ended),
+			strangers: (live.meeting?.unmatched ?? []).map((item) => ({
+				id: item.participantId,
+				name: item.name ?? "Someone",
+				email: item.email ?? "",
+				minutes: minutes(item.minutes),
+			})),
 			downloadHref: `${here}/registrations.csv`,
 			done: doneMessage(context),
 			error: result.error,

@@ -22,7 +22,9 @@ import { mayChange } from "../../../../lib/admin/pages";
  * One live session: its details, with Change and Cancel; the people
  * registered and waiting, and who came, marked one by one, for everyone, or
  * from the meeting tool's attendance file; the registrations as a file; and
- * the recording once it is over.
+ * the recording once it is over. One whose meeting was made at Zoom says
+ * what is wrong there, and lists who came and matches nobody, to match by
+ * hand.
  */
 const { response, data } = await sessionPage(Astro);
 if (response) return response;
@@ -53,10 +55,12 @@ const tone = { attended: "success", absent: "destructive" } as const;
 		)
 	}
 
+	{data.meetingTrouble && <Alert variant="error" class="mb-6" data-meeting-trouble>{data.meetingTrouble}</Alert>}
+
 	{
 		canManage && open && data.editing === "change" && (
 			<FormCard do="change" class="mb-8" data-change-session>
-				<SessionFields values={values} zones={data.zones} />
+				<SessionFields values={values} zones={data.zones} zoom={session.meeting ? "made" : undefined} />
 				<p class="text-muted-foreground text-sm">People with a place are told of a new time, link or place, with a new calendar file.</p>
 				<Fragment slot="actions">
 					<Button href={here} variant="ghost">Cancel</Button>
@@ -85,6 +89,7 @@ const tone = { attended: "success", absent: "destructive" } as const;
 		<Fragment slot="actions">
 			<Button href={data.downloadHref} download data-download-registrations>Download</Button>
 		</Fragment>
+		{data.attendanceTrouble && <Alert class="mb-4" data-attendance-trouble>{data.attendanceTrouble}</Alert>}
 		{
 			canMark && open && data.people.length > 0 && (
 				<div class="mb-4 flex flex-wrap gap-2" data-mark-everyone>
@@ -113,6 +118,7 @@ const tone = { attended: "success", absent: "destructive" } as const;
 						<Badge variant={person.attendance ? tone[person.attendance] : "neutral"} data-attendance={person.attendance ?? "none"}>
 							{person.attendanceLabel}
 						</Badge>
+						{person.stayed && <span class="mt-1 block text-muted-foreground text-sm">{person.stayed}</span>}
 					</td>
 					<td class="text-end">
 						{canMark && open && (
@@ -127,6 +133,40 @@ const tone = { attended: "success", absent: "destructive" } as const;
 			{data.people.length === 0 && <Empty slot="empty" icon="users" bare title="Nobody has registered yet" description="People register from the lesson the session is in." />}
 		</Table>
 	</Section>
+
+	{
+		data.strangers.length > 0 && (
+			<Section title="In the meeting, matching nobody" id="strangers" description="They joined with a link that is not one person's own, so the names and addresses are what they typed. Nobody is marked from them until you say who they are. Someone who did not register is marked under Add a person.">
+				<Table label="In the meeting, matching nobody" columns={[{ label: "Joined as" }, { label: "Stayed", align: "right" }]}>
+					{data.strangers.map((person) => (
+						<tr data-stranger={person.name}>
+							<td>
+								<span class="font-medium">{person.name}</span>
+								{person.email && <span class="block break-all text-muted-foreground text-sm">{person.email}</span>}
+							</td>
+							<td class="whitespace-nowrap text-end text-muted-foreground text-sm">{person.minutes}</td>
+						</tr>
+					))}
+				</Table>
+				{canMark && open && data.people.length > 0 && (
+					<FormCard do="match" class="mt-4" data-match-person>
+						<Field label="In the meeting" name="participant" as="select" required>
+							{data.strangers.map((person) => (
+								<option value={person.id}>{[person.name, person.email, person.minutes].filter(Boolean).join(", ")}</option>
+							))}
+						</Field>
+						<Field label="Registered as" name="user" as="select" required>
+							<option value="">Choose a person</option>
+							{data.people.filter((person) => person.attendance !== "attended").map((person) => (
+								<option value={person.userId}>{[person.name, person.email].filter(Boolean).join(", ")}</option>
+							))}
+						</Field>
+						<Button slot="actions" variant="primary" type="submit">Mark attended</Button>
+					</FormCard>
+				)}
+			</Section>
+		)
+	}
 
 	{
 		data.waiting.length > 0 && (

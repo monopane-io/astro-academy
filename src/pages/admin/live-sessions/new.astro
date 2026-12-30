@@ -53,7 +53,7 @@ const { values } = data;
 								<option value={activity.value} selected={activity.value.endsWith(`:${values.activity}`) || activity.value === values.activity}>{activity.label}</option>
 							))}
 						</Field>
-						<SessionFields values={values} zones={data.zones} />
+						<SessionFields values={values} zones={data.zones} zoom={data.zoom ? "choose" : undefined} />
 						<Fragment slot="actions">
 							<Button href="/admin/live-sessions" variant="ghost">Cancel</Button>
 							<Button variant="primary" type="submit">Schedule</Button>

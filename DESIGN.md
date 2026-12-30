@@ -470,8 +470,8 @@ phone; without `canChange` the translation is shown as words too),
 of the survey after a course: the overall rating first, which cannot be
 removed, a form for its words, and one to add a question), `DispatchFields` (who a
 dispatch is sent to and its limits, inside a `FormCard`), `SessionFields` (a
-live session's date, start time, time zone, length, places, meeting link,
-place and host, inside the FormCard that schedules one and the one that
+live session's date, start time, time zone, length, places, meeting link or the
+Zoom meeting made for it, place and host, inside the FormCard that schedules one and the one that
 changes it), `PackageUpload` (a SCORM
 package's zip, sent from the browser straight to Monopane, then checked
 there; on a course's page, where a course or module is one package, its

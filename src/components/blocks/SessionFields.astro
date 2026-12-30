@@ -1,19 +1,45 @@
 ---
 import Field from "../ui/Field.astro";
+import RadioGroup from "../ui/RadioGroup.astro";
 
 /**
  * The fields of a live session, inside a FormCard: when (a date and a time
  * in the time zone chosen, the one it is shown in), how long, how many
  * places, the meeting link or the place, and who runs it. Scheduling a
- * session and changing one use the same fields.
+ * session and changing one use the same fields. With a Zoom account
+ * connected, scheduling one also offers the meeting made there; a session
+ * that has one keeps it.
  */
 interface Props {
 	values: Record<string, string>;
 	/** Every time zone, the one to offer first at the top. */
 	zones: string[];
+	/** `choose`: a new session, which Zoom can make the meeting for. `made`: one with its meeting there. */
+	zoom?: "choose" | "made";
 }
 
-const { values, zones } = Astro.props;
+const { values, zones, zoom } = Astro.props;
+const link = {
+	label: "Meeting link",
+	name: "joinUrl",
+	type: "url",
+	value: values.joinUrl,
+	optional: true,
+	pattern: "https://.*",
+	placeholder: "https://",
+	maxlength: "2000",
+	hint: "The link to the meeting in your own meeting tool. Only people with a place see it.",
+};
+const stay = {
+	label: "Stay to count as attended, in percent",
+	name: "attendancePercent",
+	type: "number",
+	value: values.attendancePercent || "75",
+	min: "1",
+	max: "100",
+	narrow: true,
+	hint: "How much of the session someone must be in the meeting for. 75 is 45 minutes of an hour.",
+};
 ---
 
 <div class="grid gap-6 sm:grid-cols-2">
@@ -25,16 +51,32 @@ const { values, zones } = Astro.props;
 </Field>
 <Field label="Length in minutes" name="durationMinutes" type="number" value={values.durationMinutes} required min="5" max="1440" narrow />
 <Field label="Places" name="capacity" type="number" value={values.capacity} optional min="1" max="100000" narrow hint="Leave it empty for no limit. Once every place is taken, people join a waiting list." />
-<Field
-	label="Meeting link"
-	name="joinUrl"
-	type="url"
-	value={values.joinUrl}
-	optional
-	pattern="https://.*"
-	placeholder="https://"
-	maxlength="2000"
-	hint="The link to the meeting in your own meeting tool. Only people with a place see it."
-/>
-<Field label="Place" name="location" value={values.location} optional maxlength="500" hint="A room or an address, for a session held in person. Give a meeting link, a place or both." />
+{
+	zoom === "choose" ? (
+		<RadioGroup
+			label="Meeting"
+			name="meeting"
+			value={values.meeting}
+			options={[
+				{
+					value: "zoom",
+					label: "Make a Zoom meeting",
+					hint: "It follows the session's time, each person gets a link of their own, and those who came are marked when it ends.",
+				},
+				{ value: "own", label: "Use your own link, or only a place" },
+			]}
+		>
+			<Field slot="after-zoom" class="ms-7" {...stay} />
+			<Field slot="after-own" class="ms-7" {...link} />
+		</RadioGroup>
+	) : zoom === "made" ? (
+		<>
+			<input type="hidden" name="meeting" value="zoom" />
+			<Field {...stay} />
+		</>
+	) : (
+		<Field {...link} />
+	)
+}
+<Field label="Place" name="location" value={values.location} optional maxlength="500" hint="A room or an address, for a session held in person. Give a meeting, a place or both." />
 <Field label="Host" name="host" value={values.host} optional maxlength="200" hint="Who runs it, as people will see it." />

@@ -2298,7 +2298,8 @@ export async function acknowledgedAt(
 // --- Live sessions ---------------------------------------------------------------
 
 /**
- * A time a live session activity runs, in the academy's own meeting tool.
+ * A time a live session activity runs, in the academy's own meeting tool or
+ * in a Zoom meeting Monopane made for it (`meeting`, to those who run it).
  * `joinUrl` comes only with the person's own registration while they hold a
  * place.
  */
@@ -2324,7 +2325,22 @@ export type LiveSession = Pick<
 	| "status"
 	| "cancelledAt"
 	| "cancelMessage"
->;
+> & {
+	/** With a Zoom meeting: how much of the session someone must stay for to have attended. */
+	attendancePercent?: number | null;
+	meeting?: {
+		state: "synced" | "pending" | "failed";
+		reason: string | null;
+		attendance: "waiting" | "read" | "unavailable";
+		attendanceReason: string | null;
+		unmatched: {
+			participantId: string;
+			name: string | null;
+			email: string | null;
+			minutes: number;
+		}[];
+	} | null;
+};
 
 /** A person's place in a session, or on its waiting list, and their attendance. */
 export type LiveSessionRegistration = Pick<
