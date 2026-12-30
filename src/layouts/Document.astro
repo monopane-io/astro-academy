@@ -183,8 +183,26 @@ const shared = image || new URL("/card.png", Astro.url).href;
 			document.addEventListener("astro:before-preparation", (event) => {
 				const page = event.formData ? null : kept(event.to.href);
 				ahead = null;
-				if (!page) return;
 				const load = event.loader;
+				if (event.formData) {
+					// The router swaps in whatever answers a form, a page that loads whole
+					// too, whose frames this page's policy then blocks. Where the form was
+					// answered with a redirect, that page is asked for again, whole: the
+					// form itself is not sent twice.
+					const sentTo = event.to;
+					event.loader = async () => {
+						await load();
+						if (event.defaultPrevented || event.signal.aborted) return;
+						if (event.to === sentTo || event.newDocument.querySelector(ROUTED)) return;
+						// With a hash, the address the page is already at would only scroll.
+						event.to.hash = "";
+						location.assign(event.to);
+						// Never settles: cancelled, the router would go to the form's own address instead.
+						await new Promise(() => {});
+					};
+					return;
+				}
+				if (!page) return;
 				event.loader = async () => {
 					const html = await page;
 					const next = html ? new DOMParser().parseFromString(html, "text/html") : null;

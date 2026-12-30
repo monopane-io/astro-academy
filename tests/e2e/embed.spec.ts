@@ -128,3 +128,84 @@ test("a link shows as a template card, and an embedded page is framed on its own
 	await context.close();
 	await api("DELETE", `/courses/${course.id}`);
 });
+
+test("enrolling into a lesson with an embedded page loads it whole, and its first answers are graded", async ({
+	browser,
+}) => {
+	const configured = Boolean(API && KEY && PROJECT);
+	test.skip(
+		!configured && !process.env.CI,
+		"Needs MONOPANE_API_URL, MONOPANE_SETUP_API_KEY and MONOPANE_PROJECT_ID",
+	);
+	expect(configured, "In CI, but the settings above are missing").toBe(true);
+
+	const slug = `embed-first-${Date.now()}`;
+	const course = await api("POST", "/courses", { title: `Play first ${Date.now()}`, slug });
+	const lessons = `/courses/${course.id}/lessons`;
+	const lesson = await api("POST", lessons, { title: "Play", position: 0, moduleId: null });
+	const activities = `${lessons}/${lesson.id}/activities`;
+	for (const activity of [
+		{ title: "The bug hunt", type: "embed", config: { url: EMBED } },
+		{
+			title: "What you found",
+			type: "quiz",
+			config: {
+				questions: [
+					{
+						id: "q1",
+						type: "multiple_choice",
+						text: "How many bugs?",
+						options: ["Three", "Four"],
+						correctAnswer: "Three",
+					},
+				],
+			},
+		},
+	]) {
+		const { id } = await api("POST", activities, activity);
+		await api("PATCH", `${activities}/${id}`, { status: "published" });
+	}
+	await api("PATCH", `${lessons}/${lesson.id}`, { status: "published" });
+	await api("PATCH", `/courses/${course.id}`, { status: "published" });
+
+	const context = await browser.newContext();
+	const user = await context.newPage();
+	await user.goto(`/sign-in?next=${encodeURIComponent(`/courses/${slug}`)}`);
+	await user.getByLabel("Your name").fill("Grace Hopper");
+	await user.getByLabel("Email address").fill(`grace-first-${Date.now()}@example.com`);
+	await user.getByRole("button", { name: "Sign in", exact: true }).click();
+	const enroll = user.getByRole("button", { name: "Enroll in this course" });
+	await expect(enroll).toBeVisible();
+
+	const blocked: string[] = [];
+	user.on("console", (message) => {
+		if (message.text().includes("frame-src")) blocked.push(message.text());
+	});
+	const enrolled: string[] = [];
+	user.on("request", (request) => {
+		if (request.method() === "POST" && new URL(request.url()).pathname === `/courses/${slug}`) {
+			enrolled.push(request.url());
+		}
+	});
+	await user.evaluate(() => {
+		(window as unknown as { stayed: boolean }).stayed = true;
+	});
+	await enroll.click();
+	await expect(user).toHaveURL(new RegExp(`/courses/${slug}/${lesson.id}\\?enrolled=1$`));
+	await expect(user.getByTitle("The bug hunt")).toHaveAttribute("src", EMBED);
+	// Loaded whole, so its own policy applies; the form that led here was sent once.
+	expect(
+		await user.evaluate(() => (window as unknown as { stayed?: boolean }).stayed),
+	).toBeUndefined();
+	expect(enrolled).toHaveLength(1);
+
+	// The first answers sent here are graded.
+	const quiz = user.locator("[data-activity=quiz]");
+	await quiz.getByLabel("Three").check();
+	await quiz.getByRole("button", { name: "Submit answers" }).click();
+	await expect(quiz.locator("[data-quiz-result=passed]")).toBeVisible();
+	expect(blocked).toEqual([]);
+
+	await context.close();
+	await api("DELETE", `/courses/${course.id}`);
+});
