@@ -35,9 +35,9 @@ document.addEventListener(
 		if (button) button.disabled = true;
 		try {
 			say("Getting an upload address…");
-			// The form's own fields say what it is for, never the file.
+			// The form's own fields say what it is for, never a file.
 			const body = new FormData(form);
-			body.delete(name);
+			for (const [key, value] of [...body]) if (typeof value !== "string") body.delete(key);
 			body.set("do", `${name}-address`);
 			body.set("fileName", file.name);
 			body.set("size", String(file.size));

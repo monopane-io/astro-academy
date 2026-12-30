@@ -67,7 +67,7 @@ const [canChange, canSchedule] = await Promise.all([
 			</Alert>
 		)
 	}
-	{canChange && <FormCard do={making ? "add-activity" : "save-activity"} fields={making ? { type } : { expectedUpdatedAt: data.version }} upload={type === "reading" || type === "quiz"}>
+	{canChange && <FormCard do={making ? "add-activity" : "save-activity"} fields={making ? { type } : { expectedUpdatedAt: data.version }} upload={type === "reading" || type === "quiz" || type === "video"}>
 		<Field label="Title" name="title" value={values.title} required maxlength="500" autofocus={making} />
 
 		{
@@ -141,6 +141,23 @@ const [canChange, canSchedule] = await Promise.all([
 						value={values.captions}
 						optional
 						hint="For a video file: one per line, the language then the https address of a .vtt file, as in en https://example.com/en.vtt. Video hosts have their own."
+					/>
+					<Field
+						label="Or upload a caption file"
+						name="captionFile"
+						type="file"
+						accept=".vtt,text/vtt"
+						optional
+						hint="A WebVTT file (.vtt) up to 1 MB, in one language. Saving adds it to the captions above, in place of the one in its language. Save once for each language."
+					/>
+					<Field
+						label="Language of the caption file"
+						name="captionLanguage"
+						value={values.captionLanguage}
+						optional
+						maxlength="35"
+						narrow
+						hint="As in en or pt-BR."
 					/>
 				</>
 			)

@@ -32,7 +32,7 @@ export interface FileRow {
 	name: string;
 	url: string;
 	isImage: boolean;
-	/** "PDF", "Video" or "Image". */
+	/** "PDF", "Video", "Captions" or "Image". */
 	kindLabel: string;
 	/** What uses it: "Cover of Photography", "Light, in Photography". */
 	usedFor: string;
@@ -71,7 +71,7 @@ export function fileRow(upload: ApiUpload): FileRow {
 		name: upload.name,
 		url: upload.url ?? "",
 		isImage: upload.kind === "image",
-		kindLabel: { image: "Image", pdf: "PDF", video: "Video" }[upload.kind],
+		kindLabel: { image: "Image", pdf: "PDF", video: "Video", captions: "Captions" }[upload.kind],
 		usedFor:
 			upload.purpose === "course_cover"
 				? `Cover of ${upload.courseTitle}`

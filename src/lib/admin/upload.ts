@@ -1,7 +1,7 @@
 /**
  * Sending a file to Monopane from the admin area: a course's cover picture,
- * or a picture or PDF for a reading (the Files page lists them,
- * ./files.ts). A video goes from the browser instead (./send-file.ts).
+ * a picture or PDF for a reading, or a video's captions (the Files page lists
+ * them, ./files.ts). A video goes from the browser instead (./send-file.ts).
  *
  * A file goes in three steps, all from this site's server, so a form works
  * without script: ask for an upload address, send the file there, then ask
@@ -26,7 +26,7 @@ export interface ApiUpload {
 	lessonTitle: string | null;
 	name: string;
 	contentType: string;
-	kind: "image" | "pdf" | "video";
+	kind: "image" | "pdf" | "video" | "captions";
 	size: number;
 	status: "pending" | "ready";
 	url: string | null;
@@ -97,14 +97,19 @@ export type FileUse =
 	| { purpose: "lesson"; lessonId: string };
 
 /** Sends a file to Monopane and has it checked. Refusals come back as AdminRequestFailed, with Monopane's reason. */
-export async function uploadFile(api: AdminApi, file: File, use: FileUse): Promise<ApiUpload> {
+export async function uploadFile(
+	api: AdminApi,
+	file: File,
+	use: FileUse,
+	contentType = declaredType(file),
+): Promise<ApiUpload> {
 	const started = await api.send<{
 		upload: ApiUpload;
 		uploadUrl: string;
 		headers?: Record<string, string>;
 	}>("POST", "/uploads", {
 		name: file.name,
-		contentType: declaredType(file),
+		contentType,
 		size: file.size,
 		...use,
 	});

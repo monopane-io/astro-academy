@@ -8,6 +8,7 @@
 
 import { andList } from "./format";
 import type { Translate } from "./i18n";
+import { httpsOrLocal } from "./video";
 
 const LEVELS = {
 	beginner: "level.beginner",
@@ -116,7 +117,7 @@ export function captionsOf(config: Fields, lang: string): Caption[] {
 	return config.captions.flatMap((entry) => {
 		const language = text((entry as Fields)?.language);
 		const src = text((entry as Fields)?.url);
-		if (!language || !src?.startsWith("https://") || seen.has(language.toLowerCase())) return [];
+		if (!language || !src || !httpsOrLocal(src) || seen.has(language.toLowerCase())) return [];
 		seen.add(language.toLowerCase());
 		return [{ language, label: languageName(language, lang), src }];
 	});

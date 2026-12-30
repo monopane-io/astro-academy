@@ -925,7 +925,7 @@ describe("a saved activity", () => {
 });
 
 describe("uploading a video to its activity", () => {
-	const post = (form: Record<string, string>, checked: unknown = READY) => {
+	const post = (form: Record<string, string | File>, checked: unknown = READY) => {
 		const calls = monopane({
 			"GET /courses/crs_1": { id: "crs_1", title: "Course", slug: "course", status: "draft" },
 			"GET /courses/crs_1/lessons/lsn_1": {
@@ -937,6 +937,7 @@ describe("uploading a video to its activity", () => {
 			"GET /courses/crs_1/modules": list([]),
 			"GET /courses/crs_1/lessons/lsn_1/activities": list([]),
 			"POST /uploads": { upload: { id: "upl_1" }, uploadUrl: "https://upload.example.com/v" },
+			"PUT ": undefined, // the file, to the upload address
 			"POST /uploads/upl_1/complete": checked,
 			"POST /courses/crs_1/lessons/lsn_1/activities": { id: "act_1", type: "video" },
 		});
@@ -989,6 +990,43 @@ describe("uploading a video to its activity", () => {
 		const chapters = await post({ ...FORM, chapters: "not a time" });
 		expect(chapters.result.data?.error).toBeTruthy();
 		expect(chapters.result.data?.values.url).toBe(READY.url);
+	});
+
+	it("keeps a caption file, in place of the one in its language", async () => {
+		const VTT = { id: "upl_1", kind: "captions", url: "https://c.example/f/k/en.vtt" };
+		const fields = {
+			do: "add-activity",
+			type: "video",
+			title: "Tour",
+			url: "https://cdn.example.com/a.mp4",
+			captions: "EN https://cdn.example.com/old.vtt\nfr https://cdn.example.com/fr.vtt",
+			captionLanguage: "en",
+			captionFile: new File(["WEBVTT\n"], "en.vtt"),
+		};
+		const { calls } = await post(fields, VTT);
+		expect(calls.find((call) => call.path === "/uploads")?.body).toMatchObject({
+			contentType: "text/vtt",
+			purpose: "lesson",
+			lessonId: "lsn_1",
+		});
+		const made = calls.find((call) => call.method === "POST" && call.path.endsWith("/activities"));
+		expect(made?.body).toMatchObject({
+			config: {
+				captions: [
+					{ language: "fr", url: "https://cdn.example.com/fr.vtt" },
+					{ language: "en", url: VTT.url },
+				],
+			},
+		});
+		for (const [change, why] of [
+			[{ captionFile: new File(["1\n"], "en.srt") }, /WebVTT/],
+			[{ captionLanguage: "" }, /language/],
+			[{ captionLanguage: "English" }, /language/],
+		] as const) {
+			const refused = await post({ ...fields, ...change }, VTT);
+			expect(refused.result.data?.error).toMatch(why);
+			expect(refused.calls.some((call) => call.path === "/uploads")).toBe(false);
+		}
 	});
 });
 

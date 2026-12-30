@@ -65,7 +65,7 @@ export function languageName(tag: string): string {
 }
 
 /** A tag in its usual case (`pt-BR`), or null when it is not a language. */
-function languageTag(typed: string): string | null {
+export function languageTag(typed: string): string | null {
 	try {
 		return Intl.getCanonicalLocales(typed)[0] ?? null;
 	} catch {

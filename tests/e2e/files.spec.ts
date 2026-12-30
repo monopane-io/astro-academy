@@ -359,6 +359,12 @@ test("an admin uploads a video, and a user plays it in the lesson", async ({ pag
 	await add.click();
 	await expect(progress).toContainText("Choose an MP4 file");
 	await file.setInputFiles({ name: "clip.mp4", mimeType: "video/mp4", buffer: clip });
+	await page.getByLabel("Or upload a caption file").setInputFiles({
+		name: "english.vtt",
+		mimeType: "text/vtt",
+		buffer: Buffer.from("WEBVTT\n\n00:00.000 --> 00:02.000\nHello.\n"),
+	});
+	await page.getByLabel("Language of the caption file").fill("en");
 	await add.click();
 	const unavailable = page.getByText("Uploads are not available yet");
 	await expect(done.or(unavailable)).toBeVisible();
@@ -387,6 +393,12 @@ test("an admin uploads a video, and a user plays it in the lesson", async ({ pag
 	await expect(shown).toHaveAttribute("src", /--content\.[^/]+\/f\/[0-9a-f]{32}\/clip\.mp4$/);
 	const src = (await shown.getAttribute("src")) ?? "";
 	expect((await asked).status()).toBe(206);
+	// Its captions are read from the project's content address (2 is loaded).
+	const track = shown.locator("track");
+	await expect(track).toHaveAttribute("src", /--content\.[^/]+\/f\/[0-9a-f]{32}\/english\.vtt$/);
+	await expect
+		.poll(() => track.evaluate((element) => (element as HTMLTrackElement).readyState))
+		.toBe(2);
 	await userContext.close();
 
 	// Played to its end by WebKit, as an iPhone would; the Chromium of these

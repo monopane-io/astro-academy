@@ -19,16 +19,21 @@ export type VideoPlayer =
 const FILE = /\.(mp4|webm|ogv|ogg|mov|m4v)$/i;
 const ID = /^[A-Za-z0-9_-]{3,64}$/;
 
-export function videoPlayer(address: string): VideoPlayer | null {
+/** An https address, or an uploaded file's at a Monopane on this machine, which serves them over plain http; else null. */
+export function httpsOrLocal(address: string): URL | null {
 	let url: URL;
 	try {
 		url = new URL(address);
 	} catch {
 		return null;
 	}
-	// A Monopane on this machine serves uploaded files over plain http.
 	const local = url.protocol === "http:" && url.hostname.endsWith(".localhost");
-	if (url.protocol !== "https:" && !local) return null;
+	return url.protocol === "https:" || local ? url : null;
+}
+
+export function videoPlayer(address: string): VideoPlayer | null {
+	const url = httpsOrLocal(address);
+	if (!url) return null;
 
 	const host = url.hostname.replace(/^www\./, "").toLowerCase();
 	const parts = url.pathname.split("/").filter(Boolean);

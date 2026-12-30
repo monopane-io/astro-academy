@@ -17,6 +17,7 @@ import type { LiveSession } from "../monopane";
 import type { PageContext, PageResult } from "../pages";
 import { pictureFocus, withFocus } from "../picture";
 import { packageLessons } from "../progress";
+import { httpsOrLocal } from "../video";
 import { type AdminApi, AdminRequestFailed } from "./api";
 import { type ReviewerChoice, reviewerChoices } from "./grading";
 import { adminWhen, placesText, sessionHref } from "./live-sessions";
@@ -36,7 +37,7 @@ import { type ItemPrices, itemPrices, priceAction } from "./prices";
 import { type RehearsalView, rehearsalAction, rehearsalView } from "./rehearsal";
 import { activityResultsHref } from "./results";
 import { type State, flip, stateOf, toggledMessage } from "./state";
-import { languageName } from "./translations";
+import { languageName, languageTag } from "./translations";
 import { type ApiUpload, chosenFile, declaredType, uploadFile, withFile } from "./upload";
 
 export type Status = "draft" | "in_review" | "published" | "archived";
@@ -1678,6 +1679,36 @@ async function takeVideo(api: AdminApi, form: FormData): Promise<void> {
 	form.set("url", upload.url ?? "");
 }
 
+/**
+ * The caption file a video's form sent, kept with Monopane as a file of the
+ * lesson, whose address joins the form's captions in place of the one its
+ * language had: kept there too when the rest of the form is refused.
+ */
+async function takeCaptions(api: AdminApi, form: FormData, lessonId: string): Promise<void> {
+	const file = chosenFile(form, "captionFile");
+	if (!file) return;
+	if (!/\.vtt$/i.test(file.name)) {
+		throw new AdminRequestFailed(
+			400,
+			"Choose a WebVTT file (.vtt). Convert captions in another format, such as .srt, to WebVTT first.",
+		);
+	}
+	const language = languageTag(text(form, "captionLanguage"));
+	// Monopane's own rule: a code of two or three letters first, never a name ("English").
+	if (!language || !/^[a-z]{2,3}(-|$)/i.test(language)) {
+		throw new AdminRequestFailed(
+			400,
+			"Say what language the caption file is in, as in en or pt-BR.",
+		);
+	}
+	const upload = await uploadFile(api, file, { purpose: "lesson", lessonId }, "text/vtt");
+	const others = lines(form, "captions").filter(
+		(line) => line.split(/\s+/)[0]?.toLowerCase() !== language.toLowerCase(),
+	);
+	form.set("captions", [...others, `${language} ${upload.url}`].join("\n"));
+	form.delete("captionLanguage");
+}
+
 /** A number as typed: "1.5" or "1,5", spaces ignored; null when it is not one. */
 export function numberFrom(typed: string): number | null {
 	const compact = typed.replace(/\s+/g, "");
@@ -1832,7 +1863,7 @@ function secondsOf(time: string): number | null {
 export function captionsFromForm(form: FormData): { language: string; url: string }[] {
 	return lines(form, "captions").map((line) => {
 		const [language, url, ...rest] = line.split(/\s+/);
-		if (!url || rest.length > 0 || !url.startsWith("https://")) {
+		if (!url || rest.length > 0 || !httpsOrLocal(url)) {
 			throw new AdminRequestFailed(
 				400,
 				`"${line}" is not a caption file. Write its language, a space, then the https address of its .vtt file.`,
@@ -2046,6 +2077,7 @@ export function activityPage(context: PageContext): Promise<PageResult<ActivityD
 			const action = text(form, "do");
 			if (action === "video-address") return videoAddress(api, form, lessonId);
 			await takeVideo(api, form);
+			await takeCaptions(api, form, lessonId);
 			if (action === "add-activity") {
 				const type = text(form, "type");
 				let config: Record<string, unknown>;
