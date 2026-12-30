@@ -30,11 +30,16 @@ export const MAY_ASK = "project.assistant.ask";
 interface ApiPlan {
 	id: string;
 	state: "proposed" | "running" | "done" | "failed" | "cancelled" | "expired";
+	/** Each change made to it in the console is a new one: only the one shown here is approved. */
+	version?: number;
 	steps: {
 		line: string;
 		notes: string[];
 		state: "pending" | "done" | "failed";
 		error: string | null;
+		leftOut?: boolean;
+		/** How to take back what it did. */
+		undo?: string | null;
 		/** The file a course is drafted from, which only the console can send. */
 		document?: string | null;
 		/** A course being drafted: the step is done once that has started. */
@@ -101,6 +106,7 @@ export interface AgentPlan {
 	state: string;
 	badge: "neutral" | "success" | "destructive" | "primary";
 	says: string;
+	version: number;
 	/** It drafts a course from a file: approved in the console, where the file is. */
 	inConsole: boolean;
 	steps: {
@@ -108,6 +114,8 @@ export interface AgentPlan {
 		notes: string[];
 		state: "pending" | "done" | "failed";
 		error?: string;
+		leftOut?: boolean;
+		undo?: string | null;
 		jobId?: string | null;
 	}[];
 }
@@ -169,7 +177,9 @@ export function agentPage(context: PageContext): Promise<PageResult<AgentData>> 
 					return context.redirect(`${chatHref(conversationId, page)}#agent-latest`, 303);
 				}
 				case "approve-plan": {
-					const { state } = await api.send<ApiPlan>("POST", `${plan}/approve`);
+					const { state } = await api.send<ApiPlan>("POST", `${plan}/approve`, {
+						version: Number(text(form, "version")),
+					});
 					// One that stopped says so itself, at the step that failed.
 					return state === "done"
 						? go(context, chatHref(chat), "Plan approved")
@@ -261,9 +271,9 @@ const PLAN_STATES: Record<ApiPlan["state"], Pick<AgentPlan, "state" | "badge" | 
 	running: {
 		state: "Not finished",
 		badge: "neutral",
-		says: "This plan was started and has not finished. If it is still running, open the chat again in a minute. If it was cut off, the steps marked Done ran, and it cannot be run again.",
+		says: "This plan was started and has not finished. If it is still running, open the chat again in a minute. If it was cut off, the steps marked Done or Started ran, and it cannot be run again.",
 	},
-	done: { state: "Done", badge: "success", says: "Every step ran." },
+	done: { state: "Done", badge: "success", says: "" },
 	failed: {
 		state: "Stopped",
 		badge: "destructive",
@@ -279,16 +289,21 @@ const PLAN_STATES: Record<ApiPlan["state"], Pick<AgentPlan, "state" | "badge" | 
 
 function planHere(plan: ApiPlan): AgentPlan {
 	const waits = plan.state === "proposed";
+	const kept = plan.steps.some((step) => step.leftOut) ? "The steps that were kept" : "Every step";
+	const drafts = plan.steps.some((step) => step.jobId);
 	return {
 		id: plan.id,
 		waits,
-		inConsole: waits && plan.steps.some((step) => step.document),
+		version: plan.version ?? 0,
+		inConsole: waits && plan.steps.some((step) => step.document && !step.leftOut),
 		...PLAN_STATES[plan.state],
 		...(plan.state === "done" &&
-			plan.steps.some((step) => step.jobId) && {
-				state: "Approved",
-				says: "Every step started. The draft is under Courses once it is written.",
-			}),
+			(drafts
+				? {
+						state: "Approved",
+						says: `${kept} started. The draft is under Courses once it is written.`,
+					}
+				: { says: `${kept} ran.` })),
 		...(waits && {
 			says: `Nothing changes until you approve it. It waits until ${at(plan.expiresAt)}.`,
 		}),

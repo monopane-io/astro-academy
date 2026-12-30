@@ -144,12 +144,14 @@ const summary =
 							<ol class="grid list-decimal gap-3 ps-5 text-sm" aria-label="Steps">
 								{exchange.plan.steps.map((step) => (
 									<li class="wrap-anywhere">
-										{step.line}{" "}
-										{step.state === "done" && !step.jobId && <Badge variant="success">Done</Badge>}
+										<span class:list={[step.leftOut && "text-muted-foreground line-through"]}>{step.line}</span>{" "}
+										{step.leftOut && <Badge variant="neutral">Left out</Badge>}
+										{step.state === "done" && <Badge variant="success">{step.jobId ? "Started" : "Done"}</Badge>}
 										{step.state === "failed" && <Badge variant="destructive">Failed</Badge>}
-										{step.notes.map((note) => (
+										{!step.leftOut && step.notes.map((note) => (
 											<span class="mt-1 block font-medium">{note}</span>
 										))}
+										{step.undo && !step.jobId && <span class="mt-1 block text-muted-foreground">{step.undo}</span>}
 										{step.error && <span class="mt-1 block text-destructive">{step.error}</span>}
 									</li>
 								))}
@@ -166,6 +168,7 @@ const summary =
 								<form method="post" action={AGENT_PATH} class="flex flex-wrap gap-2">
 									<input type="hidden" name="chat" value={agent.chat} />
 									<input type="hidden" name="plan" value={exchange.plan.id} />
+									<input type="hidden" name="version" value={exchange.plan.version} />
 									{!exchange.plan.inConsole && (
 										<Button
 											variant={exchange.plan.id === waiting ? "primary" : "secondary"}

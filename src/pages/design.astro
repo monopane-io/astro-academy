@@ -968,12 +968,19 @@ const NOT_REHEARSED = {
 								state: "Waits for you",
 								badge: "primary",
 								says: "Nothing changes until you approve it. It waits until 31 December 2026 at 09:00 UTC.",
+								version: 1,
 								inConsole: false,
 								steps: [
 									{
 										line: "Remind Kai Berg and Ana Ruiz of “Product basics”",
 										notes: ["Emails 2 people."],
 										state: "pending",
+									},
+									{
+										line: "Give them until 15 January 2027",
+										notes: [],
+										state: "pending",
+										leftOut: true,
 									},
 								],
 							},

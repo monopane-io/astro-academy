@@ -98,11 +98,33 @@ describe("the agent's page", () => {
 			MAY,
 		);
 		for (const task of ["approve-plan", "cancel-plan"]) {
-			const form = { do: task, plan: "asp_1", chat: "asc_1" };
+			const form = { do: task, plan: "asp_1", chat: "asc_1", version: "2" };
 			const done = await agentPage(adminPage(PATH, { form }));
 			expect(location(done)).toContain(`${PATH}?chat=asc_1`);
 		}
-		expect(calls.filter(({ method }) => method !== "GET")).toHaveLength(2);
+		const [approved, cancelled, ...rest] = calls.filter(({ method }) => method !== "GET");
+		// The plan as this page showed it: one changed since in the console is refused.
+		expect(approved?.body).toEqual({ version: 2 });
+		expect([cancelled?.method, rest]).toEqual(["DELETE", []]);
+	});
+
+	it("shows what was left out in the console, and leaves a plan with a file to it", async () => {
+		const plan = {
+			...message.plan,
+			version: 1,
+			steps: [
+				{ ...message.plan.steps[0], leftOut: true },
+				{ line: "Draft a course", notes: [], state: "pending", error: null, document: "a.pdf" },
+			],
+		};
+		const shown = { conversationId: "asc_1", messages: [{ ...message, plan }] };
+		monopane({ ...answers, "GET /assistant/messages": shown }, MAY);
+		const { data } = await agentPage(adminPage(PATH));
+		expect(data?.exchanges[0]?.plan).toMatchObject({
+			version: 1,
+			inConsole: true,
+			steps: [{ leftOut: true }, {}],
+		});
 	});
 
 	it("leaves a plan with a file to the console, and never says a draft still being written is done", async () => {
