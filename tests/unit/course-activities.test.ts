@@ -25,32 +25,26 @@ const activities = [...ids, ...ids, "lsn_draft"].map((lessonId, i) => ({
 }));
 
 describe("how far a user is through a course of 60 lessons", () => {
-	it("takes one request per hundred activities", async () => {
+	it("takes one request, without the activities' content", async () => {
 		const asked: URL[] = [];
 		configure(config);
 		client.setConfig({
 			fetch: async (input: RequestInfo | URL) => {
 				const url = new URL((input as Request).url);
 				asked.push(url);
-				const from = Number(url.searchParams.get("cursor") ?? 0);
-				const hasMore = from + 100 < activities.length;
-				return Response.json({
-					data: activities.slice(from, from + 100),
-					hasMore,
-					nextCursor: hasMore ? String(from + 100) : null,
-				});
+				return Response.json({ data: activities, hasMore: false, nextCursor: null });
 			},
 		});
 		const done = new Map([["act_0", { status: "completed" } as Progress]]);
 
 		const states = await lessonStates("crs_1", sections, done);
 
-		expect(asked.map((url) => url.pathname)).toEqual(Array(2).fill("/projects/prj_1/activities"));
+		expect(asked.map((url) => url.pathname)).toEqual(["/projects/prj_1/activities"]);
 		expect(Object.fromEntries(asked[0].searchParams)).toEqual({
 			courseId: "crs_1",
 			status: "published",
-			answers: "omit",
-			limit: "100",
+			fields: "summary",
+			limit: "1000",
 		});
 		expect(states.size).toBe(60);
 		expect(states.get("lsn_0")).toEqual({ total: 2, done: 1, started: true });

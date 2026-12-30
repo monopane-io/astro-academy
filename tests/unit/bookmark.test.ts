@@ -7,6 +7,7 @@ import type { Config } from "../../src/lib/config";
 import {
 	completeActivity,
 	configure,
+	findEnrollment,
 	listEnrollments,
 	listPublishedCourses,
 	progressByActivity,
@@ -139,11 +140,11 @@ describe("a signed-in user's page", () => {
 		answer = () => ({ bookmark: bm(7) });
 		const { cookies } = jar({ [SESSION]: "sealed", [COOKIE]: bm(5) });
 		const reply = await withServerTiming(async () => {
-			const ahead = readAheadWithBookmark(cookies, HTTPS, () => readAhead("usr_1"));
+			const ahead = readAheadWithBookmark(cookies, HTTPS, () => readAhead("usr_1", "crs_1"));
 			return carryBookmark(
 				{ cookies, url: HTTPS, who: "user", session: SESSION, signedIn: true, ahead },
 				async () => {
-					await listEnrollments("usr_1");
+					await findEnrollment("usr_1", "crs_1");
 					return new Response("<html></html>");
 				},
 			);
@@ -189,21 +190,21 @@ describe("a signed-in user's page", () => {
 	});
 
 	it("does not send it with a write, which Monopane answers from the primary anyway", async () => {
-		answer = (request) =>
-			request.method === "GET"
-				? { bookmark: bm(5) }
-				: {
-						bookmark: bm(8),
-						body: { id: "prg_1", activityId: "act_1", status: "in_progress" },
-					};
+		let created: Promise<unknown> | undefined;
+		answer = (request) => {
+			if (request.method === "GET") return { bookmark: bm(5) };
+			created = request.clone().json();
+			return {
+				bookmark: bm(8),
+				body: { id: "prg_1", activityId: "act_1", status: "completed" },
+			};
+		};
 		const reply = await userPage({ [SESSION]: "s", [COOKIE]: bm(5) }, true, () =>
 			completeActivity("enr_1", "act_1"),
 		).response;
-		// Two rounds: the record is created first, the list read only on a 409.
-		expect(sent.map((request) => [request.method, request.bookmark])).toEqual([
-			["POST", null],
-			["PATCH", null],
-		]);
+		// One round: the record is created done, the list read only on a 409.
+		expect(sent.map((request) => [request.method, request.bookmark])).toEqual([["POST", null]]);
+		expect(await created).toEqual({ activityId: "act_1", status: "completed" });
 		expect(keptBookmark(reply)).toBe(bm(8));
 	});
 

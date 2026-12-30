@@ -101,6 +101,30 @@ describe("My learning", () => {
 		expect(items[1]?.started).toBe(false);
 	});
 
+	it("asks to rate a completed course whose survey is not answered, with no read of its own", async () => {
+		const surveys = [{ asked: true, answered: false }, { asked: true, answered: true }, undefined];
+		const calls = monopane({
+			"GET /users/usr_ann/enrollments": list(
+				surveys.map((survey, i) => ({
+					id: `enr_${i}`,
+					courseId: `crs_${i}`,
+					status: "completed",
+					enrolledAt: "2026-12-01T00:00:00Z",
+					completedAt: "2026-12-02T00:00:00Z",
+					survey,
+				})),
+			),
+			"GET /courses": list(surveys.map((_, i) => course(i))),
+		});
+		const items = (await myLearningPage(userPage("/my-learning"))).data?.completed ?? [];
+		expect(items.map((item) => item.rateHref)).toEqual([
+			"/courses/course-0/complete#survey",
+			null,
+			null,
+		]);
+		expect(calls.some((call) => call.path.endsWith("/survey"))).toBe(false);
+	});
+
 	it("Continue goes to the first lesson with something left to do", async () => {
 		const lessons = Array.from({ length: LESSONS }, (_, i) => ({
 			id: `lsn_${i}`,

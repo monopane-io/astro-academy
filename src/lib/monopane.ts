@@ -30,6 +30,7 @@ import {
 	listLessons,
 	listModules,
 	listProgress,
+	listProjectActivities,
 	listUserEnrollments,
 	updateEnrollment,
 	updateProgress,
@@ -506,16 +507,16 @@ function startedAhead<T>(key: string, load: () => Promise<T>): Promise<T> {
 }
 
 /**
- * Start what a lesson's page asks first about its user, the enrollments and
- * the tutor, for the page to find. The middleware calls it beside its own
+ * Start what a lesson's page asks first about its user, the enrollment in its
+ * course and the tutor, for the page to find. The middleware calls it beside its own
  * reads: the look is waited for whenever it is older than a few seconds, and
  * the page's reads would otherwise start only after it.
  */
-export function readAhead(userId: string): void {
+export function readAhead(userId: string, courseId: string): void {
 	const ahead = waited.getStore()?.ahead;
 	if (!ahead) return;
 	for (const [key, read] of [
-		[`enrollments:${userId}`, everyEnrollment(userId)],
+		[`enrollment:${userId}:${courseId}`, everyEnrollment(userId, courseId)],
 		[`tutor:${userId}`, tutorConversations(userId)],
 	] as const) {
 		// One that fails is the page's to hear of, if it asks.
@@ -795,21 +796,18 @@ export function listLessonActivities(courseId: string, lessonId: string): Promis
 }
 
 /**
- * Every published activity of a course's lessons, 100 to a request, for
+ * Every published activity of a course's lessons, without its content, for
  * counting progress: a request per lesson would be more than a Worker may make.
  */
-export function listCourseActivities(courseId: string): Promise<Activity[]> {
+export function listCourseActivities(courseId: string): Promise<Omit<Activity, "config">[]> {
 	return cached(`course-activities:${courseId}`, () =>
 		all(async (cursor) => {
-			// `listProjectActivities` is newer than the SDK version this site is on.
-			const { data } = await client.get({
-				security: [{ scheme: "bearer", type: "http" }],
-				url: "/projects/{projectId}/activities",
-				path: { projectId: project() },
-				query: { courseId, status: "published", answers: "omit", limit: 100, cursor },
+			const { data } = await listProjectActivities({
 				throwOnError: true,
+				path: { projectId: project() },
+				query: { courseId, status: "published", fields: "summary", limit: 1000, cursor },
 			});
-			return data as Page<Activity>;
+			return data;
 		}),
 	);
 }
@@ -980,30 +978,37 @@ export async function listEnrollments(userId: string): Promise<EnrollmentWithPro
 	return (await everyEnrollment(userId)).filter((enrollment) => enrollment.status !== "dropped");
 }
 
-/** The user's enrollments, dropped ones included. */
-function everyEnrollment(userId: string): Promise<EnrollmentWithProgress[]> {
-	return startedAhead(`enrollments:${userId}`, () =>
-		all(async (cursor) => {
-			const { data } = await listUserEnrollments({
-				throwOnError: true,
-				path: { projectId: project(), userId },
-				query: { limit: 100, cursor, include: "progress" },
-			});
-			return data as {
-				data: EnrollmentWithProgress[];
-				nextCursor: string | null;
-				hasMore: boolean;
-			};
-		}),
-	);
+/**
+ * The user's enrollments, dropped ones included: all of them, or those in one
+ * course, which come with their progress records.
+ */
+function everyEnrollment(userId: string, courseId?: string): Promise<EnrollmentWithProgress[]> {
+	return all(async (cursor) => {
+		const { data } = await listUserEnrollments({
+			throwOnError: true,
+			path: { projectId: project(), userId },
+			query: { limit: 100, cursor, include: "progress", courseId },
+		});
+		return data as {
+			data: EnrollmentWithProgress[];
+			nextCursor: string | null;
+			hasMore: boolean;
+		};
+	});
 }
 
-/** The user's enrollment in a course, or null. Dropped enrollments do not count. */
+/**
+ * The user's enrollment in a course, with its progress records
+ * (`progressWith`), or null. Dropped enrollments do not count.
+ */
 export async function findEnrollment(
 	userId: string,
 	courseId: string,
 ): Promise<EnrollmentWithProgress | null> {
-	return (await listEnrollments(userId)).find((e) => e.courseId === courseId) ?? null;
+	const theirs = await startedAhead(`enrollment:${userId}:${courseId}`, () =>
+		everyEnrollment(userId, courseId),
+	);
+	return theirs.find((e) => e.courseId === courseId && e.status !== "dropped") ?? null;
 }
 
 /**
@@ -1058,7 +1063,7 @@ export async function enrol(
 	// CONFLICT: the user has an enrollment in the course. Another 409 (a
 	// learning path's order) is a refusal.
 	if ((created.error as { error?: { code?: string } })?.error?.code === "CONFLICT") {
-		const theirs = (await everyEnrollment(userId)).find((e) => e.courseId === courseId);
+		const theirs = (await everyEnrollment(userId, courseId)).find((e) => e.courseId === courseId);
 		if (theirs && theirs.status !== "dropped") return theirs;
 		if (theirs) {
 			const back = await updateEnrollment({
@@ -1094,19 +1099,30 @@ export async function progressByActivity(enrollmentId: string): Promise<Map<stri
 		});
 		return data as Page<Progress>;
 	});
-	return new Map(records.map((record) => [record.activityId, record]));
+	return byActivity(records);
 }
+
+/** The progress records that came with an enrollment (`findEnrollment`), or read when none did. */
+export async function progressWith(enrollment: Enrollment): Promise<Map<string, Progress>> {
+	return enrollment.progressRecords
+		? byActivity(enrollment.progressRecords)
+		: progressByActivity(enrollment.id);
+}
+
+const byActivity = (records: Progress[]) =>
+	new Map(records.map((record) => [record.activityId, record]));
 
 /** Mark a reading or link as done. Monopane completes the course when all are. */
 export async function completeActivity(enrollmentId: string, activityId: string): Promise<void> {
 	const path = { projectId: project(), enrollmentId };
-	// Created first: the list is read only when a record exists already (409).
-	const created = await createProgress({ path, body: { activityId } });
-	let record = created.data;
-	if (!record && created.response?.status === 409) {
-		record = (await progressByActivity(enrollmentId)).get(activityId);
-		if (record?.status === "completed") return;
-	}
+	// Created done: the list is read only when a record exists already (409).
+	const created = await createProgress({ path, body: { activityId, status: "completed" } });
+	if (created.data) return;
+	const record =
+		created.response?.status === 409
+			? (await progressByActivity(enrollmentId)).get(activityId)
+			: undefined;
+	if (record?.status === "completed") return;
 	if (!record) throw new Error(`Could not record progress (${created.response?.status}).`);
 	await updateProgress({
 		throwOnError: true,

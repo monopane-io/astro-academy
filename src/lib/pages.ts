@@ -194,6 +194,7 @@ import {
 	prerequisitesOf,
 	previewDispatchLink,
 	progressByActivity,
+	progressWith,
 	publishedTags,
 	readDiscussion,
 	readEnrollment,
@@ -698,7 +699,7 @@ function packageCourseLesson(
  */
 async function standing(
 	course: Course,
-	enrollmentId: string,
+	enrollment: Enrollment,
 	words: Words,
 ): Promise<{
 	progress: LessonState;
@@ -711,9 +712,10 @@ async function standing(
 	// progress, and the course's activities for `lessonStates` to find kept.
 	const [[sections, openings], done, activities] = await Promise.all([
 		getOutline(course.id).then(
-			async (sections) => [sections, await lessonOpenings(course, sections, enrollmentId)] as const,
+			async (sections) =>
+				[sections, await lessonOpenings(course, sections, enrollment.id)] as const,
 		),
-		progressByActivity(enrollmentId),
+		progressWith(enrollment),
 		listCourseActivities(course.id),
 	]);
 	const states = await lessonStates(course.id, sections, done);
@@ -740,7 +742,7 @@ export async function continuePage(context: PageContext): Promise<PageResult<nev
 	const course = await getPublishedCourse(slug);
 	if (!course) return notFound(context);
 	const enrollment = await findEnrollment(user.userId, course.id);
-	const next = enrollment ? (await standing(course, enrollment.id, context.locals)).nextHref : null;
+	const next = enrollment ? (await standing(course, enrollment, context.locals)).nextHref : null;
 	return respond(context.redirect(next ?? `/courses/${course.slug}`));
 }
 
@@ -963,7 +965,7 @@ export async function homePage(context: PageContext): Promise<PageResult<HomePag
 	const currentCourse = inProgress && courses.find((c) => c.id === inProgress.courseId);
 	const [[paths, pathEnrollments], currentStanding] = await Promise.all([
 		wanted === null ? pathsIfNoTopic : pathsFor(withPaths),
-		inProgress && currentCourse ? standing(currentCourse, inProgress.id, context.locals) : null,
+		inProgress && currentCourse ? standing(currentCourse, inProgress, context.locals) : null,
 	]);
 	// A path sold as one shows its price, as a course's tile does (read once, kept).
 	const pathOffers = features.selling && paths.some(isPaid) ? await listAllOffers() : [];
@@ -1718,7 +1720,7 @@ export async function coursePage(context: PageContext): Promise<PageResult<Cours
 		if (only) return respond(context.redirect(lessonHref(course, only.id, packages), 303));
 		// Already enrolled: the course page. A free course just enrolled in opens at its first open lesson, the enrolment said there (a package just plays).
 		if (enrolled) return respond(context.redirect(here, 303));
-		const next = (await standing(course, started.id, context.locals)).nextHref;
+		const next = (await standing(course, started, context.locals)).nextHref;
 		return respond(context.redirect(next ? `${next}?${ENROLLED_PARAM}=1` : here, 303));
 	}
 
@@ -1747,7 +1749,7 @@ export async function coursePage(context: PageContext): Promise<PageResult<Cours
 	const enrollment = orderId ? await findTheirs() : enrolledBefore;
 	const [states, openings] = enrollment
 		? await Promise.all([
-				progressByActivity(enrollment.id).then((done) => lessonStates(course.id, sections, done)),
+				progressWith(enrollment).then((done) => lessonStates(course.id, sections, done)),
 				lessonOpenings(course, sections, enrollment.id),
 			])
 		: [new Map<string, LessonState>(), new Map<string, LessonOpening>()];
@@ -2935,8 +2937,8 @@ export async function lessonPage(context: PageContext): Promise<PageResult<Lesso
 
 	// Lessons are for enrolled users.
 	if (!user) return respond(context.redirect(signInUrl(here)));
+	if (!enrolled) return respond(context.redirect(coursePath));
 	let enrollment = enrolled;
-	if (!enrollment) return respond(context.redirect(coursePath));
 
 	// What the page needs for each activity of its own kind, read at once:
 	// where each lab checked step by step stands, each practice task's latest result, live sessions and work handed in.
@@ -2982,14 +2984,19 @@ export async function lessonPage(context: PageContext): Promise<PageResult<Lesso
 				),
 			),
 		]);
-	// Progress, after what the user did in a provider's course is read back
-	// (they come back to this page from its player).
-	const syncedProgress = () =>
-		Promise.all(
-			ofType("provider").map((activity) =>
+	// Progress: what came with the enrollment, unless something may have changed
+	// it since: a form, or a provider's course, where what the user did is read
+	// back first (they come back to this page from its player).
+	const syncedProgress = async () => {
+		const provided = ofType("provider");
+		if (get && provided.length === 0) return progressWith(enrolled);
+		await Promise.all(
+			provided.map((activity) =>
 				syncProviderProgress(enrollmentId, activity.id).catch(() => undefined),
 			),
-		).then(() => progressByActivity(enrollmentId));
+		);
+		return progressByActivity(enrollmentId);
+	};
 	// The lesson's part of the course's discussion, when the course has one.
 	const discussion = async () =>
 		discussionOn(course)
@@ -3001,24 +3008,20 @@ export async function lessonPage(context: PageContext): Promise<PageResult<Lesso
 	// On a GET the reads that wait for nothing else go with the openings:
 	// progress, the discussion and, in a course that holds nothing back (so
 	// the lesson is open), the reads per kind. A form's reads follow its write.
-	// A provider's course in a lesson that may not be open is synced, and
-	// progress read, only once it is known to be.
+	// A provider's course in a lesson that may not be open is synced only once
+	// it is known to be.
 	const held = holdsLessonsBack(course, sections);
 	const syncLater = held && ofType("provider").length > 0;
 	const [openings, together] = await Promise.all([
 		lessonOpenings(course, sections, enrollmentId),
 		get
-			? Promise.all([
-					held ? (syncLater ? null : progressByActivity(enrollmentId)) : syncedProgress(),
-					held ? null : ofKinds(),
-					discussion(),
-				])
+			? Promise.all([syncLater ? null : syncedProgress(), held ? null : ofKinds(), discussion()])
 			: null,
 	]);
 	const opens = opensText(openings.get(lesson.id), lessons, context.locals);
 	if (opens) {
 		if (context.request.method === "POST") return respond(context.redirect(here, 303));
-		const progress = together?.[0] ?? (await progressByActivity(enrollmentId));
+		const progress = together?.[0] ?? (await progressWith(enrolled));
 		const states = await lessonStates(course.id, sections, progress);
 		// The way on: the first open lesson with something left to do.
 		const next = nextLesson(lessons, states, openings);
@@ -3599,21 +3602,10 @@ export async function myLearningPage(context: PageContext): Promise<PageResult<M
 	const discussing = courses.filter(
 		(course) => discussionOn(course) && enrollments.some((e) => e.courseId === course.id),
 	);
-	// With them, the completed courses whose survey is still to answer.
-	// shortcut: one read per completed course; a list of the user's own surveys if people complete dozens.
-	const [surveyed, replies, settings] = await Promise.all([
-		Promise.all(
-			enrollments
-				.filter((enrollment) => enrollment.status === "completed")
-				.map(async (enrollment) => {
-					const survey = await enrollmentSurvey(enrollment.id).catch(() => null);
-					return survey?.asked && !survey.answered ? enrollment.id : null;
-				}),
-		),
+	const [replies, settings] = await Promise.all([
 		discussing.length > 0 ? newReplies(user.userId) : [],
 		discussing.length > 0 ? discussionSettings(user.userId) : null,
 	]);
-	const toRate = new Set(surveyed);
 	// A course that has since been unpublished drops off the list; its progress is kept in Monopane.
 	// The numbers come with the enrollments; the next lesson is worked out only when followed.
 	const items = enrollments.flatMap((enrollment): LearningItem[] => {
@@ -3656,7 +3648,10 @@ export async function myLearningPage(context: PageContext): Promise<PageResult<M
 				waiting,
 				completedOn: enrollment.completedAt ? longDate(enrollment.completedAt, lang) : null,
 				certificateHref: `/courses/${course.slug}/complete`,
-				rateHref: toRate.has(enrollment.id) ? `/courses/${course.slug}/complete#survey` : null,
+				rateHref:
+					enrollment.survey?.asked && !enrollment.survey.answered
+						? `/courses/${course.slug}/complete#survey`
+						: null,
 			},
 		];
 	});

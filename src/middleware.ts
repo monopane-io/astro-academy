@@ -113,16 +113,22 @@ async function handle(context: APIContext, next: MiddlewareNext): Promise<Respon
 	const pointsNow = context.cookies.get(sessionCookieName(context.url))
 		? getPointsSettings()
 		: null;
-	// What a lesson's page asks first about its user is asked for now too,
-	// with their bookmark, for the page to find: its reads would otherwise
-	// start only once the look is in, which is waited for whenever it is older
-	// than a few seconds.
+	// What a lesson's page asks first about its user is asked for as soon as
+	// its course is found, with their bookmark, for the page to find: its reads
+	// would otherwise start only once the look is in, which is waited for
+	// whenever it is older than a few seconds.
 	const lessonNow =
 		context.request.method === "GET" && /^\/courses\/[^/]+\/lsn_\w+$/.test(context.url.pathname)
-			? signedInNow.then(
-					({ user }) =>
-						user &&
-						readAheadWithBookmark(context.cookies, context.url, () => readAhead(user.userId)),
+			? Promise.all([signedInNow, coursesNow]).then(
+					([{ user }, courses]) => {
+						const slug = context.url.pathname.split("/")[2];
+						const course = courses.find((item) => item.slug === slug);
+						return user && course
+							? readAheadWithBookmark(context.cookies, context.url, () =>
+									readAhead(user.userId, course.id),
+								)
+							: null;
+					},
 					() => null,
 				)
 			: null;

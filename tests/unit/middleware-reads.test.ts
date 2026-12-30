@@ -51,18 +51,18 @@ const ANSWERS: Record<string, unknown[]> = {
 	],
 };
 /**
- * What every signed-in page asks for first; with it a lesson's page has what
- * it asks first about its user, and it asks for the rest next.
+ * What every signed-in page asks for first; once its course is found there, a
+ * lesson's page has what it asks first about its user, beside the rest.
  */
 const FIRST = ["api-keys/current", "branding", "courses", "points-settings"];
 const ABOUT_USER = ["users/usr_1/enrollments", "users/usr_1/tutor/conversations"];
-const LESSON_FIRST = [...FIRST, ...ABOUT_USER];
 const lessonReads = (course: string, lesson: string) => [
 	"activities",
 	`courses/${course}/lessons`,
 	`courses/${course}/lessons/${lesson}/activities`,
 	`courses/${course}/modules`,
 	"users/usr_1/assignments",
+	...ABOUT_USER,
 ];
 
 /**
@@ -70,9 +70,9 @@ const lessonReads = (course: string, lesson: string) => [
  * of reads is a wait for the visitor: what every page needs is asked for in
  * one round, before any of it is answered, and so is what the home page
  * needs. A course's page finds its course in that round's list; a lesson's
- * has its user's enrollments and tutor asked for in that round too, and
- * waits again only for what depends on an answer: once for what needs the
- * enrollment, and once more for a quiz's attempt, which needs the progress.
+ * has its user's enrollment, with its progress, and tutor asked for beside its
+ * content, and waits again only for what needs the enrollment, and once more
+ * for a quiz's attempt in a course that holds lessons back.
  * My learning and the course to continue on the home page wait once for
  * what needs the enrollments.
  */
@@ -87,31 +87,19 @@ it.each([
 			["activities", "course-ratings", "courses/crs_1/lessons", "courses/crs_1/modules", "offers"],
 		],
 	],
-	[
-		"/courses/safety/lsn_1",
-		true,
-		[LESSON_FIRST, lessonReads("crs_1", "lsn_1"), ["enrollments/enr_1/progress"]],
-	],
+	["/courses/safety/lsn_1", true, [FIRST, lessonReads("crs_1", "lsn_1")]],
 	[
 		"/courses/safety/lsn_2",
 		true,
-		[
-			LESSON_FIRST,
-			lessonReads("crs_1", "lsn_2"),
-			["enrollments/enr_1/activities/act_3/assessments", "enrollments/enr_1/progress"],
-		],
+		[FIRST, lessonReads("crs_1", "lsn_2"), ["enrollments/enr_1/activities/act_3/assessments"]],
 	],
 	[
 		"/courses/ordered/lsn_3",
 		true,
 		[
-			LESSON_FIRST,
+			FIRST,
 			lessonReads("crs_2", "lsn_3"),
-			[
-				"enrollments/enr_2/discussion-posts",
-				"enrollments/enr_2/lessons",
-				"enrollments/enr_2/progress",
-			],
+			["enrollments/enr_2/discussion-posts", "enrollments/enr_2/lessons"],
 			["enrollments/enr_2/activities/act_4/attempts"],
 		],
 	],
@@ -134,11 +122,7 @@ it.each([
 				"users/usr_1/path-enrollments",
 				"users/usr_1/reports",
 			],
-			[
-				"enrollments/enr_1/survey",
-				"users/usr_1/discussion-replies",
-				"users/usr_1/discussion-settings",
-			],
+			["users/usr_1/discussion-replies", "users/usr_1/discussion-settings"],
 		],
 	],
 	// The home page of someone part-way through the course taken in order: its
@@ -182,7 +166,7 @@ it("asks for a lesson's user reads beside the look on a copy that has shown it",
 	try {
 		expect(await roundsOf("/courses/safety/lsn_1", true)).toEqual([
 			["branding", ...ABOUT_USER],
-			["enrollments/enr_1/progress", "users/usr_1/assignments"],
+			["users/usr_1/assignments"],
 		]);
 	} finally {
 		clock.mockRestore();
@@ -201,11 +185,16 @@ async function roundsOf(path: string, signedIn: boolean): Promise<string[][]> {
 			const url = new URL(input instanceof Request ? input.url : String(input));
 			const read = url.pathname.replace("/projects/prj_reads/", "");
 			await new Promise<void>((answer) => waiting.push({ read, answer }));
-			return Response.json(
-				read === "api-keys/current"
-					? { scopes: ["*"] }
-					: { data: ANSWERS[read] ?? [], nextCursor: null, hasMore: false },
-			);
+			if (read === "api-keys/current") return Response.json({ scopes: ["*"] });
+			let data = ANSWERS[read] ?? [];
+			// One course's enrollments come with their progress records.
+			const courseId = url.searchParams.get("courseId");
+			if (read === "users/usr_1/enrollments" && courseId) {
+				data = (data as { courseId: string }[])
+					.filter((enrollment) => enrollment.courseId === courseId)
+					.map((enrollment) => ({ ...enrollment, progressRecords: [] }));
+			}
+			return Response.json({ data, nextCursor: null, hasMore: false });
 		},
 	});
 	const url = new URL("https://academy.example.test");
