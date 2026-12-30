@@ -140,6 +140,8 @@ test("an owner translates a course into French, previews it and publishes it", a
 	await expect(page.getByLabel("Title in French")).toHaveValue("The rules");
 	await page.getByLabel("Title in French").fill("Les règles");
 	const text = page.getByRole("textbox", { name: "Text in French", exact: true });
+	// Until the editor is set up, the plain box holds the name, then hides.
+	await expect(page.locator("[data-text-editor-toolbar]")).toBeVisible();
 	await text.click();
 	await page.keyboard.press("ControlOrMeta+A");
 	await page.keyboard.type("Portez votre casque.");

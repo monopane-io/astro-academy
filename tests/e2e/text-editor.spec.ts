@@ -228,6 +228,7 @@ test("an admin writes a reading without Markdown, and a user sees it as written"
 	await page.getByLabel("Choices, one per line").fill("Day one\nDay two");
 	await page.getByLabel("Right answers, one per line").fill("Day one");
 	const explanation = page.getByRole("textbox", { name: "Explanation (optional)" });
+	await expect(page.locator("[data-text-editor-toolbar]")).toBeVisible();
 	await explanation.click();
 	await page.keyboard.type("The lesson is ");
 	await page.keyboard.press("Control+B");
@@ -299,6 +300,7 @@ test("Enter on the dialog's Cancel cancels, and text typed after Plain text is w
 	await expect(heading).toHaveText("Day one");
 	await page.getByRole("link", { name: "Add reading", exact: true }).click();
 	await page.getByLabel("Title").fill("Notes");
+	await expect(page.locator("[data-text-editor-toolbar]")).toBeVisible();
 	await editor.click();
 	await page.keyboard.type("Written in the editor.");
 
