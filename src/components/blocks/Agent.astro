@@ -143,7 +143,7 @@ const summary =
 							</div>
 							<ol class="grid list-decimal gap-3 ps-5 text-sm" aria-label="Steps">
 								{exchange.plan.steps.map((step, at) => (
-									<li class="wrap-anywhere">
+									<li class="wrap-anywhere" data-step={step.state}>
 										<span class:list={[step.leftOut && "text-muted-foreground line-through"]}>{step.line}</span>{" "}
 										{step.leftOut && <Badge variant="neutral">Left out</Badge>}
 										{step.state === "done" && <Badge variant="success">{step.jobId ? "Started" : "Done"}</Badge>}

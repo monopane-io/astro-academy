@@ -42,8 +42,8 @@ const frame = "aspect-video w-full rounded-xl bg-muted";
 			preload="metadata"
 			crossorigin={captions.length > 0 ? "anonymous" : undefined}
 		>
-			{captions.map((caption, i) => (
-				<track kind="captions" src={caption.src} srclang={caption.language} label={caption.label} default={i === 0} />
+			{captions.map((caption) => (
+				<track kind="captions" src={caption.src} srclang={caption.language} label={caption.label} default={caption.default} />
 			))}
 		</video>
 	)

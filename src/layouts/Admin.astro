@@ -29,7 +29,7 @@ const asks = (await Astro.locals.adminMay)?.has(MAY_ASK);
 
 <Document title={`${title} (admin)`} class="min-h-dvh lg:grid lg:grid-cols-[17.5rem_minmax(0,1fr)] xl:has-[[data-agent-panel]:not([hidden])]:grid-cols-[17.5rem_minmax(0,1fr)_26rem]">
 	<AdminNav minutesLeft={minutesLeft} />
-	<main id="main" class="w-full max-w-5xl px-4 py-8 min-[600px]:px-6 lg:py-10">
+	<main id="main" data-posted={Astro.request.method === "POST" ? "" : undefined} class="w-full max-w-5xl px-4 py-8 min-[600px]:px-6 lg:py-10">
 		{resend && <Notice error={resend} />}
 		<slot />
 	</main>

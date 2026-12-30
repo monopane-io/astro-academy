@@ -101,6 +101,8 @@ export interface Caption {
 	/** The language by name, for the player's menu. */
 	label: string;
 	src: string;
+	/** The one the player turns on by itself. */
+	default?: true;
 }
 
 export interface Chapter {
@@ -110,17 +112,28 @@ export interface Chapter {
 	title: string;
 }
 
-/** A video's caption files: https addresses only, one per language, each named in the page's language `lang`. */
+/**
+ * A video's caption files: https addresses only, one per language, each named
+ * in the page's language `lang`. The one to turn on is that language's, else
+ * one that differs only in region (en, en-GB), else the first.
+ */
 export function captionsOf(config: Fields, lang: string): Caption[] {
 	if (!Array.isArray(config.captions)) return [];
 	const seen = new Set<string>();
-	return config.captions.flatMap((entry) => {
+	const captions = config.captions.flatMap((entry): Caption[] => {
 		const language = text((entry as Fields)?.language);
 		const src = text((entry as Fields)?.url);
 		if (!language || !src || !httpsOrLocal(src) || seen.has(language.toLowerCase())) return [];
 		seen.add(language.toLowerCase());
 		return [{ language, label: languageName(language, lang), src }];
 	});
+	const base = (tag: string) => tag.toLowerCase().split("-")[0];
+	const chosen =
+		captions.find((c) => c.language.toLowerCase() === lang.toLowerCase()) ??
+		captions.find((c) => base(c.language) === base(lang)) ??
+		captions[0];
+	if (chosen) chosen.default = true;
+	return captions;
 }
 
 /** "1:35" for 95 seconds, "1:02:05" past the hour. */

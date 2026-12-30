@@ -31,11 +31,14 @@ const here = Astro.url.pathname === AGENT_PATH;
 			<div class="min-h-0 flex-1 overflow-y-auto p-5" data-agent-room>
 				<p class="text-muted-foreground text-sm">Opening the agent…</p>
 			</div>
+			<p class="border-border border-t px-5 py-3 text-sm empty:sr-only" role="status" data-agent-stale></p>
 		</aside>
 	)
 }
 
 <script>
+	import { navigate } from "astro:transitions/client";
+
 	/**
 	 * What is sent from the agent is sent to its page, whose reply holds the
 	 * agent drawn again, which takes its place here. A question is answered with
@@ -87,6 +90,30 @@ const here = Astro.url.pathname === AGENT_PATH;
 		const next = fresh.querySelector<HTMLElement>(focus) ?? box;
 		// The box is under the answer, which they are about to read from its start.
 		if (within) next?.focus({ preventScroll: next === box });
+	}
+
+	/** The page beside the panel was drawn before a plan ran: it is read again, unless that loses what is typed. */
+	function reread() {
+		const stale = panel()?.querySelector("[data-agent-stale]");
+		if (!stale || location.pathname === PAGE) return;
+		// Typed and not saved, in any form, or a page that answered a form itself: what it
+		// shows once (a new link, a checked file, what was refused) is gone if read again.
+		if (document.querySelector("form[data-warn-leave][data-dirty], main form[data-typed], main[data-posted]")) {
+			stale.textContent =
+				"The page beside this shows how it was before. Save or leave your changes, then load it again.";
+			return;
+		}
+		// Theirs is on its way, asked for before the plan ran: after it.
+		if (document.documentElement.hasAttribute("data-navigating")) {
+			document.addEventListener("astro:page-load", reread, { once: true });
+			return;
+		}
+		// The router, not a reload, which would close the panel (Document.astro keeps the scroll).
+		// Without the hash, which would only scroll, or the last form's words, which would be said again.
+		const url = new URL(location.href);
+		url.hash = "";
+		url.searchParams.delete("done");
+		void navigate(url.href, { history: "replace", info: "reread" });
 	}
 
 	/** Shows an answer as its events come. Returns whether it came to its end, and its chat. */
@@ -152,7 +179,11 @@ const here = Astro.url.pathname === AGENT_PATH;
 			});
 			const events = reply.headers.get("Content-Type")?.startsWith("text/event-stream");
 			if (!events || !reply.body) {
-				return await draw(reply, body.has("plan") ? `[data-agent-plan="${body.get("plan")}"]` : BOX);
+				const plan = `[data-agent-plan="${body.get("plan")}"]`;
+				await draw(reply, body.has("plan") ? plan : BOX);
+				// A plan that stopped part of the way changed something too.
+				if (body.get("do") === "approve-plan" && agentNow()?.querySelector(`${plan} [data-step="done"]`)) reread();
+				return;
 			}
 			const answered = await write(reply.body, (id) => {
 				chat = id;
@@ -198,6 +229,24 @@ const here = Astro.url.pathname === AGENT_PATH;
 		if (beside) beside.hidden = true;
 		for (const opener of document.querySelectorAll<HTMLElement>("[data-agent-open]")) opener.focus();
 	}
+
+	for (const type of ["input", "change"]) {
+		document.addEventListener(type, (event) => {
+			if (event.target instanceof Element) event.target.closest("main form")?.setAttribute("data-typed", "");
+		});
+	}
+
+	// The panel is moved into each new page, which would put the chat back at its top.
+	let chatTop = 0;
+	document.addEventListener("astro:before-swap", () => {
+		chatTop = panel()?.querySelector("[data-agent-room]")?.scrollTop ?? 0;
+	});
+	document.addEventListener("astro:after-swap", () => {
+		const room = panel()?.querySelector("[data-agent-room]");
+		if (room) room.scrollTop = chatTop;
+		const stale = panel()?.querySelector("[data-agent-stale]");
+		if (stale) stale.textContent = "";
+	});
 
 	// Both before the page's router, which would follow the link or send the form as a page.
 	document.addEventListener(

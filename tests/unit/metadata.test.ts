@@ -61,7 +61,23 @@ describe("a video's text", () => {
 				},
 				"en",
 			),
-		).toEqual([{ language: "en", label: "English", src: "https://cdn.example.com/en.vtt" }]);
+		).toEqual([
+			{ language: "en", label: "English", src: "https://cdn.example.com/en.vtt", default: true },
+		]);
+	});
+
+	it("turns on the caption file in the page's language, or else the first", () => {
+		const on = (lang: string, ...languages: string[]) =>
+			captionsOf(
+				{ captions: languages.map((language) => ({ language, url: "https://c.example/a.vtt" })) },
+				lang,
+			)
+				.filter((caption) => caption.default)
+				.map((caption) => caption.language);
+		expect(on("en-GB", "fr", "en", "en-gb")).toEqual(["en-gb"]);
+		expect(on("en", "fr", "en-GB")).toEqual(["en-GB"]);
+		expect(on("en-GB", "fr", "en")).toEqual(["en"]);
+		expect(on("de", "fr", "en")).toEqual(["fr"]);
 	});
 
 	it("puts chapters in order, with their times", () => {

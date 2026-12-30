@@ -1013,8 +1013,8 @@ describe("uploading a video to its activity", () => {
 		expect(made?.body).toMatchObject({
 			config: {
 				captions: [
-					{ language: "fr", url: "https://cdn.example.com/fr.vtt" },
 					{ language: "en", url: VTT.url },
+					{ language: "fr", url: "https://cdn.example.com/fr.vtt" },
 				],
 			},
 		});

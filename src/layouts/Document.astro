@@ -181,7 +181,8 @@ const shared = image || new URL("/card.png", Astro.url).href;
 				ahead = null;
 			});
 			document.addEventListener("astro:before-preparation", (event) => {
-				const page = event.formData ? null : kept(event.to.href);
+				// Nor one fetched ahead when the page is read again after a change (AgentPanel).
+				const page = event.formData || event.info === "reread" ? null : kept(event.to.href);
 				ahead = null;
 				const load = event.loader;
 				if (event.formData) {
@@ -338,7 +339,7 @@ const shared = image || new URL("/card.png", Astro.url).href;
 				}
 				settle();
 				const form = event.formData && event.sourceElement?.closest("form[data-stay]");
-				stay = form ? { path: location.pathname, top: scrollY } : null;
+				stay = form || event.info === "reread" ? { path: location.pathname, top: scrollY } : null;
 				document.documentElement.setAttribute("data-navigating", "");
 				bar()?.setAttribute("data-loading", "");
 

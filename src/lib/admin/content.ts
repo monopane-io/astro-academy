@@ -1704,10 +1704,13 @@ async function takeCaptions(api: AdminApi, form: FormData, lessonId: string): Pr
 		);
 	}
 	const upload = await uploadFile(api, file, { purpose: "lesson", lessonId }, "text/vtt");
-	const others = lines(form, "captions").filter(
-		(line) => line.split(/\s+/)[0]?.toLowerCase() !== language.toLowerCase(),
-	);
-	form.set("captions", [...others, `${language} ${upload.url}`].join("\n"));
+	// In the old line's place: the order says which file a player turns on when none fits the page.
+	const all = lines(form, "captions");
+	const same = (line: string) => line.split(/\s+/)[0]?.toLowerCase() === language.toLowerCase();
+	const at = all.findIndex(same);
+	const others = all.filter((line) => !same(line));
+	others.splice(at < 0 ? others.length : at, 0, `${language} ${upload.url}`);
+	form.set("captions", others.join("\n"));
 	form.delete("captionLanguage");
 }
 

@@ -846,9 +846,40 @@ test.describe("the admin area, to WCAG 2.2 AA and in plain words", () => {
 		findings.push(...(await check(page, "/admin/agent")));
 		expect(findings, report(findings)).toEqual([]);
 
-		await page.locator("[data-agent-plan]").getByRole("button", { name: "Approve" }).click();
-		await expect(page.locator("[data-agent-plan]")).toContainText("Every step ran.");
+		// Approved beside the list of courses, the list is read again (#1339): the
+		// same page, not loaded anew, with the panel and the focus as they were.
+		// At an address with an anchor too, where the router would only scroll.
+		// The walks above leave the window narrow, with no room for the panel.
+		await page.setViewportSize({ width: 1440, height: 900 });
+		await page.goto("/admin/courses#main");
+		await opener.click();
+		await expect(plan).toContainText("Waits for you");
+		const list = page.locator("main#main");
+		await expect(list.getByRole("link", { name: "Fire safety", exact: true })).toHaveCount(0);
+		await page.evaluate(() => Object.assign(window, { notReloaded: true }));
+		await plan.getByRole("button", { name: "Approve" }).click();
+		await expect(plan).toContainText("Every step ran.");
+		await expect(list.getByRole("link", { name: "Fire safety", exact: true })).toHaveCount(1);
+		await expect(panel).toBeVisible();
+		await expect(plan).toBeFocused();
+		expect(await page.evaluate(() => "notReloaded" in window)).toBe(true);
 		expect(await courses()).toHaveLength(1);
+
+		// With something typed and not saved beside it, the page stays, and the panel says so.
+		const course = await list
+			.getByRole("link", { name: "Fire safety", exact: true })
+			.getAttribute("href");
+		await page.goto(`${course}/details`);
+		await opener.click();
+		const title = page.locator("form[data-warn-leave]").getByLabel("Title").first();
+		await title.fill("Typed and not saved");
+		await panel.getByLabel("Ask the agent").fill("Make another course about fire safety");
+		await panel.getByRole("button", { name: "Ask", exact: true }).click();
+		await panel.getByRole("button", { name: "Approve" }).click();
+		await expect(panel.locator("[data-agent-stale]")).toHaveText(
+			"The page beside this shows how it was before. Save or leave your changes, then load it again.",
+		);
+		await expect(title).toHaveValue("Typed and not saved");
 		// Without a budget the page says who sets one: the walk below sees it so.
 		await setBudget(0);
 		await page.context().close();
