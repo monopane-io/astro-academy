@@ -1387,6 +1387,7 @@ const LEARNER_PAGES: Record<string, string | null> = {
 	"courses/[slug]/[lessonId].astro": null,
 	"courses/[slug]/[lessonId]/play/[activityId].astro": null,
 	"courses/[slug]/discussion.astro": null,
+	"courses/[slug]/playbook.astro": null,
 	"review/[token]/index.astro": null,
 	"review/[token]/[lessonId].astro": null,
 };
@@ -1450,6 +1451,33 @@ test.describe("the learners' pages, to WCAG 2.2 AA", () => {
 			return { course, lesson, reading, token: link?.token };
 		};
 		const done = await published("Finished", true);
+		// An exercise to do with their own agent, and with it a playbook at the end (#1400).
+		const learning = await api<{ updatedAt: string }>(
+			request,
+			"PATCH",
+			`/courses/${done.course.id}/agent-learning`,
+			{
+				enabled: true,
+				playbookLimits: "No prices.",
+				exercises: [
+					{
+						lessonId: done.lesson.id,
+						objective: "Say it in your words",
+						fits: true,
+						why: "",
+						kind: "explain",
+						task: "Explain the words you read.",
+						workedCase: null,
+						goodAnswer: ["What they say"],
+						mistake: null,
+						correction: null,
+					},
+				],
+			},
+		);
+		await api(request, "POST", `/courses/${done.course.id}/agent-learning/approve`, {
+			updatedAt: learning.updatedAt,
+		});
 		const going = await published("Going");
 		// A SCORM package beside the reading: its player is a page of its own.
 		const parts = `/courses/${going.course.id}/lessons/${going.lesson.id}/activities`;
@@ -1552,6 +1580,7 @@ test.describe("the learners' pages, to WCAG 2.2 AA", () => {
 			`/courses/${going.course.slug}/${going.lesson.id}/play/${packaged.id}`,
 			`${course}/discussion`,
 			`${course}/complete`,
+			`${course}/playbook`,
 			`/paths/${path.slug}`,
 			`/paths/${path.slug}/complete`,
 		];

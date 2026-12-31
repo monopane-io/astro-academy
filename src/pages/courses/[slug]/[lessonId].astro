@@ -1,5 +1,6 @@
 ---
 import Activity from "../../../components/blocks/Activity.astro";
+import AgentStep from "../../../components/blocks/AgentStep.astro";
 import Discussion from "../../../components/blocks/Discussion.astro";
 import LessonNav from "../../../components/blocks/LessonNav.astro";
 import LessonOutline from "../../../components/blocks/LessonOutline.astro";
@@ -65,6 +66,7 @@ const lessonDone = data.activities.length > 0 && left.length === 0;
 			}
 			{!data.locked && data.activities.length === 0 && <Alert variant="info" class="mt-8">{t("lessonView.empty")}</Alert>}
 			{data.activities.map((activity, i) => <Activity first={i === 0} activity={activity} action={data.action} lang={activity.lang ?? course.lang} />)}
+			{data.agent && <AgentStep step={data.agent} lang={course.lang} />}
 
 			{
 				data.courseCompleted ? (

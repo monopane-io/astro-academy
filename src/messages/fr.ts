@@ -220,6 +220,75 @@ export default {
 	"myLearning.agentText":
 		"Connectez Claude, Cursor ou un autre agent à ce site : il pourra trouver des cours pour vous, vous les enseigner leçon par leçon et passer les quiz avec vous.",
 	"myLearning.agentButton": "Connecter votre agent",
+	// "Learn with your agent", on a course's page and beside its lessons
+	"agentStep.title": "Apprendre avec votre agent",
+	"agentStep.text":
+		"De courts exercices que vous faites avec l’agent IA que vous utilisez déjà. Vous réfléchissez d’abord ; il questionne, essaie et se trompe. Ils ne sont pas notés, et vous pouvez terminer le cours sans eux.",
+	"agentStep.done": "{done} exercices faits sur {total}",
+	"agentStep.privacy":
+		"Ce que vous écrivez dans votre agent est vu par l’entreprise qui le propose. Ce site ne le montre qu’à vous ; à l’équipe du cours, il montre que vous avez fait un exercice.",
+	"agentStep.connect": "Connectez d’abord votre agent",
+	"agentStep.explain": "Expliquez",
+	"agentStep.catchMistake": "Trouvez l’erreur",
+	"agentStep.playbook": "Écrivez le mode d’emploi",
+	"agentStep.say": "Faisons l’exercice « {objective} » du cours « {course} ».",
+	"agentStep.sayTo": "Dites à votre agent :",
+	"agentStep.copy": "Copier",
+	"agentStep.copied": "Copié",
+	"agentStep.isDone": "Fait",
+	"agentStep.afterLesson": "Cet exercice s’ouvre une fois cette leçon faite.",
+	"agentStep.wrote": "Ce que vous avez écrit, et ce que contient une bonne réponse",
+	"agentStep.goodAnswer": "Une bonne réponse contient",
+	// The playbook a person takes from a course
+	"playbook.pageTitle": "Votre mode d’emploi : {title}",
+	"playbook.title": "Votre mode d’emploi",
+	"playbook.text":
+		"Comment vous ferez ce travail, avec vos propres mots, pour que votre agent IA le suive.",
+	"playbook.open": "Ouvrir votre mode d’emploi",
+	"playbook.notSaved":
+		"L’enregistrement n’a pas pu se faire. Copiez vos mots si vous voulez les garder, puis rouvrez cette page.",
+	"playbook.checkAgain":
+		"Le cours a changé depuis la vérification. Vérifiez-le de nouveau, puis approuvez-le.",
+	"playbook.yours": "Prêt pour votre agent",
+	"playbook.yoursText":
+		"Vos propres notes, telles que vous les avez approuvées. Ce n’est pas un certificat.",
+	"playbook.approvedOn": "Approuvé le {date}",
+	"playbook.pending": "Ce que vous avez écrit depuis n’y est pas encore.",
+	"playbook.courseChanged":
+		"Le cours a changé depuis. Vérifiez que votre mode d’emploi est toujours juste.",
+	"playbook.download": "Télécharger le fichier",
+	"playbook.howToUse":
+		"Ajoutez le fichier à votre agent comme une skill. Il fonctionne sans ce site. Un agent que vous avez connecté peut aussi le lire ici.",
+	"playbook.words": "Vos mots",
+	"playbook.wordsText":
+		"Il part des exercices du cours, avec ce que vous y avez écrit. Dites quoi faire, dans l’ordre, et à quoi faire attention.",
+	"playbook.limits": "N’y mettez pas :",
+	"playbook.label": "Mode d’emploi",
+	"playbook.hint":
+		"Ce site ne le montre qu’à vous. Votre agent le reçoit une fois que vous l’approuvez.",
+	"playbook.mustChange": "À changer",
+	"playbook.disagrees": "Le cours dit autre chose",
+	"playbook.plantedMistake": "C’est une erreur contre laquelle le cours met en garde",
+	"playbook.notAllowed": "Cela ne peut pas y figurer",
+	"playbook.courseSays": "Le cours dit :",
+	"playbook.check": "Vérifier",
+	"playbook.checkText": "L’IA le compare au cours, en une minute au plus. Elle ne change rien.",
+	"playbook.approve": "Approuver",
+	"playbook.approveText": "Approuvez-le quand ce sont vos mots et que vous y tenez.",
+	"playbook.nothingFound": "Vérifié : rien n’y contredit le cours",
+	"playbook.approvedDone": "Approuvé. Votre agent peut l’avoir maintenant",
+	"playbook.empty": "Écrivez d’abord quelque chose.",
+	"playbook.notChecked":
+		"Vos mots sont enregistrés, mais n’ont pas pu être vérifiés à l’instant. Réessayez dans un moment. Si cela continue, prévenez l’équipe du cours.",
+	"playbook.tooMany":
+		"Vos mots sont enregistrés. Ils ont été vérifiés dix fois aujourd’hui : vérifiez-les de nouveau demain.",
+	"playbook.stillToChange":
+		"Quelque chose doit encore y changer avant que vous puissiez l’approuver.",
+	"playbook.found": {
+		one: "Regardez un point avant d’approuver",
+		many: "Regardez {count} points avant d’approuver",
+		other: "Regardez {count} points avant d’approuver",
+	},
 	"connectAgent.title": "Connecter votre agent",
 	"connectAgent.intro":
 		"Laissez votre propre agent IA trouver des cours ici et vous les enseigner, une leçon à la fois. Il utilise une clé qui agit en votre nom et celui de personne d’autre, jusqu’à ce que vous la révoquiez.",

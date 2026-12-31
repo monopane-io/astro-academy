@@ -1,0 +1,112 @@
+---
+import type { AgentStep } from "../../lib/agent-step";
+import Badge from "../ui/Badge.astro";
+import Button from "../ui/Button.astro";
+import Card from "../ui/Card.astro";
+import TextLink from "../ui/TextLink.astro";
+import Section from "./Section.astro";
+
+/**
+ * "Learn with your agent": on a course's page how far the person is with its
+ * exercises, and beside a lesson the lesson's own, each with the line that
+ * begins it in their agent. The copy buttons show only with script; the line
+ * can be selected without.
+ */
+interface Props {
+	step: AgentStep;
+	/** The course's page, whose address this is: no exercises listed. */
+	courseHref?: string;
+	/** The language the exercises are written in. */
+	lang: string | null;
+	class?: string;
+}
+
+const { step, courseHref, lang, class: extra } = Astro.props;
+const { t } = Astro.locals;
+---
+
+<Section
+	title={t(step.total > 0 ? "agentStep.title" : "playbook.title")}
+	description={t(step.total > 0 ? "agentStep.text" : "playbook.text")}
+	id="agent"
+	class={extra}
+>
+	<Card data-agent-step>
+		<div class="flex flex-col gap-4 text-sm">
+			{courseHref && step.total > 0 && <p class="font-medium" data-agent-done>{t("agentStep.done", { done: step.done, total: step.total })}</p>}
+			{step.total > 0 && <p class="text-muted-foreground" data-agent-privacy>{t("agentStep.privacy")}</p>}
+			{
+				step.connectHref && (
+					<p>
+						<TextLink href={step.connectHref} data-agent-connect>{t("agentStep.connect")}</TextLink>
+					</p>
+				)
+			}
+			{
+				step.playbook && (
+					<p>
+						<TextLink href={`${courseHref}/playbook`} data-agent-playbook>{t("playbook.open")}</TextLink>
+					</p>
+				)
+			}
+		</div>
+		{
+			!courseHref && (
+				<ul class="mt-6 flex flex-col gap-6 border-border border-t pt-6 text-sm">
+					{step.exercises.map((exercise) => (
+						<li class="flex flex-col gap-3" data-agent-exercise={exercise.id} data-state={exercise.state}>
+							<div class="flex flex-wrap items-center gap-2">
+								<h3 class="font-medium">{exercise.kind}</h3>
+								{exercise.state === "done" && <Badge variant="success">{t("agentStep.isDone")}</Badge>}
+							</div>
+							{exercise.task ? (
+								<p class="whitespace-pre-line wrap-anywhere" lang={lang}>{exercise.task}</p>
+							) : (
+								<p class="text-muted-foreground">{t("agentStep.afterLesson")}</p>
+							)}
+							{exercise.task && (
+								<div class="flex flex-wrap items-center gap-3">
+									<p class="min-w-0 flex-1 basis-64 rounded-md bg-muted px-3 py-2 wrap-anywhere">
+										<span class="block text-muted-foreground">{t("agentStep.sayTo")}</span>
+										{exercise.say}
+									</p>
+									<Button type="button" size="sm" hidden data-agent-copy={exercise.say} data-copied={t("agentStep.copied")}>
+										{t("agentStep.copy")}
+									</Button>
+								</div>
+							)}
+							{exercise.wrote.length > 0 && (
+								<details>
+									<summary class="cursor-pointer rounded-sm font-medium outline-hidden focus-visible:ring-[3px] focus-visible:ring-ring/50">
+										{t("agentStep.wrote")}
+									</summary>
+									<div class="mt-3 flex flex-col gap-2 wrap-anywhere">
+										{exercise.wrote.map((words) => <p class="whitespace-pre-line">{words}</p>)}
+										<p class="mt-2 font-medium">{t("agentStep.goodAnswer")}</p>
+										<ul class="list-disc ps-5" lang={lang}>
+											{exercise.goodAnswer.map((point) => <li>{point}</li>)}
+										</ul>
+									</div>
+								</details>
+							)}
+						</li>
+					))}
+				</ul>
+			)
+		}
+	</Card>
+</Section>
+
+<script>
+	document.addEventListener("astro:page-load", () => {
+		for (const button of document.querySelectorAll<HTMLButtonElement>("[data-agent-copy]")) {
+			button.hidden = false;
+			button.addEventListener("click", async () => {
+				try {
+					await navigator.clipboard.writeText(button.dataset.agentCopy ?? "");
+					button.textContent = button.dataset.copied ?? "";
+				} catch {}
+			});
+		}
+	});
+</script>

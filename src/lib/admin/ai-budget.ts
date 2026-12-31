@@ -35,6 +35,7 @@ const FEATURES: Record<string, string> = {
 	drafting: "Drafting courses",
 	translation: "Translating courses",
 	rehearsal: "Rehearsing courses",
+	agent_learning: "Exercises to do with an agent",
 	rebuild: "Rebuilding old courses",
 	upkeep: "Keeping lessons up to date",
 	assistant: "The agent",

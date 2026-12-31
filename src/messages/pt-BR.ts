@@ -216,6 +216,70 @@ export default {
 	"myLearning.agentText":
 		"Conecte o Claude, o Cursor ou outro agente a este site, e ele poderá encontrar cursos para você, ensiná-los uma lição por vez e fazer os questionários com você.",
 	"myLearning.agentButton": "Conectar seu agente",
+	// "Learn with your agent", on a course's page and beside its lessons
+	"agentStep.title": "Aprender com seu agente",
+	"agentStep.text":
+		"Exercícios curtos que você faz com o agente de IA que já usa. Você pensa primeiro; ele pergunta, experimenta e erra. Eles não valem nota, e você pode concluir o curso sem eles.",
+	"agentStep.done": "{done} de {total} exercícios feitos",
+	"agentStep.privacy":
+		"O que você escreve no seu agente é visto pela empresa que o oferece. Este site mostra isso só para você; para a equipe do curso, mostra que você fez um exercício.",
+	"agentStep.connect": "Primeiro, conecte seu agente",
+	"agentStep.explain": "Explique",
+	"agentStep.catchMistake": "Encontre o erro",
+	"agentStep.playbook": "Escreva o guia",
+	"agentStep.say": "Vamos fazer o exercício “{objective}” do curso “{course}”.",
+	"agentStep.sayTo": "Diga ao seu agente:",
+	"agentStep.copy": "Copiar",
+	"agentStep.copied": "Copiado",
+	"agentStep.isDone": "Feito",
+	"agentStep.afterLesson": "Este exercício abre quando você fizer esta lição.",
+	"agentStep.wrote": "O que você escreveu e o que uma boa resposta inclui",
+	"agentStep.goodAnswer": "Uma boa resposta inclui",
+	// The playbook a person takes from a course
+	"playbook.pageTitle": "Seu guia: {title}",
+	"playbook.title": "Seu guia",
+	"playbook.text":
+		"Como você vai fazer este trabalho, com suas próprias palavras, para seu agente de IA seguir.",
+	"playbook.open": "Abrir seu guia",
+	"playbook.notSaved":
+		"Não foi possível salvar. Copie suas palavras se quiser guardá-las e abra esta página de novo.",
+	"playbook.checkAgain": "O curso mudou desde a verificação. Verifique de novo e depois aprove.",
+	"playbook.yours": "Pronto para seu agente",
+	"playbook.yoursText": "Suas próprias anotações, como você as aprovou. Não são um certificado.",
+	"playbook.approvedOn": "Aprovado em {date}",
+	"playbook.pending": "O que você escreveu depois ainda não está nele.",
+	"playbook.courseChanged": "O curso mudou desde então. Veja se seu guia ainda está certo.",
+	"playbook.download": "Baixar o arquivo",
+	"playbook.howToUse":
+		"Adicione o arquivo ao seu agente como uma skill. Ele funciona sem este site. Um agente que você conectou também pode lê-lo aqui.",
+	"playbook.words": "Suas palavras",
+	"playbook.wordsText":
+		"Começa com os exercícios do curso e o que você escreveu neles. Diga o que fazer, em ordem, e no que prestar atenção.",
+	"playbook.limits": "Deixe isto de fora:",
+	"playbook.label": "Guia",
+	"playbook.hint": "Este site mostra o guia só para você. Seu agente o recebe quando você aprovar.",
+	"playbook.mustChange": "Precisa mudar",
+	"playbook.disagrees": "O curso diz outra coisa",
+	"playbook.plantedMistake": "É um erro sobre o qual o curso alerta",
+	"playbook.notAllowed": "Isto não pode estar nele",
+	"playbook.courseSays": "O curso diz:",
+	"playbook.check": "Verificar",
+	"playbook.checkText": "A IA o compara com o curso, em até um minuto. Ela não muda nada.",
+	"playbook.approve": "Aprovar",
+	"playbook.approveText": "Aprove quando forem suas palavras e você concordar com elas.",
+	"playbook.nothingFound": "Verificado: nada nele contradiz o curso",
+	"playbook.approvedDone": "Aprovado. Seu agente já pode tê-lo",
+	"playbook.empty": "Escreva algo primeiro.",
+	"playbook.notChecked":
+		"Suas palavras foram salvas, mas não puderam ser verificadas agora. Tente de novo daqui a pouco. Se continuar assim, avise a equipe do curso.",
+	"playbook.tooMany":
+		"Suas palavras foram salvas. Elas foram verificadas dez vezes hoje: verifique de novo amanhã.",
+	"playbook.stillToChange": "Algo nele ainda precisa mudar antes de você poder aprovar.",
+	"playbook.found": {
+		one: "Veja um ponto antes de aprovar",
+		many: "Veja {count} pontos antes de aprovar",
+		other: "Veja {count} pontos antes de aprovar",
+	},
 	"connectAgent.title": "Conectar seu agente",
 	"connectAgent.intro":
 		"Deixe seu próprio agente de IA encontrar cursos aqui e ensinar você, uma lição por vez. Ele usa uma chave que age em seu nome e de mais ninguém, até que você a revogue.",

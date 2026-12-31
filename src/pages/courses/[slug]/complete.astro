@@ -3,6 +3,7 @@ import Certificate from "../../../components/blocks/Certificate.astro";
 import CredentialShare from "../../../components/blocks/CredentialShare.astro";
 import Message from "../../../components/blocks/Message.astro";
 import PageIntro from "../../../components/blocks/PageIntro.astro";
+import Section from "../../../components/blocks/Section.astro";
 import Survey from "../../../components/blocks/Survey.astro";
 import Button from "../../../components/ui/Button.astro";
 import ProgressRing from "../../../components/ui/ProgressRing.astro";
@@ -56,6 +57,13 @@ const progressLine =
 						</p>
 					</>
 				)}
+				{
+					data.playbookHref && (
+						<Section class="no-print" title={t("playbook.title")} description={t("playbook.text")} id="playbook">
+							<Button href={data.playbookHref} data-write-playbook>{t("playbook.open")}</Button>
+						</Section>
+					)
+				}
 				{data.survey && <Survey survey={data.survey} action={`${course.href}/complete`} />}
 			</>
 		) : (

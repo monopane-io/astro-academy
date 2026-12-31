@@ -215,6 +215,69 @@ export default {
 	"myLearning.agentText":
 		"Connect Claude, Cursor or another agent to this site, and it can find courses for you, teach them one lesson at a time and take the quizzes with you.",
 	"myLearning.agentButton": "Connect your agent",
+	// "Learn with your agent", on a course's page and beside its lessons
+	"agentStep.title": "Learn with your agent",
+	"agentStep.text":
+		"Short exercises you do with the AI agent you already use. You think first, and it asks, tries things out and gets things wrong. They are not graded, and you can finish the course without them.",
+	"agentStep.done": "{done} of {total} exercises done",
+	"agentStep.privacy":
+		"What you write in your agent is seen by the company that makes it. This site shows it to you only; the course’s team is shown that you did an exercise.",
+	"agentStep.connect": "Connect your agent first",
+	"agentStep.explain": "Explain it",
+	"agentStep.catchMistake": "Catch the mistake",
+	"agentStep.playbook": "Write the playbook",
+	"agentStep.say": "Let’s do the exercise “{objective}” of the course “{course}”.",
+	"agentStep.sayTo": "Say to your agent:",
+	"agentStep.copy": "Copy",
+	"agentStep.copied": "Copied",
+	"agentStep.isDone": "Done",
+	"agentStep.afterLesson": "This exercise opens once you have done this lesson.",
+	"agentStep.wrote": "What you wrote, and what a good answer covers",
+	"agentStep.goodAnswer": "A good answer covers",
+	// The playbook a person takes from a course
+	"playbook.pageTitle": "Your playbook: {title}",
+	"playbook.title": "Your playbook",
+	"playbook.text": "How you will do this work, in your own words, for your AI agent to follow.",
+	"playbook.open": "Open your playbook",
+	"playbook.notSaved":
+		"That could not be saved. Copy your words if you want to keep them, then open this page again.",
+	"playbook.checkAgain": "The course has changed since the check. Check it again, then approve it.",
+	"playbook.yours": "Ready for your agent",
+	"playbook.yoursText": "Your own notes, as you approved them. They are not a certificate.",
+	"playbook.approvedOn": "Approved on {date}",
+	"playbook.pending": "What you wrote since then is not in it yet.",
+	"playbook.courseChanged":
+		"The course has changed since. Check whether your playbook is still right.",
+	"playbook.download": "Download the file",
+	"playbook.howToUse":
+		"Add the file to your agent as a skill. It works without this site. An agent you have connected can also read it here.",
+	"playbook.words": "Your words",
+	"playbook.wordsText":
+		"It starts from the course’s exercises, with what you wrote in them. Say what to do, in order, and what to watch for.",
+	"playbook.limits": "Leave this out:",
+	"playbook.label": "Playbook",
+	"playbook.hint": "Only this site shows it to you. Your agent gets it once you approve it.",
+	"playbook.mustChange": "Has to change",
+	"playbook.disagrees": "The course says something else",
+	"playbook.plantedMistake": "This is a mistake the course warns about",
+	"playbook.notAllowed": "This may not be in it",
+	"playbook.courseSays": "The course says:",
+	"playbook.check": "Check it",
+	"playbook.checkText": "AI compares it with the course, in up to a minute. It changes nothing.",
+	"playbook.approve": "Approve it",
+	"playbook.approveText": "Approve it when these are your words and you stand by them.",
+	"playbook.nothingFound": "Checked: nothing in it goes against the course",
+	"playbook.approvedDone": "Approved. Your agent can have it now",
+	"playbook.empty": "Write something first.",
+	"playbook.notChecked":
+		"Your words are kept, but could not be checked just now. Try again in a moment. If it goes on, tell the course’s team.",
+	"playbook.tooMany":
+		"Your words are kept. They were checked ten times today: check them again tomorrow.",
+	"playbook.stillToChange": "Something in it still has to change before you can approve it.",
+	"playbook.found": {
+		one: "Look at one thing before you approve it",
+		other: "Look at {count} things before you approve it",
+	},
 	"connectAgent.title": "Connect your agent",
 	"connectAgent.intro":
 		"Let your own AI agent find courses here and teach you, one lesson at a time. It uses a key that acts as you and nobody else, until you revoke it.",

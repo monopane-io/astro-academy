@@ -1,0 +1,190 @@
+---
+import AgentExercise from "../../../../components/blocks/AgentExercise.astro";
+import CourseHeader from "../../../../components/blocks/CourseHeader.astro";
+import Facts from "../../../../components/blocks/Facts.astro";
+import FormCard from "../../../../components/blocks/FormCard.astro";
+import Notice from "../../../../components/blocks/Notice.astro";
+import Section from "../../../../components/blocks/Section.astro";
+import Alert from "../../../../components/ui/Alert.astro";
+import Button from "../../../../components/ui/Button.astro";
+import Checkbox from "../../../../components/ui/Checkbox.astro";
+import Field from "../../../../components/ui/Field.astro";
+import TextLink from "../../../../components/ui/TextLink.astro";
+import Admin from "../../../../layouts/Admin.astro";
+import { agentLearningPage } from "../../../../lib/admin/agent-learning";
+import { aiBudgetLink } from "../../../../lib/admin/ai-budget";
+import { mayChange } from "../../../../lib/admin/pages";
+
+const { response, data } = await agentLearningPage(Astro);
+if (response) return response;
+const canChange = await mayChange(Astro, "project.content.write");
+const { updatedAt } = data;
+const drafted = data.exercises.length > 0;
+const budgetLink = aiBudgetLink(data.error);
+---
+
+<Admin title={`${data.course.title}: learn with your agent`} minutesLeft={data.minutesLeft}>
+	<Notice done={data.done} error={data.error} />
+	{budgetLink && <p class="mb-6 text-sm"><TextLink href={budgetLink.href}>{budgetLink.label}</TextLink></p>}
+	<CourseHeader course={data.course} tab="agent" canChange={canChange} />
+
+	<Section
+		title="Learn with your agent"
+		description="People who take this course do short exercises with the AI agent they already use, such as Claude. They think first; the agent asks, tries things and gets things wrong. Someone without an agent loses nothing."
+		id="switch"
+	>
+		<div class="flex max-w-form flex-col gap-6">
+			{data.stopped && <Alert data-agent-stopped>{data.stopped}</Alert>}
+			{
+				data.connectorOff && (
+					<Alert data-agent-connector-off>
+						People cannot connect their agent to this site yet, so nobody would see the exercises. Turn on "People's own AI
+						assistants" in <TextLink class="text-inherit" href="/admin/settings">Settings</TextLink>.
+					</Alert>
+				)
+			}
+			<p class="text-sm" data-agent-state>{data.state}</p>
+			{
+				canChange && (
+					<form method="post">
+						<input type="hidden" name="do" value="switch" />
+						<input type="hidden" name="enabled" value={data.enabled ? "no" : "yes"} />
+						<Button type="submit" variant={data.enabled ? "secondary" : "primary"} disabled={!data.enabled && data.stopped !== null}>
+							{data.enabled ? "Switch off" : "Switch on"}
+						</Button>
+					</form>
+				)
+			}
+			<p class="max-w-prose text-muted-foreground text-sm">
+				While it is on, the course's quizzes are taken on the site only: Monopane neither shows them to people's agents nor
+				takes an answer from one. Nobody can stop someone from pasting a quiz into an agent, so a result that matters needs a
+				live check. An exercise only shows that it was done: no score, and it counts in no certificate or report.
+			</p>
+			{data.approvedOnce && <Facts items={data.use} data-agent-use />}
+		</div>
+	</Section>
+
+	<Section
+		title="Exercises"
+		description="One for each of the course's learning objectives that suits it. It is normal that some do not."
+		id="exercises"
+	>
+		<div class="flex max-w-form flex-col gap-4">
+			{
+				data.advice && (
+					<Alert variant={data.advice.recommended ? undefined : "error"} data-agent-advice>
+						{data.advice.recommended ? "" : "We advise against it for this course. "}
+						{data.advice.why}
+					</Alert>
+				)
+			}
+			{
+				canChange && !data.stopped && (
+					data.hasObjectives ? (
+						<form method="post" class="flex flex-wrap items-center gap-3">
+							<input type="hidden" name="do" value="draft" />
+							<Button type="submit" variant={drafted ? "secondary" : "primary"}>
+								{drafted ? "Draft them again" : "Draft the exercises"}
+							</Button>
+							<p class="text-muted-foreground text-sm">
+								AI reads the course and drafts them, in up to a minute.{" "}
+								{drafted ? "It replaces the exercises below." : "You change and approve them first."}
+							</p>
+						</form>
+					) : data.suggested === null ? (
+						<form method="post" class="flex flex-wrap items-center gap-3">
+							<input type="hidden" name="do" value="suggest-objectives" />
+							<Button type="submit" variant="primary">Suggest learning objectives</Button>
+							<p class="text-muted-foreground text-sm">
+								The exercises are made for the course's learning objectives, and it has none yet.
+							</p>
+						</form>
+					) : (
+						<FormCard do="save-objectives" data-suggested-objectives>
+							<Field
+								label="Learning objectives"
+								name="objectives"
+								as="textarea"
+								rows={6}
+								value={data.suggested}
+								hint="One a line, as AI suggests them from the course. Change what is not right: people see them on the course's page."
+								required
+							/>
+							<Button slot="actions" variant="primary" type="submit">Save objectives</Button>
+						</FormCard>
+					)
+				)
+			}
+			<div class="divide-y divide-border">
+				{
+					[...data.exercises, ...(canChange ? [data.fresh] : [])].map((exercise) => (
+						<AgentExercise
+							exercise={exercise}
+							lessons={data.lessons}
+							updatedAt={updatedAt}
+							canChange={canChange}
+							errors={data.errors}
+						/>
+					))
+				}
+			</div>
+		</div>
+	</Section>
+
+	{
+		canChange && (
+			<Section
+				title="The playbook"
+				description="At the end a person can keep what they learned, in their own words, as a file their agent uses at work. They approve every word of it first."
+				id="playbook"
+			>
+				<FormCard do="playbook" fields={{ updatedAt }}>
+					<Checkbox label="People can keep a playbook" name="playbook" value="yes" checked={data.playbook} />
+					<Field
+						label="What may not go in it"
+						name="playbookLimits"
+						as="textarea"
+						rows={2}
+						value={data.playbookLimits}
+						hint="Said to the person before they write: prices, customers' names."
+						optional
+					/>
+					<Button slot="actions" variant="primary" type="submit">Save</Button>
+				</FormCard>
+			</Section>
+		)
+	}
+
+	{
+		canChange && drafted && (
+			<Section
+				title="Try it, then approve"
+				description="One person can try the draft with their own agent, as a learner would. What they write while trying is deleted when you approve."
+				id="try"
+			>
+				<div class="flex max-w-form flex-col gap-6">
+					<FormCard do="try" fields={{ updatedAt }}>
+						{data.trial && <p class="text-sm" data-agent-trial>{data.trial} has the draft now.</p>}
+						<Field
+							label="Who tries it"
+							name="person"
+							error={data.errors?.person}
+							hint="Their email address on this site: your own, if you have signed in as a learner. They must be enrolled, and the course published. Leave it empty to end the try."
+						/>
+						<Button slot="actions" type="submit">{data.trial ? "Change" : "Give them the draft"}</Button>
+					</FormCard>
+					{data.toApprove ? (
+						<form method="post" class="flex flex-wrap items-center gap-3">
+							<input type="hidden" name="do" value="approve" />
+							<input type="hidden" name="updatedAt" value={updatedAt} />
+							<Button type="submit" variant="primary">Approve these exercises</Button>
+							<p class="text-muted-foreground text-sm">Read each one first: people get them as they are.</p>
+						</form>
+					) : (
+						<p class="text-muted-foreground text-sm" data-agent-approved>{data.approval}</p>
+					)}
+				</div>
+			</Section>
+		)
+	}
+</Admin>

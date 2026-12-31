@@ -8,6 +8,7 @@ What is in it:
 
 - A catalogue of course tiles with cover images, topics and durations, and a filter by topic
 - Course pages with progress, a lesson player with the curriculum alongside, readings, videos, links and quizzes
+- "Learn with your agent", a switch on each course: short exercises a person does with the AI agent they already use, which AI drafts and you approve. While it is on, the course's quizzes are taken on this site alone. After the course they can write a playbook for that agent, in their own words, checked against the course and approved by them
 - A "My learning" page, with "Connect your agent": a key for the user's own AI agent to be taught the courses here, and, for a manager, "My team": how the people who report to them stand with their required training and courses
 - A printable certificate and a public page for checking one, where it can be added to a LinkedIn profile
 - Learning plans, with the AI tutor on: the home page asks a signed-in person "What would you like to learn?" and answers with up to seven of your courses and lessons that they may open, each with why it is there and how long it takes. They can save the plan, take steps out and share it with a link; it enrolls nobody and buys nothing.

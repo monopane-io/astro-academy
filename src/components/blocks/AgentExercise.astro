@@ -1,0 +1,133 @@
+---
+/**
+ * One exercise of a course's "Learn with your agent" tab in the admin area:
+ * its objective and kind on one line, and its form behind it. Without
+ * `canChange` the same words are shown as text.
+ */
+import { EXERCISE_KINDS, type ExerciseForm } from "../../lib/admin/agent-learning";
+import Badge from "../ui/Badge.astro";
+import Button from "../ui/Button.astro";
+import Checkbox from "../ui/Checkbox.astro";
+import Field from "../ui/Field.astro";
+import Icon from "../ui/Icon.astro";
+import Facts from "./Facts.astro";
+import FormCard from "./FormCard.astro";
+
+interface Props {
+	exercise: ExerciseForm;
+	lessons: { value: string; label: string }[];
+	updatedAt: string;
+	canChange: boolean;
+	errors?: Record<string, string>;
+}
+
+const { exercise, lessons, updatedAt, canChange, errors = {} } = Astro.props;
+const { id, values } = exercise;
+const said = [
+	{ name: "Why", value: values.why },
+	{
+		name: "Lesson",
+		value: lessons.find((lesson) => lesson.value === values.lessonId)?.label ?? "",
+	},
+	{ name: "What the person is asked", value: values.task },
+	{ name: "The case", value: values.workedCase },
+	{ name: "A good answer covers", value: values.goodAnswer.replaceAll("\n", "; ") },
+	{ name: "The mistake", value: values.mistake },
+	{ name: "What is right", value: values.correction },
+].filter(({ value }) => value);
+---
+
+<details class="group/disclosure" open={exercise.open} data-agent-exercise={id}>
+	<summary
+		class="flex cursor-pointer list-none flex-wrap items-center gap-2 rounded-md py-3 font-medium text-sm outline-hidden hover:text-primary focus-visible:ring-[3px] focus-visible:ring-ring/50 [&::-webkit-details-marker]:hidden"
+	>
+		<Icon name="chevron-right" size="sm" class="transition group-open/disclosure:rotate-90" />
+		<span class="min-w-0 wrap-anywhere">{exercise.title || "Write an exercise yourself"}</span>
+		{exercise.title && exercise.about && <Badge variant="neutral">{exercise.about}</Badge>}
+		{exercise.lessonChanged && <Badge data-state>Its lesson changed: look again</Badge>}
+	</summary>
+	{
+		canChange ? (
+			<div class="mb-6 flex flex-col items-start gap-2">
+			<FormCard do="save-exercise" fields={{ id, updatedAt }}>
+				<Field label="What the person can do after it" name="objective" scope={id} value={values.objective} error={exercise.open ? errors.objective : undefined} required />
+				<Checkbox label="It suits learning with an agent" name="fits" value="yes" checked={values.fits} />
+				<Field
+					label="Why, or why not"
+					name="why"
+					scope={id}
+					as="textarea"
+					rows={2}
+					value={values.why}
+					hint="Only you see this. Ask: will this person do this work with an agent afterwards?"
+				/>
+				<Field label="Beside the lesson" name="lessonId" scope={id} as="select">
+					<option value="">Choose a lesson</option>
+					{lessons.map((lesson) => (
+						<option value={lesson.value} selected={lesson.value === values.lessonId}>{lesson.label}</option>
+					))}
+				</Field>
+				<Field
+					label="Kind of exercise"
+					name="kind"
+					scope={id}
+					as="select"
+					hint={EXERCISE_KINDS.map(({ label, hint }) => `${label}: ${hint}`).join(" ")}
+				>
+					{EXERCISE_KINDS.map((kind) => (
+						<option value={kind.value} selected={kind.value === values.kind}>{kind.label}</option>
+					))}
+				</Field>
+				<Field label="What the person is asked to do" name="task" scope={id} as="textarea" rows={3} value={values.task} />
+				<Field
+					label="The case"
+					name="workedCase"
+					scope={id}
+					as="textarea"
+					rows={6}
+					value={values.workedCase}
+					hint="For Catch the mistake: the agent's own try, with the mistake in it. For Write the playbook: the new case the agent tries. Explain it has none."
+				/>
+				<Field
+					label="What a good answer covers"
+					name="goodAnswer"
+					scope={id}
+					as="textarea"
+					rows={4}
+					value={values.goodAnswer}
+					hint="One point a line. The person and their agent get these only once an answer is sent."
+				/>
+				<Field
+					label="The mistake"
+					name="mistake"
+					scope={id}
+					as="textarea"
+					rows={2}
+					value={values.mistake}
+					hint="Only for Catch the mistake: the wrong words, copied exactly from the case. They never get into a playbook."
+				/>
+				<Field
+					label="What is right instead"
+					name="correction"
+					scope={id}
+					as="textarea"
+					rows={2}
+					value={values.correction}
+					hint="Only for Catch the mistake: the correction, and why."
+				/>
+				<Button slot="actions" variant="primary" type="submit">Save exercise</Button>
+			</FormCard>
+			{id !== "new" && (
+				<form method="post">
+					<input type="hidden" name="do" value="remove-exercise" />
+					<input type="hidden" name="id" value={id} />
+					<input type="hidden" name="updatedAt" value={updatedAt} />
+					<Button type="submit" variant="ghost" aria-label={`Remove: ${exercise.title}`}>Remove</Button>
+				</form>
+			)}
+			</div>
+		) : (
+			<Facts items={said} stacked class="mb-6" />
+		)
+	}
+</details>

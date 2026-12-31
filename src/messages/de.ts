@@ -221,6 +221,75 @@ export default {
 	"myLearning.agentText":
 		"Verbinden Sie Claude, Cursor oder einen anderen Agenten mit dieser Website. Er kann dann Kurse für Sie finden, sie Ihnen Lektion für Lektion beibringen und die Quiz mit Ihnen machen.",
 	"myLearning.agentButton": "Agenten verbinden",
+	// "Learn with your agent", on a course's page and beside its lessons
+	"agentStep.title": "Mit Ihrem Agenten lernen",
+	"agentStep.text":
+		"Kurze Übungen, die Sie mit dem KI-Agenten machen, den Sie schon nutzen. Sie denken zuerst nach; er fragt, probiert aus und macht Fehler. Die Übungen werden nicht bewertet, und Sie können den Kurs auch ohne sie abschließen.",
+	"agentStep.done": "{done} von {total} Übungen erledigt",
+	"agentStep.privacy":
+		"Was Sie in Ihrem Agenten schreiben, sieht das Unternehmen, das ihn anbietet. Diese Website zeigt es nur Ihnen; dem Team des Kurses zeigt sie, dass Sie eine Übung gemacht haben.",
+	"agentStep.connect": "Verbinden Sie zuerst Ihren Agenten",
+	"agentStep.explain": "Erklären",
+	"agentStep.catchMistake": "Den Fehler finden",
+	"agentStep.playbook": "Die Anleitung schreiben",
+	"agentStep.say": "Lass uns die Übung „{objective}“ aus dem Kurs „{course}“ machen.",
+	"agentStep.sayTo": "Sagen Sie Ihrem Agenten:",
+	"agentStep.copy": "Kopieren",
+	"agentStep.copied": "Kopiert",
+	"agentStep.isDone": "Erledigt",
+	"agentStep.afterLesson": "Diese Übung öffnet sich, sobald Sie diese Lektion gemacht haben.",
+	"agentStep.wrote": "Was Sie geschrieben haben und was eine gute Antwort enthält",
+	"agentStep.goodAnswer": "Eine gute Antwort enthält",
+	// The playbook a person takes from a course
+	"playbook.pageTitle": "Ihre Anleitung: {title}",
+	"playbook.title": "Ihre Anleitung",
+	"playbook.text":
+		"Wie Sie diese Arbeit machen, in Ihren eigenen Worten, damit Ihr KI-Agent danach vorgeht.",
+	"playbook.open": "Ihre Anleitung öffnen",
+	"playbook.notSaved":
+		"Das konnte nicht gespeichert werden. Kopieren Sie Ihre Worte, wenn Sie sie behalten möchten, und öffnen Sie diese Seite neu.",
+	"playbook.checkAgain":
+		"Der Kurs hat sich seit der Prüfung geändert. Prüfen Sie sie noch einmal und geben Sie sie dann frei.",
+	"playbook.yours": "Bereit für Ihren Agenten",
+	"playbook.yoursText":
+		"Ihre eigenen Notizen, so wie Sie sie freigegeben haben. Sie sind kein Zertifikat.",
+	"playbook.approvedOn": "Freigegeben am {date}",
+	"playbook.pending": "Was Sie seitdem geschrieben haben, steht noch nicht darin.",
+	"playbook.courseChanged":
+		"Der Kurs hat sich seitdem geändert. Prüfen Sie, ob Ihre Anleitung noch stimmt.",
+	"playbook.download": "Datei herunterladen",
+	"playbook.howToUse":
+		"Fügen Sie die Datei Ihrem Agenten als Skill hinzu. Sie funktioniert ohne diese Website. Ein verbundener Agent kann sie auch hier lesen.",
+	"playbook.words": "Ihre Worte",
+	"playbook.wordsText":
+		"Sie beginnt mit den Übungen des Kurses und dem, was Sie dort geschrieben haben. Sagen Sie, was der Reihe nach zu tun ist und worauf zu achten ist.",
+	"playbook.limits": "Lassen Sie das weg:",
+	"playbook.label": "Anleitung",
+	"playbook.hint":
+		"Diese Website zeigt sie nur Ihnen. Ihr Agent bekommt sie, sobald Sie sie freigeben.",
+	"playbook.mustChange": "Muss geändert werden",
+	"playbook.disagrees": "Der Kurs sagt etwas anderes",
+	"playbook.plantedMistake": "Vor diesem Fehler warnt der Kurs",
+	"playbook.notAllowed": "Das darf nicht darin stehen",
+	"playbook.courseSays": "Der Kurs sagt:",
+	"playbook.check": "Prüfen",
+	"playbook.checkText":
+		"KI vergleicht sie mit dem Kurs, in höchstens einer Minute. Sie ändert nichts.",
+	"playbook.approve": "Freigeben",
+	"playbook.approveText": "Geben Sie sie frei, wenn es Ihre Worte sind und Sie dazu stehen.",
+	"playbook.nothingFound": "Geprüft: nichts darin widerspricht dem Kurs",
+	"playbook.approvedDone": "Freigegeben. Ihr Agent kann sie jetzt haben",
+	"playbook.empty": "Schreiben Sie zuerst etwas.",
+	"playbook.notChecked":
+		"Ihre Worte sind gespeichert, konnten aber gerade nicht geprüft werden. Versuchen Sie es gleich noch einmal. Wenn es so bleibt, sagen Sie dem Team des Kurses Bescheid.",
+	"playbook.tooMany":
+		"Ihre Worte sind gespeichert. Sie wurden heute zehnmal geprüft: Prüfen Sie sie morgen wieder.",
+	"playbook.stillToChange":
+		"Etwas darin muss noch geändert werden, bevor Sie sie freigeben können.",
+	"playbook.found": {
+		one: "Sehen Sie sich eine Stelle an, bevor Sie sie freigeben",
+		other: "Sehen Sie sich {count} Stellen an, bevor Sie sie freigeben",
+	},
 	"connectAgent.title": "Ihren Agenten verbinden",
 	"connectAgent.intro":
 		"Lassen Sie Ihren eigenen KI-Agenten hier Kurse finden und Sie unterrichten, eine Lektion nach der anderen. Er verwendet einen Schlüssel, der nur in Ihrem Namen handelt, bis Sie ihn widerrufen.",

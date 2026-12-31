@@ -400,6 +400,11 @@ layer and add it here, and on `/design` if it can be drawn there on its own.
 - `Message`: a page that says one thing.
 - `Notice`: the result of the last change, from `done` or `error`.
   A refusal about one field is thrown as `FieldRefused(name, message)`: `handle` returns it as `errors`, the page gives `Field` `error={data.errors?.name}`, and the field shows it, is marked invalid and takes focus; `error` stays for what concerns the whole form.
+- `AgentStep`: "Learn with your agent" for a person who takes a course: on the
+  course's page how far they are, and beside a lesson its exercises, each with
+  the line that begins it in their agent and a button that copies it. Its
+  playbook, after the course, is a page of `Section`s: one box, what does not
+  match the course above it, and the file above it once it is approved.
 - `Facts`: names and values. `Feed`: what happened, newest first.
 - `Split`: two thirds and one third. `Stats`: a row of numbers. `Trend`: a
   number over time, one bar a week or month drawn on the server, read out
@@ -452,6 +457,8 @@ from page to page until closed; in a narrower one the button opens
 `DeleteAction`, `ScheduleFields` (the publish and unpublish times of a course, module, lesson or path, inside its `FormCard`), `LtiRegistrationFields` (what an LMS gives you for an LTI 1.3
 registration, inside a `FormCard`), `TrainingAudienceFields` (the work detail,
 group and directory group fields that say who a training reaches; each shows only while its `who` radio value, `work`, `group` or `directory`, is checked in the same form), `Checklist`,
+`AgentExercise` (one exercise of a course's "Learn with your agent" tab: its
+objective, kind and state on one line, its form behind it),
 `CourseHeader` (with "Preview as a learner"),
 `LessonHeader`, `PathHeader`, `Prices` (a course's or path's prices on its
 admin page: the list, the form that adds one, the question before archiving

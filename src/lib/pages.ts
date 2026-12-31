@@ -19,6 +19,7 @@ import {
 	connectorUrl,
 	serverName,
 } from "./agent";
+import { type AgentStep, agentStep, givesPlaybook } from "./agent-step";
 import { getAuthAdapter } from "./auth";
 import { loginRedirect, verifyHandoff } from "./auth/jwt";
 import {
@@ -114,6 +115,7 @@ import {
 	type DispatchLinkPreview,
 	type Enrollment,
 	type EnrollmentProgress,
+	type EnrollmentWithProgress,
 	type LabStepStanding,
 	type Leaderboard,
 	type LearningPlan,
@@ -198,6 +200,7 @@ import {
 	managesSomeone,
 	newReplies,
 	openBadge,
+	playbookFile,
 	prerequisitesOf,
 	previewDispatchLink,
 	progressByActivity,
@@ -228,6 +231,7 @@ import {
 } from "./monopane";
 import type { BoughtCode, HandIn } from "./monopane";
 import { type PlanBox, planBox, planHref } from "./plans";
+import { type PlaybookView, playbookView } from "./playbook";
 import { type ResultView, practiceStartHref, resultView } from "./practice";
 import { type LessonState, isDone, lessonStates, packageLessons, totals } from "./progress";
 import {
@@ -1547,6 +1551,8 @@ async function coursesBefore(course: Course, userId: string | null): Promise<Cou
 }
 
 export interface CoursePage {
+	/** Its exercises done with one's own agent, for someone enrolled. */
+	agent: AgentStep | null;
 	/** "Required training. Due 3 March 2026", when the academy requires it of the user. */
 	required: string | null;
 	/** Where an admin edits this, when one is signed in. Null for everyone else. */
@@ -1756,12 +1762,13 @@ export async function coursePage(context: PageContext): Promise<PageResult<Cours
 
 	const lessons = sections.flatMap((section) => section.lessons);
 	const enrollment = orderId ? await findTheirs() : enrolledBefore;
-	const [states, openings] = enrollment
+	const [states, openings, agent] = enrollment
 		? await Promise.all([
 				progressWith(enrollment).then((done) => lessonStates(course.id, sections, done)),
 				lessonOpenings(course, sections, enrollment.id),
+				agentStep(context.locals, enrollment, course),
 			])
-		: [new Map<string, LessonState>(), new Map<string, LessonOpening>()];
+		: [new Map<string, LessonState>(), new Map<string, LessonOpening>(), null];
 	const next = nextLesson(lessons, states, openings);
 	const packages = packageLessons(activities);
 	const progress = totals(states);
@@ -1793,6 +1800,7 @@ export async function coursePage(context: PageContext): Promise<PageResult<Cours
 		progress: enrollment ? progress : null,
 		nextHref: next ? lessonHref(course, next.id, packages) : null,
 		opensNext: next ? null : waitingText(lessons, openings, context.locals),
+		agent,
 		certificateHref: `${here}/complete`,
 		discussionHref: enrollment && discussionOn(course) ? `${here}/discussion` : null,
 		sale: saleFor(paidFor, enrollment !== null, offers, context.locals),
@@ -2537,6 +2545,8 @@ interface CheckRefused {
 }
 
 export interface LessonPage {
+	/** The lesson's exercises done with one's own agent. */
+	agent: AgentStep | null;
 	/** As on the course page. */
 	required: string | null;
 	/** Where an admin edits this, when one is signed in. Null for everyone else. */
@@ -3032,8 +3042,9 @@ export async function lessonPage(context: PageContext): Promise<PageResult<Lesso
 	// it is known to be.
 	const held = holdsLessonsBack(course, sections);
 	const syncLater = held && ofType("provider").length > 0;
-	const [openings, together] = await Promise.all([
+	const [openings, agent, together] = await Promise.all([
 		lessonOpenings(course, sections, enrollmentId),
+		get ? agentStep(context.locals, enrolled, course, lesson.id) : null,
 		get
 			? Promise.all([syncLater ? null : syncedProgress(), held ? null : ofKinds(), discussion()])
 			: null,
@@ -3064,6 +3075,7 @@ export async function lessonPage(context: PageContext): Promise<PageResult<Lesso
 			outline: outline(course, sections, states, context.locals, lesson.id, { openings }),
 			locked: { opens, next: next && next.id !== lesson.id ? link(next) : null },
 			activities: [],
+			agent: null,
 			// Its thread shows beside it once it opens; the course's Discussion page has them all.
 			discussion: null,
 			discussionHref: null,
@@ -3317,6 +3329,7 @@ export async function lessonPage(context: PageContext): Promise<PageResult<Lesso
 				),
 			)
 			.filter((view) => view !== null),
+		agent: get ? agent : await agentStep(context.locals, enrolled, course, lesson.id),
 		courseCompleted: enrollment.status === "completed",
 		certificateHref: `${coursePath}/complete`,
 		discussion: read
@@ -4397,6 +4410,8 @@ export interface CompletePage {
 	certificate: CertificatePage | null;
 	/** The points the course earned, while the academy has points on; else null. */
 	earned: number | null;
+	/** Where they write their playbook, when the course gives one. */
+	playbookHref: string | null;
 }
 
 export async function completePage(context: PageContext): Promise<PageResult<CompletePage>> {
@@ -4412,13 +4427,17 @@ export async function completePage(context: PageContext): Promise<PageResult<Com
 
 	// Monopane issues a credential only for a completed enrollment, and returns
 	// the same one each time it is asked.
-	const [credential, survey]: [Credential | null, Awaited<ReturnType<typeof enrollmentSurvey>>] =
-		await Promise.all([
-			completed && context.locals.settings.features.certificates
-				? issueCredential(enrollment.id)
-				: null,
-			completed ? enrollmentSurvey(enrollment.id).catch(() => null) : null,
-		]);
+	const [credential, survey, playbook]: [
+		Credential | null,
+		Awaited<ReturnType<typeof enrollmentSurvey>>,
+		boolean,
+	] = await Promise.all([
+		completed && context.locals.settings.features.certificates
+			? issueCredential(enrollment.id)
+			: null,
+		completed ? enrollmentSurvey(enrollment.id).catch(() => null) : null,
+		completed ? givesPlaybook(context.locals, enrollment) : false,
+	]);
 
 	// The survey's answers. Kept only once: an anonymous answer cannot be changed.
 	let surveyError: string | null = null;
@@ -4444,6 +4463,7 @@ export async function completePage(context: PageContext): Promise<PageResult<Com
 		userName: user.name,
 		completed,
 		earned: completed && points?.enabled ? points.pointsPerCourse : null,
+		playbookHref: playbook ? `${coursePath}/playbook` : null,
 		survey: survey?.asked
 			? {
 					anonymous: survey.anonymous,
@@ -4460,6 +4480,63 @@ export async function completePage(context: PageContext): Promise<PageResult<Com
 			? { done: enrollment.progress.completed, total: enrollment.progress.total }
 			: null,
 		certificate: credential ? await certificateOf(context, credential, course.title) : null,
+	});
+}
+
+export interface PlaybookPage extends PlaybookView {
+	course: { title: string; href: string; lang: string | null };
+	fileHref: string;
+}
+
+/** The person's enrollment in the course of the address, or where they go instead. */
+async function playbookPlace(
+	context: PageContext,
+): Promise<PageResult<{ course: Course; href: string; enrollment: EnrollmentWithProgress }>> {
+	const { user, settings } = context.locals;
+	const course = await getPublishedCourse(context.params.slug ?? "");
+	if (!course || !settings.features.userConnector) return notFound(context);
+	const href = `/courses/${course.slug}`;
+	if (!user) return respond(context.redirect(signInUrl(`${href}/playbook`)));
+	const enrollment = await findEnrollment(user.userId, course.id);
+	return enrollment ? page({ course, href, enrollment }) : respond(context.redirect(href));
+}
+
+/** `/courses/<slug>/playbook`: what they take to work, written and approved by them (lib/playbook.ts). */
+export async function playbookPage(context: PageContext): Promise<PageResult<PlaybookPage>> {
+	const place = await playbookPlace(context);
+	if (place.response) return place;
+	const { course, href, enrollment } = place.data;
+	const view = await playbookView(
+		context.locals,
+		enrollment.id,
+		context.request.method === "POST" ? await context.request.formData() : null,
+		context.url.searchParams.get("done"),
+	);
+	if (view === null) return respond(context.redirect(href));
+	if (typeof view === "string") {
+		// Checked: to the words and what was found, past an approved playbook above them.
+		const at = view === "saved" ? "#words" : "";
+		return respond(context.redirect(`${href}/playbook?done=${view}${at}`, 303));
+	}
+	return page({
+		...view,
+		course: { title: course.title, href, lang: courseLang(course) },
+		fileHref: `${href}/playbook.zip`,
+	});
+}
+
+/** `/courses/<slug>/playbook.zip`: the approved one, as a skill. */
+export async function playbookDownload(context: PageContext): Promise<Response> {
+	const { response, data } = await playbookPlace(context);
+	if (response) return response;
+	const file = await playbookFile(data.enrollment.id);
+	if (!file) return context.redirect(`${data.href}/playbook`);
+	return new Response(file, {
+		headers: {
+			"Content-Type": "application/zip",
+			"Content-Disposition": `attachment; filename="${data.course.slug}-playbook.zip"`,
+			"Cache-Control": "private, no-store",
+		},
 	});
 }
 

@@ -1106,7 +1106,11 @@ export type EnrollmentProgress = SdkEnrollmentProgress & {
 };
 
 /** An enrollment, with its progress when the API gives it. */
-export type EnrollmentWithProgress = Enrollment & { progress?: EnrollmentProgress };
+export type EnrollmentWithProgress = Enrollment & {
+	progress?: EnrollmentProgress;
+	/** Its course has exercises done with one's own agent. Newer than the SDK this site has. */
+	agentExercises?: true;
+};
 
 /**
  * The user's enrollments, each with its progress. Progress is asked for
@@ -2224,6 +2228,102 @@ export async function disconnectAgent(userId: string, grantId: string): Promise<
 	const status = result.response?.status ?? 0;
 	if (status !== 204 && status !== 404)
 		throw new Error(`Could not disconnect the agent (${status}).`);
+}
+
+// --- Exercises done with one's own agent (#1400) ------------------------------
+
+/** One exercise of "Learn with your agent", as the person has it. */
+export interface AgentExercise {
+	id: string;
+	lessonId: string;
+	objective: string;
+	kind: "explain" | "catch_mistake" | "playbook";
+	state: "open" | "after_lesson" | "lesson_not_open" | "done";
+	task: string | null;
+	answer: { answer: string; why: string | null; correction: string | null } | null;
+	goodAnswer: string[] | null;
+	correction: string | null;
+}
+
+/** The exercises of the person's enrollment, read as them: nobody else is given their words. */
+export async function agentExercises(enrollmentId: string): Promise<AgentExercise[]> {
+	// Newer than the SDK this site has.
+	const { data } = await client.get<{ 200: { exercises: AgentExercise[] } }, unknown, true>({
+		security: [{ scheme: "bearer", type: "http" }],
+		url: "/projects/{projectId}/enrollments/{enrollmentId}/agent-exercises",
+		path: { projectId: project(), enrollmentId },
+		throwOnError: true,
+	});
+	return data.exercises;
+}
+
+/** The playbook of an enrollment, as the person reads it on the site. */
+export interface Playbook {
+	state: "off" | "not_open" | "open";
+	limits: string | null;
+	starter: string | null;
+	body: string | null;
+	findings:
+		| {
+				kind: "disagrees" | "planted_mistake" | "not_allowed";
+				quote: string;
+				course: string | null;
+				why: string;
+		  }[]
+		| null;
+	approvedAt: string | null;
+	approvedBody: string | null;
+	courseChanged: boolean;
+	updatedAt: string | null;
+}
+
+// Newer than the SDK this site has, so asked by their address.
+const playbookCall = (enrollmentId: string, after = "") => ({
+	security: [{ scheme: "bearer", type: "http" }] as const,
+	url: `/projects/{projectId}/enrollments/{enrollmentId}/playbook${after}`,
+	path: { projectId: project(), enrollmentId },
+});
+const json = { "Content-Type": "application/json" };
+
+export async function playbookOf(enrollmentId: string): Promise<Playbook> {
+	const { data } = await client.get<{ 200: Playbook }, unknown, true>({
+		...playbookCall(enrollmentId),
+		throwOnError: true,
+	});
+	return data;
+}
+
+/** Why Monopane refused, or null when it did not. */
+const refusalOf = (result: { error?: unknown; response?: Response }): string | null =>
+	result.response?.ok
+		? null
+		: ((result.error as { error?: { code?: string } } | undefined)?.error?.code ??
+			String(result.response?.status ?? 0));
+
+/** Keeps the words and checks them against the course. They are kept even when the check is refused. */
+export async function savePlaybook(enrollmentId: string, body: string): Promise<string | null> {
+	return refusalOf(
+		await client.put({ ...playbookCall(enrollmentId), body: { body }, headers: json }),
+	);
+}
+
+export async function approvePlaybook(
+	enrollmentId: string,
+	updatedAt: string,
+): Promise<string | null> {
+	return refusalOf(
+		await client.post({
+			...playbookCall(enrollmentId, "/approve"),
+			body: { updatedAt },
+			headers: json,
+		}),
+	);
+}
+
+/** The approved playbook as a zip with its SKILL.md; null when there is none. */
+export async function playbookFile(enrollmentId: string): Promise<Blob | null> {
+	const result = await client.get({ ...playbookCall(enrollmentId, "/skill"), parseAs: "blob" });
+	return result.response?.status === 200 ? (result.data as Blob) : null;
 }
 
 // --- Required training ------------------------------------------------------

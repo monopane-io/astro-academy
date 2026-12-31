@@ -161,6 +161,7 @@ const forSale = (
 	prices: NonNullable<CoursePage["sale"]>["prices"] | null,
 	withPaths: CoursePage["withPaths"] = [],
 ): CoursePage => ({
+	agent: null,
 	required: null,
 	editHref: null,
 	course: tile("A course", null, null),
