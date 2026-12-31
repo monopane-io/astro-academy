@@ -593,7 +593,7 @@ Things worth knowing before you change it:
 
   | Cookie | Holds | Lasts |
   |--------|-------|-------|
-  | `__Host-site_session` | who the user is and their Monopane [session token](#the-academys-api-key), encrypted with `SESSION_SECRET` | 30 days, or until they sign out |
+  | `__Host-site_session` | who the user is and their Monopane [session token](#the-sites-api-key), encrypted with `SESSION_SECRET` | 30 days, or until they sign out |
   | `__Host-site_oidc` | the state of a sign-in through your identity provider (`AUTH_MODE=oidc`) | 10 minutes |
   | `__Host-site_sso` | the state and verifier of a sign-in through a client company's identity provider | 10 minutes |
   | `__Host-site_bookmark` | the signed-in user's bookmark, nothing else | a day, or until they sign out |
