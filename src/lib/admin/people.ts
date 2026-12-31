@@ -38,6 +38,8 @@ interface Named {
 	status: string;
 	/** The courses to complete before enrolling, for a course. Newer than some Monopanes. */
 	prerequisites?: string[];
+	/** For a path: which earlier completions of its courses count. Newer than some Monopanes. */
+	acceptCompletionsWithinMonths?: number | null;
 }
 interface ImportResult {
 	created: ApiUser[];
@@ -120,6 +122,20 @@ export function withCoursesBefore(
 	return before ? `${course.title} (has courses before it)` : course.title;
 }
 
+/**
+ * A path's name in the same lists, saying when it asks for finished courses
+ * again: putting someone in it can start those over. An older Monopane sends
+ * no such field, and starts nothing over.
+ */
+export function pathLabel(path: {
+	title: string;
+	acceptCompletionsWithinMonths?: number | null;
+}): string {
+	return path.acceptCompletionsWithinMonths != null
+		? `${path.title} (path, can ask for finished courses again)`
+		: `${path.title} (path)`;
+}
+
 /** What someone can be enrolled in: published courses and paths, by title. */
 export async function enrollable(api: AdminApi): Promise<{ value: string; label: string }[]> {
 	const [courses, paths] = await Promise.all([
@@ -135,7 +151,7 @@ export async function enrollable(api: AdminApi): Promise<{ value: string; label:
 			value: `course:${course.id}`,
 			label: withCoursesBefore(course, courses),
 		})),
-		...live(paths).map((path) => ({ value: `path:${path.id}`, label: `${path.title} (path)` })),
+		...live(paths).map((path) => ({ value: `path:${path.id}`, label: pathLabel(path) })),
 	];
 }
 

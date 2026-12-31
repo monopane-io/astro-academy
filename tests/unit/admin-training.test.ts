@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { overviewPage } from "../../src/lib/admin/pages";
+import { pathLabel } from "../../src/lib/admin/people";
 import {
 	assignPage,
 	assignmentPage,
@@ -272,5 +273,21 @@ describe("the report's line on agents (#1237)", () => {
 		expect(await line(list([]))).toBeNull();
 		expect(await line(list([{ courses: [] }]))).toBeNull();
 		expect(await line(refusal(403, "FORBIDDEN", "No"))).toBeNull();
+	});
+});
+
+describe("the mark on a path that asks for its courses again (#1409)", () => {
+	it("marks one that sets which completions count, 0 included", () => {
+		for (const months of [0, 12]) {
+			expect(pathLabel({ title: "Safety", acceptCompletionsWithinMonths: months })).toBe(
+				"Safety (path, can ask for finished courses again)",
+			);
+		}
+		// Takes any completion, or a Monopane from before the field.
+		for (const months of [null, undefined]) {
+			expect(pathLabel({ title: "Safety", acceptCompletionsWithinMonths: months })).toBe(
+				"Safety (path)",
+			);
+		}
 	});
 });

@@ -90,7 +90,7 @@ const canWrite = await mayChange(Astro, "project.content.write");
 			error={data.errors?.recurrenceMonths}
 			optional
 			narrow
-			hint="For training taken again, such as every 12 months."
+			hint="For training taken again, such as every 12 months. Someone who finished longer ago than that starts again now; the earlier completion stays on their record."
 		/>
 		<Fragment slot="actions">
 			<Button href="/admin/training/rules" variant="ghost">Cancel</Button>

@@ -24,7 +24,7 @@ const canWrite = await mayChange(Astro, "project.content.write");
 	<PageHeader
 		title="Assign training"
 		trail={[{ href: "/admin/training", label: "Required training" }]}
-		description="Someone not enrolled yet is enrolled, past a course's price and past the courses it needs first (marked “has courses before it”). Someone who has it already keeps what they have."
+		description="Someone not enrolled yet is enrolled, past a course's price and past the courses it needs first (marked “has courses before it”). A path marked “can ask for finished courses again” can start them over. An existing assignment of the same course or path is kept as it is."
 	/>
 	{!canManage && (
 		<Empty
@@ -87,7 +87,7 @@ const canWrite = await mayChange(Astro, "project.content.write");
 			error={data.errors?.recurrenceMonths}
 			optional
 			narrow
-			hint="For training taken again, such as every 12 months. A completion holds that long; the renewal opens 30 days before."
+			hint="For training taken again, such as every 12 months. A completion holds that long; the renewal opens 30 days before. Someone who finished longer ago than that starts again now; the earlier completion stays on their record."
 		/>
 		<Fragment slot="actions">
 			<Button href="/admin/training" variant="ghost">Cancel</Button>

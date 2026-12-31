@@ -140,7 +140,10 @@ function reasonOf(reason: ImportRow["reason"]): string {
 
 function whatOf(kind: Kind, result: ImportRow): string {
 	if (result.action === "error" || result.action === "skip") return reasonOf(result.reason);
-	if (kind === "assignments") return "Assigns the course, due on the date given";
+	if (kind === "assignments") {
+		const again = result.reason ? ` ${reasonOf(result.reason)}` : "";
+		return `Assigns the course, due on the date given.${again}`;
+	}
 	return result.action === "create"
 		? "Records the completion, on its date"
 		: "Completes their enrollment, on its date";
@@ -254,7 +257,11 @@ export function importHistoryPage(context: PageContext): Promise<PageResult<Impo
 			// What needs a look first: what cannot be done, then what is done.
 			const order = { error: 0, create: 1, match: 2, skip: 3 } as const;
 			const listed = [...report.results].sort(
-				(a, b) => order[a.action] - order[b.action] || a.row - b.row,
+				// Then the rows to think twice about, so the cut below does not hide them.
+				(a, b) =>
+					order[a.action] - order[b.action] ||
+					Number(!a.reason) - Number(!b.reason) ||
+					a.row - b.row,
 			);
 			data.check = {
 				kind,

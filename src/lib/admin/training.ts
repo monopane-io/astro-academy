@@ -30,7 +30,7 @@ import {
 	signedIn,
 	text,
 } from "./pages";
-import { withCoursesBefore } from "./people";
+import { pathLabel, withCoursesBefore } from "./people";
 import { plainReference } from "./plain-words";
 
 type State = "assigned" | "completed" | "overdue" | "excused" | "expired" | "withdrawn";
@@ -248,7 +248,7 @@ export async function assignable(api: AdminApi, also?: string) {
 		})),
 		...offered("path", paths).map((path) => ({
 			value: `path:${path.id}`,
-			label: `${path.title} (path)`,
+			label: pathLabel(path),
 		})),
 	];
 }
