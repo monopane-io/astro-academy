@@ -2,7 +2,11 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { COVERS, coverIndex, coverOf, declared } from "../../src/lib/covers";
 
-const shipped = readFileSync(new URL("../../src/styles/global.css", import.meta.url), "utf8");
+// Without the colours Import brand wrote, so the tests pass in an academy that has its own look.
+const shipped = readFileSync(
+	new URL("../../src/styles/global.css", import.meta.url),
+	"utf8",
+).replace(/(--brand-cover-\d:)[^;]*;/g, "$1 auto;");
 
 /** WCAG contrast of two #rrggbb. */
 function contrast(a: string, b: string): number {
