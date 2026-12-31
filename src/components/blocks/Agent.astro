@@ -7,6 +7,7 @@ import Button from "../ui/Button.astro";
 import Field from "../ui/Field.astro";
 import Icon from "../ui/Icon.astro";
 import TextLink from "../ui/TextLink.astro";
+import Said from "./AgentSaid.astro";
 import DeleteAction from "./DeleteAction.astro";
 import Notice from "./Notice.astro";
 import Table from "./Table.astro";
@@ -144,9 +145,7 @@ const summary =
 									{exchange.plan.until && (
 										<>
 											It waits until{" "}
-											<local-time>
-												<time datetime={exchange.plan.until}>{at(exchange.plan.until)}</time>
-											</local-time>.
+											<Said text={at(exchange.plan.until)} at={exchange.plan.until} />.
 										</>
 									)}
 								</p>
@@ -154,7 +153,7 @@ const summary =
 							<ol class="grid list-decimal gap-3 ps-5 text-sm" aria-label="Steps">
 								{exchange.plan.steps.map((step, at) => (
 									<li class="wrap-anywhere" data-step={step.state}>
-										<span class:list={[step.leftOut && "text-muted-foreground line-through"]}>{step.line}</span>{" "}
+										<span class:list={[step.leftOut && "text-muted-foreground line-through"]}>{(step.parts ?? [{ text: step.line }]).map((part) => <Said {...part} />)}</span>{" "}
 										{step.leftOut && <Badge variant="neutral">Left out</Badge>}
 										{step.state === "done" && <Badge variant="success">{step.jobId ? "Started" : "Done"}</Badge>}
 										{step.state === "failed" && <Badge variant="destructive">Failed</Badge>}
@@ -168,10 +167,10 @@ const summary =
 													<span>Read what it says<span class="sr-only">, step {at + 1}</span></span>
 												</summary>
 												<dl class="mt-2 grid gap-2 border-border border-s ps-3">
-													{step.content.map(({ label, text }) => (
+													{step.content.map(({ label, text, at }) => (
 														<div>
 															<dt class="font-medium">{label}</dt>
-															<dd class="whitespace-pre-wrap">{text}</dd>
+															<dd class="whitespace-pre-wrap"><Said text={text} at={at} /></dd>
 														</div>
 													))}
 												</dl>

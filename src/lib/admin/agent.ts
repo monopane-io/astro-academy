@@ -34,8 +34,10 @@ interface ApiPlan {
 	version?: number;
 	steps: {
 		line: string;
+		/** The line in pieces, `at` on a date with a time. */
+		parts?: { text: string; at?: string }[];
 		/** What it writes that the line does not say, to show as text. */
-		content?: { label: string; text: string }[];
+		content?: { label: string; text: string; at?: string }[];
 		notes: string[];
 		state: "pending" | "done" | "failed";
 		error: string | null;
@@ -115,8 +117,10 @@ export interface AgentPlan {
 	inConsole: boolean;
 	steps: {
 		line: string;
+		/** The line in pieces, `at` on a date with a time. */
+		parts?: { text: string; at?: string }[];
 		/** What it writes that the line does not say, to show as text. */
-		content?: { label: string; text: string }[];
+		content?: { label: string; text: string; at?: string }[];
 		notes: string[];
 		state: "pending" | "done" | "failed";
 		error?: string;

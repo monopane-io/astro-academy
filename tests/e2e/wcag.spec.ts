@@ -816,8 +816,11 @@ test.describe("the admin area, to WCAG 2.2 AA and in plain words", () => {
 		await expect(plan).toContainText("Fire safety");
 		await expect(plan).toContainText("Change the reading that step 3 makes: its text");
 		await expect(plan).toContainText("31 January");
-		// The time it stops waiting is in the reader's own zone once the script has it.
-		await expect(plan.locator("local-time time")).not.toContainText("UTC");
+		// When it stops waiting and step 6's due date are in the reader's own zone once the script has them.
+		await expect(plan.locator("local-time time")).toHaveCount(2);
+		for (const time of await plan.locator("local-time time").all()) {
+			await expect(time).not.toContainText("UTC");
+		}
 		await expect(plan).toContainText("approve it. It waits until");
 		// What each step writes is closed at first, and opens from the keyboard.
 		const right = plan.getByText("Right answer: Leave");
@@ -825,6 +828,26 @@ test.describe("the admin area, to WCAG 2.2 AA and in plain words", () => {
 		for (const summary of await plan.locator("summary").all()) await summary.press("Enter");
 		await expect(right).toBeVisible();
 		await expect(plan.getByText("Do not use the lift.")).toBeVisible();
+		// Behind UTC, ahead of it and without JavaScript; the day alone is the same in each.
+		const year = new Date().getUTCFullYear() + 1;
+		const storageState = await page.context().storageState();
+		for (const [timezoneId, due] of [
+			["America/Toronto", `31 January ${year} at 12:00`],
+			["Asia/Tokyo", `1 February ${year} at 02:00`],
+			[undefined, `31 January ${year}, 17:00 UTC`],
+		]) {
+			const context = await browser.newContext({
+				storageState,
+				timezoneId,
+				javaScriptEnabled: Boolean(timezoneId),
+			});
+			const other = await context.newPage();
+			await other.goto("/admin/agent");
+			const steps = other.locator("[data-agent-plan]").getByRole("list", { name: "Steps" });
+			await expect(steps.locator("time")).toHaveText(due as string);
+			await expect(steps).toContainText(`1 April ${year} (UTC)`);
+			await context.close();
+		}
 		const courses = () =>
 			api<{ data: { title: string }[] }>(request, "GET", "/courses?limit=100").then(({ data }) =>
 				data.filter((course) => course.title === "Fire safety"),

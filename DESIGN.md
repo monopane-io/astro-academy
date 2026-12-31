@@ -441,7 +441,8 @@ across the top of a narrow window, for whoever may ask the agent), `Agent` (a
 chat with Monopane's agent: past chats, each question with its answer, charts
 as `Trend` or `Table`, the pages behind it, the plan that waits for Approve,
 and the box to ask in; its one primary button is Approve while a plan waits,
-Ask otherwise), `AgentPanel` (the same beside any page in a wide window, open
+Ask otherwise), `AgentSaid` (a piece of a plan's words, a time in the reader's
+own zone), `AgentPanel` (the same beside any page in a wide window, open
 from page to page until closed; in a narrower one the button opens
 `/admin/agent`), `PageHeader` (with `Breadcrumbs`), `Tabs`,
 `FormCard` (`upload` when it sends a file, as the list of people does),

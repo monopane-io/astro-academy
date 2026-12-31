@@ -1,0 +1,15 @@
+---
+/**
+ * A piece of what Monopane says of a plan, as text. A date with a time (`at`)
+ * is in the reader's own time zone once AgentPanel's script has it, and as
+ * written, in UTC, without JavaScript.
+ */
+interface Props {
+	text: string;
+	at?: string;
+}
+
+const { text, at } = Astro.props;
+---
+
+{at ? <local-time><time datetime={at}>{text}</time></local-time> : text}
