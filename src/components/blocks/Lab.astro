@@ -31,6 +31,13 @@ const tones = {
 	failed: "destructive",
 	error: "neutral",
 } as const;
+// Why a step did not pass is read before the button is pressed again: never grey.
+const messages = {
+	not_checked: "text-muted-foreground text-sm",
+	passed: "text-success text-sm",
+	failed: "text-foreground",
+	error: "text-muted-foreground text-sm",
+} as const;
 const track = { not_checked: "todo", passed: "done", failed: "started", error: "started" } as const;
 ---
 
@@ -58,10 +65,7 @@ const track = { not_checked: "todo", passed: "done", failed: "started", error: "
 						<div class="reading" lang={lang} set:html={step.html} />
 						{step.message && (
 							<p
-								class:list={[
-									"whitespace-pre-line text-sm",
-									step.status === "passed" ? "text-success" : "text-muted-foreground",
-								]}
+								class:list={["whitespace-pre-line", messages[step.status]]}
 								data-lab-message
 							>
 								{step.message}

@@ -247,6 +247,8 @@ Monopane's UX audits score:
   outcomes only. `mark` is the demo notice and a certificate's code, in
   the brand's soft colour: never a fixed colour of its own.
   Everything else is the greys.
+  The reason an answer or a lab step did not pass is in `text-foreground`,
+  never `text-muted-foreground`: it says what to do next.
   A link in a table cell is `primary` at rest, so a row that opens looks like it
   (`Table` sets it); a row has no hover background of its own. A filter offers
   the values that exist (a `select`, or a `datalist` on a text field), under a
