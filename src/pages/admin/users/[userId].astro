@@ -195,6 +195,7 @@ const facts = [
 								<a class="font-medium hover:text-primary" href={enrollment.courseHref}>{enrollment.courseTitle}</a>
 								<span class="block text-muted-foreground text-xs">{enrollment.progressLabel}</span>
 								{enrollment.imported && <span class="block text-muted-foreground text-xs" data-imported>{enrollment.imported}</span>}
+								{enrollment.earlier.map((line) => <span class="block text-muted-foreground text-xs" data-earlier>{line}</span>)}
 							</td>
 							<td>
 								<Badge variant={enrollment.completed ? "success" : "neutral"} data-state>{enrollment.status}</Badge>

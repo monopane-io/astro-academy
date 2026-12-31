@@ -1491,6 +1491,35 @@ test("an admin reads the trends, and narrows the reports to a department and a t
 	expect(lines).toHaveLength(3);
 	for (const line of lines.slice(1)) expect(line).toContain(`,${department},`);
 
+	// --- Assigned again after it ran out: the earlier completion stays on their page (#1408) --
+	const olive = await toApi<{ id: string; email: string }>(page.request, "/users", {
+		externalId: `earlier-${stamp}`,
+		displayName: "Olive Field",
+		email: `olive.${stamp}@example.com`,
+	});
+	const old = `email,course,completedAt,certificateNumber\n${olive.email},${tour?.id},2024-03-05,FS-${stamp}`;
+	const plan = await toApi<{ plan: string }>(page.request, "/imports/completions", {
+		csv: old,
+		dryRun: true,
+	});
+	await toApi(page.request, "/imports/completions", {
+		csv: old,
+		dryRun: false,
+		expectedPlan: plan.plan,
+	});
+	await toApi(page.request, "/assignments", {
+		courseId: tour?.id,
+		userIds: [olive.id],
+		dueDays: 30,
+		recurrenceMonths: 12,
+	});
+	await page.goto(`/admin/users/${olive.id}`);
+	const row = page.locator(`[data-admin-enrollment="${TOUR}"]`);
+	await expect(row.locator("[data-state]")).toHaveText("In progress");
+	await expect(row.locator("[data-earlier]")).toHaveText(
+		`Completed before, on 5 March 2024 in your old system, certificate FS-${stamp}`,
+	);
+
 	// --- The manager's page opens the reports narrowed to their team -----------
 	await page.goto(`/admin/users/${manager.id}`);
 	await page.locator("[data-admin-user-team-reports]").click();

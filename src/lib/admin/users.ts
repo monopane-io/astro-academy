@@ -49,6 +49,11 @@ interface ApiEnrollment {
 	completedAt: string | null;
 	/** A completion brought from another learning system; older Monopanes leave it out. */
 	imported?: { certificateNumber: string | null } | null;
+	/** What it completed before it was started over, oldest first; older Monopanes leave it out. */
+	earlierCompletions?: {
+		completedAt: string | null;
+		imported: { certificateNumber: string | null } | null;
+	}[];
 	/** Present when asked for with include=progress. */
 	progress?: { completed: number; total: number };
 }
@@ -168,6 +173,10 @@ const STATUS_LABELS = {
 	completed: "Completed",
 	dropped: "Dropped",
 } as const;
+/** Where an imported completion comes from, with its certificate's number. */
+const inOldSystem = ({ certificateNumber }: { certificateNumber: string | null }) =>
+	` in your old system${certificateNumber ? `, certificate ${certificateNumber}` : ""}`;
+
 const stateLabel = (status: keyof typeof STATUS_LABELS) => STATUS_LABELS[status] ?? "In progress";
 
 /** A client company's page (its people) and what reaches it: its reports, its sign-in, its admins. */
@@ -395,6 +404,8 @@ export interface UserEnrollment {
 	completedOn: string | null;
 	/** Brought from another learning system: says so, with its certificate's number. */
 	imported: string | null;
+	/** Each completion before the course was started over, oldest first, in a line. */
+	earlier: string[];
 	/** Activities the user has finished in this course. */
 	activitiesDone: number;
 	/** Activities to finish in the course; null when the API does not say. */
@@ -649,10 +660,11 @@ export function userPage(context: PageContext): Promise<PageResult<UserData>> {
 		const rows = enrollments.map((enrollment) => {
 			const course = titles.get(enrollment.courseId) ?? "a course that has been deleted";
 			events.push({ at: enrollment.enrolledAt, text: `Enrolled in ${course}`, icon: "book" });
-			if (enrollment.completedAt) {
+			for (const completion of [...(enrollment.earlierCompletions ?? []), enrollment]) {
+				if (!completion.completedAt) continue;
 				events.push({
-					at: enrollment.completedAt,
-					text: `Completed ${course}${enrollment.imported ? " in your old system" : ""}`,
+					at: completion.completedAt,
+					text: `Completed ${course}${completion.imported ? " in your old system" : ""}`,
 					icon: "award",
 				});
 			}
@@ -684,9 +696,11 @@ export function userPage(context: PageContext): Promise<PageResult<UserData>> {
 				completed: enrollment.status === "completed",
 				enrolledOn: longDate(enrollment.enrolledAt),
 				completedOn: enrollment.completedAt ? longDate(enrollment.completedAt) : null,
-				imported: enrollment.imported
-					? `Completed in your old system${enrollment.imported.certificateNumber ? `, certificate ${enrollment.imported.certificateNumber}` : ""}`
-					: null,
+				imported: enrollment.imported ? `Completed${inOldSystem(enrollment.imported)}` : null,
+				earlier: (enrollment.earlierCompletions ?? []).map(
+					({ completedAt, imported }) =>
+						`Completed before${completedAt ? `, on ${longDate(completedAt)}` : ""}${imported ? inOldSystem(imported) : ""}`,
+				),
 				activitiesDone: enrollment.progress?.completed ?? done,
 				activitiesTotal: enrollment.progress?.total ?? null,
 				progressLabel: enrollment.progress
