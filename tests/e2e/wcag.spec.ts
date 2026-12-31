@@ -353,13 +353,13 @@ async function check(
 	looks: readonly (typeof LOOKS)[number][] = LOOKS,
 	/** The keyboard pass: the same whoever is signed in, so the owner's walk has it. */
 	keys = true,
-	/** A page of the learners' site (#994): no ID check (those words are the admin area's), and the status it answers with when not a success. */
-	learner?: { status?: number },
+	/** A page of the learners' site (#994): no ID check (those words are the admin area's), the status it answers with when not a success, and whether it is open already: the answer to a form, which its address does not show. */
+	learner?: { status?: number; open?: boolean },
 ): Promise<Finding[]> {
 	const findings: Finding[] = [];
-	const response = await page.goto(path);
+	const response = learner?.open ? null : await page.goto(path);
 	if (learner?.status) expect(response?.status(), `${path} answered`).toBe(learner.status);
-	else expect(response?.status(), `${path} answered`).toBeLessThan(400);
+	else if (response) expect(response.status(), `${path} answered`).toBeLessThan(400);
 	await expect(page.locator(learner ? "h1" : "main h1").first()).toBeVisible();
 	await stillColours(page);
 	for (const look of looks) {
@@ -912,12 +912,12 @@ test.describe("the admin area, to WCAG 2.2 AA and in plain words", () => {
 	});
 
 	// Here, after the agent, as both set the project's AI budgets.
-	test("as a learner: the tutor beside a lesson, tapped, given words, and kept open", async ({
+	test("as a learner: a learning plan, then the tutor beside a lesson, tapped, given words, and kept open", async ({
 		browser,
 		request,
 	}) => {
 		test.skip(!AGENT_REQUIRED, "AGENT_TEST is not set: the tutor needs a model");
-		test.setTimeout(300_000);
+		test.setTimeout(420_000);
 		const login = await request.post(`${API_URL}/auth/login`, {
 			data: { email: OWNER[0], password: OWNER[1] },
 		});
@@ -954,6 +954,56 @@ test.describe("the admin area, to WCAG 2.2 AA and in plain words", () => {
 		const page = await context.newPage();
 		const signed = await page.request.post("/auth/token", { form: { token }, maxRedirects: 0 });
 		expect(signed.status()).toBe(303);
+
+		// What they would like to learn: asked with a tap, answered with a plan, which
+		// they shorten, save, share and find again. Every page of it is checked.
+		const checked = async () => {
+			const found = await check(page, new URL(page.url()).pathname, LOOKS, true, { open: true });
+			expect(found, report(found)).toEqual([]);
+			await page.setViewportSize({ width: 1440, height: 900 });
+		};
+		await page.goto("/");
+		const planBox = page.locator("[data-plan-box]");
+		await planBox.locator("[data-plan-suggestions] button").first().press("Enter");
+		const steps = page.locator("[data-plan-step]");
+		// The one question back, where there are courses enough for it to matter.
+		const question = page.locator("[data-plan-question]");
+		await expect(question.or(steps.first())).toBeVisible();
+		if (await question.isVisible()) {
+			await checked();
+			await question.getByRole("button", { name: "New to it" }).press("Enter");
+		}
+		await expect(steps.first()).toBeVisible();
+		await expect(steps.first()).toContainText("It starts from the beginning.");
+		const planned = await steps.count();
+		if (planned > 1) {
+			await page
+				.getByRole("button", { name: /^Take out/ })
+				.last()
+				.click();
+			await expect(steps).toHaveCount(planned - 1);
+		}
+		await page.getByRole("button", { name: "Save this plan" }).click();
+		await expect(page.locator("[data-plan-save]")).toHaveCount(0);
+		await page.getByRole("button", { name: "Make a link" }).click();
+		await expect(page.getByLabel("Link to this plan")).toHaveValue(page.url());
+		await checked();
+		const plan = new URL(page.url()).pathname;
+		await page.goto("/my-learning");
+		await expect(page.locator(`[data-plans] a[href="${plan}"]`).first()).toBeVisible();
+		await checked();
+		await page.goto(plan);
+		await page.locator("[data-plan-delete]").click();
+		await page.getByRole("alertdialog").getByRole("button", { name: "Delete" }).click();
+		await expect(page).toHaveURL(/\/my-learning$/);
+		await expect(page.locator("[data-plans]")).toHaveCount(0);
+		// Nothing teaches it: the closest, and the box to try again.
+		await page.goto("/");
+		await planBox.getByLabel("What would you like to learn?").fill("Welding");
+		await planBox.getByRole("button", { name: "Make a plan" }).click();
+		await expect(page.locator("[data-plan-closest]")).toBeVisible();
+		await checked();
+
 		await page.goto("/courses/academy-tour");
 		await page
 			.getByRole("link", { name: /^(Start|Continue)/ })
@@ -1326,6 +1376,8 @@ const LEARNER_PAGES: Record<string, string | null> = {
 	"my-learning/seats.astro": null,
 	"my-learning/team.astro": null,
 	"my-learning/link.astro": null,
+	"my-learning/plans/new.astro": "the answer to a form: checked with the tutor above",
+	"my-learning/plans/[id].astro": "a plan needs a model: checked with the tutor above",
 	"credentials/[code].astro": null,
 	"paths/[slug]/index.astro": null,
 	"paths/[slug]/complete.astro": null,

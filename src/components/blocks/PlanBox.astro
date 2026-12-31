@@ -1,0 +1,47 @@
+---
+import { NEW_PLAN, type PlanBox } from "../../lib/plans";
+import { surface } from "../../lib/ui";
+import Alert from "../ui/Alert.astro";
+import Button from "../ui/Button.astro";
+import Input from "../ui/Input.astro";
+
+/**
+ * "What would you like to learn?": one box, and under it courses of the site
+ * to ask for with a tap, each with why it is offered (due, started, popular).
+ * What it sends is answered with a plan made by AI from the site's courses.
+ * While that is under way a line says so. On the page that could not make a
+ * plan it stands again, with `error` and what was typed.
+ */
+interface Props extends Partial<PlanBox> {
+	value?: string;
+	error?: string | null;
+}
+
+const { suggestions = [], value = "", error } = Astro.props;
+const { t } = Astro.locals;
+---
+
+<section class={`group/plan my-12 grid gap-4 p-6 first:mt-0 ${surface}`} id="learn" aria-labelledby="learn-title" data-plan-box>
+	<h2 class="text-heading" id="learn-title">{t("plan.title")}</h2>
+	{error && <Alert variant="error" role="alert" data-plan-error>{error}</Alert>}
+	<form class="grid gap-4" method="post" action={NEW_PLAN}>
+		<div class="flex flex-wrap gap-2">
+			<Input class="min-w-0 flex-1 basis-56" name="goal" value={value} maxlength="500" required autocomplete="off" aria-label={t("plan.title")} aria-describedby="learn-ai" />
+			<Button type="submit">{t("plan.make")}</Button>
+		</div>
+		{
+			suggestions.length > 0 && (
+				<div class="flex flex-wrap gap-2" role="group" aria-label={t("plan.suggested")} data-plan-suggestions>
+					{suggestions.map(({ title, lang, label }) => (
+						<Button class="h-auto max-w-full whitespace-normal! py-1.5 text-start" size="sm" type="submit" name="suggested" value={title} formnovalidate>
+							<span class="text-muted-foreground">{label}</span>
+							<span class="wrap-anywhere" lang={lang}>{title}</span>
+						</Button>
+					))}
+				</div>
+			)
+		}
+	</form>
+	<p class="text-muted-foreground text-sm group-has-[[aria-busy]]/plan:hidden" id="learn-ai">{t("plan.disclaimer")}</p>
+	<p class="hidden text-muted-foreground text-sm group-has-[[aria-busy]]/plan:block" role="status" data-plan-making>{t("plan.making")}</p>
+</section>

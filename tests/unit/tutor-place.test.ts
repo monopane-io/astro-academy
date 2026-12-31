@@ -80,14 +80,4 @@ describe("the conversation of the place", () => {
 		const view = await tutorView("usr_1", new URL(`${here}?tutor=open`), null, lesson, t);
 		expect(view?.error).toBe(t("tutor.budgetReached"));
 	});
-
-	it("shows on the catalogue only one asked from no lesson", async () => {
-		conversations.mockResolvedValue(talk(null, null));
-		expect((await tutorView("usr_1", here, null, {}, t))?.conversationId).toBe("tuc_1");
-		// A cited answer on the catalogue carries the course of its first source, no lesson.
-		conversations.mockResolvedValue(talk("crs_a", null));
-		expect((await tutorView("usr_1", here, null, {}, t))?.conversationId).toBe("tuc_1");
-		conversations.mockResolvedValue(talk("crs_a", "lsn_1"));
-		expect((await tutorView("usr_1", here, null, {}, t))?.conversationId).toBeNull();
-	});
 });

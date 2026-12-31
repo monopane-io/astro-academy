@@ -21,7 +21,7 @@ if (response) return response;
 	<Notice done={data.done} error={data.error} />
 	<PageHeader
 		title="Tutor"
-		description="An AI tutor on the catalogue and beside each lesson. It answers people's questions from the site's own courses and names the lessons it used. Beside a lesson it also explains words, shows an example and asks practice questions."
+		description="An AI tutor beside each lesson, and learning plans on the home page. The tutor answers people's questions from the site's own courses and names the lessons it used, explains words, shows an example and asks practice questions. A plan answers what someone would like to learn with a few of the courses they may open."
 	/>
 	<Tabs label="Settings" items={settingsTabs(Astro.url.pathname)} />
 	{
@@ -41,7 +41,7 @@ if (response) return response;
 	{
 		data.canChange ? (
 			<FormCard do="tutor" data-tutor-form>
-				<Checkbox label="Let signed-in people ask the tutor" name="enabled" checked={data.enabled} />
+				<Checkbox label="Let signed-in people ask the tutor and make learning plans" name="enabled" checked={data.enabled} />
 				<p class="text-muted-foreground text-sm">
 					{!data.budget && (
 						<>
@@ -51,7 +51,7 @@ if (response) return response;
 					)}
 					It never answers a question of a quiz someone has open, and its own practice questions count as no result. Each
 					conversation is kept 30 days, for the person only; the questions asked are in Monopane,
-					without names.
+					without names. A plan enrolls nobody and buys nothing; one its person does not save is deleted after 30 days.
 				</p>
 				<Button slot="actions" variant="primary" type="submit">
 					Save
@@ -80,6 +80,28 @@ if (response) return response;
 						{ name: "Practice quizzes and talks finished", value: String(data.use.finished) },
 					]}
 				/>
+			</Section>
+		)
+	}
+	{
+		data.plans && (
+			<Section title="Learning plans" description="Counts only, never who asked or what." class="mt-10">
+				<Facts
+					data-plan-use
+					items={[
+						{ name: "Asked for", value: String(data.plans.asked) },
+						{ name: "Made", value: String(data.plans.made) },
+						{ name: "Saved", value: String(data.plans.saved) },
+						{ name: "Finished", value: String(data.plans.finished) },
+					]}
+				/>
+			</Section>
+		)
+	}
+	{
+		data.plans && data.plans.topics.length > 0 && (
+			<Section title="Topics of the plans" description="The topics of the courses in them, the most frequent first." class="mt-10">
+				<Facts items={data.plans.topics.map(({ topic, made }) => ({ name: topic, value: String(made) }))} />
 			</Section>
 		)
 	}

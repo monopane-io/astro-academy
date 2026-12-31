@@ -625,15 +625,21 @@ no search engine follows, "Hidden by the team" or "This post was
 deleted" in its place; Edit, Delete and Report in its menu, Report opening
 the reasons under it), `PostForm` (one box of plain text and the button that
 sends it, with Cancel when it was opened from a post),
-`Tutor` (the AI tutor at the foot of the catalogue, and in `TutorPanel`
-beside a lesson, while the site has it on: "Tutor", a line saying the
-answers are written by AI from the site's courses, the latest
-conversation, each question and its answer as plain text on a surface with
-the lessons it came from as a numbered list of links, then a `PostForm`; a
-refusal stays as an Alert with the words kept; "Start a new conversation"
-beside the heading; with JavaScript, the answer appears on a surface below
-the conversation as it is written. With `lesson` it is one form of things to
-tap: suggested questions while nothing is asked, the choices of the tutor's
+`PlanBox` ("What would you like to learn?" on the home page, while the site
+has the tutor on: one box, courses to ask for with a tap, each with why it is
+offered, a line saying AI chooses, and a line while it does; on a page that
+could not make a plan it stands again with the words kept), `PlanQuestion`
+(the one question back, "How well do you know it?", as three buttons),
+`PlanSteps` (a learning plan's courses and lessons on the track, each with
+where it is, how long it takes and why it is there, and "Take out" for its
+owner),
+`Tutor` (the AI tutor in `TutorPanel` beside a lesson, while the site has it
+on: a line saying the answers are written by AI from the site's courses, the
+latest conversation, each question and its answer as plain text on a surface
+with the lessons it came from as a numbered list of links; a refusal stays
+as an Alert with the words kept; "Start a new conversation" above it; with
+JavaScript, the answer appears on a surface below the conversation as it is
+written. It is one form of things to tap: suggested questions while nothing is asked, the choices of the tutor's
 own question, "Quiz me", "Show an example" and "Talk it through", then a pill
 naming the lesson, which can be taken off, a box for words of the lesson, and
 the box to ask in), `TutorPanel` (the tutor beside a lesson, in the `Lesson`

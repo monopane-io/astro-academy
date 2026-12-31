@@ -10,7 +10,8 @@ What is in it:
 - Course pages with progress, a lesson player with the curriculum alongside, readings, videos, links and quizzes
 - A "My learning" page, with "Connect your agent": a key for the user's own AI agent to be taught the courses here, and, for a manager, "My team": how the people who report to them stand with their required training and courses
 - A printable certificate and a public page for checking one, where it can be added to a LinkedIn profile
-- An AI tutor, when you turn it on: on the catalogue and beside each lesson, it answers a signed-in person's questions from your own courses as it writes, with links to the lessons it used. Beside a lesson it suggests questions, explains words they select, shows an example, and asks practice questions of its own. It never answers a quiz they have open
+- Learning plans, with the AI tutor on: the home page asks a signed-in person "What would you like to learn?" and answers with up to seven of your courses and lessons that they may open, each with why it is there and how long it takes. They can save the plan, take steps out and share it with a link; it enrolls nobody and buys nothing.
+- An AI tutor, when you turn it on: beside each lesson, it answers a signed-in person's questions from your own courses as it writes, with links to the lessons it used. Beside a lesson it suggests questions, explains words they select, shows an example, and asks practice questions of its own. It never answers a quiz they have open
 - Sign-in that works on the first deploy (demo mode), and email magic links for real use
 - A demo course, so there is something to click through straight away
 - Every page is rendered on the server. One small script (Astro's client router) swaps pages in place, so links and forms never reload the whole page; without JavaScript they work as ordinary page loads

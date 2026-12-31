@@ -9,7 +9,7 @@ import Hero from "../components/blocks/Hero.astro";
 import HeroArt from "../components/blocks/HeroArt.astro";
 import LearningList from "../components/blocks/LearningList.astro";
 import LearningRow from "../components/blocks/LearningRow.astro";
-import Tutor from "../components/blocks/Tutor.astro";
+import PlanBox from "../components/blocks/PlanBox.astro";
 import Alert from "../components/ui/Alert.astro";
 import Button from "../components/ui/Button.astro";
 import Input from "../components/ui/Input.astro";
@@ -39,6 +39,7 @@ const heading = searched
 	</HeroArt>
 
 	{data.continuing.length > 0 && <Continue courses={data.continuing} />}
+	{data.plan && <PlanBox {...data.plan} />}
 	{data.featured && <FeaturedCourse course={data.featured} />}
 
 	{data.catalog && (
@@ -115,6 +116,4 @@ const heading = searched
 			</LearningList>
 		)
 	}
-
-	{data.tutor && <Tutor tutor={data.tutor} />}
 </Base>

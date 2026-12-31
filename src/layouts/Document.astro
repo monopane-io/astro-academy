@@ -413,12 +413,14 @@ const shared = image || new URL("/card.png", Astro.url).href;
 				for (const busy of document.querySelectorAll("button[aria-busy]")) busy.removeAttribute("aria-busy");
 			});
 
-			// A button with data-dialog-open opens the <dialog> it names.
+			// A button with data-dialog-open opens the <dialog> it names. One that also
+			// sends a form does so only where there is no script to ask first.
 			document.addEventListener("click", (event) => {
 				const opener =
 					event.target instanceof Element ? event.target.closest("[data-dialog-open]") : null;
 				const dialog = opener && document.getElementById(opener.getAttribute("data-dialog-open") ?? "");
 				if (!(dialog instanceof HTMLDialogElement)) return;
+				event.preventDefault();
 				// A menu that opened the dialog closes, as it does after any other choice.
 				opener?.closest("details[data-menu]")?.removeAttribute("open");
 				dialog.showModal();

@@ -2,9 +2,8 @@ import type { MessageKey, Translate } from "./i18n";
 import { askTutor, suggestTutorQuestions, tutorConversations } from "./monopane";
 
 /**
- * The AI tutor on the catalogue and beside a lesson: the signed-in user's
- * latest conversation and a box to ask in. Beside a lesson it also suggests
- * questions, explains words of the lesson, shows an example, and asks
+ * The AI tutor beside a lesson: the signed-in user's latest conversation and
+ * a box to ask in. It also suggests questions, explains words of the lesson, shows an example, and asks
  * questions of its own (a quiz that counts for nothing, a talk). Monopane answers from the site's own
  * lessons, names the ones it used, refuses a question of a quiz the person
  * has open, and keeps a conversation 30 days for the person only. It is shown
@@ -31,22 +30,21 @@ export interface TutorView {
 	typed: string;
 	/** The words of the lesson they asked about, kept with it. */
 	words: string;
-	/** Beside a lesson; null on the catalogue. */
 	panel: {
 		open: boolean;
 		openHref: string;
 		closeHref: string;
 		/** Null until they are asked for: the script does, once the panel is open. */
 		offers: TutorOffers | null;
-	} | null;
+	};
 }
 
 export type TutorOffers = { suggestions: string[]; hasText: boolean; error: string | null };
 
 export type TutorProblem = { error: string; typed: string; words?: string };
 
-/** The lesson a question is asked from; nothing on the catalogue. */
-type Place = { courseId?: string; lessonId?: string };
+/** The lesson a question is asked from. */
+type Place = { courseId: string; lessonId: string };
 
 /** The ways to be helped with a lesson by a tap, and what each is called. */
 export const TUTOR_HELP = {
@@ -64,8 +62,8 @@ const REFUSALS: Record<string, MessageKey> = {
 };
 
 /**
- * Asks the tutor the question in the form, as the user, from where they are
- * (`courseId` and `lessonId` on a lesson; none on the catalogue). Returns where
+ * Asks the tutor the question in the form, as the user, from the lesson they
+ * are on. Returns where
  * to go once it is answered, or why it was not (in the page's words, `t`),
  * with what they typed. Sent by the tutor box's script (`Accept:
  * text/event-stream`), the answer as Monopane writes it instead, with where
@@ -84,29 +82,27 @@ export async function tutorAction(
 	const typed = field("body");
 	const words = field("selection");
 	const way = field("help");
-	const help =
-		place.lessonId && Object.hasOwn(TUTOR_HELP, way) ? (way as keyof typeof TUTOR_HELP) : undefined;
+	const help = Object.hasOwn(TUTOR_HELP, way) ? (way as keyof typeof TUTOR_HELP) : undefined;
 	// A suggestion or a choice tapped, a way tapped, or what they wrote.
 	const message = field("say") || (help ? t(TUTOR_HELP[help]) : typed);
 	const problem = { typed, words };
 	if (help === "explain" && !words) return { error: t("tutor.chooseWords"), ...problem };
 	if (!message) return { error: t("tutor.writeFirst"), ...problem };
-	const selection =
-		place.lessonId && words && !field("say") && (!help || help === "explain") ? words : undefined;
+	const selection = words && !field("say") && (!help || help === "explain") ? words : undefined;
 	// The pill taken off: what they write is about the courses. What is tapped is this lesson's.
-	const about = help || selection || field("say") || field("about") === "lesson" ? place : {};
+	const aboutLesson = help || selection || field("say") || field("about") === "lesson";
 	const stream = request.headers.get("Accept") === "text/event-stream";
 	const question = {
 		message,
 		conversationId,
-		courseId: about.courseId,
-		lessonId: about.lessonId,
+		courseId: aboutLesson ? place.courseId : undefined,
+		lessonId: aboutLesson ? place.lessonId : undefined,
 		help,
 		selection,
 	};
 	const code = await askTutor(userId, question, stream);
-	// Beside a lesson: the conversation just had, also when it was not about the lesson.
-	const next = tutorHref(here, place.lessonId ? "last" : undefined);
+	// The conversation just had, also when it was not about the lesson.
+	const next = tutorHref(here, "last");
 	if (code === null) return { redirect: next };
 	if (typeof code !== "string") {
 		const headers = {
@@ -129,37 +125,20 @@ export async function tutorOffers(
 	place: Place,
 	t: Translate,
 ): Promise<TutorOffers> {
-	const { courseId, lessonId = "" } = place;
-	const offers = await suggestTutorQuestions(userId, { courseId, lessonId }).catch(() => "");
+	const offers = await suggestTutorQuestions(userId, place).catch(() => "");
 	if (typeof offers !== "string") return { ...offers, error: null };
 	const error = offers === "AI_BUDGET_REACHED" ? t("tutor.budgetReached") : null;
 	return { suggestions: [], hasText: true, error };
 }
 
-/**
- * This page at the tutor, keeping only the catalogue's search and topic
- * (`q`, `tag`): never a notice or an open form of another part of the page.
- */
-function tutorHref(here: URL, tutor?: "new" | "open" | "last"): string {
-	const kept = new URLSearchParams();
-	for (const name of ["q", "tag"]) {
-		const value = here.searchParams.get(name);
-		if (value) kept.set(name, value);
-	}
-	if (tutor) kept.set("tutor", tutor);
-	const query = kept.toString();
-	return `${here.pathname}${query ? `?${query}` : ""}#tutor`;
-}
-
-// A lesson is the place; the catalogue has none. (The API fills `courseId` from an answer's
-// first source, so a catalogue question can carry a course.)
-export const askedFrom = (exchange: { lessonId: string | null }, place: { lessonId?: string }) =>
-	exchange.lessonId === (place.lessonId ?? null);
+/** This page at the tutor: never a notice or an open form of another part of the page. */
+const tutorHref = (here: URL, tutor: "new" | "open" | "last") =>
+	`${here.pathname}?tutor=${tutor}#tutor`;
 
 /**
  * The tutor for this page, or null while the site has it off. In the
  * address, `tutor=new` starts over, `tutor=last` goes on with the latest
- * conversation wherever it was asked, and any `tutor` opens it beside a lesson.
+ * conversation wherever it was asked, and any `tutor` opens it.
  */
 export async function tutorView(
 	userId: string,
@@ -172,16 +151,16 @@ export async function tutorView(
 	if (!conversations) return null;
 	const [first] = conversations;
 	const last = first?.messages.at(-1);
-	// Only a conversation last asked from this place (a lesson, or the catalogue) goes on here.
+	// Only a conversation last asked from this lesson goes on here.
 	const asked = here.searchParams.get("tutor");
 	const latest =
-		asked === "new" || !last || !(asked === "last" || askedFrom(last, place)) ? undefined : first;
+		asked === "new" || !last || !(asked === "last" || last.lessonId === place.lessonId)
+			? undefined
+			: first;
 	// Asked for here only where the address opens the tutor or a question was
 	// refused, which work without script: a lesson is never slower for them.
 	const offers =
-		place.lessonId && (asked !== null || problem) && !latest
-			? await tutorOffers(userId, place, t)
-			: null;
+		(asked !== null || problem) && !latest ? await tutorOffers(userId, place, t) : null;
 	return {
 		conversationId: latest?.id ?? null,
 		exchanges: (latest?.messages ?? []).map((exchange) => ({
@@ -197,13 +176,11 @@ export async function tutorView(
 		error: problem?.error ?? offers?.error ?? null,
 		typed: problem?.typed ?? "",
 		words: problem?.words ?? "",
-		panel: place.lessonId
-			? {
-					open: asked !== null || problem !== null,
-					openHref: tutorHref(here, "open"),
-					closeHref: here.pathname,
-					offers,
-				}
-			: null,
+		panel: {
+			open: asked !== null || problem !== null,
+			openHref: tutorHref(here, "open"),
+			closeHref: here.pathname,
+			offers,
+		},
 	};
 }

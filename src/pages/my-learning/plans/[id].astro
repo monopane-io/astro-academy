@@ -1,0 +1,69 @@
+---
+import DeleteAction from "../../../components/blocks/DeleteAction.astro";
+import PageIntro from "../../../components/blocks/PageIntro.astro";
+import PlanSteps from "../../../components/blocks/PlanSteps.astro";
+import Section from "../../../components/blocks/Section.astro";
+import Alert from "../../../components/ui/Alert.astro";
+import Button from "../../../components/ui/Button.astro";
+import Field from "../../../components/ui/Field.astro";
+import Base from "../../../layouts/Base.astro";
+import { PLAN_BOX, planPage } from "../../../lib/plans";
+
+/**
+ * One learning plan: its steps, where the person stands in each, and what to
+ * do next. Its owner saves it, takes steps out, shares it and deletes it;
+ * someone it was shared with sees only what they may open.
+ */
+const { response, data } = await planPage(Astro);
+if (response) return response;
+const { goal, steps, progress, next, saved, own, mayMakeOwn, shareLink } = data;
+const { t } = Astro.locals;
+---
+
+<Base title={goal}>
+	<PageIntro title={goal} text={own ? progress : t("plan.sharedWithYou")} back={{ href: "/my-learning", label: t("myLearning.title") }}>
+		<Fragment slot="meta">
+			{own && !saved && (
+				<form method="post" data-stay>
+					<input type="hidden" name="do" value="save" />
+					<Button variant="primary" size="lg" type="submit" data-plan-save>{t("plan.save")}</Button>
+				</form>
+			)}
+			{next && (
+				<Button variant={own && !saved ? "secondary" : "primary"} size="lg" href={next.href} data-plan-next>
+					{next.started ? t("myLearning.continue") : t("myLearning.start")}
+				</Button>
+			)}
+			{mayMakeOwn && <Button size="lg" href={PLAN_BOX}>{t("plan.makeYourOwn")}</Button>}
+		</Fragment>
+	</PageIntro>
+	<p class="mt-5 text-muted-foreground text-sm">
+		{own && !saved ? `${t("plan.disclaimer")} ${t("plan.unsaved")}` : t("plan.disclaimer")}
+	</p>
+
+	{steps.length > 0 ? <PlanSteps steps={steps} removable={own} /> : <Alert variant="info" class="mt-6">{t("plan.empty")}</Alert>}
+
+	{
+		own && (
+			<Section title={t("plan.share")} description={t("plan.shareText")} id="share">
+				<form class="grid max-w-form gap-4" method="post" data-stay data-plan-share>
+					<input type="hidden" name="do" value="share" />
+					<input type="hidden" name="shared" value={shareLink ? "no" : "yes"} />
+					{shareLink && <Field label={t("plan.link")} name="link" value={shareLink} readonly />}
+					<div>
+						<Button type="submit">{shareLink ? t("plan.stopSharing") : t("plan.makeLink")}</Button>
+					</div>
+				</form>
+			</Section>
+		)
+	}
+	{
+		own && (
+			<form class="mt-10" method="post">
+				<input type="hidden" name="do" value="delete" />
+				<Button variant="ghost" type="submit" data-dialog-open="confirm-delete" data-plan-delete>{t("plan.delete")}</Button>
+			</form>
+		)
+	}
+	{own && <DeleteAction part="dialog" do="delete" name={t("plan.this")} consequence={t("plan.deleteText")} />}
+</Base>

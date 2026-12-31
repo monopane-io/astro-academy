@@ -1,0 +1,41 @@
+---
+import type { PlanStepView } from "../../lib/plans";
+import Button from "../ui/Button.astro";
+
+/**
+ * A learning plan's steps in order, on the track: each course or lesson with
+ * where it is, how long it takes, why it is there and how far the person is.
+ * Every one is a link. With `removable`, each can be taken out.
+ */
+interface Props {
+	steps: PlanStepView[];
+	removable?: boolean;
+}
+
+const { steps, removable = false } = Astro.props;
+const { t } = Astro.locals;
+---
+
+<ol class="track mt-6" data-plan-steps>
+	{
+		steps.map((step) => (
+			<li data-track={step.state} data-plan-step={step.state}>
+				<a class="font-medium text-lg wrap-anywhere hover:text-primary" href={step.href} lang={step.lang}>
+					{step.title}
+				</a>
+				{step.stateLabel && <span class="text-muted-foreground text-sm">{step.stateLabel}</span>}
+				{step.meta && <span class="basis-full text-muted-foreground text-sm">{step.meta}</span>}
+				{step.why && <span class="basis-full">{step.why}</span>}
+				{removable && (
+					<form class="-ms-3 basis-full" method="post" data-stay>
+						<input type="hidden" name="do" value="remove" />
+						<input type="hidden" name="step" value={step.id} />
+						<Button variant="ghost" size="sm" type="submit" aria-label={t("plan.removeStep", { step: step.title })}>
+							{t("plan.remove")}
+						</Button>
+					</form>
+				)}
+			</li>
+		))
+	}
+</ol>

@@ -32,6 +32,9 @@ import Pager from "../components/blocks/Pager.astro";
 import PathAction from "../components/blocks/PathAction.astro";
 import PathOutline from "../components/blocks/PathOutline.astro";
 import PaymentStatus from "../components/blocks/PaymentStatus.astro";
+import PlanBox from "../components/blocks/PlanBox.astro";
+import PlanQuestion from "../components/blocks/PlanQuestion.astro";
+import PlanSteps from "../components/blocks/PlanSteps.astro";
 import QuestionFields from "../components/blocks/QuestionFields.astro";
 import Quiz from "../components/blocks/Quiz.astro";
 import Rehearsal from "../components/blocks/Rehearsal.astro";
@@ -1146,13 +1149,28 @@ const NOT_REHEARSED = {
 	</Section>
 
 	<Section
+		title="A learning plan"
+		description="Ours, after the prompt box with suggestions to tap of current assistants: the question on the home page, the one question back, then the plan's steps on the track."
+	>
+		<PlanBox suggestions={[{ title: "Fire safety", lang: null, label: "Due" }, { title: "Giving feedback", lang: null, label: "Popular" }]} />
+		<PlanQuestion goal="Giving feedback" />
+		<PlanSteps
+			removable
+			steps={[
+				{ id: "a", title: "Giving feedback", lang: null, href: "#", meta: "40 min", why: "Starts with what to say, and when.", state: "done", stateLabel: "Done" },
+				{ id: "b", title: "Asking a better question", lang: null, href: "#", meta: "In Running a one-to-one · 10 min", why: "The one lesson of that course about feedback.", state: "started", stateLabel: "In progress" },
+				{ id: "c", title: "Hard conversations", lang: null, href: "#", meta: "1 h · Paid course", why: "For when feedback has not worked.", state: "todo", stateLabel: null },
+			]}
+		/>
+	</Section>
+
+	<Section
 		title="The AI tutor"
 		description="Ours, after the answer-with-sources pattern of docs assistants: the latest conversation on surfaces, each answer's lessons as numbered links, then what to tap and the box to ask in. Shown as beside a lesson, where TutorPanel holds it."
 	>
 		<div class="max-w-88">
 			<Tutor
 				lesson={{ title: "Joining tables", lang: null }}
-				class=""
 				tutor={{
 					conversationId: "tuc_sample",
 					exchanges: [

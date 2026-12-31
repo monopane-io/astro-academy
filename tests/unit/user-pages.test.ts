@@ -22,6 +22,7 @@ import {
 	ssoCallbackPage,
 	verifyLinkPage,
 } from "../../src/lib/pages";
+import { newPlanPage, planPage } from "../../src/lib/plans";
 import { readSession, sealValue } from "../../src/lib/session";
 import { ALL_ON, type Features } from "../../src/lib/settings";
 
@@ -565,6 +566,189 @@ describe("a course or module that is one SCORM package", () => {
 	});
 });
 
+describe("a learning plan", () => {
+	/** What the home page reads for a signed-in user. */
+	const HOME = {
+		"GET /courses": list([COURSE]),
+		"GET /users/usr_1/enrollments": list([]),
+		"GET /paths": list([]),
+		"GET /users/usr_1/path-enrollments": list([]),
+		"GET /search": list([]),
+		"GET /users/usr_1/learning-suggestions": { data: [{ courseId: "crs_1", reason: "due" }] },
+	};
+	const step = (over = {}) => ({
+		id: "crs_1",
+		courseId: "crs_1",
+		courseSlug: "sql",
+		courseTitle: "SQL",
+		lessonId: null,
+		lessonTitle: null,
+		language: null,
+		why: "Starts at the start.",
+		estimatedMinutes: 30,
+		needsPurchase: false,
+		status: "todo",
+		...over,
+	});
+	const PLAN = {
+		id: "pln_1",
+		goal: "Tables",
+		steps: [step(), step({ id: "lsn_1", lessonId: "lsn_1", lessonTitle: "Joins" })],
+		saved: false,
+		shared: false,
+		own: true,
+	};
+	const asksSuggestions = () => calls.some((url) => url.pathname.endsWith("/learning-suggestions"));
+	const at = (options = {}) =>
+		userPage("/my-learning/plans/pln_1", { params: { id: "pln_1" }, ...options });
+
+	it("is offered on the home page, with the site's own courses to tap", async () => {
+		monopane(HOME);
+		const shown = await homePage(userPage("/").context);
+		expect(shown.data?.plan).toEqual({
+			suggestions: [{ title: COURSE.title, lang: null, label: "Due" }],
+		});
+	});
+
+	it("is still asked with nothing left to tap", async () => {
+		monopane({ ...HOME, "GET /users/usr_1/learning-suggestions": { data: [] } });
+		expect((await homePage(userPage("/").context)).data?.plan).toEqual({ suggestions: [] });
+	});
+
+	it("invites someone a plan was shared with to make one, only where they can", async () => {
+		const shared = { ...HOME, "GET /users/usr_1/learning-plans/pln_1": { ...PLAN, own: false } };
+		const { "GET /users/usr_1/learning-suggestions": _, ...off } = shared;
+		monopane(shared);
+		expect((await planPage(at().context)).data).toMatchObject({ own: false, mayMakeOwn: true });
+		const { context } = at({ features: { catalog: false } });
+		expect((await planPage(context)).data?.mayMakeOwn).toBe(false);
+		monopane(off);
+		expect((await planPage(at().context)).data?.mayMakeOwn).toBe(false);
+	});
+
+	it("is not offered while the tutor is off, nor asked about where it has no place", async () => {
+		const { "GET /users/usr_1/learning-suggestions": _, ...off } = HOME;
+		monopane(off);
+		expect((await homePage(userPage("/").context)).data?.plan).toBeNull();
+		expect(asksSuggestions()).toBe(true);
+		for (const { context } of [
+			userPage("/", { user: null }),
+			userPage("/", { features: { catalog: false } }),
+			userPage("/?q=sql"),
+		]) {
+			monopane(HOME);
+			calls.length = 0;
+			expect((await homePage(context)).data?.plan).toBeNull();
+			expect(asksSuggestions()).toBe(false);
+		}
+	});
+
+	it("asks the question back, then goes to the plan, what they wrote never in an address", async () => {
+		const sent: unknown[] = [];
+		const answers = [
+			{ plan: null, question: "familiarity", closest: [] },
+			{ plan: PLAN, question: null, closest: [] },
+		];
+		monopane({
+			...HOME,
+			"POST /users/usr_1/learning-plans": async (_url: URL, request: Request) => {
+				sent.push(await request.json());
+				return answers.shift();
+			},
+		});
+		const ask = (form: Record<string, string>) =>
+			newPlanPage(userPage("/my-learning/plans/new", { form }).context);
+		expect((await ask({ goal: " Tables " })).data).toMatchObject({
+			goal: "Tables",
+			question: true,
+		});
+		expect(location(await ask({ goal: "Tables", familiarity: "basics" }))).toBe(
+			"/my-learning/plans/pln_1",
+		);
+		expect(sent).toEqual([{ goal: "Tables" }, { goal: "Tables", familiarity: "basics" }]);
+		// Nor is one made where the site does not show its catalogue.
+		const { context } = userPage("/my-learning/plans/new", {
+			form: { goal: "Tables" },
+			features: { catalog: false },
+		});
+		expect(location(await newPlanPage(context))).toBe("/");
+		expect(sent).toHaveLength(2);
+		// Opened by its address, or sent empty: back to the box.
+		expect(location(await newPlanPage(userPage("/my-learning/plans/new").context))).toBe("/#learn");
+	});
+
+	it("shows the closest courses, or why none was made, with the words kept", async () => {
+		const ask = (answer: unknown) => {
+			monopane({ ...HOME, "POST /users/usr_1/learning-plans": answer });
+			const form = { suggested: "Welding" };
+			return newPlanPage(userPage("/my-learning/plans/new", { form }).context);
+		};
+		const none = await ask({
+			plan: null,
+			question: null,
+			closest: [step({ needsPurchase: true })],
+		});
+		expect(none.data).toMatchObject({
+			goal: "Welding",
+			question: false,
+			error: null,
+			closest: [{ href: "/courses/sql", meta: "30 min · Paid course" }],
+		});
+		const spent = await ask(
+			Response.json({ error: { code: "AI_BUDGET_REACHED", message: "" } }, { status: 409 }),
+		);
+		expect(spent.data?.error).toMatch(/^This month's allowance for plans is used up/);
+	});
+
+	it("links each step to where they go on, and to the course while they are not enrolled", async () => {
+		monopane({ ...HOME, "GET /users/usr_1/learning-plans/pln_1": PLAN });
+		const before = (await planPage(at().context)).data;
+		expect(before?.steps.map((one) => one.href)).toEqual(["/courses/sql", "/courses/sql"]);
+		expect(before).toMatchObject({ progress: "0 of 2 steps done", saved: false, shareLink: null });
+		const steps = [step({ status: "done" }), step({ ...PLAN.steps[1], status: "started" })];
+		monopane({
+			...HOME,
+			"GET /users/usr_1/enrollments": list([
+				{ id: "enr_1", courseId: "crs_1", userId: "usr_1", status: "active" },
+			]),
+			"GET /users/usr_1/learning-plans/pln_1": { ...PLAN, steps, shared: true, saved: true },
+		});
+		const after = (await planPage(at().context)).data;
+		expect(after?.steps.map((one) => one.href)).toEqual(["/courses/sql", "/courses/sql/lsn_1"]);
+		expect(after).toMatchObject({
+			progress: "1 of 2 steps done",
+			next: { href: "/courses/sql/lsn_1", started: true },
+		});
+		expect(after?.shareLink).toMatch(/^https?:.*\/my-learning\/plans\/pln_1$/);
+	});
+
+	it("saves, shares and shortens it, and goes to My learning once deleted", async () => {
+		const sent: unknown[] = [];
+		monopane({
+			"PATCH /users/usr_1/learning-plans/pln_1": async (_url: URL, request: Request) => {
+				sent.push(await request.json());
+				return PLAN;
+			},
+			"DELETE /users/usr_1/learning-plans/pln_1": new Response(null, { status: 204 }),
+		});
+		for (const form of [
+			{ do: "save" },
+			{ do: "share", shared: "yes" },
+			{ do: "share", shared: "no" },
+			{ do: "remove", step: "lsn_1" },
+		]) {
+			expect(location(await planPage(at({ form }).context))).toBe("/my-learning/plans/pln_1");
+		}
+		expect(sent).toEqual([
+			{ saved: true },
+			{ shared: true },
+			{ shared: false },
+			{ removeSteps: ["lsn_1"] },
+		]);
+		expect(location(await planPage(at({ form: { do: "delete" } }).context))).toBe("/my-learning");
+	});
+});
+
 describe("the tutor", () => {
 	const LESSON = {
 		"GET /courses": list([COURSE]),
@@ -579,86 +763,6 @@ describe("the tutor", () => {
 		"GET /enrollments/enr_1/progress": list([]),
 		"GET /activities": list([]),
 	};
-	/** What the home page reads for a signed-in user. */
-	const HOME = {
-		"GET /courses": list([COURSE]),
-		"GET /users/usr_1/enrollments": list([]),
-		"GET /paths": list([]),
-		"GET /users/usr_1/path-enrollments": list([]),
-		"GET /search": list([]),
-	};
-	const CONVERSATION = {
-		id: "tuc_1",
-		messages: [
-			{
-				id: "tum_1",
-				message: "What is a join?",
-				answer: "It combines two tables [1].",
-				sources: [{ courseSlug: "sql", courseTitle: "SQL", lessonId: "lsn_1", lessonTitle: "One" }],
-				courseId: null,
-				lessonId: null,
-			},
-		],
-	};
-
-	it("is not shown while the academy has it off", async () => {
-		monopane(HOME);
-		const result = await homePage(userPage("/").context);
-		expect(result.data?.tutor).toBeNull();
-		expect(calls.some((url) => url.pathname.endsWith("/users/usr_1/tutor/conversations"))).toBe(
-			true,
-		);
-	});
-
-	it("is not offered on the home page while the catalogue is off", async () => {
-		monopane(HOME);
-		const result = await homePage(userPage("/", { features: { catalog: false } }).context);
-		expect(result.data?.tutor).toBeNull();
-		expect(calls.some((url) => url.pathname.includes("/tutor/"))).toBe(false);
-	});
-
-	it("goes back to the catalogue as it was, its search kept", async () => {
-		monopane({ ...HOME, "POST /users/usr_1/tutor/messages": {} });
-		const result = await homePage(
-			userPage("/?q=sql&tutor=new&done=posted", {
-				form: { do: "tutor-ask", body: "What is a join?" },
-			}).context,
-		);
-		expect(location(result)).toBe("/?q=sql#tutor");
-	});
-
-	it("is never asked about for someone not signed in", async () => {
-		monopane(HOME);
-		const result = await homePage(userPage("/", { user: null }).context);
-		expect(result.data?.tutor).toBeNull();
-		expect(calls.some((url) => url.pathname.includes("/tutor/"))).toBe(false);
-	});
-
-	it("shows the latest conversation, with links to the lessons an answer came from", async () => {
-		monopane({ ...HOME, "GET /users/usr_1/tutor/conversations": { data: [CONVERSATION] } });
-		const result = await homePage(userPage("/").context);
-		expect(result.data?.tutor).toEqual({
-			conversationId: "tuc_1",
-			exchanges: [
-				{
-					question: "What is a join?",
-					answer: "It combines two tables [1].",
-					choices: [],
-					sources: [{ title: "One, in SQL", href: "/courses/sql/lsn_1" }],
-				},
-			],
-			newHref: "/?tutor=new#tutor",
-			error: null,
-			typed: "",
-			words: "",
-			panel: null,
-		});
-		const fresh = await homePage(userPage("/?tutor=new").context);
-		expect(fresh.data?.tutor).toMatchObject({ conversationId: null, exchanges: [], newHref: null });
-		const searched = await homePage(userPage("/?q=sql").context);
-		expect(searched.data?.tutor?.newHref).toBe("/?q=sql&tutor=new#tutor");
-	});
-
 	it("asks from a lesson, and goes back to the answer", async () => {
 		let sent: unknown = null;
 		monopane({

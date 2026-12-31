@@ -2775,6 +2775,118 @@ export async function suggestTutorQuestions(
 	return result.data ?? result.error?.error?.code ?? String(result.response?.status ?? 0);
 }
 
+// --- A person's own learning plans -------------------------------------------------
+// Newer than the SDK this site has, so asked by their address.
+
+/** One step of a plan: a course, or one lesson of it (`lessonId`). */
+export interface PlanStep {
+	id: string;
+	courseId: string;
+	courseSlug: string;
+	courseTitle: string;
+	lessonId: string | null;
+	lessonTitle: string | null;
+	language: string | null;
+	why: string;
+	estimatedMinutes: number | null;
+	needsPurchase: boolean;
+	status: "todo" | "started" | "done";
+}
+
+export interface LearningPlan {
+	id: string;
+	goal: string;
+	steps: PlanStep[];
+	saved: boolean;
+	shared: boolean;
+	/** False for one somebody else shared. */
+	own: boolean;
+}
+
+/** How well they know it: the one question asked back. */
+export const FAMILIARITY = ["new", "basics", "refresher"] as const;
+export type Familiarity = (typeof FAMILIARITY)[number];
+
+const BEARER = [{ scheme: "bearer", type: "http" }] as const;
+const PLANS = "/projects/{projectId}/users/{userId}/learning-plans";
+const JSON_BODY = { "Content-Type": "application/json" };
+
+/** The plan for what they want to learn, the question to ask first, or the closest courses; else the refusal's code. */
+export async function askForPlan(
+	userId: string,
+	body: { goal: string; familiarity?: Familiarity },
+): Promise<
+	{ plan: LearningPlan | null; question: "familiarity" | null; closest: PlanStep[] } | string
+> {
+	const result = await client.post<
+		{ 200: { plan: LearningPlan | null; question: "familiarity" | null; closest: PlanStep[] } },
+		{ 409: { error: { code: string } } }
+	>({
+		security: [...BEARER],
+		url: PLANS,
+		path: { projectId: project(), userId },
+		body,
+		headers: JSON_BODY,
+	});
+	return result.data ?? result.error?.error?.code ?? String(result.response?.status ?? 0);
+}
+
+/** The plans they saved, the newest first. */
+export async function listPlans(userId: string): Promise<LearningPlan[]> {
+	const result = await client.get<{ 200: { data: LearningPlan[] } }>({
+		security: [...BEARER],
+		url: PLANS,
+		path: { projectId: project(), userId },
+	});
+	return result.data?.data ?? [];
+}
+
+/** A plan of theirs, or one shared with them; null when there is none they may read. */
+export async function getPlan(userId: string, planId: string): Promise<LearningPlan | null> {
+	const result = await client.get<{ 200: LearningPlan }>({
+		security: [...BEARER],
+		url: `${PLANS}/{planId}`,
+		path: { projectId: project(), userId, planId },
+	});
+	if (!result.data && result.response?.status !== 404) {
+		throw new Error(`Could not read the plan (${result.response?.status ?? "no answer"}).`);
+	}
+	return result.data ?? null;
+}
+
+/** Saves, shares or shortens a plan of theirs, or deletes it (`null`). */
+export async function changePlan(
+	userId: string,
+	planId: string,
+	change: { saved?: boolean; shared?: boolean; removeSteps?: string[] } | null,
+): Promise<void> {
+	const at = {
+		security: [...BEARER],
+		url: `${PLANS}/{planId}`,
+		path: { projectId: project(), userId, planId },
+	};
+	const result = change
+		? await client.patch({ ...at, body: change, headers: JSON_BODY })
+		: await client.delete(at);
+	if (!result.response?.ok && result.response?.status !== 404) {
+		throw new Error(`Could not change the plan (${result.response?.status ?? "no answer"}).`);
+	}
+}
+
+/** What to offer them to learn; null while the site has the tutor off, which makes the plans. */
+export async function learningSuggestions(
+	userId: string,
+): Promise<{ courseId: string; reason: "due" | "started" | "popular" | "new" }[] | null> {
+	const result = await client.get<{
+		200: { data: { courseId: string; reason: "due" | "started" | "popular" | "new" }[] };
+	}>({
+		security: [...BEARER],
+		url: "/projects/{projectId}/users/{userId}/learning-suggestions",
+		path: { projectId: project(), userId },
+	});
+	return result.data?.data ?? null;
+}
+
 // --- A course taken in another learning system, linked by the person (#979) ------
 
 type Refused = { refused: string };

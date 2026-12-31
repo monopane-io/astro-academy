@@ -1,0 +1,34 @@
+---
+import LearningList from "../../../components/blocks/LearningList.astro";
+import LearningRow from "../../../components/blocks/LearningRow.astro";
+import PageIntro from "../../../components/blocks/PageIntro.astro";
+import PlanBox from "../../../components/blocks/PlanBox.astro";
+import PlanQuestion from "../../../components/blocks/PlanQuestion.astro";
+import Base from "../../../layouts/Base.astro";
+import { newPlanPage } from "../../../lib/plans";
+
+/**
+ * What the person asked to learn, on its way to a plan: how well they know
+ * it, asked back; or, with no plan, why, and the courses that come closest.
+ */
+const { response, data } = await newPlanPage(Astro);
+if (response) return response;
+const { goal, question, closest, error } = data;
+const { t } = Astro.locals;
+const title = question ? t("plan.howWell") : error ? t("plan.none") : t("plan.nothing");
+---
+
+<Base title={title}>
+	<PageIntro title={title} text={goal} back={{ href: "/", label: t("index.courses") }} />
+	{question && <PlanQuestion goal={goal} />}
+	{
+		closest.length > 0 && (
+			<LearningList title={t("plan.closest")} data-plan-closest>
+				{closest.map((step) => (
+					<LearningRow title={step.title} lang={step.lang} href={step.href} meta={step.meta} />
+				))}
+			</LearningList>
+		)
+	}
+	{!question && <PlanBox value={goal} error={error} />}
+</Base>

@@ -6,66 +6,51 @@ import Button from "../ui/Button.astro";
 import Field from "../ui/Field.astro";
 import Icon from "../ui/Icon.astro";
 import TextLink from "../ui/TextLink.astro";
-import PostForm from "./PostForm.astro";
 
 /**
- * The AI tutor: the person's latest conversation, each question with its
- * answer as plain text and the lessons it came from, numbered as the answer
- * cites them, then a box to ask in. A refusal stays as an alert above the
+ * The AI tutor, which TutorPanel holds beside a lesson: the person's latest
+ * conversation, each question with its answer as plain text and the lessons it
+ * came from, numbered as the answer cites them, then a box to ask in. A refusal stays as an alert above the
  * box, with the words that were not answered kept in it. With JavaScript,
  * the answer appears as it is written (the script below).
  *
- * With `lesson` it is what TutorPanel holds beside that lesson: one form,
- * where a tap sends a suggested question, an answer to the tutor's own
+ * It is one form, where a tap sends a suggested question, an answer to the tutor's own
  * question, or a way to be helped, and the box has the lesson it is about
  * (to take off) and the lesson's words to ask about.
  */
 interface Props {
 	tutor: TutorView;
-	/** The lesson it is beside; left out on the catalogue. */
-	lesson?: { title: string; lang: string | null };
-	/** In place of the space above it (`mt-12`). */
-	class?: string;
+	/** The lesson it is beside. */
+	lesson: { title: string; lang: string | null };
 }
 
-const { tutor, lesson, class: extra } = Astro.props;
+const { tutor, lesson } = Astro.props;
 const { t } = Astro.locals;
-const offers = tutor.panel?.offers;
+const { offers } = tutor.panel;
 const fresh = tutor.exchanges.length === 0;
-const Room = lesson ? "form" : "div";
-const room = lesson ? { method: "post" as const, "data-tutor-form": "", "data-stay": "" } : {};
 const wraps = "h-auto w-full justify-start! whitespace-normal! py-2 text-start";
 ---
 
-<section class:list={["grid grid-cols-1 gap-6", extra ?? "mt-12"]} id="tutor" aria-labelledby={lesson ? undefined : "tutor-title"} data-tutor>
+<section class="grid grid-cols-1 gap-6" id="tutor" data-tutor>
 	{
-		(!lesson || tutor.newHref) && (
-			<div class="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-2">
-				{!lesson && <h2 class="text-heading" id="tutor-title">{t("tutor.title")}</h2>}
-				{tutor.newHref && <TextLink href={tutor.newHref} data-tutor-new data-astro-prefetch="false">{t("tutor.newConversation")}</TextLink>}
-			</div>
+		tutor.newHref && (
+			<p><TextLink href={tutor.newHref} data-tutor-new data-astro-prefetch="false">{t("tutor.newConversation")}</TextLink></p>
 		)
 	}
-	<p class:list={["text-muted-foreground", lesson && "text-sm"]}>{t("tutor.disclaimer")}</p>
-	<Room class="grid grid-cols-1 gap-6" {...room}>
-		{
-			lesson && (
-				<>
-					{/* What Enter sends: the box, never the first thing to tap. */}
-					<button type="submit" hidden />
-					<input type="hidden" name="do" value="tutor-ask" />
-					{tutor.conversationId && <input type="hidden" name="conversationId" value={tutor.conversationId} />}
-				</>
-			)
-		}
+	<p class="text-muted-foreground text-sm">{t("tutor.disclaimer")}</p>
+	<form class="grid grid-cols-1 gap-6" method="post" data-tutor-form data-stay>
+		{/* What Enter sends: the box, never the first thing to tap. */}
+		<button type="submit" hidden></button>
+		<input type="hidden" name="do" value="tutor-ask" />
+		{tutor.conversationId && <input type="hidden" name="conversationId" value={tutor.conversationId} />}
 		{
 			!fresh && (
 				<ol class="grid grid-cols-1 gap-4" aria-label={t("tutor.conversation")}>
 					{tutor.exchanges.map((exchange, i) => (
-						<li class={`${surface} grid gap-3 ${lesson ? "p-4 text-sm" : "px-6 py-5"} outline-hidden`} tabindex="-1" data-tutor-exchange>
+						<li class={`${surface} grid gap-3 p-4 text-sm outline-hidden`} tabindex="-1" data-tutor-exchange>
 							<p class="font-medium whitespace-pre-line wrap-anywhere">{exchange.question}</p>
 							<p class="whitespace-pre-line wrap-anywhere" data-tutor-answer>{exchange.answer}</p>
-							{lesson && i === tutor.exchanges.length - 1 && exchange.choices.length > 0 && (
+							{i === tutor.exchanges.length - 1 && exchange.choices.length > 0 && (
 								<div class="grid gap-2" role="group" aria-label={t("tutor.choose")} data-tutor-choices>
 									{exchange.choices.map((choice) => (
 										<Button class={wraps} type="submit" name="say" value={choice} formnovalidate>{choice}</Button>
@@ -86,77 +71,57 @@ const wraps = "h-auto w-full justify-start! whitespace-normal! py-2 text-start";
 				</ol>
 			)
 		}
-		<div class={`${surface} grid gap-3 ${lesson ? "p-4 text-sm" : "px-6 py-5"}`} hidden data-tutor-pending>
+		<div class={`${surface} grid gap-3 p-4 text-sm`} hidden data-tutor-pending>
 			<p class="font-medium whitespace-pre-line wrap-anywhere" data-tutor-pending-question></p>
 			<p class="whitespace-pre-line wrap-anywhere" data-tutor-pending-answer></p>
 		</div>
 		<p class="text-muted-foreground text-sm empty:sr-only" role="status" data-tutor-doing data-words={t("tutor.answering")}></p>
 		<template data-tutor-failed><Alert variant="error" role="alert" data-tutor-error>{t("tutor.notNow")}</Alert></template>
 		{tutor.error && <Alert variant="error" role="alert" data-tutor-error>{tutor.error}</Alert>}
-		{
-			lesson && (
-				<>
-					{fresh && (
-						<div class="grid gap-2" role="group" aria-label={t("tutor.suggested")} data-tutor-suggestions>
-							{offers ? (
-								offers.suggestions.map((question) => (
-									<Button class={wraps} type="submit" name="say" value={question} lang={lesson.lang} formnovalidate>{question}</Button>
-								))
-							) : (
-								<>
-									<p class="text-muted-foreground text-sm" data-tutor-suggesting>{t("tutor.suggesting")}</p>
-									<template data-tutor-suggestion>
-										<Button class={wraps} type="submit" name="say" lang={lesson.lang} formnovalidate />
-									</template>
-								</>
-							)}
-						</div>
-					)}
-					<p class="text-muted-foreground text-sm" hidden={offers?.hasText !== false} data-tutor-no-text>{t("tutor.noText")}</p>
-					<div class="grid gap-2" hidden={offers?.hasText === false} data-tutor-ways>
-						<div class="flex flex-wrap gap-2">
-							{(["quiz", "example", "talk"] as const).map((way) => (
-								<Button size="sm" type="submit" name="help" value={way} formnovalidate>{t(TUTOR_HELP[way])}</Button>
-							))}
-						</div>
-						<p class="text-muted-foreground text-sm">{t("tutor.practice")}</p>
-					</div>
-					<div class="grid gap-3 border-border border-t pt-5">
-						<label class="inline-flex w-fit max-w-full cursor-pointer items-center gap-2 rounded-full border border-border bg-muted px-3 py-1 text-sm" data-tutor-about>
-							<input class={checkbox} type="checkbox" name="about" value="lesson" checked />
-							<span class="truncate">{t("tutor.about")} <span lang={lesson.lang}>{lesson.title}</span></span>
-						</label>
-						<details class="group/disclosure" open={tutor.words !== ""} data-tutor-words>
-							<summary class="flex min-h-6 w-fit cursor-pointer list-none items-center gap-2 rounded-md text-sm outline-hidden hover:text-primary focus-visible:ring-[3px] focus-visible:ring-ring/50 [&::-webkit-details-marker]:hidden">
-								<Icon name="chevron-right" size="sm" class="transition group-open/disclosure:rotate-90 rtl:-scale-x-100 motion-reduce:transition-none" />
-								{t("tutor.aboutWords")}
-							</summary>
-							<div class="mt-3 grid gap-3">
-								<Field label={t("tutor.words")} name="selection" scope="tutor" as="textarea" rows={2} value={tutor.words} maxlength="1000" />
-								<Button class="justify-self-end" size="sm" type="submit" name="help" value="explain" formnovalidate data-tutor-explain>{t("tutor.explain")}</Button>
-							</div>
-						</details>
-						<Field label={t("tutor.askAboutLesson")} name="body" scope="tutor" as="textarea" rows={2} value={tutor.typed} maxlength="2000" required />
-						<Button class="justify-self-end" variant="primary" type="submit">{t("tutor.ask")}</Button>
-					</div>
-				</>
-			)
-		}
-		{
-			!lesson && (
-				<PostForm
-					do="tutor-ask"
-					scope="tutor"
-					fields={tutor.conversationId ? { conversationId: tutor.conversationId } : {}}
-					label={t("tutor.askAboutCourses")}
-					submit={t("tutor.ask")}
-					value={tutor.typed}
-					maxlength={2000}
-					data-tutor-form
-				/>
-			)
-		}
-	</Room>
+		{fresh && (
+			<div class="grid gap-2" role="group" aria-label={t("tutor.suggested")} data-tutor-suggestions>
+				{offers ? (
+					offers.suggestions.map((question) => (
+						<Button class={wraps} type="submit" name="say" value={question} lang={lesson.lang} formnovalidate>{question}</Button>
+					))
+				) : (
+					<>
+						<p class="text-muted-foreground text-sm" data-tutor-suggesting>{t("tutor.suggesting")}</p>
+						<template data-tutor-suggestion>
+							<Button class={wraps} type="submit" name="say" lang={lesson.lang} formnovalidate />
+						</template>
+					</>
+				)}
+			</div>
+		)}
+		<p class="text-muted-foreground text-sm" hidden={offers?.hasText !== false} data-tutor-no-text>{t("tutor.noText")}</p>
+		<div class="grid gap-2" hidden={offers?.hasText === false} data-tutor-ways>
+			<div class="flex flex-wrap gap-2">
+				{(["quiz", "example", "talk"] as const).map((way) => (
+					<Button size="sm" type="submit" name="help" value={way} formnovalidate>{t(TUTOR_HELP[way])}</Button>
+				))}
+			</div>
+			<p class="text-muted-foreground text-sm">{t("tutor.practice")}</p>
+		</div>
+		<div class="grid gap-3 border-border border-t pt-5">
+			<label class="inline-flex w-fit max-w-full cursor-pointer items-center gap-2 rounded-full border border-border bg-muted px-3 py-1 text-sm" data-tutor-about>
+				<input class={checkbox} type="checkbox" name="about" value="lesson" checked />
+				<span class="truncate">{t("tutor.about")} <span lang={lesson.lang}>{lesson.title}</span></span>
+			</label>
+			<details class="group/disclosure" open={tutor.words !== ""} data-tutor-words>
+				<summary class="flex min-h-6 w-fit cursor-pointer list-none items-center gap-2 rounded-md text-sm outline-hidden hover:text-primary focus-visible:ring-[3px] focus-visible:ring-ring/50 [&::-webkit-details-marker]:hidden">
+					<Icon name="chevron-right" size="sm" class="transition group-open/disclosure:rotate-90 rtl:-scale-x-100 motion-reduce:transition-none" />
+					{t("tutor.aboutWords")}
+				</summary>
+				<div class="mt-3 grid gap-3">
+					<Field label={t("tutor.words")} name="selection" scope="tutor" as="textarea" rows={2} value={tutor.words} maxlength="1000" />
+					<Button class="justify-self-end" size="sm" type="submit" name="help" value="explain" formnovalidate data-tutor-explain>{t("tutor.explain")}</Button>
+				</div>
+			</details>
+			<Field label={t("tutor.askAboutLesson")} name="body" scope="tutor" as="textarea" rows={2} value={tutor.typed} maxlength="2000" required />
+			<Button class="justify-self-end" variant="primary" type="submit">{t("tutor.ask")}</Button>
+		</div>
+	</form>
 </section>
 
 <script>

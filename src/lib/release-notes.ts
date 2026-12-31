@@ -22,6 +22,11 @@ export const RELEASE_NOTES: readonly ReleaseNote[] = [
 	{
 		date: "2026-12-31",
 		changes: [
+			"The home page asks signed-in people what they would like to learn, while the tutor is on. AI answers with a short plan of your courses and lessons, each with why it is there and how long it takes.",
+			"A plan holds only courses the person may open. When none fits, it says so and shows the closest.",
+			"People can save a plan to My learning, take steps out of it and share it with a link. A plan enrolls nobody and buys nothing.",
+			"The plans take the place of the tutor's box on the home page. The tutor itself is beside every lesson, where it can still be asked about your other courses.",
+			"Settings, Tutor, counts the plans asked for, made, saved and finished, and their topics, never who asked or what.",
 			"Dispatches, for sending a course to another learning platform, now shows in the admin menu and on each course. Making one needs the Pro plan or higher. If you do not see it, turn it on under Settings.",
 			"The tutor now sits beside each lesson, behind one button that stays in view, and stays open from lesson to lesson. It suggests three questions from the lesson, so nobody starts with an empty box.",
 			"People can select words in a lesson and have the tutor explain them, ask for an example, talk the lesson through, or be quizzed. Its questions are for practice only: they count as no result, and are never taken from your own quizzes.",

@@ -122,6 +122,7 @@ it.each([
 				"users/usr_1/assignments",
 				"users/usr_1/dispatch-links",
 				"users/usr_1/enrollments",
+				"users/usr_1/learning-plans",
 				"users/usr_1/live-sessions",
 				"users/usr_1/path-enrollments",
 				"users/usr_1/reports",
@@ -139,8 +140,8 @@ it.each([
 			[
 				"users/usr_1/assignments",
 				"users/usr_1/enrollments",
+				"users/usr_1/learning-suggestions",
 				"users/usr_1/path-enrollments",
-				"users/usr_1/tutor/conversations",
 			],
 			[
 				"activities",

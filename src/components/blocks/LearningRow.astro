@@ -7,6 +7,8 @@ import Badge from "../ui/Badge.astro";
  */
 interface Props {
 	title: string;
+	/** The title's language, where it is not the page's. */
+	lang?: string | null;
 	href: string;
 	meta?: string | null;
 	/** A state to show beside the name: "Purchased". */
@@ -16,14 +18,14 @@ interface Props {
 	[attribute: string]: unknown;
 }
 
-const { title, href, meta, state, tone = "neutral", ...rest } = Astro.props;
+const { title, lang, href, meta, state, tone = "neutral", ...rest } = Astro.props;
 ---
 
 <li class={`flex flex-wrap items-center gap-4 p-4 sm:p-5 ${surface}`} {...rest}>
 	<slot name="lead" />
 	<div class="min-w-48 flex-1">
 		<h3 class="flex flex-wrap items-center gap-x-2 gap-y-1 text-subheading wrap-anywhere">
-			<a class="hover:text-primary" href={href}>{title}</a>
+			<a class="hover:text-primary" href={href} lang={lang}>{title}</a>
 			{state && <Badge variant={tone} data-state>{state}</Badge>}
 		</h3>
 		{meta && <p class="mt-1 text-muted-foreground text-sm">{meta}</p>}

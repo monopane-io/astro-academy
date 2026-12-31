@@ -116,6 +116,7 @@ import {
 	type EnrollmentProgress,
 	type LabStepStanding,
 	type Leaderboard,
+	type LearningPlan,
 	type Lesson,
 	type LessonOpening,
 	MAX_AGENT_KEYS,
@@ -170,6 +171,7 @@ import {
 	latestPracticeResult,
 	launchActivity,
 	launchAtProvider,
+	learningSuggestions,
 	lessonOpenings,
 	listAgentKeys,
 	listAllOffers,
@@ -185,6 +187,7 @@ import {
 	listMyTeam,
 	listOffers,
 	listPathEnrollments,
+	listPlans,
 	listPublishedCourses,
 	listPublishedPaths,
 	listUserHandIns,
@@ -224,6 +227,7 @@ import {
 	verify,
 } from "./monopane";
 import type { BoughtCode, HandIn } from "./monopane";
+import { type PlanBox, planBox, planHref } from "./plans";
 import { type ResultView, practiceStartHref, resultView } from "./practice";
 import { type LessonState, isDone, lessonStates, packageLessons, totals } from "./progress";
 import {
@@ -839,8 +843,8 @@ export interface HomePage {
 		/** The catalogue as it was before the search, the topic kept. */
 		clearHref: string;
 	} | null;
-	/** The AI tutor, for a signed-in user while the academy has it on. */
-	tutor: TutorView | null;
+	/** "What would you like to learn?", for a signed-in user while the site has the tutor on. */
+	plan: PlanBox | null;
 }
 
 /** "2 courses and 1 path found", "Nothing found". */
@@ -870,20 +874,6 @@ const FEATURED_TOPIC = "featured";
 export async function homePage(context: PageContext): Promise<PageResult<HomePage>> {
 	const { user, t } = context.locals;
 	const { features } = context.locals.settings;
-	// A question to the tutor, from a signed-in user, where the catalogue is on:
-	// the tutor answers from every published course, which an academy with its
-	// catalogue off does not show.
-	const tutorHere = user !== null && features.catalog;
-	const form =
-		tutorHere && context.request.method === "POST" ? await context.request.formData() : null;
-	let tutorProblem: TutorProblem | null = null;
-	if (user && form && isTutorForm(form)) {
-		const { url, locals, request } = context;
-		const done = await tutorAction(user.userId, form, url, {}, locals.t, request);
-		if ("redirect" in done) return respond(context.redirect(done.redirect, 303));
-		if ("response" in done) return respond(done.response);
-		tutorProblem = done;
-	}
 	const wanted = context.url.searchParams.get("tag") || null;
 	// A search of the catalogue (with the topic, when one is chosen).
 	const query = features.catalog
@@ -908,19 +898,29 @@ export async function homePage(context: PageContext): Promise<PageResult<HomePag
 			on ? listPublishedPaths() : Promise.resolve([]),
 			user && on ? listPathEnrollments(user.userId) : Promise.resolve([]),
 		]);
-	const [tags, published, enrollments, pathsIfNoTopic, hitsWanted, ratings, tutor, assignments] =
-		await Promise.all([
-			features.catalog ? publishedTags() : Promise.resolve([]),
-			listPublishedCourses(),
-			user ? listEnrollments(user.userId) : Promise.resolve([]),
-			pathsFor(wanted === null && features.paths),
-			searchFor(wanted),
-			courseRatings(),
-			user && tutorHere
-				? tutorView(user.userId, context.url, tutorProblem, {}, context.locals.t).catch(() => null)
-				: null,
-			assignmentsOf(user?.userId),
-		]);
+	const [
+		tags,
+		published,
+		enrollments,
+		pathsIfNoTopic,
+		hitsWanted,
+		ratings,
+		suggestions,
+		assignments,
+	] = await Promise.all([
+		features.catalog ? publishedTags() : Promise.resolve([]),
+		listPublishedCourses(),
+		user ? listEnrollments(user.userId) : Promise.resolve([]),
+		pathsFor(wanted === null && features.paths),
+		searchFor(wanted),
+		courseRatings(),
+		// A plan is made from every published course, which a site with its
+		// catalogue off does not show; a search or a topic shows its results only.
+		user && features.catalog && !query && wanted === null
+			? learningSuggestions(user.userId).catch(() => null)
+			: null,
+		assignmentsOf(user?.userId),
+	]);
 	const tag = wanted && tags.includes(wanted) ? wanted : null;
 	const courses = tag ? published.filter((course) => course.tags.includes(tag)) : published;
 	const hits = wanted && !tag ? await searchFor(null) : hitsWanted;
@@ -1069,7 +1069,7 @@ export async function homePage(context: PageContext): Promise<PageResult<HomePag
 						: count,
 			};
 		}),
-		tutor,
+		plan: suggestions ? planBox(suggestions, published, t) : null,
 	});
 }
 
@@ -3558,6 +3558,8 @@ export interface MyLearningPage {
 	points: MyPoints | null;
 	/** The academy shows a leaderboard: the switch to leave it is offered. */
 	leaderboard: boolean;
+	/** The learning plans they saved, the newest first. */
+	plans: { title: string; href: string; done: number; total: number }[];
 	/** Replies by others in the user's discussion threads since they last looked, newest first. */
 	replies: { title: string; meta: string; href: string }[];
 	/** When the newest of them was posted: what "Mark as read" sends. */
@@ -3600,6 +3602,7 @@ export async function myLearningPage(context: PageContext): Promise<PageResult<M
 		sessions,
 		links,
 		handIns,
+		plans,
 	] = await Promise.all([
 		listEnrollments(user.userId),
 		listPublishedCourses(),
@@ -3615,6 +3618,7 @@ export async function myLearningPage(context: PageContext): Promise<PageResult<M
 		userSessions(user.userId).catch(() => []),
 		listDispatchLinks(user.userId).catch(() => []),
 		listUserHandIns(user.userId).catch((): HandIn[] => []),
+		listPlans(user.userId).catch((): LearningPlan[] => []),
 	]);
 	// The discussions of their courses: new replies, and the email of them.
 	const discussing = courses.filter(
@@ -3760,6 +3764,12 @@ export async function myLearningPage(context: PageContext): Promise<PageResult<M
 		replyEmails: settings?.replyEmails ?? null,
 		points,
 		leaderboard: Boolean(points && pointsSettings?.leaderboard),
+		plans: plans.map((plan) => ({
+			title: plan.goal,
+			href: planHref(plan),
+			done: plan.steps.filter((step) => step.status === "done").length,
+			total: plan.steps.length,
+		})),
 		links: links.map((link) => {
 			const course = courseOf.get(link.courseId);
 			return {

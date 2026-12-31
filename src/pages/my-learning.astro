@@ -17,9 +17,10 @@ import { LEADERBOARD_PAGE, LINK_PAGE, REDEEM_PAGE, myLearningPage, pointsLine } 
  */
 const { response, data } = await myLearningPage(Astro);
 if (response) return response;
-const { training, paths, inProgress, completed } = data;
+const { training, paths, inProgress, completed, plans } = data;
 const { t } = Astro.locals;
-const empty = training.length + paths.length + inProgress.length + completed.length === 0;
+const empty =
+	training.length + paths.length + inProgress.length + completed.length + plans.length === 0;
 // The first thing to do is the page's one primary button; every other action is secondary.
 let primaryLeft = !empty;
 const primary = () => {
@@ -154,6 +155,21 @@ const primary = () => {
 						{!course.standing && <ProgressRing slot="lead" value={progress.done} max={progress.total} />}
 						<Button slot="action" variant={primary()} size="lg" href={nextHref}>
 							{started ? t("myLearning.continue") : t("myLearning.start")}
+						</Button>
+					</LearningRow>
+				))}
+			</LearningList>
+		)
+	}
+
+	{
+		plans.length > 0 && (
+			<LearningList title={t("plan.list")} data-plans>
+				{plans.map((plan) => (
+					<LearningRow title={plan.title} href={plan.href} meta={t("plan.progress", { done: plan.done, count: plan.total })}>
+						<ProgressRing slot="lead" value={plan.done} max={plan.total} />
+						<Button slot="action" variant="secondary" size="lg" href={plan.href}>
+							{t("plan.open")}
 						</Button>
 					</LearningRow>
 				))}

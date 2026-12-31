@@ -1,0 +1,24 @@
+---
+import { FAMILIARITY } from "../../lib/monopane";
+import { NEW_PLAN } from "../../lib/plans";
+import Button from "../ui/Button.astro";
+
+/** The one question back before a plan is made, answered by a tap. */
+interface Props {
+	goal: string;
+}
+
+const { goal } = Astro.props;
+const { t } = Astro.locals;
+const words = { new: "plan.newToIt", basics: "plan.basics", refresher: "plan.refresher" } as const;
+---
+
+<form class="group/plan mt-8 grid gap-4" method="post" action={NEW_PLAN} data-plan-question>
+	<input type="hidden" name="goal" value={goal} />
+	<div class="flex flex-wrap gap-3">
+		{FAMILIARITY.map((one) => (
+			<Button size="lg" type="submit" name="familiarity" value={one}>{t(words[one])}</Button>
+		))}
+	</div>
+	<p class="hidden text-muted-foreground text-sm group-has-[[aria-busy]]/plan:block" role="status" data-plan-making>{t("plan.making")}</p>
+</form>
