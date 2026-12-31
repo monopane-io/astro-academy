@@ -121,7 +121,7 @@ describe("the academy's settings", () => {
 			selling: true,
 			certificates: true,
 			userConnector: false,
-			dispatches: false,
+			dispatches: true,
 			accessCodes: true,
 		});
 		// Someone must be able to sign in; an access it does not know is closed.

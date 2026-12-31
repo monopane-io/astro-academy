@@ -9,6 +9,7 @@ import {
 } from "../../src/lib/admin/content";
 import { crmPage, crmPeoplePage } from "../../src/lib/admin/crm";
 import {
+	courseDispatchesPage,
 	dispatchLimitsPage,
 	dispatchLtiPage,
 	projectDispatchesPage,
@@ -1299,6 +1300,38 @@ describe("an LMS registration form that was refused", () => {
 			clientId: "abc",
 			requireStorage: "on",
 		});
+	});
+});
+
+describe("making a dispatch on a plan without them (#1407)", () => {
+	it("shows the API's sentence and keeps what was typed", async () => {
+		const sentence =
+			"Sending courses to another LMS needs the Pro plan or higher; this organization is on Hobby.";
+		const calls = monopane(
+			{
+				"GET /courses/crs_1": {
+					id: "crs_1",
+					title: "Course",
+					slug: "course",
+					status: "published",
+				},
+				"GET /dispatches": list([]),
+				"GET /lti/platforms": list([]),
+				"POST /dispatches": refusal(402, sentence, "PLAN_REQUIRED"),
+			},
+			["project.dispatches.manage"],
+		);
+		const result = await courseDispatchesPage(
+			adminPage("/admin/courses/crs_1/dispatches", {
+				params: { courseId: "crs_1" },
+				form: { name: "Their LMS" },
+			}),
+		);
+		expect(result.response).toBeUndefined();
+		expect(result.data?.error).toBe(sentence);
+		expect(result.data?.values).toMatchObject({ name: "Their LMS" });
+		expect(result.data?.dispatches).toEqual([]);
+		expect(calls.filter((call) => call.method === "POST")).toHaveLength(1);
 	});
 });
 

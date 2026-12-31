@@ -197,7 +197,7 @@ function flag(value: unknown, otherwise: boolean): boolean {
 }
 
 /** What a template's academy has on when its settings say nothing: as Monopane's defaults. */
-const TEMPLATE_DEFAULTS: Features = { ...ALL_ON, userConnector: false, dispatches: false };
+const TEMPLATE_DEFAULTS: Features = { ...ALL_ON, userConnector: false };
 
 function section(raw: unknown, name: string): Record<string, unknown> {
 	const r = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
