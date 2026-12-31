@@ -81,13 +81,12 @@ afterEach(() => {
 });
 
 describe("checkApiKey", () => {
-	it("passes with exactly the seven scopes the README lists", async () => {
+	it("passes with exactly the scopes the README lists", async () => {
 		const c = config();
 		configure(c);
 		answerWith(200, key([...REQUIRED_SCOPES]));
 
 		expect(await problemsFrom(checkApiKey())).toEqual([]);
-		expect(REQUIRED_SCOPES).toHaveLength(7);
 		// It asked about its own key, with the key and the environment.
 		expect(requests).toHaveLength(1);
 		expect(new URL(requests[0]?.url ?? "").pathname).toBe("/projects/prj_test/api-keys/current");
@@ -103,11 +102,18 @@ describe("checkApiKey", () => {
 
 	it("names each missing scope", async () => {
 		configure(config());
-		answerWith(200, key(["content:read", "users:read", "enrollments:read", "analytics:read"]));
+		answerWith(200, key(["offers:read"]));
 		expect(await problemsFrom(checkApiKey())).toEqual([
-			"MONOPANE_API_KEY is missing the scope users:write.",
-			"MONOPANE_API_KEY is missing the scope enrollments:write.",
-			"MONOPANE_API_KEY is missing the scope progress:write.",
+			"MONOPANE_API_KEY is missing the scope content:read.",
+			"MONOPANE_API_KEY is missing the scope sign_ins:write.",
+		]);
+	});
+
+	it("asks for a new key in place of one made for an older version of the site", async () => {
+		configure(config());
+		answerWith(200, key(["content:read", "users:read", "users:write", "enrollments:write"]));
+		expect(await problemsFrom(checkApiKey())).toEqual([
+			"MONOPANE_API_KEY is missing the scope sign_ins:write.",
 		]);
 	});
 

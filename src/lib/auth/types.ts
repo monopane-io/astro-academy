@@ -52,6 +52,8 @@ export interface SignInForm {
 	t: Translate;
 	/** That page's language, for the email Monopane writes. */
 	lang: string;
+	/** The academy lets in only people it knows (`signIn.access` `invited`). */
+	knownOnly?: boolean;
 }
 
 export interface AuthAdapter {
@@ -91,6 +93,8 @@ export interface EmailMessage {
 	 * admin area to someone added there: the email says which.
 	 */
 	purpose?: "sign_in" | "invitation";
+	/** Only to someone the academy already knows (`signIn.access` `invited`), for a sender that can tell. */
+	knownOnly?: boolean;
 	/** The language to write it in, for a sender that writes the email itself (a BCP 47 tag). */
 	language?: string;
 }

@@ -94,11 +94,44 @@ export function readAheadWithBookmark(cookies: Cookies, url: URL, start: () => v
 }
 
 /**
- * Run `load` as nobody in particular: what it asks of Monopane carries no
- * bookmark and notes none. For answers kept for every visitor.
+ * Run `load` as nobody in particular: what it asks of Monopane is asked with
+ * the site's key, carries no bookmark and notes none. For answers kept for every visitor.
  */
 export function asNobody<T>(load: () => T): T {
-	return storage.exit(load);
+	return storage.exit(() => acting.exit(load));
+}
+
+/** The signed-in person a request is made for. */
+export interface Person {
+	/** Their session token (sign-in.ts): what Monopane is asked with, in place of the site's key. */
+	readonly token: string;
+	/** Monopane refused the token: they were deactivated, deleted or signed out everywhere. */
+	refused?: boolean;
+}
+
+const acting = new AsyncLocalStorage<Person>();
+
+/**
+ * Run `load` as a signed-in person: what it asks of Monopane is asked with
+ * their own token, which reaches their records and nobody else's. The site's
+ * key reads the courses and signs people in, and reaches no one's records.
+ */
+export function asPerson<T>(person: Person | null, load: () => T): T {
+	return person ? acting.run(person, load) : load();
+}
+
+/**
+ * Ask Monopane with the site's own key though someone is signed in: signing
+ * a person in, who may be another. The visitor's bookmark stays, so what is
+ * read next knows them.
+ */
+export function asSite<T>(load: () => T): T {
+	return acting.exit(load);
+}
+
+/** The person the request in hand is made for, if any. */
+export function personInHand(): Person | undefined {
+	return acting.getStore();
 }
 
 /**

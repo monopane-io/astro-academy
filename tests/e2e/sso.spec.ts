@@ -14,7 +14,7 @@ import { type Browser, type Page, expect, test } from "@playwright/test";
  *       test provider (node tests/support/oidc-provider.mjs) and
  *       SSO_METADATA_CLAIMS=plan
  *
- * MONOPANE_API_KEY and MONOPANE_PROJECT_ID, when set, are used to check the
+ * MONOPANE_SETUP_API_KEY and MONOPANE_PROJECT_ID, when set, are used to check the
  * user each sign-in made.
  */
 
@@ -22,7 +22,7 @@ const JWT_SITE = process.env.SSO_JWT_SITE_URL ?? "";
 const JWT_SECRET = process.env.SSO_JWT_SECRET ?? "";
 const OIDC_SITE = process.env.SSO_OIDC_SITE_URL ?? "";
 const API_URL = process.env.MONOPANE_API_URL ?? "https://api.monopane.io";
-const API_KEY = process.env.MONOPANE_API_KEY ?? "";
+const API_KEY = process.env.MONOPANE_SETUP_API_KEY ?? "";
 const PROJECT_ID = process.env.MONOPANE_PROJECT_ID ?? "";
 
 const b64url = (bytes: ArrayBuffer | Uint8Array) =>

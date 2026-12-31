@@ -1,8 +1,14 @@
 import type { AstroCookieSetOptions, AstroCookies } from "astro";
 import type { AuthAdapter, Identity, User } from "./auth/types";
-import { bookmarkCookieName, bookmarkCookieOptions } from "./bookmark";
+import { type Person, asPerson, bookmarkCookieName, bookmarkCookieOptions } from "./bookmark";
 import type { Config } from "./config";
-import { findOrCreateUser, managesSomeone, setUserLanguage, userStanding } from "./monopane";
+import {
+	type Proof,
+	createSession,
+	managesSomeone,
+	setUserLanguage,
+	userStanding,
+} from "./monopane";
 import {
 	SESSION_CHECK_EVERY,
 	SESSION_MAX_AGE,
@@ -90,22 +96,13 @@ export function takeState(kind: SignInState, cookies: AstroCookies, url: URL): s
 }
 
 /**
- * The person's access to the academy has ended: whoever runs it deactivated
- * them. They are not signed in; the page says so (SIGNED_OUT_PATH, `ended`).
- */
-export class AccessEnded extends Error {
-	constructor() {
-		super("This user is deactivated");
-		this.name = "AccessEnded";
-	}
-}
-
-/**
- * Set the session cookie for a user Monopane has already made or found. A
+ * Set the session cookie for a user Monopane signed in, with the `token` it
+ * gave for them. A
  * session kept again after a check keeps its end: give `exp` (seconds).
  */
 export async function keepSession(
 	user: User,
+	token: string,
 	config: Config,
 	cookies: AstroCookies,
 	url: URL,
@@ -113,10 +110,8 @@ export async function keepSession(
 ): Promise<void> {
 	const now = Date.now();
 	const maxAge = exp ? Math.max(1, exp - Math.floor(now / 1000)) : SESSION_MAX_AGE;
-	cookies.set(sessionCookieName(url), await sealSession(user, config.sessionSecret, now, maxAge), {
-		...sessionCookieOptions(url),
-		maxAge,
-	});
+	const sealed = await sealSession(user, token, config.sessionSecret, now, maxAge);
+	cookies.set(sessionCookieName(url), sealed, { ...sessionCookieOptions(url), maxAge });
 }
 
 /**
@@ -133,9 +128,11 @@ export async function keepUserLanguage(userId: string, language: string): Promis
 }
 
 /**
- * Sign an identified person in: find or create their user in Monopane and
- * set the session cookie. The same for every sign-in adapter. A user with
- * no language gets the page's (`lang`).
+ * Sign an identified person in: Monopane finds or makes their user and gives
+ * their session token, and the session cookie is set. The same for every
+ * sign-in adapter: `proof` is what Monopane checks when the site has it, and
+ * without it the site's own word is taken (monopane.ts, `createSession`). A
+ * user with no language gets the page's (`lang`).
  */
 export async function signIn(
 	identity: Identity,
@@ -144,16 +141,20 @@ export async function signIn(
 	cookies: AstroCookies,
 	url: URL,
 	lang: string,
+	options: { proof?: Proof; knownOnly?: boolean } = {},
 ): Promise<User> {
-	const record = await findOrCreateUser(identity, { emailVerified: adapter.forProduction });
-	// Deactivated in the admin area: they stay signed out.
-	if (record.deactivatedAt) throw new AccessEnded();
-	const [manager] = await Promise.all([
-		managesSomeone(record.id),
-		record.language ? null : keepUserLanguage(record.id, lang),
-	]);
+	const { user: record, token } = await createSession(identity, {
+		emailVerified: adapter.forProduction,
+		...options,
+	});
+	const [manager] = await asPerson({ token }, () =>
+		Promise.all([
+			managesSomeone(record.id),
+			record.language ? null : keepUserLanguage(record.id, lang),
+		]),
+	);
 	const user: User = { ...identity, userId: record.id, manager };
-	await keepSession(user, config, cookies, url);
+	await keepSession(user, token, config, cookies, url);
 	return user;
 }
 
@@ -163,39 +164,42 @@ export async function signIn(
  * deactivated in the admin area (`ended`) or deleted is signed out; anyone
  * else's session is kept again, with its end unchanged, and whether anyone
  * reports to them (`manager`) asked again. When Monopane cannot
- * be asked, the session stands until the next request.
+ * be asked, the session stands until the next request. `person` is who the
+ * rest of the request asks Monopane as; `checkNow` checks them whenever they
+ * were last checked.
  */
 export async function currentUser(
 	cookies: AstroCookies,
 	url: URL,
 	config: Config,
-): Promise<{ user: User | null; ended: boolean }> {
+	checkNow = false,
+): Promise<{ user: User | null; person: Person | null; ended: boolean }> {
 	const session = await readSession(
 		cookies.get(sessionCookieName(url))?.value,
 		config.sessionSecret,
 	);
-	if (!session) return { user: null, ended: false };
-	if (Math.floor(Date.now() / 1000) - session.checked < SESSION_CHECK_EVERY) {
-		return { user: session.user, ended: false };
+	if (!session) return { user: null, person: null, ended: false };
+	const person: Person = { token: session.token };
+	if (!checkNow && Math.floor(Date.now() / 1000) - session.checked < SESSION_CHECK_EVERY) {
+		return { user: session.user, person, ended: false };
 	}
 	let standing: Awaited<ReturnType<typeof userStanding>>;
 	let manager: boolean;
 	try {
-		[standing, manager] = await Promise.all([
-			userStanding(session.user.userId),
-			managesSomeone(session.user.userId),
-		]);
+		[standing, manager] = await asPerson(person, () =>
+			Promise.all([userStanding(session.user.userId), managesSomeone(session.user.userId)]),
+		);
 	} catch (error) {
 		console.warn("A signed-in user could not be checked:", error);
-		return { user: session.user, ended: false };
+		return { user: session.user, person, ended: false };
 	}
 	if (standing !== "active") {
 		signOut(cookies, url);
-		return { user: null, ended: standing === "deactivated" };
+		return { user: null, person: null, ended: standing === "deactivated" };
 	}
 	const user = { ...session.user, manager };
-	await keepSession(user, config, cookies, url, session.exp);
-	return { user, ended: false };
+	await keepSession(user, session.token, config, cookies, url, session.exp);
+	return { user, person, ended: false };
 }
 
 /**

@@ -1,17 +1,27 @@
 import { client } from "@monopane/sdk";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { adminApi } from "../../src/lib/admin/api";
-import { bookmarkCookieName, carryBookmark, readAheadWithBookmark } from "../../src/lib/bookmark";
+import {
+	asPerson,
+	bookmarkCookieName,
+	carryBookmark,
+	readAheadWithBookmark,
+} from "../../src/lib/bookmark";
 import { PUBLIC_PAGE, withPageCaching } from "../../src/lib/caching";
 import type { Config } from "../../src/lib/config";
 import {
 	completeActivity,
 	configure,
+	createSession,
 	findEnrollment,
+	finishSingleSignOn,
 	listEnrollments,
 	listPublishedCourses,
 	progressByActivity,
 	readAhead,
+	startSingleSignOn,
+	userStanding,
+	userWithToken,
 	withServerTiming,
 } from "../../src/lib/monopane";
 import { sessionCookieName } from "../../src/lib/session";
@@ -60,6 +70,8 @@ const COOKIE = bookmarkCookieName(HTTPS, "user");
 
 /** Every request made to Monopane, with the bookmark it sent. */
 let sent: { method: string; path: string; bookmark: string | null }[] = [];
+/** Whom each was asked as: the credential, and the site's key beside it. */
+let asked: (string | null)[][] = [];
 /** What the stand-in answers next: the bookmark, and how long it takes. */
 let answer: (request: Request) => { bookmark?: string; wait?: number; body?: unknown } = () => ({});
 
@@ -71,6 +83,7 @@ function standIn(input: RequestInfo | URL, init?: RequestInit): Promise<Response
 		path: url.pathname,
 		bookmark: request.headers.get("X-Bookmark"),
 	});
+	asked.push([request.headers.get("Authorization"), request.headers.get("X-Site-Key")]);
 	const { bookmark, wait = 0, body } = answer(request);
 	return new Promise((resolve) =>
 		setTimeout(
@@ -91,6 +104,7 @@ function standIn(input: RequestInfo | URL, init?: RequestInit): Promise<Response
 
 beforeEach(() => {
 	sent = [];
+	asked = [];
 	answer = () => ({});
 	configure(config);
 	client.setConfig({ fetch: standIn });
@@ -134,6 +148,58 @@ function keptBookmark(response: Response, name = COOKIE): string | null {
 	const cookie = response.headers.getSetCookie().find((value) => value.startsWith(`${name}=`));
 	return cookie ? (cookie.split(";")[0]?.slice(name.length + 1) ?? null) : null;
 }
+
+describe("whom Monopane is asked as (#1379)", () => {
+	const key = `Bearer ${config.apiKey}`;
+
+	it("is the person signed in, beside the site's key, and else the site", async () => {
+		await asPerson({ token: "ada" }, () => listEnrollments("usr_a"));
+		await listEnrollments("usr_a");
+		expect(asked).toEqual([
+			["Bearer ada", config.apiKey],
+			[key, null],
+		]);
+	});
+
+	it("does not take a refusal of the site's key for one of the person (#1379)", async () => {
+		const refusing = (code: string) =>
+			client.setConfig({
+				fetch: async () => Response.json({ error: { code, message: "" } }, { status: 401 }),
+			});
+		refusing("SITE_KEY_REQUIRED");
+		await expect(userStanding("usr_a")).rejects.toThrow("401");
+		refusing("UNAUTHORIZED");
+		expect(await userStanding("usr_a")).toBe("gone");
+	});
+
+	it("is the site when someone signed in signs in again, as another person too", async () => {
+		answer = (request) => ({
+			bookmark: request.method === "POST" ? bm(9) : undefined,
+			body: { user: { id: "usr_b" }, token: "bob", url: "https://idp.example.test", data: [] },
+		});
+		const { response } = userPage({ [SESSION]: "x", [COOKIE]: bm(3) }, true, () =>
+			asPerson({ token: "ada" }, async () => {
+				const identity = { id: "email:bob@example.test", name: "Bob", email: "bob@example.test" };
+				const proof = { ticket: "t" };
+				expect((await createSession(identity, { emailVerified: true, proof })).token).toBe("bob");
+				await startSingleSignOn({} as never);
+				await finishSingleSignOn({ code: "c", codeVerifier: "v", redirectUri: "https://x.test" });
+				await userWithToken("usr_b", "bobs-user-token");
+				// Read where Bob is known already.
+				await asPerson({ token: "bob" }, () => listEnrollments("usr_b"));
+			}),
+		);
+		await response;
+		expect(asked).toEqual([
+			[key, null],
+			[key, null],
+			[key, null],
+			["Bearer bobs-user-token", null],
+			["Bearer bob", config.apiKey],
+		]);
+		expect(sent.at(-1)?.bookmark).toBe(bm(9));
+	});
+});
 
 describe("a signed-in user's page", () => {
 	it("has reads started ahead of it sent with the bookmark, asked once, and their answers' kept", async () => {

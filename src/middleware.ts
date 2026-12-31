@@ -3,7 +3,7 @@ import { env, waitUntil } from "cloudflare:workers";
 import type { APIContext, MiddlewareNext } from "astro";
 import { fromThisSite, isAdminPath, protectAdminReply } from "./lib/admin/pages";
 import { adminCookieNames, openAdminSession } from "./lib/admin/session";
-import { carryBookmark, readAheadWithBookmark } from "./lib/bookmark";
+import { asPerson, carryBookmark, readAheadWithBookmark } from "./lib/bookmark";
 import { brandFromSettings, mergeBrand, toBrand, withoutLook } from "./lib/brand";
 import { withPageCaching } from "./lib/caching";
 import { type Config, SetupError, readConfig } from "./lib/config";
@@ -41,6 +41,7 @@ import {
 	closedReply,
 	currentUser,
 	keepUserLanguage,
+	signInUrl,
 	signedOutReply,
 	staysOpen,
 } from "./lib/sign-in";
@@ -120,12 +121,14 @@ async function handle(context: APIContext, next: MiddlewareNext): Promise<Respon
 	const lessonNow =
 		context.request.method === "GET" && /^\/courses\/[^/]+\/lsn_\w+$/.test(context.url.pathname)
 			? Promise.all([signedInNow, coursesNow]).then(
-					([{ user }, courses]) => {
+					([{ user, person }, courses]) => {
 						const slug = context.url.pathname.split("/")[2];
 						const course = courses.find((item) => item.slug === slug);
 						return user && course
-							? readAheadWithBookmark(context.cookies, context.url, () =>
-									readAhead(user.userId, course.id),
+							? asPerson(person, () =>
+									readAheadWithBookmark(context.cookies, context.url, () =>
+										readAhead(user.userId, course.id),
+									),
 								)
 							: null;
 					},
@@ -216,8 +219,11 @@ async function handle(context: APIContext, next: MiddlewareNext): Promise<Respon
 			keepLanguage(context.cookies, context.url, choice.keep);
 			// Signed in, it is their language too: Monopane's emails to them follow
 			// it. Monopane changes nothing when it is theirs already.
-			const { user } = await signedInNow.catch(() => ({ user: null }));
-			if (user) await keepUserLanguage(user.userId, choice.keep);
+			const signedIn = await signedInNow.catch(() => null);
+			const { user, person } = signedIn ?? {};
+			if (user && person) {
+				await asPerson(person, () => keepUserLanguage(user.userId, choice.keep as string));
+			}
 		}
 		return withPageCaching(context.redirect(choice.to, 303), {
 			method: "GET",
@@ -252,18 +258,40 @@ async function handle(context: APIContext, next: MiddlewareNext): Promise<Respon
 	if (!isAdminPath(context.url.pathname)) {
 		// A signed-out visitor's catalogue, course and path pages may be kept for
 		// a few seconds; anything else is never kept (lib/caching.ts). A signed-in
-		// user's reads carry their bookmark (lib/bookmark.ts).
-		const response = await carryBookmark(
-			{
-				cookies: context.cookies,
-				url: context.url,
-				who: "user",
-				session: sessionCookieName(context.url),
-				signedIn: context.locals.user !== null,
-				ahead: await lessonNow,
-			},
-			() => readIn(context.locals.reading, next),
-		);
+		// user's reads are made as them and carry their bookmark (lib/bookmark.ts).
+		const { person } = signedIn;
+		const ahead = await lessonNow;
+		let response: Response | undefined;
+		let failure: unknown;
+		try {
+			response = await asPerson(person, () =>
+				carryBookmark(
+					{
+						cookies: context.cookies,
+						url: context.url,
+						who: "user",
+						session: sessionCookieName(context.url),
+						signedIn: context.locals.user !== null,
+						ahead,
+					},
+					() => readIn(context.locals.reading, next),
+				),
+			);
+		} catch (error) {
+			failure = error;
+		}
+		// Monopane refused them while the page was made: checked now rather than
+		// at the next few minutes' check, and signed out in place of a broken page.
+		if (person?.refused) {
+			const now = await currentUser(context.cookies, context.url, config, true);
+			if (!now.user) {
+				const to = now.ended
+					? `${SIGNED_OUT_PATH}?${ACCESS_ENDED}`
+					: signInUrl(context.url.pathname);
+				return signedOutReply(context.cookies, to);
+			}
+		}
+		if (!response) throw failure;
 		// What the page may show in a frame: video hosts, and the project's SCORM
 		// players (with the address of any the page launched, should it differ).
 		if ((response.headers.get("Content-Type") ?? "").startsWith("text/html")) {

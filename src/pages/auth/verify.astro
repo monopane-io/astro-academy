@@ -27,6 +27,7 @@ const { t } = Astro.locals;
 			) : (
 				<form method="post">
 					<input type="hidden" name="token" value={data.token} />
+					<input type="hidden" name="ticket" value={data.ticket} />
 					<p class="mt-2 text-center text-muted-foreground text-sm">{t("authVerify.press")}</p>
 					<Button variant="primary" class="mt-6 w-full" type="submit">
 						{t("authVerify.finish")}

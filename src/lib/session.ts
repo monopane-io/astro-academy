@@ -1,9 +1,10 @@
 /**
- * The user's session: a cookie holding who they are, signed with
- * SESSION_SECRET so it cannot be forged or altered. Nothing is stored on the
- * server. Changing SESSION_SECRET signs everyone out.
+ * The user's session: a cookie holding who they are and their Monopane
+ * session token, encrypted with SESSION_SECRET as the admin's is
+ * (admin/session.ts), so nobody but this server can read, forge or alter it.
+ * Nothing is stored on the server. Changing SESSION_SECRET signs everyone out.
  */
-import { base64UrlDecode, base64UrlEncode } from "./auth/jose";
+import { open, seal } from "./admin/session";
 import type { User } from "./auth/types";
 
 /**
@@ -15,51 +16,8 @@ import type { User } from "./auth/types";
 export function sessionCookieName(url: URL): string {
 	return url.protocol === "https:" ? "__Host-site_session" : "site_session";
 }
-export const SESSION_MAX_AGE = 60 * 60 * 24 * 30; // 30 days, in seconds
-
-const encoder = new TextEncoder();
-
-async function key(secret: string): Promise<CryptoKey> {
-	return crypto.subtle.importKey(
-		"raw",
-		encoder.encode(secret),
-		{ name: "HMAC", hash: "SHA-256" },
-		false,
-		["sign", "verify"],
-	);
-}
-
-/** `data` as JSON, base64url, then `.` and its HMAC-SHA256 under `secret`. */
-async function seal(data: unknown, secret: string): Promise<string> {
-	const payload = base64UrlEncode(encoder.encode(JSON.stringify(data)));
-	const signature = await crypto.subtle.sign("HMAC", await key(secret), encoder.encode(payload));
-	return `${payload}.${base64UrlEncode(new Uint8Array(signature))}`;
-}
-
-/** What seal() signed, or null if `value` is missing, not one, or altered. */
-async function unseal(
-	value: string | undefined,
-	secret: string,
-): Promise<Record<string, unknown> | null> {
-	const [payload, signature, ...rest] = (value ?? "").split(".");
-	if (!payload || !signature || rest.length > 0) return null;
-	const signed = base64UrlDecode(signature);
-	const bytes = base64UrlDecode(payload);
-	if (!signed || !bytes) return null;
-	try {
-		const valid = await crypto.subtle.verify(
-			"HMAC",
-			await key(secret),
-			signed,
-			encoder.encode(payload),
-		);
-		if (!valid) return null;
-		const data: unknown = JSON.parse(new TextDecoder().decode(bytes));
-		return data && typeof data === "object" ? (data as Record<string, unknown>) : null;
-	} catch {
-		return null;
-	}
-}
+/** 30 days, in seconds: as long as Monopane's session token lasts. */
+export const SESSION_MAX_AGE = 60 * 60 * 24 * 30;
 
 /**
  * How often a signed-in user is checked with Monopane, in seconds: someone
@@ -68,17 +26,18 @@ async function unseal(
 export const SESSION_CHECK_EVERY = 5 * 60;
 
 /**
- * Turn a user into a signed cookie value that expires `maxAge` seconds from
+ * Turn a user and their token into an encrypted cookie value that expires `maxAge` seconds from
  * `now`, checked with Monopane at `now`.
  */
 export async function sealSession(
 	user: User,
+	token: string,
 	secret: string,
 	now = Date.now(),
 	maxAge = SESSION_MAX_AGE,
 ): Promise<string> {
 	const seconds = Math.floor(now / 1000);
-	return seal({ user, exp: seconds + maxAge, checked: seconds }, secret);
+	return seal("user", { user, token, exp: seconds + maxAge, checked: seconds }, secret);
 }
 
 /** The user in a cookie value, or null if it is missing, altered or expired. */
@@ -91,31 +50,31 @@ export async function openSession(
 }
 
 /**
- * The session in a cookie value: its user, when it ends and when it was last
- * checked with Monopane (seconds; 0 for a cookie made before the checks), or
- * null if it is missing, altered or expired.
+ * The session in a cookie value: its user, their token, when it ends and when
+ * it was last checked with Monopane (seconds), or null if it is missing,
+ * altered or expired, or an older version of this site made it: its person
+ * signs in once more.
  */
 export async function readSession(
 	value: string | undefined,
 	secret: string,
 	now = Date.now(),
-): Promise<{ user: User; exp: number; checked: number } | null> {
-	const data = (await unseal(value, secret)) as {
-		// `learnerId` is what `userId` was called in cookies set by an older
-		// version of this site; reading it keeps those people signed in.
-		user?: (Partial<User> & { learnerId?: unknown }) | null;
+): Promise<{ user: User; token: string; exp: number; checked: number } | null> {
+	const data = await open<{
+		user?: Partial<User> | null;
+		token?: unknown;
 		exp?: unknown;
 		checked?: unknown;
-	} | null;
+	}>("user", value, secret);
 	if (!data || typeof data.exp !== "number" || data.exp * 1000 <= now) return null;
 	const user = data.user;
-	const userId = user?.userId ?? user?.learnerId;
 	if (
 		!user ||
 		typeof user.id !== "string" ||
 		typeof user.name !== "string" ||
 		typeof user.email !== "string" ||
-		typeof userId !== "string"
+		typeof user.userId !== "string" ||
+		typeof data.token !== "string"
 	) {
 		return null;
 	}
@@ -124,16 +83,17 @@ export async function readSession(
 			id: user.id,
 			name: user.name,
 			email: user.email,
-			userId,
+			userId: user.userId,
 			manager: user.manager === true,
 		},
+		token: data.token,
 		exp: data.exp,
 		checked: typeof data.checked === "number" ? data.checked : 0,
 	};
 }
 
 /**
- * Sign any small value into a cookie, under a `purpose` that must match when
+ * Encrypt any small value into a cookie, under a `purpose` that must match when
  * it is opened, so a value made for one cookie is never accepted as another.
  * Used for the OpenID Connect sign-in's state (auth/oidc.ts).
  */
@@ -144,7 +104,7 @@ export async function sealValue(
 	maxAge: number,
 	now = Date.now(),
 ): Promise<string> {
-	return seal({ purpose, value, exp: Math.floor(now / 1000) + maxAge }, secret);
+	return seal(`value:${purpose}`, { value, exp: Math.floor(now / 1000) + maxAge }, secret);
 }
 
 /** The value sealed by sealValue for `purpose`, or null if missing, altered, expired or another's. */
@@ -154,9 +114,8 @@ export async function openValue(
 	secret: string,
 	now = Date.now(),
 ): Promise<unknown> {
-	const data = await unseal(sealed, secret);
-	if (!data || data.purpose !== purpose) return null;
-	if (typeof data.exp !== "number" || data.exp * 1000 <= now) return null;
+	const data = await open<{ value?: unknown; exp?: unknown }>(`value:${purpose}`, sealed, secret);
+	if (!data || typeof data.exp !== "number" || data.exp * 1000 <= now) return null;
 	return data.value ?? null;
 }
 

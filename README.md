@@ -87,7 +87,7 @@ npm run setup
 npm run seed
 ```
 
-`npm run setup` creates the site's own API key, limited to the [ten scopes](#the-sites-api-key) the site uses, and generates the secret that signs the sign-in cookie. It adds both to `.dev.vars` and writes `.prod.vars` for step 5.
+`npm run setup` creates the site's own API key, limited to the [four scopes](#the-sites-api-key) the site uses, and generates the secret that signs the sign-in cookie. It adds both to `.dev.vars` and writes `.prod.vars` for step 5.
 
 `npm run seed` creates the demo courses, "A tour of this site" and "Taking a path", and a learning path of the two, "First steps", and "A live workshop", whose live session it keeps one time ahead for. Both commands are safe to run again.
 
@@ -316,7 +316,7 @@ is on and the words are empty, so the name and the home page's text are
 | `header` | `style`: `"bar"` (the default), a bar the full width of the page, or `"floating"`, inset from the page's edges with its corners rounded as the look's, over a see-through ground. |
 | `navigation` | Links to your company's own website in the header, after the site's own (on a phone, in its menu): `links`, up to six `{ "label", "url" }` with `https://` addresses, and `action`, one more shown as a button ("Get a demo"), or null. Empty: none. |
 | `features` | `catalog`, `paths`, `selling`, `certificates`, `userConnector` (users may give their own agent a key) `dispatches` (the admin area's tab for sending a course to another learning platform) and `accessCodes` (the `/redeem` page where people use an access code, and its links, and seats bought for a team): `true` or `false`. Left out: on. |
-| `signIn` | `emailLink` and `singleSignOn`: `true` or `false`; at least one stays on. `access`, who may see the site: `"open"` (the default), anyone reads the catalogue and taking a course asks for a sign-in, or `"signed_in"`, every page asks for a sign-in first (but signing in and out, `/auth/*`, `/admin`, a certificate's check page and a review link) and anyone with an email address can make an account, or `"invited"`, the same, and only the environment's active users and people who come through single sign-on get in: an address the site does not know is sent no email, in the same words. Files in `public/` are served before the site's code runs, so they stay readable by their address. |
+| `signIn` | `emailLink` and `singleSignOn`: `true` or `false`; at least one stays on. `access`, who may see the site: `"open"` (the default), anyone reads the catalogue and taking a course asks for a sign-in, or `"signed_in"`, every page asks for a sign-in first (but signing in and out, `/auth/*`, `/admin`, a certificate's check page and a review link) and anyone with an email address can make an account, or `"invited"`, the same, and only the environment's active users and people who come through single sign-on get in: an address the site does not know is sent no email, in the same words (with your own Resend account it is sent a link, which signs no one in). Files in `public/` are served before the site's code runs, so they stay readable by their address. |
 
 The project's branding in Monopane's console still wins over the look and
 the name, as it does over the `BRAND_*` settings. When Monopane turns a
@@ -373,30 +373,23 @@ languages, and a quiz is graded in the language it was shown in.
 
 ### The site's API key
 
-The site needs a key with these seven scopes, and checks for them when it starts:
+The site's key does two things, read what is the same for every visitor and sign people in, and it checks for these scopes when it starts:
 
 | Scope | Used for |
 |---|---|
 | `content:read` | Courses, modules, lessons and activities |
-| `users:read` | Reading users (older versions of this site looked them up with it) |
-| `users:write` | Creating or updating the user for a signed-in person, at each sign-in |
-| `enrollments:read` | Whether a user is enrolled, and whether they have finished |
-| `enrollments:write` | Enrolling, and issuing the credential |
-| `progress:write` | Marking activities done and submitting quizzes, and asking the AI tutor for a person |
-| `analytics:read` | Reading a user's progress, and their conversations with the AI tutor |
+| `sign_ins:write` | Signing a person in, once they opened the link Monopane emailed or came back from their company's single sign-on |
+| `sign_ins:vouch` | Signing a person in on the site's word: `AUTH_MODE` `demo`, `jwt` or `oidc`, or emails sent from your own Resend account. Whoever holds such a key can act as any of your users. Leave it out when Monopane sends the emails |
 
-If the key lacks one, the site names it: "MONOPANE_API_KEY is missing the scope progress:write."
+If the key lacks one, the site names it: "MONOPANE_API_KEY is missing the scope sign_ins:write."
 
-Four more are used only for [selling a course](#selling-a-course) and for required training, and `npm run setup` includes them:
+`npm run setup` also includes `offers:read`, for [selling a course](#selling-a-course). Without it a course with a price says it is not on sale yet.
 
-| Scope | Used for |
-|---|---|
-| `offers:read` | A course's price, and the seats a user bought for a team |
-| `dispatches:read` | The seats a user bought for their own learning system, and who it sent |
-| `orders:read` | Confirming a payment when the buyer comes back from paying |
-| `assignments:read` | The training a user is required to take, first on their "My learning" page |
+The key cannot list or search your users, nor open anyone's record until they have signed in here. When someone signs in, Monopane gives the site a **session token** for that person, good for 30 days, and every page about them (their courses, progress, quizzes, certificates, team, seats, points, agents) is read and changed with it. The token is kept in their session cookie, encrypted, and Monopane takes it only beside the site's key. So a mistake in one page can show a person only what is theirs. What it does not stop: code on your site can act for whoever is visiting it, an admin included, and with `sign_ins:vouch` it can sign in any of your users. Read what you change.
 
-A key without them still runs the site. A course with a price then says it is not on sale yet, and "My learning" shows no required training.
+In code: `asPerson` in `lib/bookmark.ts` runs a request as the person signed in, and `createSession` in `lib/monopane.ts` signs one in. A key made for an older version of this site is missing `sign_ins:write`: run `npm run setup` without `MONOPANE_API_KEY` in `.dev.vars` to make a new one, then revoke the old one.
+
+If Monopane hosts the site, it makes the key, without `sign_ins:vouch`. A site that signs people in itself (`AUTH_MODE` `jwt` or `oidc`, or your own Resend account) goes live only once an owner or admin has turned on "Your code signs people in itself" in the Monopane console, under Settings, Environment Variables.
 
 ## Adding your own courses
 
@@ -545,7 +538,7 @@ Monopane can also teach a course through a person's own AI agent: each project h
 
 The "Connect your agent" page and `/catalog.json` give the address on the site's own host when Monopane serves it as the project's production (`MONOPANE_DEPLOYMENT_TARGET=production`) on one of the project's addresses, and the `api.monopane.io` address otherwise: on the deployment's own permanent address (`MONOPANE_DEPLOYMENT_HOST`), under `npm run dev`, or on a site hosted elsewhere. On those addresses `/mcp` is always the connector, before anything the site serves.
 
-**Adding it by its address.** Claude, ChatGPT and most editors add a connector by its address alone (either address above) and ask the person to sign in. Monopane sends them to this site's connect page (`/connect?request=...`, on the site's custom domain, else its `monopane.dev` address): it signs them in the site's usual way, names the agent as it named itself (nobody has checked it) and the address it takes them back to, and asks. "Allow" answers Monopane with the site's key for the signed-in user; the agent then acts as that user, renewing its token for up to 90 days. "Deny" sends the refusal back. The page is never kept by a cache nor shown inside another page, and a form sent from another site is refused. The code is `connectPage` in `lib/pages.ts` and the "Agents added by the connector's address" functions in `lib/monopane.ts` (`GET` and `POST .../connector-requests/{requestId}/answer`, with the `users:write` scope the site already has). Hosting the site yourself, tell Monopane where its connect page is: mark its address, among the project's sign-in addresses (as for the [admin area](#the-admin-area)), with `"connectPage": true` (one address, in production; the list is replaced whole, so send every address you keep):
+**Adding it by its address.** Claude, ChatGPT and most editors add a connector by its address alone (either address above) and ask the person to sign in. Monopane sends them to this site's connect page (`/connect?request=...`, on the site's custom domain, else its `monopane.dev` address): it signs them in the site's usual way, names the agent as it named itself (nobody has checked it) and the address it takes them back to, and asks. "Allow" answers Monopane as the signed-in user; the agent then acts as that user, renewing its token for up to 90 days. "Deny" sends the refusal back. The page is never kept by a cache nor shown inside another page, and a form sent from another site is refused. The code is `connectPage` in `lib/pages.ts` and the "Agents added by the connector's address" functions in `lib/monopane.ts` (`GET` and `POST .../connector-requests/{requestId}/answer`, with the person's session token). Hosting the site yourself, tell Monopane where its connect page is: mark its address, among the project's sign-in addresses (as for the [admin area](#the-admin-area)), with `"connectPage": true` (one address, in production; the list is replaced whole, so send every address you keep):
 
 ```bash
 curl -X PUT https://api.monopane.io/projects/$MONOPANE_PROJECT_ID/sign-in/addresses \
@@ -561,7 +554,7 @@ Mark `http://localhost:4321` only to try the page on your own machine: while it 
 - **Seeing and revoking keys.** The page lists the user's keys by name, never the key itself; "Revoke" ends one at once.
 - **Kept nowhere.** The key is never put in an address, written to a log, or kept by a cache: the page, like every page a signed-in user sees, is `private, no-store`, and a form sent from another site is refused.
 
-The site makes these keys with its own API key and the `users:write` scope it already has (`POST /projects/{projectId}/users/{userId}/api-keys`; listed and revoked under the same address). The code is `agentPage` in `lib/pages.ts`, `lib/agent.ts` (the address and each agent's settings) and the agent functions at the end of `lib/monopane.ts`.
+The site makes these keys as the person, with their session token (`POST /projects/{projectId}/users/{userId}/api-keys`; listed and revoked under the same address). The code is `agentPage` in `lib/pages.ts`, `lib/agent.ts` (the address and each agent's settings) and the agent functions at the end of `lib/monopane.ts`.
 
 ## How it works
 
@@ -576,7 +569,7 @@ src/
   lib/monopane.ts        every call to Monopane, in one file
   lib/auth/              sign-in adapters: demo.ts, magic-link.ts, jwt.ts, oidc.ts, and the interface;
                          single-sign-on.ts sends a client company's people to its identity provider
-  lib/session.ts         the signed session cookie
+  lib/session.ts         the encrypted session cookie
   lib/bookmark.ts        the bookmark a signed-in person's reads carry
   lib/quiz.ts            reading a submitted quiz form
   lib/text.ts            turning a reading's text into HTML
@@ -600,7 +593,7 @@ Things worth knowing before you change it:
 
   | Cookie | Holds | Lasts |
   |--------|-------|-------|
-  | `__Host-site_session` | who the user is, signed with `SESSION_SECRET` | 30 days, or until they sign out |
+  | `__Host-site_session` | who the user is and their Monopane [session token](#the-academys-api-key), encrypted with `SESSION_SECRET` | 30 days, or until they sign out |
   | `__Host-site_oidc` | the state of a sign-in through your identity provider (`AUTH_MODE=oidc`) | 10 minutes |
   | `__Host-site_sso` | the state and verifier of a sign-in through a client company's identity provider | 10 minutes |
   | `__Host-site_bookmark` | the signed-in user's bookmark, nothing else | a day, or until they sign out |

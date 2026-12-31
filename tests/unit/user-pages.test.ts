@@ -1,3 +1,4 @@
+import { env } from "cloudflare:workers";
 import { client } from "@monopane/sdk";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -19,8 +20,9 @@ import {
 	redeemPage,
 	signInPage,
 	ssoCallbackPage,
+	verifyLinkPage,
 } from "../../src/lib/pages";
-import { openSession, sealValue } from "../../src/lib/session";
+import { readSession, sealValue } from "../../src/lib/session";
 import { ALL_ON, type Features } from "../../src/lib/settings";
 
 /**
@@ -137,6 +139,7 @@ describe("signing in through a company's identity provider", () => {
 		monopane({
 			"POST /sso/token": {
 				user: { id: "usr_9", externalId: "sso:ssc_1:9", email: "ann@acme.com", displayName: "Ann" },
+				token: "ann.session.token",
 			},
 			"GET /users/usr_9/reports": list([{ id: "usr_2", displayName: "Bo" }]),
 		});
@@ -152,8 +155,10 @@ describe("signing in through a company's identity provider", () => {
 		});
 		const result = await ssoCallbackPage(context);
 		expect(location(result)).toBe("/my-learning");
-		const user = await openSession(jar["__Host-site_session"], config.sessionSecret);
-		expect(user?.manager).toBe(true);
+		const session = await readSession(jar["__Host-site_session"], config.sessionSecret);
+		expect(session?.user.manager).toBe(true);
+		// The token Monopane gave for them is kept with it (#1379).
+		expect(session?.token).toBe("ann.session.token");
 	});
 });
 
@@ -735,12 +740,16 @@ describe("the sign-in form when the email is refused (#1026)", () => {
 		return context;
 	};
 	let asked = 0;
+	/** What Monopane answers when asked for the sign-in email. */
+	let refusal = { code: "EMAIL_LIMIT", status: 429 };
+	let body: Record<string, unknown> = {};
 	beforeEach(() => {
 		asked = 0;
-		// Monopane's sign-in email: refused, too many to this address lately.
-		vi.stubGlobal("fetch", async () => {
+		refusal = { code: "EMAIL_LIMIT", status: 429 };
+		vi.stubGlobal("fetch", async (_url: string, init: RequestInit) => {
 			asked += 1;
-			return new Response('{"error":{"code":"EMAIL_LIMIT"}}', { status: 429 });
+			body = JSON.parse(String(init.body));
+			return Response.json({ error: { code: refusal.code } }, { status: refusal.status });
 		});
 	});
 	afterEach(() => vi.unstubAllGlobals());
@@ -755,13 +764,78 @@ describe("the sign-in form when the email is refused (#1026)", () => {
 	});
 
 	it("under invited, answers a refused known address as it answers an unknown one", async () => {
-		monopane({ "GET /users": list([{ id: "usr_bo" }]) });
 		const known = await signInPage(posted({ access: "invited" }));
 		expect(asked).toBe(1);
-		monopane({ "GET /users": list([]) });
+		// Monopane is told to send only to someone it knows, and says it does not.
+		expect(body.knownOnly).toBe(true);
+		refusal = { code: "NOT_INVITED", status: 403 };
 		const unknown = await signInPage(posted({ access: "invited" }));
-		expect(asked).toBe(1);
+		expect(asked).toBe(2);
 		expect(known.data).toEqual(unknown.data);
 		expect(known.data).toMatchObject({ linkSent: true, invited: true, error: "" });
+	});
+});
+
+it("says so on the form when Monopane does not take the site's word (#1379)", async () => {
+	client.setConfig({
+		fetch: async () => Response.json({ error: { code: "OWN_SIGN_IN_OFF" } }, { status: 403 }),
+	});
+	const { context, jar } = userPage("/sign-in", {
+		user: null,
+		form: { name: "Bo", email: "bo@acme.com" },
+	});
+	context.locals.config = { ...config, authMode: "demo" } as Config;
+	const { data } = await signInPage(context);
+	expect(data?.error).toContain("not available right now");
+	expect(jar["__Host-site_session"]).toBeUndefined();
+});
+
+describe("the link Monopane emailed (#1379)", () => {
+	const TOKEN = "a".repeat(64);
+	let sent: unknown = null;
+	const open = (answer: () => Response, form: Record<string, string>) => {
+		client.setConfig({
+			fetch: async (input: RequestInfo | URL) => {
+				const request = input as Request;
+				if (new URL(request.url).pathname.endsWith("/sign-ins")) {
+					sent = await request.json();
+					return answer();
+				}
+				return Response.json(list([]));
+			},
+		});
+		const { context, jar } = userPage("/auth/verify", { user: null, form });
+		context.locals.config = { ...config, authMode: "magic-link", emailVia: "monopane" } as Config;
+		return { page: verifyLinkPage(context), jar };
+	};
+	beforeEach(() => {
+		sent = null;
+		const bo = { email: "bo@acme.com", name: "Bo", next: "/", expires: Date.now() + 60_000 };
+		const links = env as unknown as { MAGIC_LINKS: unknown };
+		links.MAGIC_LINKS = {
+			get: async () => JSON.stringify(bo),
+			put: async () => {},
+			delete: async () => {},
+		};
+	});
+
+	it("is signed in with the proof it carries, and the person's token kept", async () => {
+		const user = { id: "usr_bo", language: "en" };
+		const { page, jar } = open(() => Response.json({ user, token: "bo.token" }), {
+			token: TOKEN,
+			ticket: "the-ticket",
+		});
+		expect(location(await page)).toBe("/");
+		expect(sent).toEqual({ ticket: "the-ticket", displayName: "Bo" });
+		const session = await readSession(jar["__Host-site_session"], config.sessionSecret);
+		expect(session).toMatchObject({ token: "bo.token", user: { userId: "usr_bo" } });
+	});
+
+	it("is a link that did not work when Monopane refuses it", async () => {
+		const refused = () => Response.json({ error: { code: "FORBIDDEN" } }, { status: 403 });
+		// Emailed before Monopane added its proof: the site's word is not enough.
+		const { page, jar } = open(refused, { token: TOKEN });
+		expect((await page).data).toMatchObject({ failed: true });
+		expect(jar["__Host-site_session"]).toBeUndefined();
 	});
 });

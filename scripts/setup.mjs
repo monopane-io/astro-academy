@@ -20,20 +20,14 @@ import { randomBytes } from "node:crypto";
 import { appendFileSync, existsSync, writeFileSync } from "node:fs";
 import { client, createApiKey } from "@monopane/sdk";
 
+// It reads courses and prices and signs people in. What a person does is done
+// with a token of their own, so this key reaches nobody's records.
 const SCOPES = [
 	"content:read",
-	"users:read",
-	"users:write",
-	"enrollments:read",
-	"enrollments:write",
-	"progress:write",
-	"analytics:read",
-	// For selling a course: its price, the order a buyer comes back from paying, and the seats a user bought for a team.
 	"offers:read",
-	"orders:read",
-	"assignments:read",
-	// The seats a user bought for their own LMS, and who it sent.
-	"dispatches:read",
+	"sign_ins:write",
+	// Signing people in on the site's word: with its own email account, your product or your provider.
+	"sign_ins:vouch",
 ];
 
 const projectId = process.env.MONOPANE_PROJECT_ID || process.env.MONOPANE_TENANT_ID; // the second is its older name
@@ -70,7 +64,7 @@ if (!apiKey) {
 	apiKey = result.data.rawKey;
 	appendFileSync(
 		".dev.vars",
-		`\n# The site's own key (ten scopes). Created by npm run setup.\nMONOPANE_API_KEY=${apiKey}\n`,
+		`\n# The site's own key (four scopes). Created by npm run setup.\nMONOPANE_API_KEY=${apiKey}\n`,
 	);
 	added.push(`MONOPANE_API_KEY (new key "Site", scopes: ${SCOPES.join(", ")})`);
 }

@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { openSession, readSession, safeNext, sealSession } from "../../src/lib/session";
 
 const secret = "a".repeat(32);
+const TOKEN = "the.persons.token";
 const user = {
 	id: "demo:ada@example.com",
 	name: "Ada",
@@ -12,49 +13,36 @@ const user = {
 
 describe("the session cookie", () => {
 	it("round-trips a user", async () => {
-		expect(await openSession(await sealSession(user, secret), secret)).toEqual(user);
+		expect(await openSession(await sealSession(user, TOKEN, secret), secret)).toEqual(user);
 	});
 
-	it("opens a cookie set before userId had that name", async () => {
-		const { userId, ...rest } = user;
-		const old = await sealSession({ ...rest, learnerId: userId } as unknown as typeof user, secret);
-		expect(await openSession(old, secret)).toEqual(user);
+	it("signs out a cookie that holds no token of the person's (#1379)", async () => {
+		const old = await sealSession(user, undefined as unknown as string, secret);
+		expect(await openSession(old, secret)).toBeNull();
+	});
+
+	it("shows nobody the token or who they are (#1379)", async () => {
+		const value = await sealSession(user, TOKEN, secret);
+		const read = value.split(".").map((part) => atob(part.replace(/-/g, "+").replace(/_/g, "/")));
+		for (const secretly of [TOKEN, user.email]) expect(read.join()).not.toContain(secretly);
 	});
 
 	it("says when it was last checked with Monopane, and when it ends (#463)", async () => {
 		const now = Date.UTC(2026, 11, 4, 12);
-		const session = await readSession(await sealSession(user, secret, now, 3600), secret, now);
-		expect(session).toEqual({ user, exp: now / 1000 + 3600, checked: now / 1000 });
+		const session = await readSession(
+			await sealSession(user, TOKEN, secret, now, 3600),
+			secret,
+			now,
+		);
+		expect(session).toEqual({ user, token: TOKEN, exp: now / 1000 + 3600, checked: now / 1000 });
 	});
 
-	it("reads a cookie made before the checks as never checked", async () => {
-		const payload = btoa(JSON.stringify({ user, exp: 9999999999 }))
-			.replace(/\+/g, "-")
-			.replace(/\//g, "_")
-			.replace(/=+$/, "");
-		const key = await crypto.subtle.importKey(
-			"raw",
-			new TextEncoder().encode(secret),
-			{ name: "HMAC", hash: "SHA-256" },
-			false,
-			["sign"],
-		);
-		const signature = new Uint8Array(
-			await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(payload)),
-		);
-		const encoded = btoa(String.fromCharCode(...signature))
-			.replace(/\+/g, "-")
-			.replace(/\//g, "_")
-			.replace(/=+$/, "");
-		expect((await readSession(`${payload}.${encoded}`, secret))?.checked).toBe(0);
-	});
-
-	it("is rejected when signed with another secret", async () => {
-		expect(await openSession(await sealSession(user, secret), "b".repeat(32))).toBeNull();
+	it("is rejected when sealed with another secret", async () => {
+		expect(await openSession(await sealSession(user, TOKEN, secret), "b".repeat(32))).toBeNull();
 	});
 
 	it("is rejected when its contents are changed", async () => {
-		const [payload, signature] = (await sealSession(user, secret)).split(".");
+		const [payload, signature] = (await sealSession(user, TOKEN, secret)).split(".");
 		const forged = btoa(
 			JSON.stringify({ user: { ...user, userId: "usr_someone_else" }, exp: 9999999999 }),
 		).replace(/=+$/, "");
@@ -64,7 +52,7 @@ describe("the session cookie", () => {
 
 	it("expires", async () => {
 		const now = Date.UTC(2026, 0, 1);
-		const value = await sealSession(user, secret, now, 60);
+		const value = await sealSession(user, TOKEN, secret, now, 60);
 		expect(await openSession(value, secret, now + 59_000)).toEqual(user);
 		expect(await openSession(value, secret, now + 61_000)).toBeNull();
 	});

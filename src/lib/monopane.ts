@@ -69,7 +69,6 @@ import {
 	createProgress,
 	createSubmission,
 	createUserApiKey,
-	createUserToken,
 	deleteConnectorGrant,
 	deleteDiscussionPost,
 	deleteUserApiKey,
@@ -117,7 +116,6 @@ import {
 	listUserLiveSessions,
 	listUserPathEnrollments,
 	listUserReports,
-	listUsers,
 	registerForLiveSession,
 	remindUserReports,
 	replaceAccessCodeValue,
@@ -147,12 +145,18 @@ import {
 	updateEnrollment,
 	updateProgress,
 	updateUser,
-	upsertUser,
 	verifyCredential,
 } from "@monopane/sdk";
 import type { SsoStartInput } from "./auth/single-sign-on";
 import type { Identity } from "./auth/types";
-import { BOOKMARK_HEADER, asNobody, bookmarkFor, noteBookmark } from "./bookmark";
+import {
+	BOOKMARK_HEADER,
+	asNobody,
+	asSite,
+	bookmarkFor,
+	noteBookmark,
+	personInHand,
+} from "./bookmark";
 import { type Brand, NO_BRAND, toBrand } from "./brand";
 import { type Config, SetupError } from "./config";
 import type { Offer } from "./selling";
@@ -187,16 +191,12 @@ export type {
 	TutorSource,
 };
 
-/** The scopes the site's API key needs. Listed in the README. */
-export const REQUIRED_SCOPES = [
-	"content:read",
-	"users:read",
-	"users:write",
-	"enrollments:read",
-	"enrollments:write",
-	"progress:write",
-	"analytics:read",
-] as const;
+/**
+ * The scopes the site's API key needs. Listed in the README. A person's own
+ * records are read and changed with that person's session token, never with
+ * the key (bookmark.ts, `asPerson`).
+ */
+export const REQUIRED_SCOPES = ["content:read", "sign_ins:write"] as const;
 
 /**
  * Course content is the same for every user, so it is kept this long. Monopane
@@ -219,11 +219,15 @@ const BRAND_CACHE_SECONDS = 5;
 client.interceptors.request.use((request) => {
 	const bookmark = bookmarkFor(request.method);
 	if (bookmark) request.headers.set(BOOKMARK_HEADER, bookmark);
+	// A person's session token works only beside the site's own key.
+	if (configured && personInHand()) request.headers.set("X-Site-Key", configured.apiKey);
 	return request;
 });
 client.interceptors.response.use((response, request) => {
 	noteBookmark(response, request.headers.get(BOOKMARK_HEADER));
 	noteApiTiming(response);
+	const person = personInHand();
+	if (person && response.status === 401) person.refused = true;
 	if (response.status === 429) {
 		const store = waited.getStore();
 		if (store) store.busy = true;
@@ -330,7 +334,8 @@ export function configure(config: Config): void {
 	configured = config;
 	client.setConfig({
 		baseUrl: config.apiUrl,
-		auth: () => config.apiKey,
+		// As the signed-in person, for what is theirs; with the site's key otherwise.
+		auth: () => personInHand()?.token ?? config.apiKey,
 		headers: { "X-Environment": config.environment },
 	});
 }
@@ -941,31 +946,70 @@ export function listCourseActivities(courseId: string): Promise<Omit<Activity, "
 // --- Users ---------------------------------------------------------------
 
 /**
- * The Monopane user for a signed-in person, created on their first visit and
- * brought up to date on every later one, in one call: an upsert by
- * `externalId`. `email` is passed only when the sign-in adapter can vouch for
- * it (not in demo mode). The identity's metadata (SSO_METADATA_CLAIMS) is
- * merged into the user's, with `emailVerified` when the provider says.
+ * What Monopane checks when it signs a person in: the `ticket` it added to
+ * the link it emailed them, or a user token.
  */
-export async function findOrCreateUser(
+export type Proof = { ticket: string } | { userToken: string };
+
+/** A person Monopane signed in, and the token the site acts for them with, for 30 days. */
+export interface SignedIn {
+	user: User;
+	token: string;
+}
+
+/**
+ * Sign a person in: their Monopane user, made on their first visit and
+ * brought up to date on every later one, and their session token. Without a
+ * `proof` the site's own word is taken, by `externalId`, when the project
+ * allows it (README, "The API key"); `email` is then passed only when the sign-in adapter
+ * can vouch for it (not in demo mode). The identity's metadata
+ * (SSO_METADATA_CLAIMS) is merged into the user's, with `emailVerified` when
+ * the provider says. With `knownOnly`, someone new is refused. Asked with
+ * the site's key (`asSite`), whoever was signed in here before.
+ */
+export async function createSession(
 	identity: Identity,
-	options: { emailVerified: boolean },
-): Promise<User> {
+	options: { emailVerified: boolean; proof?: Proof; knownOnly?: boolean },
+): Promise<SignedIn> {
 	const metadata: Record<string, unknown> = { ...identity.metadata };
 	if (identity.emailVerified !== undefined) metadata.emailVerified = identity.emailVerified;
-	const { data, error } = await upsertUser({
-		path: { projectId: project(), externalId: identity.id },
-		body: {
-			displayName: identity.name,
-			...(options.emailVerified ? { email: identity.email } : {}),
-			...(Object.keys(metadata).length > 0 ? { metadata } : {}),
-		},
-	});
+	// Not in SDK 0.6.0, so asked by its address.
+	const { data, error, response } = await asSite(() =>
+		client.post<{ 200: SignedIn }>({
+			security: [{ scheme: "bearer", type: "http" }],
+			url: "/projects/{projectId}/sign-ins",
+			path: { projectId: project() },
+			headers: { "Content-Type": "application/json" },
+			body: {
+				...(options.proof ?? {
+					externalId: identity.id,
+					...(options.emailVerified ? { email: identity.email } : {}),
+				}),
+				displayName: identity.name,
+				...(Object.keys(metadata).length > 0 ? { metadata } : {}),
+				...(options.knownOnly ? { knownOnly: true } : {}),
+			},
+		}),
+	);
 	if (data) return data;
-	// The academy lets in only people it knows (`signIn.access`), and this is not one.
-	if ((error as { error?: { code?: string } })?.error?.code === "NOT_INVITED")
-		throw new NotInvited();
-	throw error;
+	const code = (error as { error?: { code?: string } } | undefined)?.error?.code;
+	if (code === "NOT_INVITED") throw new NotInvited();
+	if (code === "USER_DEACTIVATED") throw new AccessEnded();
+	throw new SignInRefused(`Monopane answered ${response?.status} ${code ?? ""} for a sign-in.`);
+}
+
+/** Monopane did not take the proof of who the person is, or the site's word for it. */
+export class SignInRefused extends Error {}
+
+/**
+ * The person's access to the academy has ended: whoever runs it deactivated
+ * them. They are not signed in; the page says so (SIGNED_OUT_PATH, `ended`).
+ */
+export class AccessEnded extends Error {
+	constructor() {
+		super("This user is deactivated");
+		this.name = "AccessEnded";
+	}
 }
 
 /** Monopane would not make a user: the academy lets in only people it knows. */
@@ -974,20 +1018,6 @@ export class NotInvited extends Error {
 		super("This site lets in only people it knows");
 		this.name = "NotInvited";
 	}
-}
-
-/**
- * Whether the academy knows someone (`signIn.access` `invited`): a user of
- * this environment with this reference. A deactivated one is known, and told
- * their access has ended when they sign in, as under every value.
- */
-export async function isInvited(externalId: string): Promise<boolean> {
-	const { data } = await listUsers({
-		path: { projectId: project() },
-		query: { externalId, limit: 1 },
-		throwOnError: true,
-	});
-	return data.data.length > 0;
 }
 
 /** Keeps the language a user reads (#609): the language of Monopane's emails to them. */
@@ -1005,24 +1035,29 @@ export async function setUserLanguage(userId: string, language: string): Promise
  * a user of this project and environment. Null when it refuses.
  */
 export async function userWithToken(userId: string, token: string): Promise<User | null> {
-	const { data } = await getUser({
-		auth: token,
-		path: { projectId: project(), userId },
-	});
+	// A refusal of theirs must not sign out whoever is signed in here.
+	const { data } = await asSite(() =>
+		getUser({ auth: token, path: { projectId: project(), userId } }),
+	);
 	return data ?? null;
 }
 
 /**
- * Whether a signed-in user may stay signed in: `active`, `deactivated` (by
- * whoever runs the academy), or `gone` (deleted).
+ * Whether a signed-in user, asked for as themselves, may stay signed in:
+ * `active`, `deactivated` (by whoever runs the academy), or `gone` (deleted,
+ * or every session of the academy ended).
  */
 export async function userStanding(userId: string): Promise<"active" | "deactivated" | "gone"> {
-	const { data, response } = await getUser({
+	const { data, error, response } = await getUser({
 		path: { projectId: project(), userId },
 	});
-	if (response?.status === 404) return "gone";
-	if (!data) throw new Error(`Monopane answered ${response?.status} for a user.`);
-	return data.deactivatedAt ? "deactivated" : "active";
+	if (data) return "active";
+	const status = response?.status;
+	const code = error?.error?.code;
+	if (status === 401 && code === "USER_DEACTIVATED") return "deactivated";
+	// A refusal of the site's own key says nothing about the person.
+	if (status === 404 || (status === 401 && code !== "SITE_KEY_REQUIRED")) return "gone";
+	throw new Error(`Monopane answered ${status} for a user.`);
 }
 
 // --- Single sign-on through a client company's identity provider ------------
@@ -1031,10 +1066,9 @@ export async function userStanding(userId: string): Promise<"active" | "deactiva
 
 /** Where to send the person to sign in through their company, or null when none serves them. */
 export async function startSingleSignOn(input: SsoStartInput): Promise<string | null> {
-	const { data, error, response } = await startSsoSignIn({
-		path: { projectId: project() },
-		body: input,
-	});
+	const { data, error, response } = await asSite(() =>
+		startSsoSignIn({ path: { projectId: project() }, body: input }),
+	);
 	// A connection that does not exist or is off: no sign-in, as for an address none serves.
 	const code = (error as { error?: { code?: string } } | undefined)?.error?.code;
 	if (response?.status === 400 && code === "SSO_CONNECTION_UNAVAILABLE") return null;
@@ -1045,19 +1079,19 @@ export async function startSingleSignOn(input: SsoStartInput): Promise<string | 
 	return data.url;
 }
 
-/** The user a code Monopane sent back stands for; throws when it is not good. */
+/** The person a code Monopane sent back stands for, signed in; throws when it is not good. */
 export async function finishSingleSignOn(input: {
 	code: string;
 	codeVerifier: string;
 	redirectUri: string;
-}): Promise<User> {
-	const { data } = await exchangeSsoCode({
-		path: { projectId: project() },
-		// The site keeps its own session: the user token is not used, so it is short.
-		body: { ...input, expiresIn: 60 },
-		throwOnError: true,
-	});
-	return data.user;
+}): Promise<SignedIn> {
+	// `session` is not in the types of SDK 0.6.0: the token is then the person's
+	// session token, as createSession's.
+	const body = { ...input, session: true };
+	const { data } = await asSite(() =>
+		exchangeSsoCode({ path: { projectId: project() }, body, throwOnError: true }),
+	);
+	return data;
 }
 
 // --- Enrollment and progress ------------------------------------------------
@@ -1667,17 +1701,20 @@ export async function searchCatalog(
 	query: string,
 	options: { tag?: string; kind?: "course" | "path"; limit?: number } = {},
 ): Promise<SearchHit[]> {
-	const { data } = await searchContent({
-		throwOnError: true,
-		path: { projectId: project() },
-		query: {
-			q: query.slice(0, SEARCH_MAX_LENGTH),
-			limit: options.limit ?? 50,
-			...(options.tag ? { tag: options.tag } : {}),
-			...(options.kind ? { kind: options.kind } : {}),
-			...inLanguage(),
-		},
-	});
+	// The same for everyone, so asked as nobody: Monopane keeps a repeat only for the key.
+	const { data } = await asNobody(() =>
+		searchContent({
+			throwOnError: true,
+			path: { projectId: project() },
+			query: {
+				q: query.slice(0, SEARCH_MAX_LENGTH),
+				limit: options.limit ?? 50,
+				...(options.tag ? { tag: options.tag } : {}),
+				...(options.kind ? { kind: options.kind } : {}),
+				...inLanguage(),
+			},
+		}),
+	);
 	return data.data;
 }
 
@@ -1854,7 +1891,7 @@ export type LmsPerson = DispatchUser;
 
 /**
  * The seats a user bought for their own LMS, newest first. Empty when they
- * bought none, and when the site's key may not read them (dispatches:read).
+ * bought none, and when Monopane will not say.
  */
 export async function listBoughtDispatches(userId: string): Promise<BoughtDispatch[]> {
 	const result = await listDispatches({
@@ -1898,8 +1935,7 @@ export async function lmsSetupLink(
 /**
  * The seats a user bought, newest first: their single-use codes (a shared
  * code an admin named them the buyer of has no seats to hand out). Empty
- * when they bought none, and when the site's key may not read access codes
- * (it needs offers:read).
+ * when they bought none, and when Monopane will not say.
  */
 export async function listBoughtCodes(userId: string): Promise<BoughtCode[]> {
 	const result = await listAccessCodes({
@@ -1952,7 +1988,7 @@ export async function handOutSeat(
  * The order a user comes back from paying. Reading it also makes Monopane
  * check with Stripe, so a payment is seen here even when Stripe's own
  * message about it has not arrived yet. Null when it cannot be read: no such
- * order, or the site's API key lacks the scope orders:read.
+ * order, or someone else's.
  */
 export async function readOrder(orderId: string): Promise<Order | null> {
 	if (!/^ord_[a-z0-9]{10,64}$/.test(orderId)) return null;
@@ -2113,7 +2149,7 @@ export async function revokeAgentKey(userId: string, keyId: string): Promise<voi
 // An agent that adds the connector by its address alone asks Monopane to
 // connect, and Monopane sends the person to this site's connect page
 // (`/connect`, lib/pages.ts). The site signs them in its own way and answers
-// with its key, for that user or refused; the agent then acts as that user
+// as them, allowed or refused; the agent then acts as that user
 // only, until they disconnect it.
 
 /** An agent's request to connect, as the connect page shows it. */
@@ -2194,10 +2230,10 @@ export async function disconnectAgent(userId: string, grantId: string): Promise<
 //
 // A course or path the academy requires of a user, with a due date (and, for
 // training that recurs, a renewal), and a statement the user confirms.
-// Reading a user's required training takes the key's `assignments:read`
-// scope; a key without it shows no required training, and nothing breaks.
+// It is read as the user; when Monopane will not say, none is shown and
+// nothing breaks.
 
-/** The user's current required training; empty when the key may not read it. */
+/** The user's current required training; empty when it cannot be read. */
 export async function listMyAssignments(userId: string): Promise<Assignment[]> {
 	const result = await listUserAssignments({
 		path: { projectId: project(), userId },
@@ -2716,19 +2752,6 @@ function refusedOf(error: unknown): Refused {
 	return { refused: typeof code === "string" ? code : "UNKNOWN" };
 }
 
-/**
- * The user's own token, for a minute: only the person confirms or removes
- * their link, never the site's key on their behalf.
- */
-async function ownToken(userId: string): Promise<string> {
-	const { data } = await createUserToken({
-		path: { projectId: project(), userId },
-		body: { expiresIn: 60 },
-		throwOnError: true,
-	});
-	return data.token;
-}
-
 /** What a link code names, or why it is refused. */
 export async function previewDispatchLink(
 	userId: string,
@@ -2741,10 +2764,9 @@ export async function previewDispatchLink(
 	return result.data ?? refusedOf(result.error);
 }
 
-/** The user confirms with their own token: what they finish there counts here. */
+/** The user confirms, as themselves: what they finish there counts here. */
 export async function confirmDispatchLink(userId: string, code: string): Promise<true | Refused> {
 	const result = await sdkConfirmDispatchLink({
-		auth: await ownToken(userId),
 		path: { projectId: project(), userId },
 		body: { code },
 	});
@@ -2761,12 +2783,11 @@ export async function listDispatchLinks(userId: string): Promise<DispatchLink[]>
 }
 
 /**
- * The user takes a link off with their own token: from now on it counts no
+ * The user takes a link off, as themselves: from now on it counts no
  * more. One gone already (a second press) is left as it is.
  */
 export async function removeDispatchLink(userId: string, dispatchUserId: string): Promise<void> {
 	const { response } = await sdkRemoveDispatchLink({
-		auth: await ownToken(userId),
 		path: { projectId: project(), userId, dispatchUserId },
 	});
 	if (!response?.ok && response?.status !== 404) {

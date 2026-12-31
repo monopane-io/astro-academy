@@ -1,6 +1,8 @@
 import { expect, it, vi } from "vitest";
 
 const SECRET = "x".repeat(40);
+const TOKEN = "the.persons.token";
+const KEY = "mpk_live_reads";
 
 vi.mock("astro:middleware", () => ({ defineMiddleware: (handle: unknown) => handle }));
 vi.mock("cloudflare:workers", () => ({
@@ -55,6 +57,8 @@ const ANSWERS: Record<string, unknown[]> = {
  * lesson's page has what it asks first about its user, beside the rest.
  */
 const FIRST = ["api-keys/current", "branding", "courses", "points-settings"];
+const FOR_EVERYONE =
+	/^(api-keys\/current|branding|course-ratings|points-settings|offers|paths|activities|courses(\/.*)?)$/;
 const ABOUT_USER = ["users/usr_1/enrollments", "users/usr_1/tutor/conversations"];
 const lessonReads = (course: string, lesson: string) => [
 	"activities",
@@ -182,8 +186,11 @@ async function roundsOf(path: string, signedIn: boolean): Promise<string[][]> {
 	const waiting: { read: string; answer: () => void }[] = [];
 	client.setConfig({
 		fetch: async (input: RequestInfo | URL) => {
-			const url = new URL(input instanceof Request ? input.url : String(input));
+			const url = new URL((input as Request).url);
 			const read = url.pathname.replace("/projects/prj_reads/", "");
+			// The site's key reads what is the same for everyone, and nothing about anyone.
+			const as = (input as Request).headers.get("Authorization")?.replace("Bearer ", "");
+			expect(as, read).toBe(FOR_EVERYONE.test(read) ? KEY : TOKEN);
 			await new Promise<void>((answer) => waiting.push({ read, answer }));
 			if (read === "api-keys/current") return Response.json({ scopes: ["*"] });
 			let data = ANSWERS[read] ?? [];
@@ -201,7 +208,7 @@ async function roundsOf(path: string, signedIn: boolean): Promise<string[][]> {
 	url.pathname = path;
 	const [, , slug, lessonId] = path.split("/");
 	const user = { id: "ada", name: "Ada", email: "ada@example.test", userId: "usr_1" };
-	const session = signedIn ? { value: await sealSession(user, SECRET) } : undefined;
+	const session = signedIn ? { value: await sealSession(user, TOKEN, SECRET) } : undefined;
 	const context = {
 		url,
 		request: new Request(url),
@@ -235,3 +242,49 @@ async function roundsOf(path: string, signedIn: boolean): Promise<string[][]> {
 	expect(await ((await reply) as Response).text()).toBe("the page");
 	return asked;
 }
+
+/**
+ * Someone deactivated a moment ago, whose session was checked with Monopane
+ * before that: their token is refused as the page is made, and they are told
+ * so in place of a broken page (#1379).
+ */
+it("signs out someone Monopane refuses while their page is made", async () => {
+	vi.resetModules();
+	const { client } = await import("@monopane/sdk");
+	const { onRequest } = await import("../../src/middleware");
+	const { myLearningPage } = await import("../../src/lib/pages");
+	const { sealSession, sessionCookieName } = await import("../../src/lib/session");
+	client.setConfig({
+		fetch: async (input: RequestInfo | URL) => {
+			const { headers, url } = input as Request;
+			if (headers.get("Authorization") === `Bearer ${TOKEN}`) {
+				return Response.json({ error: { code: "USER_DEACTIVATED", message: "" } }, { status: 401 });
+			}
+			if (url.endsWith("/api-keys/current")) return Response.json({ scopes: ["*"] });
+			return Response.json({ data: [], nextCursor: null, hasMore: false });
+		},
+	});
+	const url = new URL("https://academy.example.test/my-learning");
+	const user = { id: "ada", name: "Ada", email: "ada@example.test", userId: "usr_1" };
+	const session = await sealSession(user, TOKEN, SECRET);
+	const deleted: string[] = [];
+	const context = {
+		url,
+		request: new Request(url),
+		params: {},
+		cookies: {
+			get: (name: string) => (name === sessionCookieName(url) ? { value: session } : undefined),
+			delete: (name: string) => deleted.push(name),
+			headers: () => [].values(),
+		},
+		locals: {},
+		redirect: (to: string) => new Response(to, { status: 302 }),
+	} as never;
+	const reply = (await onRequest(context, async () => {
+		await myLearningPage(context);
+		return new Response("the page");
+	})) as Response;
+	expect(reply.status).toBe(303);
+	expect(reply.headers.get("Location")).toBe("/signed-out?ended");
+	expect(deleted).toContain(sessionCookieName(url));
+});

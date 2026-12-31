@@ -37,7 +37,8 @@ import {
 	readSsoPending,
 } from "./auth/single-sign-on";
 import { verifyUserToken } from "./auth/token";
-import { type AuthAdapter, type Identity, normaliseEmail, referenceForEmail } from "./auth/types";
+import { type AuthAdapter, type Identity, normaliseEmail } from "./auth/types";
+import { asPerson } from "./bookmark";
 import { buildCatalog, catalogText, searchResults } from "./catalog";
 import type { Config } from "./config";
 import { BADGE_VERIFIER_URL, badgeFileName, badgeSummary, linkedInUrl } from "./credential";
@@ -102,6 +103,7 @@ import {
 	transcriptOf,
 } from "./metadata";
 import {
+	AccessEnded,
 	type Activity,
 	type AssessmentResult,
 	type Assignment,
@@ -124,11 +126,13 @@ import {
 	type PathEnrollment,
 	PrerequisitesNotMet,
 	type Progress,
+	type Proof,
 	type QuizAttempt,
 	type QuizRefusal,
 	type ReleaseRule,
 	SEARCH_MAX_LENGTH,
 	type SearchHit,
+	SignInRefused,
 	type Submission,
 	type SurveyAnswer,
 	type SurveyQuestion,
@@ -158,7 +162,6 @@ import {
 	handInFileUrl,
 	handOutSeat,
 	holdsLessonsBack,
-	isInvited,
 	isPaid,
 	isSequential,
 	issueCredential,
@@ -255,7 +258,6 @@ import {
 import { openValue, safeNext, safeReturn, sealValue } from "./session";
 import { templateSettings } from "./settings";
 import {
-	AccessEnded,
 	isPrefetch,
 	keepSession,
 	keepState,
@@ -315,12 +317,9 @@ async function signInAndGo<T>(
 	identity: Identity,
 	adapter: AuthAdapter,
 	next: string,
+	proof?: Proof,
 ): Promise<PageResult<T>> {
 	try {
-		// Only people it knows (`access` `invited`): checked here for every way
-		// in, before Monopane is asked to make a user, which it refuses too.
-		const { access } = context.locals.settings.signIn;
-		if (access === "invited" && !(await isInvited(identity.id))) throw new NotInvited();
 		await signIn(
 			identity,
 			adapter,
@@ -328,6 +327,7 @@ async function signInAndGo<T>(
 			context.cookies,
 			context.url,
 			context.locals.lang,
+			{ proof, knownOnly: context.locals.settings.signIn.access === "invited" },
 		);
 	} catch (error) {
 		if (error instanceof AccessEnded) {
@@ -339,6 +339,12 @@ async function signInAndGo<T>(
 		throw error;
 	}
 	return signedInRedirect(context, next);
+}
+
+/** Logs a sign-in Monopane refused, which the page then says; any other error is thrown. */
+function signInRefused(error: unknown): void {
+	if (!(error instanceof SignInRefused)) throw error;
+	console.warn("A sign-in was refused:", error.message);
 }
 
 const notFound = async <T>(context: PageContext): Promise<PageResult<T>> =>
@@ -4271,7 +4277,7 @@ export interface ConnectPage {
  * `/connect?request=<id>`: an agent that added the academy's connector by its
  * address asks to learn here as the person. Monopane sent them here; this
  * site signs them in its own way, shows which agent asks and where it takes
- * them back, and answers with its key, for this user or refused. Every limit
+ * them back, and answers as this user, allowed or refused. Every limit
  * is Monopane's: one answer, ten minutes, the agent's own return address.
  * The page is never kept (lib/caching.ts) nor shown inside another page
  * (middleware.ts).
@@ -4719,22 +4725,6 @@ export async function signInPage(context: PageContext): Promise<PageResult<SignI
 			data.error = t("signInPage.companyOnly");
 			return page(data);
 		}
-		// Only people it knows (`access` `invited`): an address it does not
-		// know is sent nothing, in the same words as one it does.
-		if (data.invited && email) {
-			let known: boolean;
-			try {
-				known = await isInvited(referenceForEmail("magic-link", email) ?? email);
-			} catch (error) {
-				console.error("Whether someone is invited could not be asked:", error);
-				data.error = t("signInPage.unavailable");
-				return page(data);
-			}
-			if (!known) {
-				data.linkSent = true;
-				return page(data);
-			}
-		}
 		const result = await adapter.start({
 			name: data.name,
 			email: data.email,
@@ -4742,12 +4732,20 @@ export async function signInPage(context: PageContext): Promise<PageResult<SignI
 			next,
 			t,
 			lang: context.locals.lang,
+			// Only people it knows: Monopane sends an address it does not know nothing.
+			knownOnly: data.invited,
 		});
 		if (result.kind === "signed-in") {
-			return signInAndGo(context, result.identity, adapter, next);
+			try {
+				return await signInAndGo(context, result.identity, adapter, next);
+			} catch (error) {
+				signInRefused(error);
+				data.error = t("signInPage.unavailable");
+				return page(data);
+			}
 		}
-		// Under `invited`, a known address the email was refused for answers
-		// as an unknown one does, so the page never tells them apart.
+		// Under `invited`, an address the email was refused for, known or not,
+		// answers as one it was sent to, so the page never tells them apart.
 		if (result.kind === "link-sent" || (data.invited && email)) data.linkSent = true;
 		else data.error = result.message;
 	}
@@ -4800,9 +4798,9 @@ export async function ssoCallbackPage(context: PageContext): Promise<PageResult<
 		console.warn(`Single sign-on did not finish (${params.get("error") ?? "no code"}).`);
 		return failed(params.get("error") === "server_error");
 	}
-	let user: Awaited<ReturnType<typeof finishSingleSignOn>>;
+	let signedIn: Awaited<ReturnType<typeof finishSingleSignOn>>;
 	try {
-		user = await finishSingleSignOn({
+		signedIn = await finishSingleSignOn({
 			code,
 			codeVerifier: pending.verifier,
 			redirectUri: `${context.url.origin}${SSO_CALLBACK_PATH}`,
@@ -4815,11 +4813,14 @@ export async function ssoCallbackPage(context: PageContext): Promise<PageResult<
 		console.warn("A single sign-on code was refused:", error);
 		return failed(false);
 	}
+	const { user, token } = signedIn;
 	const email = user.email ?? "";
-	const [manager] = await Promise.all([
-		managesSomeone(user.id),
-		user.language ? null : keepUserLanguage(user.id, context.locals.lang),
-	]);
+	const [manager] = await asPerson({ token }, () =>
+		Promise.all([
+			managesSomeone(user.id),
+			user.language ? null : keepUserLanguage(user.id, context.locals.lang),
+		]),
+	);
 	await keepSession(
 		{
 			id: user.externalId,
@@ -4829,6 +4830,7 @@ export async function ssoCallbackPage(context: PageContext): Promise<PageResult<
 			userId: user.id,
 			manager,
 		},
+		token,
 		config,
 		context.cookies,
 		context.url,
@@ -4873,9 +4875,14 @@ export async function jwtHandoffPage(context: PageContext): Promise<PageResult<S
 	});
 	if (result.ok) {
 		const adapter = getAuthAdapter(config, env.MAGIC_LINKS);
-		return signInAndGo(context, result.identity, adapter, next);
+		try {
+			return await signInAndGo(context, result.identity, adapter, next);
+		} catch (error) {
+			signInRefused(error);
+		}
+	} else {
+		console.warn(`A sign-in token was refused (${result.reason}).`);
 	}
-	console.warn(`A sign-in token was refused (${result.reason}).`);
 	return page({
 		retry: loginRedirect(config.ssoLoginUrl, context.url.origin, next),
 		unavailable: false,
@@ -4919,8 +4926,15 @@ export async function tokenSignIn(context: PageContext): Promise<Response> {
 	if (!result.ok) return refuse(result.reason);
 	const next = safeNext(typeof fields.next === "string" ? fields.next : null);
 	const adapter = getAuthAdapter(config, env.MAGIC_LINKS);
-	const { response } = await signInAndGo<never>(context, result.identity, adapter, next);
-	return response as Response;
+	try {
+		const { response } = await signInAndGo<never>(context, result.identity, adapter, next, {
+			userToken: fields.token,
+		});
+		return response as Response;
+	} catch (error) {
+		if (error instanceof SignInRefused) return refuse(error.message);
+		throw error;
+	}
 }
 
 /**
@@ -4942,7 +4956,12 @@ export async function oidcCallbackPage(context: PageContext): Promise<PageResult
 	const result = await oidcClient(config).finish(context.url, pending);
 	if (result.ok) {
 		const adapter = getAuthAdapter(config, env.MAGIC_LINKS);
-		return signInAndGo(context, result.identity, adapter, result.next);
+		try {
+			return await signInAndGo(context, result.identity, adapter, result.next);
+		} catch (error) {
+			signInRefused(error);
+			return page({ retry: signInUrl(result.next), unavailable: false });
+		}
 	}
 	console.warn(
 		`OpenID Connect sign-in failed (${result.reason}${result.detail ? `: ${result.detail}` : ""}).`,
@@ -4956,6 +4975,8 @@ export async function oidcCallbackPage(context: PageContext): Promise<PageResult
 export interface VerifyLinkPage {
 	/** The token to put in the confirmation form; empty when the link is no good. */
 	token: string;
+	/** What Monopane added to the link it emailed: its proof of who opened it (monopane.ts, `Proof`). */
+	ticket: string;
 	failed: boolean;
 }
 
@@ -4967,18 +4988,30 @@ export interface VerifyLinkPage {
 export async function verifyLinkPage(context: PageContext): Promise<PageResult<VerifyLinkPage>> {
 	const { config } = context.locals;
 	const adapter = getAuthAdapter(config, env.MAGIC_LINKS);
-	let token = context.url.searchParams.get("token") ?? "";
+	const token = context.url.searchParams.get("token") ?? "";
+	const ticket = context.url.searchParams.get("ticket") ?? "";
 
 	if (context.request.method === "POST") {
 		const form = await context.request.formData();
-		token = String(form.get("token") ?? "");
-		const result = await adapter.finish(token);
-		if (result) {
-			return signInAndGo(context, result.identity, adapter, result.next);
+		const result = await adapter.finish(String(form.get("token") ?? ""));
+		const proof = String(form.get("ticket") ?? "");
+		try {
+			if (result) {
+				return await signInAndGo(
+					context,
+					result.identity,
+					adapter,
+					result.next,
+					proof ? { ticket: proof } : undefined,
+				);
+			}
+		} catch (error) {
+			// A link sent before Monopane added its proof, or one changed on the way.
+			signInRefused(error);
 		}
-		return page({ token: "", failed: true });
+		return page({ token: "", ticket: "", failed: true });
 	}
-	return page({ token, failed: token === "" });
+	return page({ token, ticket, failed: token === "" });
 }
 
 /** Where signing out lands: a page that says so, on the same block as 404 and 500. */

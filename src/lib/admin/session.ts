@@ -64,7 +64,7 @@ export function adminCookieOptions(
 	};
 }
 
-/** A key for admin cookies only: the user's cookie is signed with a different one. */
+/** A key for this site's cookies only. The user's are kept apart by their `kind`. */
 async function key(secret: string): Promise<CryptoKey> {
 	const material = await crypto.subtle.digest("SHA-256", encoder.encode(`admin-cookie:${secret}`));
 	return crypto.subtle.importKey("raw", material, "AES-GCM", false, ["encrypt", "decrypt"]);
