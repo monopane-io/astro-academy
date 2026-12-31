@@ -181,7 +181,7 @@ function standing(
 	if (counts.sent + counts.notFound + counts.noEmail + counts.failed === 0) {
 		return {
 			stateLabel: "Nobody to send",
-			note: `The connection to ${name} works, but the academy has no people yet. They are sent by themselves, within minutes of joining.`,
+			note: `The connection to ${name} works, but there are no people here yet. They are sent by themselves, within minutes of joining.`,
 			lastSent: sentOn("Nobody so far"),
 		};
 	}
@@ -234,9 +234,9 @@ const FAILED: Record<string, string> = {
 	permission:
 		"Connecting needs the permission to customize the Salesforce org (Customize Application): Monopane adds its fields there. Ask a Salesforce administrator to connect.",
 	in_use:
-		"This CRM account is connected to another academy or environment on Monopane, or to your organization (which this academy can use instead). Disconnect it there first: what Monopane writes there would overwrite the other's.",
+		"This CRM account is connected to another project or environment on Monopane, or to your organization (which this site can use instead). Disconnect it there first: what Monopane writes there would overwrite the other's.",
 	organization:
-		"This academy uses your organization's CRM connection. Disconnect it here first to connect an account of its own.",
+		"This site uses your organization's CRM connection. Disconnect it here first to connect an account of its own.",
 };
 
 /** What `crm=` (and `reason=`) on the address say, after the CRM sent the admin back. */

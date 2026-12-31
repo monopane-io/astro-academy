@@ -13,11 +13,11 @@ import type { AdminSession } from "./session";
 
 /** Why Monopane refuses a change while the academy asks for approval before publishing. */
 export const APPROVAL_REQUIRED =
-	"This academy publishes content after approval: submit it for review, and an owner or admin publishes it. While something is published or in review, only they change it.";
+	"This site publishes content after approval: submit it for review, and an owner or admin publishes it. While something is published or in review, only they change it.";
 
 /** Why Monopane refuses what would say who is behind a stand-in, while the project hides names. */
 export const NAMES_HIDDEN =
-	"This academy hides people's names, so nobody can be found by email address or profile data, added from a file or renamed here. Use the two words shown for the person instead.";
+	"This site hides people's names, so nobody can be found by email address or profile data, added from a file or renamed here. Use the two words shown for the person instead.";
 
 /** The token has run out or been ended. The page sends the admin to sign in again. */
 export class AdminSignedOut extends Error {

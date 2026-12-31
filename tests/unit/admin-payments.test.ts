@@ -34,7 +34,7 @@ describe("the Payments page", () => {
 			"takes you to Stripe",
 		);
 		expect(paymentsView(connection("live", "not_connected"), false).explanation).toBe(
-			"No Stripe account is connected. An owner or admin of the academy can connect one.",
+			"No Stripe account is connected. An owner or admin of the project can connect one.",
 		);
 	});
 

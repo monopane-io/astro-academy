@@ -171,7 +171,7 @@ test("the tutor shows only while on, says what the courses do not cover, and lea
 		await tutor.getByRole("button", { name: "Ask", exact: true }).click();
 		await streamed;
 		await expect(tutor.locator("[data-tutor-answer]").last()).toHaveText(
-			"I found nothing about that in this academy's courses, so I can't answer it here.",
+			"I found nothing about that in this site's courses, so I can't answer it here.",
 		);
 		await expect(tutor.locator("[data-tutor-new]")).toBeVisible();
 		await passesAxe(page);
@@ -225,7 +225,7 @@ test("the tutor shows only while on, says what the courses do not cover, and lea
 		await box.getByLabel("Ask about the courses").fill("quokka zebra");
 		await box.getByRole("button", { name: "Ask", exact: true }).click();
 		await expect(box.locator("[data-tutor-answer]").last()).toHaveText(
-			"I found nothing about that in this academy's courses, so I can't answer it here.",
+			"I found nothing about that in this site's courses, so I can't answer it here.",
 		);
 		await plain.close();
 	} finally {

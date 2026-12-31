@@ -25,19 +25,19 @@ const { domains, removing, canChange, badgesNamed } = data;
 	<Notice done={data.done} error={data.error} />
 	<PageHeader
 		title="Domain"
-		description="Your academy at an address of your own, such as learn.acme.com, instead of or as well as its address on Monopane."
+		description="Your site at an address of your own, such as learn.acme.com, instead of or as well as its address on Monopane."
 	/>
 	<Tabs label="Settings" items={settingsTabs(Astro.url.pathname)} />
 
 	{
 		!data.address ? (
 			<Alert data-domain-not-hosted>
-				Monopane does not host this academy, so its domain is set wherever it is hosted.
+				Monopane does not host this site, so its domain is set wherever it is hosted.
 			</Alert>
 		) : (
 			<>
 				<p class="mb-8 max-w-prose text-muted-foreground text-sm">
-					Your academy is always at{" "}
+					Your site is always at{" "}
 					<TextLink href={data.address} data-academy-address>{data.address.replace(/^https:\/\//, "")}</TextLink>,
 					whatever domains it has.
 				</p>
@@ -59,7 +59,7 @@ const { domains, removing, canChange, badgesNamed } = data;
 							description={
 								canChange
 									? "Add one below, then set one record at the company that runs your domain's DNS."
-									: "Only the academy's owners and admins can add one."
+									: "Only the project's owners and admins can add one."
 							}
 						/>
 					) : (
@@ -86,14 +86,14 @@ const { domains, removing, canChange, badgesNamed } = data;
 									<div class="flex flex-col gap-4 text-sm">
 										{domain.live ? (
 											<p class="text-muted-foreground">
-												The academy answers on{" "}
+												The site answers on{" "}
 												<TextLink href={`https://${domain.hostname}`}>{domain.hostname}</TextLink>.
 											</p>
 										) : (
 											<>
 												<p class="text-muted-foreground">
 													At the company that runs your domain's DNS, add this record. Once it is in
-													place, the academy answers on {domain.hostname}, usually within the hour.
+													place, the site answers on {domain.hostname}, usually within the hour.
 												</p>
 												{domain.record && (
 													<Facts
@@ -127,7 +127,7 @@ const { domains, removing, canChange, badgesNamed } = data;
 							of={domain.id}
 							fields={{ domainId: domain.id, ...(removing?.id === domain.id ? { anyway: "yes" } : {}) }}
 							question={`Remove ${domain.hostname}?`}
-							consequence={`The academy stops answering on ${domain.hostname} at once. Its DNS record is yours to remove at your DNS provider.${removing?.id === domain.id ? " Open Badges that name it as their issuer stop verifying." : ""}`}
+							consequence={`The site stops answering on ${domain.hostname} at once. Its DNS record is yours to remove at your DNS provider.${removing?.id === domain.id ? " Open Badges that name it as their issuer stop verifying." : ""}`}
 							confirm={removing?.id === domain.id ? "Remove anyway" : "Remove domain"}
 						/>
 					))}
@@ -155,7 +155,7 @@ const { domains, removing, canChange, badgesNamed } = data;
 					</Section>
 				) : (
 					<Alert class="mt-10" data-settings-read-only>
-						Only the academy's owners and admins can add or remove a domain.
+						Only the project's owners and admins can add or remove a domain.
 					</Alert>
 				)}
 			</>

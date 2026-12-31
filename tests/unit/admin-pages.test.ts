@@ -47,13 +47,13 @@ describe("Import brand on the Settings page", () => {
 			logoUrl: "https://knak.com/images/logo.svg",
 			name: "Knak",
 			reasons: {
-				color: "The fill of “Watch a Demo”, the main button in the site's header.",
-				colorScheme: "The site's page is dark (#19191b), so the academy is dark for everyone.",
-				font: "The site sets its text in Telegraf; Monopane does not offer it yet, and Plus Jakarta Sans is the nearest one it has.",
-				radius: "The corners of the site's main button (8px).",
-				tint: "The site's greys are neutral.",
-				logoUrl: "The logo in the site's header, as it shows on its page.",
-				name: "The name the site gives itself.",
+				color: "The fill of “Watch a Demo”, the main button in the website's header.",
+				colorScheme: "The website's page is dark (#19191b), so your site is dark for everyone.",
+				font: "The website sets its text in Telegraf; Monopane does not offer it yet, and Plus Jakarta Sans is the nearest one it has.",
+				radius: "The corners of the website's main button (8px).",
+				tint: "The website's greys are neutral.",
+				logoUrl: "The logo in the website's header, as it shows on its page.",
+				name: "The name the website gives itself.",
 			},
 			sources: {
 				color: { type: "page" },
@@ -318,11 +318,9 @@ describe("Import brand on the Settings page", () => {
 				JSON.stringify({
 					error: {
 						code: "VALIDATION_ERROR",
-						message: "Offer the academy's own language too",
+						message: "Offer the site's own language too",
 						details: {
-							fields: [
-								{ field: "words.languages", message: "Offer the academy's own language too" },
-							],
+							fields: [{ field: "words.languages", message: "Offer the site's own language too" }],
 						},
 					},
 				}),
@@ -339,7 +337,7 @@ describe("Import brand on the Settings page", () => {
 			body: form,
 		});
 		const result = await settingsPage(context);
-		expect(result.data?.errors["words.languages"]).toBe("Offer the academy's own language too");
+		expect(result.data?.errors["words.languages"]).toBe("Offer the site's own language too");
 		expect(result.data?.values["words.language"]).toBe("es");
 		expect(result.data?.values["words.languages"]).toBe("en,de,fr");
 	});
@@ -490,7 +488,7 @@ describe("a person's work details", () => {
 			language: null,
 		});
 		const refused = await save("", { language: "xx" });
-		expect(refused.data?.error).toBe("Choose one of the academy's languages.");
+		expect(refused.data?.error).toBe("Choose one of the site's languages.");
 	});
 
 	it("keep a manager who has no email address when the field was left as it was", async () => {
@@ -570,7 +568,7 @@ describe("a client's training lead on People, Admins", () => {
 				},
 			}),
 		);
-		expect(refused.data?.error).toBe("Choose one of the academy's companies.");
+		expect(refused.data?.error).toBe("Choose one of the companies here.");
 		// The change form stays open with what was sent; the add form keeps its own.
 		expect(refused.data?.change?.userId).toBe("usr_kai");
 		expect(refused.data?.changeValues.company).toBe("acme ltd");

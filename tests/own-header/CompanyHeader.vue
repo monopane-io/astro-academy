@@ -27,7 +27,7 @@ const open = ref(false);
 				Menu
 			</button>
 			<div id="company-menu" class="menu" :class="{ open }">
-				<nav aria-label="Academy">
+				<nav aria-label="Site">
 					<a
 						v-for="page in props.nav.pages"
 						:key="page.href"

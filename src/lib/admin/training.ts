@@ -1134,7 +1134,7 @@ export function remindersPage(context: PageContext): Promise<PageResult<Reminder
 				throw new AdminRequestFailed(400, "Nothing to do.");
 			const academyUrl = text(form, "academyUrl");
 			if (academyUrl && !/^https:\/\/\S+$/.test(academyUrl)) {
-				throw new AdminRequestFailed(400, "Give the academy's address as an https address.");
+				throw new AdminRequestFailed(400, "Give the site's address as an https address.");
 			}
 			await api.send("PUT", "/assignment-settings", {
 				remindersEnabled: text(form, "remindersEnabled") === "on",
@@ -1182,10 +1182,10 @@ export function remindersPage(context: PageContext): Promise<PageResult<Reminder
 					name: "Again while overdue",
 					value: `Every ${plural(stored.overdueEveryDays, "day", "days")}`,
 				},
-				{ name: "From", value: stored.senderName ?? "The academy's name" },
+				{ name: "From", value: stored.senderName ?? "The site's name" },
 				{
-					name: "Academy address",
-					value: stored.academyUrl ?? "The academy's own address",
+					name: "Site address",
+					value: stored.academyUrl ?? "The site's own address",
 				},
 			],
 			limit: stored.email,

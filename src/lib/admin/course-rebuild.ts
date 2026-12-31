@@ -28,7 +28,7 @@ export const REBUILD_PATH = "/admin/courses/rebuild";
 /** Still running after this long, a job was cut short (Monopane restarted under it). */
 const STALLED_SECONDS = 35 * 60;
 
-const AI_OFF = `Rebuilding a course uses AI, which is off in this academy or has used this month's budget. ${WHO_SETS_AI_BUDGET}`;
+const AI_OFF = `Rebuilding a course uses AI, which is off for this site or has used this month's budget. ${WHO_SETS_AI_BUDGET}`;
 
 interface ApiJob<Result> {
 	id: string;

@@ -424,12 +424,12 @@ test.describe("the user pages in other languages", () => {
 		const page = await signedIn(browser, "fr-FR", fr);
 		await page.goto("/courses/academy-tour");
 		await expect(
-			page.getByRole("heading", { level: 1, name: "Visite de cette académie" }),
+			page.getByRole("heading", { level: 1, name: "Visite de ce site" }),
 		).toHaveAttribute("lang", "fr");
 		await page.getByRole("button", { name: fr["courseAction.enrol"] }).click();
 		await page.getByRole("link", { name: "Bienvenue" }).first().click();
 		await expect(page.getByRole("heading", { level: 1, name: "Bienvenue" })).toBeVisible();
-		expect(await langOf(page.getByText("Ce site est une académie."))).toBe("fr");
+		expect(await langOf(page.getByText("Ce site contient des"))).toBe("fr");
 		await expect(page.locator("[data-lesson-not-translated]")).toHaveCount(0);
 		// Not translated yet: in English, marked so, and said once.
 		await page.goto("/courses/academy-tour");

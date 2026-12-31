@@ -26,7 +26,7 @@ const LARGEST_DOCUMENT = 10 * 1024 * 1024;
 /** Still running after this long, a draft was cut short (Monopane restarted under it). */
 const DRAFT_STALLED_SECONDS = 10 * 60;
 
-const AI_OFF = `Drafting a course uses AI, which is off in this academy or has used this month's budget. ${WHO_SETS_AI_BUDGET}`;
+const AI_OFF = `Drafting a course uses AI, which is off for this site or has used this month's budget. ${WHO_SETS_AI_BUDGET}`;
 
 /** What Monopane read of the document. */
 interface Source {

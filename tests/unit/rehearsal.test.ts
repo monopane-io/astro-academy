@@ -101,7 +101,7 @@ describe("a course's rehearsal", () => {
 
 	it("says there is no AI budget, or that it is spent, before the press", async () => {
 		const off = await open({ "GET /ai/budget": { monthlyLimit: 0, spent: 0 } });
-		expect(off.view?.budget).toMatch(/off in this academy. An owner or admin .* in Settings\.$/);
+		expect(off.view?.budget).toMatch(/off for this site. An owner or admin .* in Settings\.$/);
 		const spent = await open({ "GET /ai/budget": { monthlyLimit: 5, spent: 5.2 } });
 		expect(spent.view?.budget).toMatch(/budget is spent. An owner or admin/);
 		// The organization's included AI pays with no budget set.

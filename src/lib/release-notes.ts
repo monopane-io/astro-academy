@@ -1,5 +1,5 @@
 /**
- * What changed in the academy, in plain words, for the people who run it.
+ * What changed in the site, in plain words, for the people who run it.
  *
  * When Monopane runs the academy from a template, it moves it to each new
  * version by itself, and the admin area's Overview shows these notes, so
@@ -19,6 +19,13 @@ export interface ReleaseNote {
 }
 
 export const RELEASE_NOTES: readonly ReleaseNote[] = [
+	{
+		date: "2026-12-31",
+		changes: [
+			"The pages and the admin area no longer say academy, in any language. They say site, or our team where a person does something. Your site's own name stays as you wrote it.",
+			"Beside a logo that already writes your company's name, the header shows the logo alone, unless you named your site your company's name and Academy.",
+		],
+	},
 	{
 		date: "2026-12-30",
 		changes: [

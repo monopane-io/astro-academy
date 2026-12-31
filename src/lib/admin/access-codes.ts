@@ -362,7 +362,7 @@ async function buyerOf(api: AdminApi, email: string): Promise<string | null> {
 	if (!user) {
 		throw new AdminRequestFailed(
 			400,
-			"Nobody in the academy has that email address. The buyer signs in to the academy once first.",
+			"Nobody here has that email address. The buyer signs in to the site once first.",
 		);
 	}
 	return user.id;

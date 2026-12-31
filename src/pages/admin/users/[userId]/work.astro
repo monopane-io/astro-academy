@@ -68,7 +68,7 @@ const back = `/admin/users/${data.userId}`;
 					hint={
 						data.unaddressedManager
 							? `Their manager is ${data.unaddressedManager}, who has no email address. Leave this empty to keep them.`
-							: "Someone in the academy. They see this person's required training and progress on their own page."
+							: "Someone here. They see this person's required training and progress on their own page."
 					}
 				/>
 				{data.unaddressedManager && <Checkbox label="No manager" name="noManager" checked={data.removeManager} />}
@@ -76,9 +76,9 @@ const back = `/admin/users/${data.userId}`;
 					label="Language"
 					name="language"
 					as="select"
-					hint="The language of the emails the academy sends them: sign-in links and training reminders."
+					hint="The language of the emails they are sent: sign-in links and training reminders."
 				>
-					<option value="" selected={!values.language}>Not set: the academy's</option>
+					<option value="" selected={!values.language}>Not set: the site's</option>
 					{data.languages.map((language) => (
 						<option value={language.value} selected={values.language === language.value}>
 							{language.label}

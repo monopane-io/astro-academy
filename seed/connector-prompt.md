@@ -6,10 +6,10 @@ The prompt below creates the same demo courses and path as `npm run seed`. Paste
 
 ```text
 In my Monopane project, create a course with the slug "academy-tour", titled
-"A tour of this academy". Description: "Ten minutes on how courses, lessons,
+"A tour of this site". Description: "Ten minutes on how courses, lessons,
 quizzes and credentials work here. Finish it to earn your first credential."
 
-Level: beginner. Language: en. Audience: "Anyone new to this academy".
+Level: beginner. Language: en. Audience: "Anyone new to this site".
 Objectives: "Find your way around a course and its lessons", "Take a quiz and
 see how it is marked", "Earn a credential and check one".
 
@@ -73,8 +73,8 @@ required and some optional; completing every required course completes the
 path and earns a certificate; in a path taken in order a course opens when
 the required ones before it are completed. Publish it.
 
-Last, create a learning path with the slug "academy-basics", titled "Academy
-basics", taken in order, with the courses "academy-tour" and then
+Last, create a learning path with the slug "academy-basics", titled "First
+steps", taken in order, with the courses "academy-tour" and then
 "taking-a-path", both required. Publish the path.
 ```
 

@@ -119,7 +119,7 @@ test.describe("the admin area's settings", () => {
 		// The academy in French alone (#605): the preview's pages are French.
 		await form.getByLabel("Home page heading").fill("Only in the preview");
 		await expect(form.getByRole("checkbox", { name: "English" })).toBeChecked();
-		await form.getByLabel("The academy's language").selectOption("fr");
+		await form.getByLabel("The site's language").selectOption("fr");
 		await form.getByRole("checkbox", { name: "French" }).check();
 		await form.getByRole("checkbox", { name: "English" }).uncheck();
 		const opened = page.context().waitForEvent("page");
@@ -142,7 +142,7 @@ test.describe("the admin area's settings", () => {
 		await expect(page.locator("[data-admin-done]")).toContainText("Draft discarded");
 		await expect(page.locator("[data-settings-draft]")).toHaveCount(0);
 		await expect(form.getByLabel("Home page heading")).toHaveValue("Before");
-		await expect(form.getByLabel("The academy's language")).toHaveValue("en");
+		await expect(form.getByLabel("The site's language")).toHaveValue("en");
 		await headingOn(preview, PREVIEW, "Before");
 
 		// A bad value is refused next to its field, and nothing is saved.
@@ -222,7 +222,7 @@ test.describe("the admin area's settings", () => {
 		// A template's academy: its agent commits to the source Monopane keeps (#704).
 		const prompt = again.locator("[data-own-header]").getByLabel("Prompt for your coding agent");
 		await expect(prompt).toHaveValue(
-			/The academy's source: https?:\/\/\S+\/projects\/\S+\/source\/commits /,
+			/The site's source: https?:\/\/\S+\/projects\/\S+\/source\/commits /,
 		);
 		await expect(prompt).toHaveValue(/commit the files you changed on top of the newest commit/);
 		await context.close();

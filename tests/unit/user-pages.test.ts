@@ -689,8 +689,7 @@ describe("the tutor", () => {
 		});
 		const result = await lessonPage(context);
 		expect(result.data?.tutor).toMatchObject({
-			error:
-				"The tutor has used this month's allowance. Ask again next month, or ask the academy's team.",
+			error: "The tutor has used this month's allowance. Ask again next month, or ask our team.",
 			typed: "What is a join?",
 		});
 	});
@@ -715,9 +714,7 @@ describe("a sign-in link to a connection", () => {
 			),
 		});
 		const result = await signInPage(signedOut());
-		expect(result.data?.error).toBe(
-			"This sign-in link is not one this academy knows. Sign in below.",
-		);
+		expect(result.data?.error).toBe("This sign-in link is not one this site knows. Sign in below.");
 	});
 
 	it("still says to try again when Monopane answers an error", async () => {

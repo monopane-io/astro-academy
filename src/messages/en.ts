@@ -16,7 +16,7 @@ export default {
 	"level.intermediate": "Intermediate",
 	"level.advanced": "Advanced",
 	"languages.label": "Language",
-	// The academy's navigation (lib/academy-nav.ts), the footer and the layouts
+	// The site's navigation (lib/academy-nav.ts), the footer and the layouts
 	"nav.courses": "Courses",
 	"nav.myLearning": "My learning",
 	"nav.leaderboard": "Leaderboard",
@@ -114,16 +114,15 @@ export default {
 	"serverError.retry": "Try again",
 	"serverError.allCourses": "See all courses",
 	"busy.title": "Busy right now",
-	"busy.text":
-		"Too many people are using the academy at this moment. Wait a minute, then try again.",
+	"busy.text": "Too many people are using this site at this moment. Wait a minute, then try again.",
 	"signIn.title": "Sign in",
 	"signIn.elsewhere":
-		"You sign in to this academy from your account with us. Sign in there, then follow its link to the academy.",
+		"You sign in to this site from your account with us. Sign in there, then follow its link back here.",
 	"signIn.linkSent":
 		"If that address can receive email, a sign-in link is on its way. It works once and expires in 15 minutes.",
 	"signIn.linkSentInvited":
-		"If this academy knows that address, a sign-in link is on its way. It works once and expires in 15 minutes. If none arrives within a few minutes, try again in an hour.",
-	"signIn.demo": "Enter a name and an email address to try the academy. Nothing is sent to you.",
+		"If this site knows that address, a sign-in link is on its way. It works once and expires in 15 minutes. If none arrives within a few minutes, try again in an hour.",
+	"signIn.demo": "Enter a name and an email address to try this site. Nothing is sent to you.",
 	"signIn.intro": "Enter your email address and we will send you a link that signs you in.",
 	"signIn.name": "Your name",
 	"signIn.email": "Email address",
@@ -144,7 +143,7 @@ export default {
 	"authJwt.title": "Sign in",
 	"authJwt.failed": "This sign-in link did not work. It may have expired or been used already.",
 	"authJwt.signInAgain": "Sign in again",
-	"authJwt.goBack": "Go back to your account with us and follow its link to the academy again.",
+	"authJwt.goBack": "Go back to your account with us and follow its link back here again.",
 	"authVerify.title": "Sign in",
 	"authVerify.failed": "This sign-in link has been used or has expired.",
 	"authVerify.newLink": "Ask for a new link",
@@ -195,7 +194,7 @@ export default {
 	"myLearning.markRead": "Mark as read",
 	"myLearning.replyEmails": "Reply emails",
 	"myLearning.replyEmailsText":
-		"When someone replies in a discussion you started or took part in, the academy can email you, once a day at most.",
+		"When someone replies in a discussion you started or took part in, this site can email you, once a day at most.",
 	"myLearning.replyEmailsToggle": "Email me new replies",
 	"myLearning.save": "Save",
 	"myLearning.team": "Your team",
@@ -214,7 +213,7 @@ export default {
 	"myLearning.redeemButton": "Redeem a code",
 	"myLearning.agent": "Learn with your AI agent",
 	"myLearning.agentText":
-		"Connect Claude, Cursor or another agent to this academy, and it can find courses for you, teach them one lesson at a time and take the quizzes with you.",
+		"Connect Claude, Cursor or another agent to this site, and it can find courses for you, teach them one lesson at a time and take the quizzes with you.",
 	"myLearning.agentButton": "Connect your agent",
 	"connectAgent.title": "Connect your agent",
 	"connectAgent.intro":
@@ -242,7 +241,7 @@ export default {
 	"connectAgent.agents": "Connected agents",
 	"connectAgent.noAgents": "No agents connected",
 	"connectAgent.noAgentsText":
-		"An agent you allow after adding this academy by its address shows here until you disconnect it.",
+		"An agent you allow after adding this site by its address shows here until you disconnect it.",
 	"connectAgent.disconnect": "Disconnect",
 	"connectAgent.disconnectAgent": "Disconnect {name}",
 	"connectAgent.disconnectQuestion": "Disconnect {name}?",
@@ -253,12 +252,12 @@ export default {
 	"connectPage.can":
 		"If you allow it, it can find courses here, teach you one lesson at a time, take quizzes with you and record your progress, as you. It does not see anyone else's learning. You can disconnect it at any time from Connect your agent.",
 	"connectPage.unverified":
-		"{client} gave itself this name: nobody has checked who made it. Allow it only if you just added this academy to your agent.",
+		"{client} gave itself this name: nobody has checked who made it. Allow it only if you just added this site to your agent.",
 	"connectPage.returnsTo": "Your answer takes you back to {host}.",
 	"connectPage.allow": "Allow",
 	"connectPage.deny": "Deny",
 	"connectPage.ended":
-		"This request has ended: it was answered already, or it waited too long. Add the academy to your agent again to start over.",
+		"This request has ended: it was answered already, or it waited too long. Add this site to your agent again to start over.",
 	"agent.whereClaudeCode": "Run in a terminal",
 	"agent.whereClaudeDesktop":
 		"In claude_desktop_config.json (Settings, Developer, Edit config), then restart it",
@@ -292,8 +291,7 @@ export default {
 	"seats.useConsequence":
 		"You are enrolled in the course with it. A seat someone used stays theirs: it cannot be handed to anyone else or refunded.",
 	"seats.email": "Email a seat",
-	"seats.emailText":
-		"The academy emails the next unused seat's link, with the course and your name.",
+	"seats.emailText": "We email the next unused seat's link, with the course and your name.",
 	"seats.emailAddress": "Their email address",
 	"seats.buyMore": "Buy more seats",
 	"seats.buyMoreText": "They are added here, beside these.",
@@ -321,7 +319,7 @@ export default {
 	"leaderboard.hiddenText":
 		"Nobody else sees your name or points. Your points still count for you.",
 	"leaderboard.shown": "You are on the leaderboard",
-	"leaderboard.shownText": "Everyone signed in to the academy can see you and your points here.",
+	"leaderboard.shownText": "Everyone signed in to this site can see you and your points here.",
 	"leaderboard.hideMe": "Hide me from the leaderboard",
 	"leaderboard.showMe": "Show me on the leaderboard",
 	"leaderboard.rank": {
@@ -703,7 +701,7 @@ export default {
 	"survey.thanks": "Thank you for your answers.",
 	"survey.change": "Change your answers",
 	"survey.anonymous": "Your answers are kept without your name, and cannot be changed once sent.",
-	"survey.named": "The academy sees your name with your answers.",
+	"survey.named": "Our team sees your name with your answers.",
 	"survey.optional": "(optional)",
 	"survey.outOfFive": "{n} out of 5",
 	"survey.lowest": "lowest",
@@ -713,14 +711,14 @@ export default {
 	"tutor.title": "Ask the tutor",
 	"tutor.newConversation": "Start a new conversation",
 	"tutor.disclaimer":
-		"Answers come from this academy's courses, with the lessons they come from. Written by AI and can be wrong: the lessons are what count.",
+		"Answers come from the courses here, with the lessons they come from. Written by AI and can be wrong: the lessons are what count.",
 	"tutor.conversation": "This conversation",
 	"tutor.sources": "Lessons this answer comes from",
 	"tutor.askAboutLesson": "Ask about this lesson",
 	"tutor.askAboutCourses": "Ask about the courses",
 	"tutor.ask": "Ask",
 	"tutor.budgetReached":
-		"The tutor has used this month's allowance. Ask again next month, or ask the academy's team.",
+		"The tutor has used this month's allowance. Ask again next month, or ask our team.",
 	"tutor.tooLong": "Ask in 2,000 characters or fewer.",
 	"tutor.writeFirst": "Write a question first.",
 	"tutor.notNow": "The tutor could not answer just now. Try again in a moment.",
@@ -731,23 +729,23 @@ export default {
 	"discussion.reasonOther": "Something else",
 	"discussion.refusedClosed": "This discussion is closed to new posts.",
 	"discussion.refusedBlocked":
-		"The academy has stopped you from posting in its discussions. You can still read them.",
+		"Our team has stopped you from posting in discussions. You can still read them.",
 	"discussion.refusedDropped": "You are no longer enrolled in this course.",
-	"discussion.refusedDeactivated": "Your access to the academy has ended.",
+	"discussion.refusedDeactivated": "Your access to this site has ended.",
 	"discussion.refusedTooFast":
 		"You have posted a lot in the last hour. Wait a while, then try again.",
 	"discussion.refusedAlreadyReported":
-		"You have already reported this post. The academy will look at it.",
+		"You have already reported this post. Our team will look at it.",
 	"discussion.refusedOwnPost": "You cannot report your own post.",
 	"discussion.refusedNotFound": "That post is no longer there.",
 	"discussion.refusedOther": "That did not work. Check what you wrote and try again.",
 	"discussion.donePosted": "Posted",
 	"discussion.doneEdited": "Post changed",
 	"discussion.doneDeleted": "Post deleted",
-	"discussion.doneReported": "Thank you. The academy will look at this post.",
+	"discussion.doneReported": "Thank you. Our team will look at this post.",
 	"discussion.postDeleted": "This post was deleted.",
-	"discussion.hiddenMine": "The academy has hidden this post: only you and the academy see it.",
-	"discussion.hidden": "Hidden by the academy.",
+	"discussion.hiddenMine": "Our team has hidden this post: only you and the team see it.",
+	"discussion.hidden": "Hidden by the team.",
 	"discussion.readOnly": "This discussion is closed to new posts. You can still read it.",
 	"discussion.cannotPost": "You can read this discussion, but not post in it.",
 	"discussion.startAboutLesson": "Start a thread about this lesson",
@@ -777,7 +775,7 @@ export default {
 	"discussionPost.whyReport": "Why are you reporting this post?",
 	"discussionPost.anythingToAdd": "Anything to add",
 	"discussionPost.reportPrivacy":
-		"The academy sees your report. The person who wrote the post is not told who reported it.",
+		"Our team sees your report. The person who wrote the post is not told who reported it.",
 	"discussionPost.cancel": "Cancel",
 	"discussionPost.deleteName": "your post",
 	"discussionPost.deleteConsequence":
@@ -840,7 +838,7 @@ export default {
 	"linkPage.invalid":
 		"This link has expired or is not complete. Open the course in your learning system again and follow its link.",
 	"linkPage.another":
-		"Progress from there already counts for another account here. Ask the academy to remove that link first.",
+		"Progress from there already counts for another account here. Ask our team to remove that link first.",
 	"linkPage.notHere": "This account cannot be linked. Sign in with your own account here.",
 	"redeemPage.noCode": "Type the access code you were given.",
 	"redeemPage.notFound": "There is no such access code. Check it and try again.",
@@ -857,9 +855,9 @@ export default {
 	"seatsPage.replaced": "Code replaced. The old one no longer works.",
 	"seatsPage.used": "Someone has used that seat already: it stays theirs.",
 	"seatsPage.notYours": "That code is no longer one of your seats.",
-	"seatsPage.off": "The academy has turned these seats off. Ask the academy about them.",
+	"seatsPage.off": "Our team has turned these seats off. Ask us about them.",
 	"seatsPage.expired":
-		"These seats can no longer be used: their end date has passed. Ask the academy.",
+		"These seats can no longer be used: their end date has passed. Ask our team.",
 	"seatsPage.full": "Every seat has been used.",
 	"seatsPage.notTheBuyer": "Only the person who bought these seats hands them out.",
 	"seatsPage.tooManyCodes":
@@ -867,9 +865,9 @@ export default {
 	"seatsPage.emailLimit":
 		"Too many emails have been sent for now. Copy the seat's link and send it yourself, or try later.",
 	"seatsPage.linkNotHosted":
-		"This academy cannot email seats from this address. Copy the seat's link and send it yourself.",
+		"This site cannot email seats from this address. Copy the seat's link and send it yourself.",
 	"seatsPage.emailNotConfigured":
-		"Emails cannot be sent from this academy right now. Copy the seat's link instead.",
+		"Emails cannot be sent from this site right now. Copy the seat's link instead.",
 	"seatsPage.emailUnavailable": "The email could not be sent just now. Try again in a while.",
 	"seatsPage.noSeat": "Every seat has been sent or used. Replace a sent one to send it again.",
 	"seatsPage.noEmail": "Give the email address to send the seat to.",
@@ -886,7 +884,7 @@ export default {
 	"lessonPage.providerWithdrawn":
 		"This course is no longer offered by its provider, so it cannot be started. What you did in it is kept.",
 	"lessonPage.providerNotConnected":
-		"This course cannot be started at the moment. The academy's team has been told how to fix it.",
+		"This course cannot be started at the moment. Our team has been told how to fix it.",
 	"lessonPage.providerRefused": "The provider would not open this course.",
 	"lessonPage.providerUnavailable": "The provider could not be reached. Try again in a moment.",
 	"lessonPage.theProvider": "the provider",
@@ -986,9 +984,9 @@ export default {
 	"signInPage.emailUnavailable":
 		"Signing in by email is not available right now. The email was not sent.",
 	"signInPage.unavailable": "Signing in is not available right now. Try again in a few minutes.",
-	"signInPage.unknownConnection": "This sign-in link is not one this academy knows. Sign in below.",
+	"signInPage.unknownConnection": "This sign-in link is not one this site knows. Sign in below.",
 	"signInPage.companyOnly":
-		"This academy signs people in through their company. Use your work email address, or ask the people who run the academy.",
+		"This site signs people in through their company. Use your work email address, or ask the people who run this site.",
 	// Seats bought for an organization's own LMS (lib/pages.ts, lib/selling.ts, the seats page)
 	"seats.lmsFor": "For {company}, in your own LMS. {summary}.",
 	"seats.lmsNobody": "Nobody has opened the course from your LMS yet.",
@@ -1006,7 +1004,7 @@ export default {
 		one: "{used} of {count} seat used",
 		other: "{used} of {count} seats used",
 	},
-	"seatsPage.lmsOff": "{used}: turned off by the academy",
+	"seatsPage.lmsOff": "{used}: turned off by the team",
 	"seatsPage.lmsUntil": "{used}, until {date}",
 	"seatsPage.lmsEnded": "{used}, ended {date}",
 	"selling.forDays": { one: "{price}, for a day", other: "{price}, for {count} days" },

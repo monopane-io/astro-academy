@@ -1330,7 +1330,7 @@ test.describe("the learners' pages, to WCAG 2.2 AA", () => {
 		await points.getByLabel("Award points").setChecked(true);
 		await points.getByLabel("Show a leaderboard to signed-in people").setChecked(true);
 		await points.getByRole("button", { name: "Save" }).click();
-		await expect(owner.getByText("Saved: the academy shows it now")).toBeVisible();
+		await expect(owner.getByText("Saved: the site shows it now")).toBeVisible();
 		await owner.context().close();
 
 		const findings: Finding[] = [];

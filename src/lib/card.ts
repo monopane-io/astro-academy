@@ -15,7 +15,7 @@ import { cached } from "./monopane";
  * 630 pixels. It is drawn from the same parts as a course's cover
  * (src/lib/covers.ts): the cover's colour, the logo cropped large off the
  * edge (or the academy's first letter), or the company's own shape
- * (src/lib/kit.ts), the logo beside the academy's name, and the page's title,
+ * (src/lib/kit.ts), the logo beside the site's name, and the page's title,
  * set in a serif when the academy's headings are.
  * Satori lays it out and resvg draws it, both as WebAssembly, so it is made
  * on the server with nothing else to call.
@@ -140,7 +140,7 @@ export async function renderCard(card: Card): Promise<Uint8Array> {
 
 async function draw(card: Card, logo: string | null): Promise<Uint8Array> {
 	const title = drawnWords(card.title);
-	const name = drawnWords((logo && card.short) || card.name);
+	const name = drawnWords((logo ? card.short : undefined) ?? card.name);
 	const face = card.serif ? "heading" : "text";
 	const tree = box(
 		{

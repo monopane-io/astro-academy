@@ -22,7 +22,7 @@ const canChange = await mayChange(Astro, "project.content.write");
 ---
 
 <Admin title="Overview" minutesLeft={data.minutesLeft}>
-	<PageHeader title="Overview" description="How the academy is doing.">
+	<PageHeader title="Overview" description="How it is going, for the people who learn here.">
 		{canChange && <Button slot="actions" variant="primary" href="/admin/courses/new">Create course</Button>}
 	</PageHeader>
 
@@ -56,7 +56,7 @@ const canChange = await mayChange(Astro, "project.content.write");
 
 	{
 		canChange && !data.setUp && (
-			<Section title="Set up your academy" id="set-up">
+			<Section title="Set up your site" id="set-up">
 				<Card class="max-w-form">
 					<Checklist steps={data.steps} data-admin-checklist />
 				</Card>
@@ -113,7 +113,7 @@ const canChange = await mayChange(Astro, "project.content.write");
 			<Section
 				title="What's new"
 				id="whats-new"
-				description={`Monopane keeps your academy up to date: each new version reaches your preview address first, then goes live.${data.whatsNew.version ? ` This is version ${data.whatsNew.version.slice(0, 8)}.` : ""}`}
+				description={`Monopane keeps your site up to date: each new version reaches your preview address first, then goes live.${data.whatsNew.version ? ` This is version ${data.whatsNew.version.slice(0, 8)}.` : ""}`}
 			>
 				<Card>
 					<Feed items={data.whatsNew.changes} data-admin-whats-new />
@@ -129,7 +129,7 @@ const canChange = await mayChange(Astro, "project.content.write");
 				<Empty
 					icon="users"
 					title="Nobody has signed in yet"
-					description="People appear here the first time they sign in to the academy."
+					description="People appear here the first time they sign in to the site."
 				/>
 			) : (
 				<Table

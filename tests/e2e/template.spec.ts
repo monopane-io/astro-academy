@@ -83,7 +83,7 @@ test.describe("an academy run from a template", () => {
 			...original,
 			words: {
 				...original.words,
-				name: "Template Academy",
+				name: "Template Training",
 				heading: "Learn with the template",
 				text: "Courses for our customers.",
 				termsUrl: "https://example.com/terms",
@@ -99,7 +99,7 @@ test.describe("an academy run from a template", () => {
 			await expect(page.getByRole("heading", { level: 1 })).toHaveText("Learn with the template");
 		}).toPass({ timeout: 30_000 });
 		// The name is in the header twice: beside the logo, and in the phone's menu.
-		await expect(page.getByRole("banner").getByText("Template Academy").first()).toBeVisible();
+		await expect(page.getByRole("banner").getByText("Template Training").first()).toBeVisible();
 		// Under the heading, and again in the footer.
 		await expect(page.getByText("Courses for our customers.").first()).toBeVisible();
 		await expect(page.getByRole("contentinfo").locator("[data-terms-link]")).toHaveAttribute(

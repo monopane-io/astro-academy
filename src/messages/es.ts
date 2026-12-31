@@ -14,7 +14,7 @@ export default {
 	"level.intermediate": "Intermedio",
 	"level.advanced": "Avanzado",
 	"languages.label": "Idioma",
-	// The academy's navigation (lib/academy-nav.ts), the footer and the layouts
+	// The site's navigation (lib/academy-nav.ts), the footer and the layouts
 	"nav.courses": "Cursos",
 	"nav.myLearning": "Mi aprendizaje",
 	"nav.leaderboard": "Clasificación",
@@ -113,16 +113,16 @@ export default {
 	"serverError.allCourses": "Ver todos los cursos",
 	"busy.title": "Ocupado en este momento",
 	"busy.text":
-		"Hay demasiadas personas usando la academia en este momento. Espera un minuto y vuelve a intentarlo.",
+		"Hay demasiadas personas usando este sitio en este momento. Espera un minuto y vuelve a intentarlo.",
 	"signIn.title": "Iniciar sesión",
 	"signIn.elsewhere":
-		"Inicias sesión en esta academia desde tu cuenta con nosotros. Inicia sesión allí y sigue su enlace a la academia.",
+		"Inicias sesión en este sitio desde tu cuenta con nosotros. Inicia sesión allí y sigue su enlace para volver aquí.",
 	"signIn.linkSent":
 		"Si esa dirección puede recibir correo, un enlace para iniciar sesión va de camino. Funciona una vez y caduca en 15 minutos.",
 	"signIn.linkSentInvited":
-		"Si esta academia conoce esa dirección, un enlace para iniciar sesión va de camino. Funciona una vez y caduca en 15 minutos. Si no llega nada en unos minutos, inténtalo de nuevo dentro de una hora.",
+		"Si este sitio conoce esa dirección, un enlace para iniciar sesión va de camino. Funciona una vez y caduca en 15 minutos. Si no llega nada en unos minutos, inténtalo de nuevo dentro de una hora.",
 	"signIn.demo":
-		"Escribe un nombre y una dirección de correo para probar la academia. No se te envía nada.",
+		"Escribe un nombre y una dirección de correo para probar este sitio. No se te envía nada.",
 	"signIn.intro": "Escribe tu dirección de correo y te enviaremos un enlace para iniciar sesión.",
 	"signIn.name": "Tu nombre",
 	"signIn.email": "Correo electrónico",
@@ -144,7 +144,7 @@ export default {
 	"authJwt.failed":
 		"Este enlace para iniciar sesión no funcionó. Puede que haya caducado o que ya se haya usado.",
 	"authJwt.signInAgain": "Volver a iniciar sesión",
-	"authJwt.goBack": "Vuelve a tu cuenta con nosotros y sigue de nuevo su enlace a la academia.",
+	"authJwt.goBack": "Vuelve a tu cuenta con nosotros y sigue de nuevo su enlace para volver aquí.",
 	"authVerify.title": "Iniciar sesión",
 	"authVerify.failed": "Este enlace para iniciar sesión ya se usó o ha caducado.",
 	"authVerify.newLink": "Pedir un enlace nuevo",
@@ -197,7 +197,7 @@ export default {
 	"myLearning.markRead": "Marcar como leído",
 	"myLearning.replyEmails": "Correos de respuestas",
 	"myLearning.replyEmailsText":
-		"Cuando alguien responda en una discusión que empezaste o en la que participaste, la academia puede enviarte un correo, como mucho una vez al día.",
+		"Cuando alguien responda en una discusión que empezaste o en la que participaste, este sitio puede enviarte un correo, como mucho una vez al día.",
 	"myLearning.replyEmailsToggle": "Enviarme las nuevas respuestas por correo",
 	"myLearning.save": "Guardar",
 	"myLearning.team": "Tu equipo",
@@ -216,7 +216,7 @@ export default {
 	"myLearning.redeemButton": "Canjear un código",
 	"myLearning.agent": "Aprender con tu agente de IA",
 	"myLearning.agentText":
-		"Conecta Claude, Cursor u otro agente a esta academia y podrá buscar cursos para ti, enseñártelos lección a lección y hacer los cuestionarios contigo.",
+		"Conecta Claude, Cursor u otro agente a este sitio y podrá buscar cursos para ti, enseñártelos lección a lección y hacer los cuestionarios contigo.",
 	"myLearning.agentButton": "Conectar tu agente",
 	"connectAgent.title": "Conectar tu agente",
 	"connectAgent.intro":
@@ -245,7 +245,7 @@ export default {
 	"connectAgent.agents": "Agentes conectados",
 	"connectAgent.noAgents": "No hay agentes conectados",
 	"connectAgent.noAgentsText":
-		"Un agente que permitas después de añadir esta academia por su dirección aparece aquí hasta que lo desconectes.",
+		"Un agente que permitas después de añadir este sitio por su dirección aparece aquí hasta que lo desconectes.",
 	"connectAgent.disconnect": "Desconectar",
 	"connectAgent.disconnectAgent": "Desconectar {name}",
 	"connectAgent.disconnectQuestion": "¿Desconectar {name}?",
@@ -256,12 +256,12 @@ export default {
 	"connectPage.can":
 		"Si lo permites, podrá buscar cursos aquí, enseñarte una lección cada vez, hacer los cuestionarios contigo y registrar tu progreso, como si fueras tú. No ve el aprendizaje de nadie más. Puedes desconectarlo cuando quieras desde Conectar tu agente.",
 	"connectPage.unverified":
-		"{client} se dio este nombre a sí mismo: nadie ha comprobado quién lo hizo. Permítelo solo si acabas de añadir esta academia a tu agente.",
+		"{client} se dio este nombre a sí mismo: nadie ha comprobado quién lo hizo. Permítelo solo si acabas de añadir este sitio a tu agente.",
 	"connectPage.returnsTo": "Tu respuesta te lleva de vuelta a {host}.",
 	"connectPage.allow": "Permitir",
 	"connectPage.deny": "Rechazar",
 	"connectPage.ended":
-		"Esta solicitud ha terminado: ya se respondió o esperó demasiado. Vuelve a añadir la academia a tu agente para empezar de nuevo.",
+		"Esta solicitud ha terminado: ya se respondió o esperó demasiado. Vuelve a añadir este sitio a tu agente para empezar de nuevo.",
 	"agent.whereClaudeCode": "Ejecutar en una terminal",
 	"agent.whereClaudeDesktop":
 		"En claude_desktop_config.json (Settings, Developer, Edit config), y después reiníciala",
@@ -297,7 +297,7 @@ export default {
 		"Te inscribes en el curso con ella. Una plaza usada sigue siendo de quien la usó: no se puede dar a nadie más ni reembolsar.",
 	"seats.email": "Enviar una plaza por correo",
 	"seats.emailText":
-		"La academia envía por correo el enlace de la siguiente plaza sin usar, con el curso y tu nombre.",
+		"Enviamos por correo el enlace de la siguiente plaza sin usar, con el curso y tu nombre.",
 	"seats.emailAddress": "Su dirección de correo",
 	"seats.buyMore": "Comprar más plazas",
 	"seats.buyMoreText": "Se añaden aquí, junto a estas.",
@@ -330,7 +330,7 @@ export default {
 		"Nadie más ve tu nombre ni tus puntos. Tus puntos siguen contando para ti.",
 	"leaderboard.shown": "Apareces en la clasificación",
 	"leaderboard.shownText":
-		"Cualquiera que haya iniciado sesión en la academia puede verte aquí con tus puntos.",
+		"Cualquiera que haya iniciado sesión en este sitio puede verte aquí con tus puntos.",
 	"leaderboard.hideMe": "Ocultarme de la clasificación",
 	"leaderboard.showMe": "Mostrarme en la clasificación",
 	"leaderboard.rank": {
@@ -719,7 +719,7 @@ export default {
 	"survey.change": "Cambiar tus respuestas",
 	"survey.anonymous":
 		"Tus respuestas se guardan sin tu nombre y no se pueden cambiar una vez enviadas.",
-	"survey.named": "La academia ve tu nombre junto a tus respuestas.",
+	"survey.named": "Nuestro equipo ve tu nombre junto a tus respuestas.",
 	"survey.optional": "(opcional)",
 	"survey.outOfFive": "{n} de 5",
 	"survey.lowest": "lo más bajo",
@@ -729,14 +729,14 @@ export default {
 	"tutor.title": "Preguntar al tutor",
 	"tutor.newConversation": "Empezar una conversación nueva",
 	"tutor.disclaimer":
-		"Las respuestas salen de los cursos de esta academia, con las lecciones de las que proceden. Las escribe una IA y pueden tener errores: lo que cuenta son las lecciones.",
+		"Las respuestas salen de los cursos de este sitio, con las lecciones de las que proceden. Las escribe una IA y pueden tener errores: lo que cuenta son las lecciones.",
 	"tutor.conversation": "Esta conversación",
 	"tutor.sources": "Lecciones de las que sale esta respuesta",
 	"tutor.askAboutLesson": "Preguntar sobre esta lección",
 	"tutor.askAboutCourses": "Preguntar sobre los cursos",
 	"tutor.ask": "Preguntar",
 	"tutor.budgetReached":
-		"El tutor ha agotado el cupo de este mes. Vuelve a preguntar el mes que viene o pregunta al equipo de la academia.",
+		"El tutor ha agotado el cupo de este mes. Vuelve a preguntar el mes que viene o pregunta a nuestro equipo.",
 	"tutor.tooLong": "Pregunta en 2000 caracteres como máximo.",
 	"tutor.writeFirst": "Primero escribe una pregunta.",
 	"tutor.notNow": "El tutor no ha podido responder ahora. Inténtalo de nuevo en un momento.",
@@ -747,24 +747,24 @@ export default {
 	"discussion.reasonOther": "Otra cosa",
 	"discussion.refusedClosed": "Esta discusión ya no admite publicaciones nuevas.",
 	"discussion.refusedBlocked":
-		"La academia te ha impedido publicar en sus discusiones. Puedes seguir leyéndolas.",
+		"Nuestro equipo te ha impedido publicar en las discusiones. Puedes seguir leyéndolas.",
 	"discussion.refusedDropped": "Ya no estás inscrito en este curso.",
-	"discussion.refusedDeactivated": "Tu acceso a la academia ha terminado.",
+	"discussion.refusedDeactivated": "Tu acceso a este sitio ha terminado.",
 	"discussion.refusedTooFast":
 		"Has publicado mucho en la última hora. Espera un rato e inténtalo de nuevo.",
 	"discussion.refusedAlreadyReported":
-		"Ya has denunciado esta publicación. La academia la revisará.",
+		"Ya has denunciado esta publicación. Nuestro equipo la revisará.",
 	"discussion.refusedOwnPost": "No puedes denunciar tu propia publicación.",
 	"discussion.refusedNotFound": "Esa publicación ya no está.",
 	"discussion.refusedOther": "No ha funcionado. Revisa lo que has escrito e inténtalo de nuevo.",
 	"discussion.donePosted": "Publicado",
 	"discussion.doneEdited": "Publicación cambiada",
 	"discussion.doneDeleted": "Publicación eliminada",
-	"discussion.doneReported": "Gracias. La academia revisará esta publicación.",
+	"discussion.doneReported": "Gracias. Nuestro equipo revisará esta publicación.",
 	"discussion.postDeleted": "Esta publicación se ha eliminado.",
 	"discussion.hiddenMine":
-		"La academia ha ocultado esta publicación: solo la ves tú y la academia.",
-	"discussion.hidden": "Ocultada por la academia.",
+		"Nuestro equipo ha ocultado esta publicación: solo la ves tú y el equipo.",
+	"discussion.hidden": "Ocultada por el equipo.",
 	"discussion.readOnly":
 		"Esta discusión ya no admite publicaciones nuevas. Puedes seguir leyéndola.",
 	"discussion.cannotPost": "Puedes leer esta discusión, pero no publicar en ella.",
@@ -795,7 +795,7 @@ export default {
 	"discussionPost.whyReport": "¿Por qué denuncias esta publicación?",
 	"discussionPost.anythingToAdd": "Algo que añadir",
 	"discussionPost.reportPrivacy":
-		"La academia ve tu denuncia. A quien escribió la publicación no se le dice quién la denunció.",
+		"Nuestro equipo ve tu denuncia. A quien escribió la publicación no se le dice quién la denunció.",
 	"discussionPost.cancel": "Cancelar",
 	"discussionPost.deleteName": "tu publicación",
 	"discussionPost.deleteConsequence":
@@ -858,7 +858,7 @@ export default {
 	"linkPage.invalid":
 		"Este enlace ha caducado o está incompleto. Vuelve a abrir el curso en tu sistema de aprendizaje y sigue su enlace.",
 	"linkPage.another":
-		"El progreso de allí ya cuenta para otra cuenta aquí. Pide a la academia que quite primero ese vínculo.",
+		"El progreso de allí ya cuenta para otra cuenta aquí. Pide a nuestro equipo que quite primero ese vínculo.",
 	"linkPage.notHere": "Esta cuenta no se puede vincular. Inicia sesión aquí con tu propia cuenta.",
 	"redeemPage.noCode": "Escribe el código de acceso que te dieron.",
 	"redeemPage.notFound": "Ese código de acceso no existe. Revísalo e inténtalo de nuevo.",
@@ -875,9 +875,9 @@ export default {
 	"seatsPage.replaced": "Código sustituido. El anterior ya no funciona.",
 	"seatsPage.used": "Alguien ya ha usado esa plaza: sigue siendo suya.",
 	"seatsPage.notYours": "Ese código ya no es una de tus plazas.",
-	"seatsPage.off": "La academia ha desactivado estas plazas. Pregunta a la academia.",
+	"seatsPage.off": "Nuestro equipo ha desactivado estas plazas. Pregúntanos por ellas.",
 	"seatsPage.expired":
-		"Estas plazas ya no se pueden usar: su fecha de fin ha pasado. Pregunta a la academia.",
+		"Estas plazas ya no se pueden usar: su fecha de fin ha pasado. Pregunta a nuestro equipo.",
 	"seatsPage.full": "Se han usado todas las plazas.",
 	"seatsPage.notTheBuyer": "Solo quien compró estas plazas puede repartirlas.",
 	"seatsPage.tooManyCodes":
@@ -885,9 +885,9 @@ export default {
 	"seatsPage.emailLimit":
 		"Se han enviado demasiados correos por ahora. Copia el enlace de la plaza y envíalo tú, o inténtalo más tarde.",
 	"seatsPage.linkNotHosted":
-		"Esta academia no puede enviar plazas por correo desde esta dirección. Copia el enlace de la plaza y envíalo tú.",
+		"Este sitio no puede enviar plazas por correo desde esta dirección. Copia el enlace de la plaza y envíalo tú.",
 	"seatsPage.emailNotConfigured":
-		"Esta academia no puede enviar correos ahora mismo. Copia el enlace de la plaza.",
+		"Este sitio no puede enviar correos ahora mismo. Copia el enlace de la plaza.",
 	"seatsPage.emailUnavailable": "No se ha podido enviar el correo. Inténtalo de nuevo en un rato.",
 	"seatsPage.noSeat":
 		"Todas las plazas se han enviado o usado. Sustituye una enviada para volver a enviarla.",
@@ -904,7 +904,7 @@ export default {
 	"lessonPage.providerWithdrawn":
 		"Su proveedor ya no ofrece este curso, así que no se puede empezar. Lo que hiciste en él se conserva.",
 	"lessonPage.providerNotConnected":
-		"Este curso no se puede empezar en este momento. El equipo de la academia ya sabe cómo solucionarlo.",
+		"Este curso no se puede empezar en este momento. Nuestro equipo ya sabe cómo solucionarlo.",
 	"lessonPage.providerRefused": "El proveedor no ha querido abrir este curso.",
 	"lessonPage.providerUnavailable":
 		"No se ha podido contactar con el proveedor. Inténtalo de nuevo en un momento.",
@@ -1009,9 +1009,9 @@ export default {
 	"signInPage.unavailable":
 		"Ahora mismo no se puede iniciar sesión. Inténtalo de nuevo en unos minutos.",
 	"signInPage.unknownConnection":
-		"Esta academia no reconoce este enlace de inicio de sesión. Inicia sesión abajo.",
+		"Este sitio no reconoce este enlace de inicio de sesión. Inicia sesión abajo.",
 	"signInPage.companyOnly":
-		"Esta academia da acceso a través de la empresa de cada persona. Usa tu correo del trabajo o pregunta a quienes gestionan la academia.",
+		"Este sitio da acceso a través de la empresa de cada persona. Usa tu correo del trabajo o pregunta a quienes gestionan este sitio.",
 	// Seats bought for an organization's own LMS (lib/pages.ts, lib/selling.ts, the seats page)
 	"seats.lmsFor": "Para {company}, en tu propio LMS. {summary}.",
 	"seats.lmsNobody": "Nadie ha abierto todavía el curso desde tu LMS.",
@@ -1030,7 +1030,7 @@ export default {
 		one: "{used} de {count} plaza usada",
 		other: "{used} de {count} plazas usadas",
 	},
-	"seatsPage.lmsOff": "{used}: acceso desactivado por la academia",
+	"seatsPage.lmsOff": "{used}: acceso desactivado por el equipo",
 	"seatsPage.lmsUntil": "{used}, hasta el {date}",
 	"seatsPage.lmsEnded": "{used}, terminó el {date}",
 	"selling.forDays": { one: "{price}, por un día", other: "{price}, por {count} días" },

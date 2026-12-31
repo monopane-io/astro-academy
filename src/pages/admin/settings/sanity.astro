@@ -31,7 +31,7 @@ const shown = (sourced: Sourced) => [
 			? `${sourced.navigation.action.label} (${sourced.navigation.action.url})`
 			: "None",
 	},
-	{ name: "Logo", value: sourced.logoUrl ?? "The academy's own" },
+	{ name: "Logo", value: sourced.logoUrl ?? "The site's own" },
 ];
 const source = data.source;
 ---
@@ -40,14 +40,14 @@ const source = data.source;
 	<Notice done={data.done} error={data.error} />
 	<PageHeader
 		title="Sanity"
-		description="Read the header's links, button and logo from your company's Sanity, so a change to your website's menu reaches the academy within five minutes."
+		description="Read the header's links, button and logo from your company's Sanity, so a change to your website's menu reaches the site within five minutes."
 	/>
 	<Tabs label="Settings" items={settingsTabs(Astro.url.pathname)} />
 
 	{
 		!data.onTemplate ? (
 			<Alert class="max-w-form" data-sanity-not-template>
-				This academy runs as your own code: its header is in that code.
+				This site runs as your own code: its header is in that code.
 			</Alert>
 		) : (
 			<>
@@ -128,7 +128,7 @@ const source = data.source;
 								<form method="post" class="flex flex-wrap items-center justify-between gap-3" data-sanity-disconnect>
 									<input type="hidden" name="do" value="disconnect" />
 									<p class="text-muted-foreground text-sm">
-										Disconnect: the header shows the links in Settings, Academy again.
+										Disconnect: the header shows the links in Settings, Site again.
 									</p>
 									<Button variant="ghost" type="submit">Disconnect</Button>
 								</form>
@@ -137,7 +137,7 @@ const source = data.source;
 					</Section>
 				) : (
 					<Alert class="mt-10 max-w-form" data-settings-read-only>
-						Only the academy's owners and admins can connect Sanity.
+						Only the project's owners and admins can connect Sanity.
 					</Alert>
 				)}
 			</>

@@ -152,7 +152,7 @@ describe("the settings as text", () => {
 		const [look, words, languages, header, features, signIn] = summaryOf(values, true);
 		// No language chosen: English, offered alone.
 		expect(languages?.items).toEqual([
-			{ name: "The academy's language", value: "English" },
+			{ name: "The site's language", value: "English" },
 			{ name: "Offered to visitors", value: "English" },
 		]);
 		expect(header?.items).toEqual([
@@ -226,8 +226,8 @@ describe("Bring your own header (#639)", () => {
 	it("sends the agent to the academy's own source on a template (#704)", () => {
 		const source = "https://api.monopane.io/projects/prj_1/source/commits";
 		const prompt = ownHeaderPrompt("https://nuxt.com/", "nuxt", [], null, null, source);
-		expect(prompt).toContain(`The academy's source: ${source} (the newest commit is the first).`);
-		expect(prompt).toContain("its steps for an academy on a template");
+		expect(prompt).toContain(`The site's source: ${source} (the newest commit is the first).`);
+		expect(prompt).toContain("its steps for a site on a template");
 		expect(prompt).toContain("Built with: Nuxt (Vue). Rebuild its header as an Astro component");
 		expect(prompt).not.toContain("npx astro add");
 		expect(prompt).toContain("commit the files you changed on top of the newest commit");

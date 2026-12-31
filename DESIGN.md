@@ -1,11 +1,11 @@
 ---
 name: academy-design
-description: Use when adding or changing a page, a block or a component in this academy. It says who the pages are for, how to decide what a page shows, which pieces exist to build it from, and which habits to refuse. Covers the user pages, the lesson player and the admin area, in light and dark.
+description: Use when adding or changing a page, a block or a component in this site. It says who the pages are for, how to decide what a page shows, which pieces exist to build it from, and which habits to refuse. Covers the user pages, the lesson player and the admin area, in light and dark.
 ---
 
-# Build pages for this academy
+# Build pages for this site
 
-You are working as the academy's designer and its engineer at once. A page here
+You are working as the site's designer and its engineer at once. A page here
 is finished when a person can do the one thing they came for without reading
 anything twice, and when it could not be told apart from the pages already in
 the site. Decide what the page is for before you decide what goes on it.
@@ -18,7 +18,7 @@ already in the components; use them and do not restate them in a page.
 - **A user** is taking a course, usually in a spare ten minutes, often on a
   phone. They want to know where they are, what is next, and how much is left.
   User pages are calm and roomy, with one thing to do next.
-- **An admin** runs the academy: writes courses, checks who is enrolled, looks
+- **An admin** runs the site: writes courses, checks who is enrolled, looks
   at progress. They come back daily and scan. Admin pages are dense, plain and
   the same shape every time.
 
@@ -56,7 +56,7 @@ Four layers. A page uses the layer above it and never reaches past it.
    default `--brand`), `--brand-font`, `--brand-radius`, `--brand-tint`.
    Every colour, light and dark, is worked out from them. Beside them,
    Monopane's Import brand sets `--brand-font` and three more from the
-   company's website: `--brand-heading-font` (headings and the academy's name, by default
+   company's website: `--brand-heading-font` (headings and the site's name, by default
    `--brand-font`), `--brand-ground` (the page in light mode, kept light
    enough for text) and `--brand-cover-1` to `--brand-cover-5`, the colours
    `CourseCover` draws on, as `#rrggbb` (`auto`, as shipped, is pale tints
@@ -64,7 +64,7 @@ Four layers. A page uses the layer above it and never reaches past it.
    shipped), written whole and read by `src/lib/kit.ts`: the art and the
    covers' shape, the header's and footer's fill, the headings' colour
    (`--brand-ink`), and the company's name when its logo writes it out, so
-   "Academy" alone stands beside it. `data-scheme`
+   it is not written a second time beside it. `data-scheme`
    (`light` or `dark`) on any element draws what is inside it in that
    scheme, whatever the reader's own: `BrandPreview` uses it. On `<html>` it
    is the brand's fixed scheme, or the reader's choice from `ThemeSwitch`,
@@ -219,7 +219,7 @@ Monopane's UX audits score:
   (a part of an admin page, a row's name), `text-label` (the quiet name of a
   group). Body text is 14px in the admin area and in controls, 16px in a
   reading. The six sizes above `text-label`, every `h1` to `h6` and the
-  academy's name in `SiteHeader` and `SiteFooter` are in `font-heading`
+  site's name in `SiteHeader` and `SiteFooter` are in `font-heading`
   (`--brand-heading-font`); everything else is in the text's face.
 - **Corners, by role.** Controls `rounded-md`. Lines of a menu `rounded-sm`.
   Things that float or sit inside a surface (alerts, dialogs, toasts, empty
@@ -362,7 +362,8 @@ layer and add it here, and on `/design` if it can be drawn there on its own.
 - **Showing things:** `Card` (`title`, `description`, an `actions` slot, a
   `footer` slot; `flush` when what it holds brings its own edges), `Badge`
   (a state), `Avatar` and `AvatarLabel`, `Icon`, `Logo` (the brand's logo,
-  beside the academy's name, which is always written next to it; `mark` for
+  beside the site's name, which is written next to it unless it is only
+  the company's name; `mark` for
   the brand-coloured square when there is no logo), `Progress`, `ProgressRing`
   (`xs` is a ring without the number, before a line that says "3 of 8 done"),
   `Rating` (a course's average: a star from `Icon`, never an emoji, the
@@ -500,7 +501,7 @@ name. Learners is People, Required training, Grading, Live sessions,
 Discussions and Reports: live training's day-to-day work is people (who registered, who is
 waiting, who came), while what a session teaches is a lesson's activity,
 edited under Content. Review, under Content, is in the menu only while the
-academy asks for approval before publishing (Settings, Approval): a course, module, lesson,
+site asks for approval before publishing (Settings, Approval): a course, module, lesson,
 activity or path is then Draft, In review or Published (`STATES` in
 `src/lib/admin/state.ts`, its badge on every list and editor), and its
 publish button reads "Submit for review" for someone who may not approve
@@ -530,8 +531,8 @@ that fills the last row; three across with two places empty, 4 courses or 7,
 stays as it is), `CourseCover` (a course without a picture: the company's
 shape in one of its looks at one of three sizes, chosen by the course's ID; else
 one of the five cover colours, chosen by its ID so it keeps it whatever the
-list's order or its title, with the academy's logo cropped large off its edge,
-or its first letter; deep tints when the academy is always dark;
+list's order or its title, with the site's logo cropped large off its edge,
+or its first letter; deep tints when the site is always dark;
 `src/lib/covers.ts`, which `src/lib/card.ts` draws each page's social card
 with, `/card.png`, `/courses/<slug>/card.png` and `/paths/<slug>/card.png`;
 a logo the card cannot draw, a WebP or a GIF, gets the letter there, and a
@@ -591,7 +592,7 @@ result (an Alert with its headline and score, a verdict per answer as a
 Badge with a tick or a cross beside it, "What you did well", "Consider for
 next time", a level per skill as words, who wrote the feedback, and "Written
 by AI and can be wrong" when a model did) and "Try again"; every piece of it
-is plain text and stays so; `HandIn`: work a person at the academy grades:
+is plain text and stays so; `HandIn`: work a person on the team grades:
 the instructions, the latest hand-in ("Handed in on 6 December", its text in
 a quiet box, each file as a link through the site), then once graded an Alert
 with the headline and the points and the feedback as plain text, never who
@@ -610,21 +611,21 @@ Cancel my place (which asks in DeleteAction's dialog), or its place on the
 waiting list, or "You attended"; then the other times, each a row with the
 places left and one secondary button, Register, Join the waiting list when
 full, or Change to this session; then "Watch the recording" for sessions
-that are over. No "Mark as done": the academy's attendance completes it),
+that are over. No "Mark as done": attendance completes it),
 `Discussion` (a course's discussion under a lesson's activities, and the
 course's Discussion page: its title, "Start a thread", then the threads,
 newest activity first; a refusal stays as an Alert, a change shows as a
 Toast), `DiscussionThread` (a thread on a surface: the lesson it is about
 when shown among others, its first post, the replies set in behind a line,
-and Reply), `DiscussionPost` (who wrote it, "Team" for the academy's own,
+and Reply), `DiscussionPost` (who wrote it, "Team" for the site's own,
 when, "edited", the words as plain text with their line breaks and links
-no search engine follows, "Hidden by the academy" or "This post was
+no search engine follows, "Hidden by the team" or "This post was
 deleted" in its place; Edit, Delete and Report in its menu, Report opening
 the reasons under it), `PostForm` (one box of plain text and the button that
 sends it, with Cancel when it was opened from a post),
 `Tutor` (the AI tutor at the foot of the catalogue and under a lesson's
-activities, while the academy has it on: "Ask the tutor", a line saying the
-answers are written by AI from the academy's courses, the latest
+activities, while the site has it on: "Ask the tutor", a line saying the
+answers are written by AI from the site's courses, the latest
 conversation, each question and its answer as plain text on a surface with
 the lessons it came from as a numbered list of links, then a `PostForm`; a
 refusal stays as an Alert with the words kept; "Start a new conversation"
@@ -642,9 +643,9 @@ buttons, since reading the page is what the page is for).
 ### Bring your own header
 
 A company whose website has its own header can put that header on the
-academy: the real component, not a copy of its look. `Base`'s `SiteHeader`
+site: the real component, not a copy of its look. `Base`'s `SiteHeader`
 import is the one place the site's header is chosen (`Base` renders it on
-every user page, lessons included), and what the academy needs from any
+every user page, lessons included), and what the site needs from any
 header is data:
 `academyNav(Astro)` in `src/lib/academy-nav.ts` gives its name, its pages
 (Courses, My learning, Leaderboard when it is on, My team for a manager,
@@ -657,7 +658,7 @@ To wear the company's header instead:
 
 1. Add Astro's integration for the website's framework: `npx astro add vue`
    (Nuxt), `react` (Next.js, Gatsby) or `svelte` (SvelteKit). An Astro site's
-   header needs none. On an academy Monopane runs from its template that
+   header needs none. On a site Monopane runs from its template that
    command is refused (422 `TEMPLATE_FILE`): rebuild the header as an Astro
    component instead. A site builder's (Webflow, WordPress) is no component:
    rebuild it as an Astro component from the live site's markup and styles.
@@ -667,9 +668,9 @@ To wear the company's header instead:
    given `academyNav(Astro)` as a prop (`client:load` when it needs a script
    on the page, as a menu button does), and point `src/layouts/Base.astro`'s
    `SiteHeader` import at that file. Leave `SiteHeader.astro` as it ships: on
-   an academy Monopane runs from its template, an edit to it conflicts with
-   every new version that changes the starter's header and holds the academy
-   on its version (#1121). Put the academy's pages in its menu or in a
+   a site Monopane runs from its template, an edit to it conflicts with
+   every new version that changes the starter's header and holds the site
+   on its version (#1121). Put the site's pages in its menu or in a
    second row; every one stays reachable in a wide window and on a phone.
    The admin area (`Admin`) has its own navigation and stays as it is.
 
@@ -683,7 +684,7 @@ The rules every page keeps hold for the header too:
   ahead on hover. Sign in is a link with `data-astro-prefetch="false"`.
 - Nothing in it sets a cookie with `Domain`, or reads one to decide what a
   signed-out page shows: signed-out pages are kept and shared for a few
-  seconds (`src/lib/caching.ts`), and the academy's cookies are its own.
+  seconds (`src/lib/caching.ts`), and the site's cookies are its own.
 - A hydrated component's props are written into the page: give it
   `academyNav`'s answer and nothing more.
 - The Content-Security-Policy (`src/middleware.ts`) limits what a page may
@@ -748,13 +749,13 @@ left in a user page's markup or in `pages.ts`.
 - **A script's words** (a button that changes its label, "Copied") are
   written by the server into a `data-` attribute of the element the script
   finds; the script reads it from there.
-- **The academy's and a course's own words** (its name, heading and text; a
+- **The site's and a course's own words** (its name, heading and text; a
   course's title, text and lessons) are shown as written, in an element
   carrying their own `lang` (`settings.language`, a course's `lang`) when
   that is not the page's.
 - **A course in several languages** is read in the visitor's language
   (`Astro.locals.reading`: the page's, or one a published course is in that
-  the academy has no words for), item by item: each course, module, lesson
+  the site has no words for), item by item: each course, module, lesson
   and activity carries the `lang` of its own words (`contentLanguage`), since
   a course may be partly translated. A lesson shown in the course's own words
   because it is not translated yet says so once, under its title: an info

@@ -124,10 +124,10 @@ export function drawnCover(id: string, kit: Kit = KIT): DrawnCover | null {
 }
 
 /**
- * The academy's name as it stands beside its logo. A logo that writes the
- * company's name out has "Academy" beside it, not the name again; `hidden` is
- * for a screen reader, which is told the whole name. Any name but
- * "<Company>" and "<Company> Academy" is the academy's own and shown whole.
+ * The site's name as it stands beside its logo. A logo that writes the
+ * company's name out has nothing beside it, or the Academy of a site named
+ * "<Company> Academy", not the name again; `hidden` is for a screen reader,
+ * which is told the whole name. Any other name is shown whole.
  */
 export function besideLogo(
 	name: string,
@@ -139,6 +139,6 @@ export function besideLogo(
 	const company = name.replace(/\s+academy$/i, "");
 	const spelled = letters(kit.logo?.spells ?? "");
 	return spelled && letters(company) === spelled && sameLogo(logoUrl, kit)
-		? { hidden: `${company} `, shown: "Academy" }
+		? { hidden: `${company} `, shown: name.slice(company.length).trim() }
 		: { hidden: "", shown: name };
 }

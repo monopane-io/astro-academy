@@ -230,8 +230,8 @@ export function connectionsPage(context: PageContext): Promise<PageResult<Connec
 					context,
 					SSO_PATH,
 					turn === "shared-on"
-						? "Your organization's sign-in is on for this academy."
-						: "Your organization's sign-in is off for this academy. Nobody was signed out.",
+						? "Your organization's sign-in is on for this project."
+						: "Your organization's sign-in is off for this project. Nobody was signed out.",
 				);
 			}
 			const made = await api.send<ApiSsoConnection>("POST", "/sso/connections", {
@@ -590,11 +590,7 @@ async function act(
 			return go(context, path, "Company and domains saved", "company");
 		case "turn-off":
 			await api.send("PATCH", base, { enabled: false });
-			return go(
-				context,
-				path,
-				"Turned off: its people sign in the academy's own way until it is on",
-			);
+			return go(context, path, "Turned off: its people sign in the site's own way until it is on");
 		case "turn-on":
 			await api.send("PATCH", base, { enabled: true });
 			return go(context, path, "Turned on");
@@ -603,7 +599,7 @@ async function act(
 			return go(
 				context,
 				SSO_PATH,
-				"Connection removed: its people sign in the academy's own way again. The people it added stay.",
+				"Connection removed: its people sign in the site's own way again. The people it added stay.",
 			);
 		case "make-setup-link": {
 			const made = await api.send<{ url: string; expiresAt: string }>(

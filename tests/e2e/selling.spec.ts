@@ -448,7 +448,7 @@ test("a team lead buys seats, hands one out and follows its user; an admin refun
 	await lead.locator("[data-seat-send]").getByRole("button", { name: "Email a seat" }).click();
 	const outcome = lead.locator("[data-admin-done], [data-admin-error]");
 	await expect(outcome).toHaveText(
-		/Seat emailed\.|This academy cannot email seats from this address\.|Emails cannot be sent from this academy right now\./,
+		/Seat emailed\.|This site cannot email seats from this address\.|Emails cannot be sent from this site right now\./,
 	);
 	if ((await outcome.getAttribute("data-admin-done")) !== null) {
 		await expect(lead.locator('[data-seat="sent"]')).toHaveCount(1);

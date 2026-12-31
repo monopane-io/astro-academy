@@ -537,7 +537,7 @@ export function overviewPage(context: PageContext): Promise<PageResult<OverviewD
 			},
 			{
 				label: "Have someone sign in",
-				hint: "Add people under People, or send them the address of the academy.",
+				hint: "Add people under People, or send them the address of the site.",
 				done: totals.totalUsers > 0,
 				href: "/admin/users",
 			},

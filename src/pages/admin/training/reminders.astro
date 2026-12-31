@@ -68,24 +68,24 @@ const { values, limit } = data;
 					value={values.senderName}
 					optional
 					maxlength="100"
-					hint="The name the email comes from. Empty: the academy's name. The address is Monopane's sending address."
+					hint="The name the email comes from. Empty: the site's name. The address is Monopane's sending address."
 				/>
 				<Field
-					label="Academy address"
+					label="Site address"
 					name="academyUrl"
 					type="url"
 					value={values.academyUrl}
 					optional
 					placeholder="https://learn.example.com"
 					spellcheck="false"
-					hint="Where the email sends people. Empty: the academy's own domain, or its monopane.dev address."
+					hint="Where the email sends people. Empty: the site's own domain, or its monopane.dev address."
 				/>
 				<Button slot="actions" type="submit" variant="primary">Save</Button>
 			</FormCard>
 		) : (
 			<>
 				<Alert class="mb-6" data-admin-read-only>
-					Only the academy's owners and admins can change its reminders. This is how they are set up
+					Only the project's owners and admins can change the reminders. This is how they are set up
 					now.
 				</Alert>
 				<Facts class="max-w-form" title="Reminders" items={data.summary} data-reminders-summary />
@@ -95,7 +95,7 @@ const { values, limit } = data;
 
 	<p class="mt-6 max-w-form text-muted-foreground text-sm" data-reminder-limit>
 		All of Monopane's customers together can send {limit.perDay} of these emails a day. It is not this
-		academy's own limit: reminders, grading emails and other notices from every customer count
+		project's own limit: reminders, grading emails and other notices from every customer count
 		towards it, {limit.sentToday} so far today. Past the limit, reminders wait and are emailed on a
 		later day, the longest waiting first.
 	</p>

@@ -262,7 +262,7 @@ const [canChange, canSchedule] = await Promise.all([
 						value={values.instructions}
 						required
 						maxlength="20000"
-						hint="What to do and what to hand in. Someone at the academy grades it with written feedback; until it passes, the person can hand in again."
+						hint="What to do and what to hand in. Someone on your team grades it with written feedback; until it passes, the person can hand in again."
 					/>
 					<RadioGroup label="What may be handed in" name="allows" value={values.allows} options={HAND_IN_ALLOWS} />
 					<Field

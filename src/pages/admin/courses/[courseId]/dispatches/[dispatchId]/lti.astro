@@ -57,7 +57,7 @@ const { course, dispatch, platform, offerOn, tool, registered, link, lmsCourses,
 					</p>
 					{canManage && <FormCard do="take-off-platform" data-admin-lti-take-off>
 						<p class="text-muted-foreground text-sm">
-							Taking it off {platform.name} stops launches from there, and the dispatch's package plays again. Its users stay users of this academy.
+							Taking it off {platform.name} stops launches from there, and the dispatch's package plays again. Its users stay users here.
 						</p>
 						<Button slot="actions" variant="secondary" type="submit">Take it off {platform.name}</Button>
 					</FormCard>}
@@ -86,7 +86,7 @@ const { course, dispatch, platform, offerOn, tool, registered, link, lmsCourses,
 			<Section
 				title="Or offer it on an LTI platform"
 				id="offer"
-				description="If their LMS is registered with this academy already, its teachers can add the course from their content selection. Nothing to set up there."
+				description="If their LMS is registered with this site already, its teachers can add the course from their content selection. Nothing to set up there."
 			>
 				<FormCard do="offer-on-platform" data-admin-lti-offer>
 					<Field label="LTI platform" name="ltiPlatformId" as="select" required>
@@ -212,7 +212,7 @@ const { course, dispatch, platform, offerOn, tool, registered, link, lmsCourses,
 					{registered && (
 						<FormCard do="remove-lti" data-admin-lti-remove>
 							<p class="text-muted-foreground text-sm">
-								Removing it stops launches from their LMS, and the dispatch's package plays again. Its users stay users of this academy.
+								Removing it stops launches from their LMS, and the dispatch's package plays again. Its users stay users here.
 							</p>
 							<Button slot="actions" variant="destructive" type="submit">Remove LTI</Button>
 						</FormCard>

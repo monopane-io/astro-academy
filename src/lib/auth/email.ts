@@ -8,7 +8,7 @@ export class ProjectEmailLimit extends Error {}
 
 /**
  * Sends through Resend (https://resend.com). `from` must be an address on a
- * domain you have verified there, for example "Academy <academy@example.com>".
+ * domain you have verified there, for example "Acme <training@example.com>".
  * To use another provider, write another function that returns an EmailSender.
  */
 export function resendSender(apiKey: string, from: string): EmailSender {

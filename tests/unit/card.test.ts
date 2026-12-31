@@ -16,7 +16,7 @@ const { configure } = await import("../../src/lib/monopane");
 configure({ apiKey: "mpk_live_card", projectId: "prj_card" } as Config);
 
 const card = {
-	title: "A tour of this academy",
+	title: "A tour of this site",
 	name: "Academy",
 	cover: { ground: "#e8efe9", mark: "#2f5a4c", ink: "#1a2620" },
 	serif: false,

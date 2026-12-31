@@ -17,7 +17,7 @@ const { response, data } = await courseSurveyPage(Astro);
 if (response) return response;
 const canChange = await mayChange(Astro, "project.surveys.manage");
 const modes = [
-	{ value: "academy", label: "The academy's survey", hint: "As set in Settings, when it is on." },
+	{ value: "academy", label: "The site's survey", hint: "As set in Settings, when it is on." },
 	{ value: "own", label: "Its own questions" },
 	{ value: "none", label: "Nothing", hint: "No survey after this course." },
 ];
@@ -28,7 +28,7 @@ const modes = [
 	<CourseHeader course={data.course} tab="survey" canChange={canChange} />
 
 	<p class="mb-8 max-w-prose text-muted-foreground text-sm">
-		What a person is asked once they complete this course. The academy's survey is set in{" "}
+		What a person is asked once they complete this course. The site's survey is set in{" "}
 		<TextLink href={data.academyHref}>Settings, Course survey</TextLink>.{" "}
 		What people answered is in{" "}
 		<TextLink href={`${FEEDBACK_PATH}?course=${encodeURIComponent(Astro.params.courseId ?? "")}`}>Course feedback</TextLink>.

@@ -90,7 +90,7 @@ test.describe("approval before publishing", () => {
 			.getByRole("link", { name: "Review" })
 			.click();
 		await expect(page).toHaveURL(/\/admin\/review$/);
-		await expect(page.getByText("This academy publishes content after approval")).toBeVisible();
+		await expect(page.getByText("This site publishes content after approval")).toBeVisible();
 		const courseRow = page.locator(`[data-admin-review="${course.title}"]`);
 		const lessonRow = page.locator(`[data-admin-review="${lesson.title}"]`);
 		await expect(courseRow).toBeVisible();

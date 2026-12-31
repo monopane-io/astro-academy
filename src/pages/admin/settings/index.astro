@@ -41,8 +41,8 @@ const v = (name: string) => values[name] ?? "";
 const signInError = errors["signIn.emailLink"] ?? errors["signIn.singleSignOn"] ?? errors.signIn;
 const offered = v("words.languages").split(",");
 const description = template
-	? "How your academy looks, what it says, what is on in it and how people sign in. Preview a change on the preview address before it is live, then save it."
-	: "How your academy looks. It is read on every page, so a change shows at once.";
+	? "How your site looks, what it says, what is on in it and how people sign in. Preview a change on the preview address before it is live, then save it."
+	: "How your site looks. It is read on every page, so a change shows at once.";
 ---
 
 <Admin title="Settings" minutesLeft={data.minutesLeft}>
@@ -67,7 +67,7 @@ const description = template
 	{
 		!template && (
 			<Alert class="mb-8" data-settings-code>
-				This academy runs as its own code, so its words, what is on in it and how people sign in
+				This site runs as its own code, so its words, what is on in it and how people sign in
 				are set in its code, in the file academy.json. Its look and name are set here, and its
 				domain under Domain.
 			</Alert>
@@ -78,7 +78,7 @@ const description = template
 		!canChange ? (
 			<>
 				<Alert class="mb-8" data-settings-read-only>
-					Only the academy's owners and admins can change its settings. This is how it is set up
+					Only the project's owners and admins can change its settings. This is how it is set up
 					now.
 				</Alert>
 				<div class="flex max-w-form flex-col gap-6">
@@ -96,8 +96,8 @@ const description = template
 						id="import"
 						description={
 							template
-								? "Give your company's website: Monopane writes its look (colours, typeface, buttons, header, and art and course covers drawn from its own shapes) into the academy's own source and builds it as a preview, and finds its logo, name and header links. Nothing is live until you promote the preview and apply the rest."
-								: "Give your company's website and the academy takes its look: light or dark, its main colour, corners, typeface, logo and name, and the links in its header. You see what was found first; nothing is live until you use it."
+								? "Give your company's website: Monopane writes its look (colours, typeface, buttons, header, and art and course covers drawn from its own shapes) into the site's own source and builds it as a preview, and finds its logo, name and header links. Nothing is live until you promote the preview and apply the rest."
+								: "Give your company's website and your site takes its look: light or dark, its main colour, corners, typeface, logo and name, and the links in its header. You see what was found first; nothing is live until you use it."
 						}
 					>
 						<FormCard do="import">
@@ -130,7 +130,7 @@ const description = template
 								description={
 									template
 										? "Apply puts the logo, name, light or dark and header links in a draft, which the preview address shows before it is live. Edit first puts them in the form below to change."
-										: "Apply makes it the academy's look at once. Edit first puts it in the form below to change."
+										: "Apply makes it the site's look at once. Edit first puts it in the form below to change."
 								}
 							>
 								<div class="flex max-w-form flex-col gap-4" data-imported>
@@ -139,7 +139,7 @@ const description = template
 											{data.imported.source ? (
 												<div class="flex flex-col gap-3">
 													<p class="text-sm">
-														The academy with {data.imported.domain}'s look is being built as a preview. It takes a few minutes; then promote it in the Monopane console's Deployments to make it live.
+														The site with {data.imported.domain}'s look is being built as a preview. It takes a few minutes; then promote it in the Monopane console's Deployments to make it live.
 													</p>
 													<Button href={data.imported.source.previewUrl} target="_blank" rel="noopener" class="self-start">
 														Open the preview
@@ -151,7 +151,7 @@ const description = template
 												</div>
 											) : (
 												<p class="text-sm text-muted-foreground">
-													The look could not be written into the academy's stylesheet here. The logo, name and header links below can still be applied.
+													The look could not be written into the site's stylesheet here. The logo, name and header links below can still be applied.
 												</p>
 											)}
 										</Card>
@@ -159,7 +159,7 @@ const description = template
 									{!template && <div
 										class="overflow-hidden rounded-lg ring-1 ring-border"
 										style={`background: ${data.imported.preview.header ?? (data.imported.preview.dark ? "#1b1b1d" : "#fbfbfb")}; color: ${data.imported.preview.onHeader ?? (data.imported.preview.dark ? "#f2f2f2" : "#1b1b1d")}; font-family: ${data.imported.preview.fontFamily}, ui-sans-serif, system-ui, sans-serif;`}
-										aria-label="How the academy's header would look"
+										aria-label="How the site's header would look"
 										role="img"
 										data-import-preview
 									>
@@ -204,7 +204,7 @@ const description = template
 																style={`background: ${data.imported?.preview.header ?? (data.imported?.preview.dark ? "#1b1b1d" : "#fbfbfb")}`}
 															/>
 														)}
-														<span class="min-w-0 break-words">{row.value ?? "Nothing found: the academy keeps its own."}</span>
+														<span class="min-w-0 break-words">{row.value ?? "Nothing found: the site keeps its own."}</span>
 													</dd>
 													{row.reason && <dd class="text-muted-foreground text-sm">{row.reason}</dd>}
 													{row.source && <dd class="text-muted-foreground text-xs">{row.source}</dd>}
@@ -231,8 +231,8 @@ const description = template
 												</dd>
 												<dd class="text-muted-foreground text-sm">
 													{template
-														? "Each opens your website, from the academy's header."
-														: "Run as your own code, the academy takes these from academy.json; they are not applied here."}
+														? "Each opens your website, from the site's header."
+														: "Run as your own code, the site takes these from academy.json; they are not applied here."}
 												</dd>
 											</div>
 										</dl>
@@ -260,8 +260,8 @@ const description = template
 								id="own-header"
 								description={
 									template
-										? "The academy can wear your website's own header, rebuilt from your website's pages, with the academy's links in it. Give this to your coding agent: it changes the academy's own code, which Monopane keeps."
-										: "Run as your own code, the academy can wear your website's own header, the real component rather than a copy of its look. Give this to your coding agent in the academy's repository: it brings the header in and gives it the academy's links."
+										? "The site can wear your website's own header, rebuilt from your website's pages, with the site's links in it. Give this to your coding agent: it changes the site's own code, which Monopane keeps."
+										: "Run as your own code, the site can wear your website's own header, the real component rather than a copy of its look. Give this to your coding agent in the site's repository: it brings the header in and gives it the site's links."
 								}
 							>
 								<Card class="max-w-form" data-own-header>
@@ -292,7 +292,7 @@ const description = template
 						id="look"
 						description={
 							template
-								? "The colours, typeface, corners and buttons are in the academy's own stylesheet: Import brand writes them there, as a preview."
+								? "The colours, typeface, corners and buttons are in the site's own stylesheet: Import brand writes them there, as a preview."
 								: "Every colour, light and dark, is worked out from the main colour, or in dark mode from its own colour if you give one."
 						}
 					>
@@ -306,7 +306,7 @@ const description = template
 									optional
 									maxlength="7"
 									placeholder="#0e6b5c"
-									hint="Buttons, links and progress, as # and six letters or digits. Empty: the academy's own."
+									hint="Buttons, links and progress, as # and six letters or digits. Empty: the site's own."
 									autocomplete="off"
 									spellcheck="false"
 								/>}
@@ -363,13 +363,13 @@ const description = template
 									as="select"
 									error={errors["look.font"]}
 								>
-									<option value="" selected={v("look.font") === ""}>The academy's own (Schibsted Grotesk)</option>
+									<option value="" selected={v("look.font") === ""}>The site's own (Schibsted Grotesk)</option>
 									{choices(FONTS, v("look.font")).map((font) => (
 										<option value={font.value} selected={v("look.font") === font.value}>{font.label}</option>
 									))}
 								</Field>
 								<Field label="Corners" name="look.radius" as="select" error={errors["look.radius"]}>
-									<option value="" selected={v("look.radius") === ""}>The academy's own (rounded)</option>
+									<option value="" selected={v("look.radius") === ""}>The site's own (rounded)</option>
 									{choices(CORNERS, v("look.radius")).map((corner) => (
 										<option value={corner.value} selected={v("look.radius") === corner.value}>{corner.label}</option>
 									))}
@@ -381,7 +381,7 @@ const description = template
 									error={errors["look.tint"]}
 									hint="How much of the main colour the backgrounds and borders carry."
 								>
-									<option value="" selected={v("look.tint") === ""}>The academy's own (a hint of the main colour)</option>
+									<option value="" selected={v("look.tint") === ""}>The site's own (a hint of the main colour)</option>
 									{choices(TINTS, v("look.tint")).map((tint) => (
 										<option value={tint.value} selected={v("look.tint") === tint.value}>{tint.label}</option>
 									))}
@@ -415,7 +415,7 @@ const description = template
 						</Card>
 					</Section>
 
-					<Section title="Words" id="words" description={template ? "What the academy says about itself." : undefined}>
+					<Section title="Words" id="words" description={template ? "What the site says about itself." : undefined}>
 						<Card class="max-w-form">
 							<FieldGroup>
 								<Field
@@ -437,7 +437,7 @@ const description = template
 											optional
 											maxlength="120"
 											placeholder="Learn to get the most out of Acme"
-											hint="Empty: Welcome to, and the academy's name."
+											hint="Empty: Welcome to, and the site's name."
 										/>
 										<Field
 											label="Home page text"
@@ -482,12 +482,12 @@ const description = template
 						<Section
 							title="Languages"
 							id="languages"
-							description="The language of the academy's pages. Each visitor sees the one they chose at the foot of a page, else the one their browser asks for, else the academy's own. The name, heading and text above are shown as you wrote them."
+							description="The language of the site's pages. Each visitor sees the one they chose at the foot of a page, else the one their browser asks for, else the site's own. The name, heading and text above are shown as you wrote them."
 						>
 							<Card class="max-w-form">
 								<FieldGroup>
 									<Field
-										label="The academy's language"
+										label="The site's language"
 										name="words.language"
 										as="select"
 										error={errors["words.language"]}
@@ -507,7 +507,7 @@ const description = template
 												checked={offered.includes(language.value)}
 											/>
 										))}
-										<p class="text-muted-foreground text-sm">With more than one, a list at the foot of every page lets people choose. Keep the academy's own language ticked.</p>
+										<p class="text-muted-foreground text-sm">With more than one, a list at the foot of every page lets people choose. Keep the site's own language ticked.</p>
 										{errors["words.languages"] && (
 											<p class="text-destructive text-sm" role="alert" data-field-error="words.languages">
 												{errors["words.languages"]}
@@ -523,7 +523,7 @@ const description = template
 						<Section
 							title="Header"
 							id="navigation"
-							description="How the academy's header looks, and links to your company's website in it, after the academy's own (on a phone, in its menu). Import brand copies both from your website's header. No links: none."
+							description="How the site's header looks, and links to your company's website in it, after the site's own (on a phone, in its menu). Import brand copies both from your website's header. No links: none."
 						>
 							{data.fromSanity && (
 								<Alert class="mb-4 max-w-form" data-from-sanity>
@@ -597,7 +597,7 @@ const description = template
 
 					{template && (
 						<>
-							<Section title="What is on" id="features" description="Turn off what your academy does not use: its pages and links go.">
+							<Section title="What is on" id="features" description="Turn off what your site does not use: its pages and links go.">
 								<Card class="max-w-form">
 									<FieldGroup>
 										{FEATURES.map((feature) => (
@@ -612,11 +612,11 @@ const description = template
 								</Card>
 							</Section>
 
-							<Section title="Signing in" id="sign-in" description="Who can see your academy, and how the people who learn here sign in. Keep at least one way.">
+							<Section title="Signing in" id="sign-in" description="Who can see your site, and how the people who learn here sign in. Keep at least one way.">
 								<Card class="max-w-form">
 									<FieldGroup>
 										<RadioGroup
-											label="Who can see the academy"
+											label="Who can see the site"
 											name="signIn.access"
 											options={ACCESS}
 											value={v("signIn.access") || "open"}
@@ -628,7 +628,7 @@ const description = template
 										)}
 										{data.nobodyInvited && (
 											<Alert data-nobody-invited>
-												Nobody can get in yet: the academy has no people and no single sign-on. Add people under People, or a company's sign-in under Single sign-on.
+												Nobody can get in yet: there are no people and no single sign-on. Add people under People, or a company's sign-in under Single sign-on.
 											</Alert>
 										)}
 										{SIGN_IN_METHODS.map((method) => (

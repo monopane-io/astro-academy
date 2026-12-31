@@ -84,8 +84,8 @@ export function paymentsView(
 	const explanation = {
 		not_available: `Payments are not available here yet: Monopane has not finished setting Stripe up for ${kind} payments.`,
 		not_connected: canChange
-			? `Connecting makes a new Stripe account for this academy and takes you to Stripe to fill it in${live ? ": your business and where to pay you" : ", with its test details"}. You can stop and carry on later.`
-			: "No Stripe account is connected. An owner or admin of the academy can connect one.",
+			? `Connecting makes a new Stripe account for this site and takes you to Stripe to fill it in${live ? ": your business and where to pay you" : ", with its test details"}. You can stop and carry on later.`
+			: "No Stripe account is connected. An owner or admin of the project can connect one.",
 		pending: "Stripe still needs something before this account can take payments.",
 		ready:
 			"It can take payments. Payouts, refunds and disputes are in your Stripe dashboard; refunds can also be made under Orders.",

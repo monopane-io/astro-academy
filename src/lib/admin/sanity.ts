@@ -6,7 +6,7 @@
  * six links, plain-text labels) is refused with the reason, and when Sanity
  * fails later the header keeps what it read last. "Test" reads the query and
  * shows what the header would show, saving nothing. Disconnecting goes back
- * to the links in Settings, Academy, Header.
+ * to the links in Settings, Site, Header.
  *
  * Only an academy Monopane runs from a template reads Sanity. Owners and
  * admins change it; anyone else signed in sees it as text.

@@ -188,7 +188,7 @@ export function importHistoryPage(context: PageContext): Promise<PageResult<Impo
 		const data: ImportData = {
 			canRecords,
 			canContent,
-			whyNot: "Your role in this project lets you see the academy, not bring records into it.",
+			whyNot: "Your role in this project lets you see the site, not bring records into it.",
 			courses: [],
 			check: null,
 			outcome: null,

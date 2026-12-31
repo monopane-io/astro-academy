@@ -301,7 +301,7 @@ async function translationsAction(
 				if (failure instanceof AdminRequestFailed && failure.code === "AI_BUDGET_REACHED") {
 					throw new AdminRequestFailed(
 						409,
-						`Translating uses AI, which is off in this academy or has used this month's budget. ${WHO_SETS_AI_BUDGET}`,
+						`Translating uses AI, which is off for this site or has used this month's budget. ${WHO_SETS_AI_BUDGET}`,
 					);
 				}
 				throw failure;

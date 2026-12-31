@@ -193,7 +193,7 @@ export function workPage(context: PageContext): Promise<PageResult<WorkFormData>
 			if (user.standIn && !change.employeeNumber) change.employeeNumber = undefined;
 			const language = text(form, "language");
 			if (language && !tags.includes(language)) {
-				throw new AdminRequestFailed(400, "Choose one of the academy's languages.");
+				throw new AdminRequestFailed(400, "Choose one of the site's languages.");
 			}
 			change.language = language || null;
 			const managerEmail = text(form, "manager");
@@ -204,7 +204,7 @@ export function workPage(context: PageContext): Promise<PageResult<WorkFormData>
 			} else {
 				const manager = await personByEmail(api, managerEmail);
 				if (!manager) {
-					throw new AdminRequestFailed(400, "Nobody in the academy has that email address.");
+					throw new AdminRequestFailed(400, "Nobody here has that email address.");
 				}
 				change.managerId = manager.id;
 			}

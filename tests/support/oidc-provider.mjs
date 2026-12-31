@@ -189,7 +189,7 @@ export async function createProvider(options = {}) {
 <label>Name <input name="name" value="Jay Doe"></label>
 <label>Email <input name="email" value="jay@example.com"></label>
 <label>Plan <input name="plan" value="pro"></label>
-<button type="submit">Go to the academy</button></form>`);
+<button type="submit">Go to the site</button></form>`);
 		}
 		const form = new URLSearchParams(await request.text());
 		const returnTo = new URL(form.get("return_to") ?? "");

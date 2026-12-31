@@ -56,8 +56,8 @@ const connected = status === "pending" || status === "ready";
 			<p data-payments-mode={live ? "live" : "test"}>
 				{
 					live
-						? "This academy takes real payments."
-						: "This academy takes test payments here, on a Stripe test account of its own. No money moves."
+						? "This site takes real payments."
+						: "This site takes test payments here, on a Stripe test account of its own. No money moves."
 				}
 			</p>
 			<p class="text-muted-foreground">{data.explanation}</p>
@@ -92,7 +92,7 @@ const connected = status === "pending" || status === "ready";
 	{
 		!canChange && (
 			<Alert class="mt-6 max-w-form" data-admin-read-only>
-				Only the academy's owners and admins can connect or disconnect Stripe.
+				Only the project's owners and admins can connect or disconnect Stripe.
 			</Alert>
 		)
 	}

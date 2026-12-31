@@ -381,7 +381,7 @@ const NOT_REHEARSED = {
 		<div class="flex flex-col gap-4">
 			<BrandPreview brand={NO_BRAND} />
 			<BrandPreview brand={{ ...NO_BRAND, color: "#058df5", darkColor: "#abd000", tint: 0 }} />
-			<BrandPreview brand={{ ...NO_BRAND, color: "#ff6200", headerColor: "#4d148c", tint: 0, name: "Parcel Academy" }} />
+			<BrandPreview brand={{ ...NO_BRAND, color: "#ff6200", headerColor: "#4d148c", tint: 0, name: "Parcel Training" }} />
 		</div>
 	</Section>
 
@@ -443,7 +443,7 @@ const NOT_REHEARSED = {
 	<Section title="Form controls" description="References: shadcn/ui field, input, textarea, native-select, checkbox, radio-group, switch.">
 		<Card class="max-w-form">
 			<FieldGroup>
-			<Field label="Title" name="title" value="A tour of this academy" hint="Shown at the top of the course." />
+			<Field label="Title" name="title" value="A tour of this site" hint="Shown at the top of the course." />
 			<Field label="Address" name="slug" value="not valid!" error="Small letters, numbers and hyphens only." />
 			<Field label="Notes" name="notes" as="textarea" optional />
 			<Field
@@ -555,7 +555,7 @@ const NOT_REHEARSED = {
 		<Breadcrumbs
 			trail={[
 				{ href: "#", label: "Courses" },
-				{ href: "#", label: "A tour of this academy" },
+				{ href: "#", label: "A tour of this site" },
 			]}
 			current="Quizzes"
 		/>
@@ -612,7 +612,7 @@ const NOT_REHEARSED = {
 				clearHref="#"
 			/>
 			<tr>
-				<td class="font-medium">A tour of this academy</td>
+				<td class="font-medium">A tour of this site</td>
 				<td><Badge variant="success">Published</Badge></td>
 				<td class="text-end tabular-nums">128</td>
 			</tr>
@@ -635,7 +635,7 @@ const NOT_REHEARSED = {
 
 	<Section title="Card with a header, checklist and feed" description="References: shadcn/ui card; Flowbite timeline (Feed); the checklist is on our track.">
 		<div class="grid gap-4 md:grid-cols-2">
-			<Card title="Set up your academy" description="Four steps.">
+			<Card title="Set up your site" description="Four steps.">
 				<Button slot="actions" size="sm">Skip</Button>
 				<Checklist
 					steps={[
@@ -647,8 +647,8 @@ const NOT_REHEARSED = {
 			<Card title="Activity">
 				<Feed
 					items={[
-						{ text: "Completed A tour of this academy", when: "26 November 2026 at 15:58 UTC", icon: "award" },
-						{ text: "Enrolled in A tour of this academy", when: "26 November 2026 at 15:40 UTC", icon: "book" },
+						{ text: "Completed A tour of this site", when: "26 November 2026 at 15:58 UTC", icon: "award" },
+						{ text: "Enrolled in A tour of this site", when: "26 November 2026 at 15:40 UTC", icon: "book" },
 					]}
 				/>
 			</Card>
@@ -777,13 +777,13 @@ const NOT_REHEARSED = {
 			<Facts
 				class="max-w-form"
 				items={[
-					{ name: "Course", value: "A tour of this academy" },
+					{ name: "Course", value: "A tour of this site" },
 					{ name: "Issued on", value: "26 November 2026" },
 					{ name: "Code", value: "ABCD-1234", code: true },
 				]}
 			/>
 			<ul class="max-w-form">
-				<LearningRow title="A tour of this academy" href="#" meta="1 of 6 activities done">
+				<LearningRow title="A tour of this site" href="#" meta="1 of 6 activities done">
 					<ProgressRing slot="lead" value={1} max={6} />
 					<Button slot="action" variant="primary">Continue</Button>
 				</LearningRow>
@@ -802,7 +802,7 @@ const NOT_REHEARSED = {
 	<Section title="The course in the home page's header" description="Ours, on the shadcn/ui card (CurrentCourse): what a signed-in user worked on last, with the page's one Continue. Beside the name from md up, under it on a phone.">
 		<div class="max-w-sm">
 			<CurrentCourse
-				course={{ title: "A tour of this academy", href: "#", nextHref: "#", progress: { done: 3, total: 6 }, started: true, required: "Required training. Due 3 March 2027" }}
+				course={{ title: "A tour of this site", href: "#", nextHref: "#", progress: { done: 3, total: 6 }, started: true, required: "Required training. Due 3 March 2027" }}
 			/>
 		</div>
 	</Section>
@@ -832,7 +832,7 @@ const NOT_REHEARSED = {
 		</div>
 	</Section>
 
-	<Section title="A hand-in" description="Ours: HandIn, work a person at the academy grades. Waiting, then graded not passed with the form again, then passed. The work and the feedback are plain text.">
+	<Section title="A hand-in" description="Ours: HandIn, work a person on the team grades. Waiting, then graded not passed with the form again, then passed. The work and the feedback are plain text.">
 		<div class="flex max-w-prose flex-col gap-10">
 			{(["waiting", "not_passed", "passed"] as const).map((status) => (
 				<div class="flex flex-col gap-4" data-design-hand-in={status}>
@@ -1043,7 +1043,7 @@ const NOT_REHEARSED = {
 			}}
 		/>
 		<Rehearsal canChange={false} rehearsal={{ ...NOT_REHEARSED, running: 20 }} />
-		<Rehearsal canChange rehearsal={{ ...NOT_REHEARSED, budget: "A rehearsal uses AI, which is off in this academy. An owner or admin sets the monthly AI budget in Settings." }} />
+		<Rehearsal canChange rehearsal={{ ...NOT_REHEARSED, budget: "A rehearsal uses AI, which is off for this site. An owner or admin sets the monthly AI budget in Settings." }} />
 	</Section>
 
 	<Section title="A field of a translation" description="Admin: TranslationPair, on a course's Translations tab. The original's words, read-only, beside the field for the same words in another language; a viewer sees both as words.">
@@ -1138,7 +1138,7 @@ const NOT_REHEARSED = {
 
 	<Section
 		title="A discussion"
-		description="Ours, after GitHub Discussions' and Discourse's threads: a thread on a surface, its replies set in, Team on the academy's own posts, a hidden post in its place, and Reply opened in place."
+		description="Ours, after GitHub Discussions' and Discourse's threads: a thread on a surface, its replies set in, Team on the team's own posts, a hidden post in its place, and Reply opened in place."
 	>
 		<div class="max-w-prose">
 			<Discussion discussion={sampleDiscussion} title="Discussion of this lesson" about="lesson" class="" />
@@ -1164,7 +1164,7 @@ const NOT_REHEARSED = {
 								{ title: "Inner and outer joins, in SQL basics", href: "#" },
 							],
 						},
-						{ question: "What is our travel policy?", answer: "I found nothing about that in this academy's courses, so I can't answer it here.", sources: [] },
+						{ question: "What is our travel policy?", answer: "I found nothing about that in this site's courses, so I can't answer it here.", sources: [] },
 					],
 					newHref: "#",
 					error: null,
@@ -1174,7 +1174,7 @@ const NOT_REHEARSED = {
 		</div>
 	</Section>
 
-	<Section title="A survey after a course" description="The Quiz's layout: the overall rating as five choices in a row, then the academy's questions; then a thank-you.">
+	<Section title="A survey after a course" description="The Quiz's layout: the overall rating as five choices in a row, then the questions of your own; then a thank-you.">
 		<div class="flex max-w-prose flex-col gap-4">
 			<Survey
 				action="#"
@@ -1196,9 +1196,9 @@ const NOT_REHEARSED = {
 
 	<Section title="Certificate" description="Ours: nothing published fits a printable certificate.">
 		<Certificate
-			issuer="Academy"
+			issuer="Acme"
 			name="Grace Hopper"
-			course="A tour of this academy"
+			course="A tour of this site"
 			issuedOn="26 November 2026"
 			code="ABCD-1234"
 		/>

@@ -49,7 +49,7 @@ export function serverName(siteName: string): string {
 		.replace(/^-+|-+$/g, "")
 		.slice(0, 40)
 		.replace(/-+$/, "");
-	return slug || "academy";
+	return slug || "courses";
 }
 
 export interface AgentSetup {

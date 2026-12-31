@@ -40,7 +40,7 @@ const { connections, shared, canManage, values } = data;
 			<Section
 				title="Your organization's sign-in"
 				id="shared"
-				description="Set up once in Monopane for every academy of your organization. Its people sign in through it here while it is on; a domain one of the companies below serves is that company's."
+				description="Set up once in Monopane for every project of your organization. Its people sign in through it here while it is on; a domain one of the companies below serves is that company's."
 			>
 				<ItemList>
 					<ItemRow title={shared.name} meta={shared.summary} data-admin-sso-shared={shared.name}>
@@ -53,7 +53,7 @@ const { connections, shared, canManage, values } = data;
 					<form method="post" class="mt-4">
 						<input type="hidden" name="do" value={shared.enabled ? "shared-off" : "shared-on"} />
 						<Button type="submit" variant="secondary" data-admin-sso-shared-toggle>
-							{shared.enabled ? "Turn off for this academy" : "Turn on for this academy"}
+							{shared.enabled ? "Turn off for this project" : "Turn on for this project"}
 						</Button>
 					</form>
 				)}
@@ -67,7 +67,7 @@ const { connections, shared, canManage, values } = data;
 				<Empty
 					icon="users"
 					title="No connections yet"
-					description="Everyone signs in the academy's own way until a company's sign-in is connected here."
+					description="Everyone signs in the site's own way until a company's sign-in is connected here."
 				/>
 			) : (
 				<ItemList>

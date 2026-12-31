@@ -35,7 +35,7 @@ export const ROLES = [
 	{
 		value: "admin",
 		label: "Admin",
-		hint: "Runs the academy: courses, people, sign-in, prices and other admins. Payments, the domain and a company's sign-in stay with the owners.",
+		hint: "Runs the site: courses, people, sign-in, prices and other admins. Payments, the domain and a company's sign-in stay with the owners.",
 	},
 	{ value: "editor", label: "Editor", hint: "Changes courses and people." },
 	{ value: "viewer", label: "Viewer", hint: "Sees everything, changes nothing." },
@@ -95,7 +95,7 @@ export function adminsPage(context: PageContext): Promise<PageResult<AdminsData>
 			const company = text(form, "company");
 			if (role !== "recipient" || !company) return "";
 			if (company !== text(form, "current") && !(await companies()).includes(company)) {
-				throw new AdminRequestFailed(400, "Choose one of the academy's companies.");
+				throw new AdminRequestFailed(400, "Choose one of the companies here.");
 			}
 			return company;
 		};
@@ -113,7 +113,7 @@ export function adminsPage(context: PageContext): Promise<PageResult<AdminsData>
 					if (!canAddAhead(context)) {
 						throw new AdminRequestFailed(
 							404,
-							"Nobody in the academy has that email address, and this site adds people when they first sign in. Ask them to sign in once, then add them here.",
+							"Nobody here has that email address, and this site adds people when they first sign in. Ask them to sign in once, then add them here.",
 						);
 					}
 					const externalId = referenceForEmail(signInMode(context), email) as string;

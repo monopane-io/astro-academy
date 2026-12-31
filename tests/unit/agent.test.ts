@@ -26,7 +26,7 @@ describe("connecting a user's agent", () => {
 	it("names the server after the site", () => {
 		expect(serverName("Acme Academy")).toBe("acme-academy");
 		expect(serverName("École d'été!")).toBe("ecole-d-ete");
-		expect(serverName("***")).toBe("academy");
+		expect(serverName("***")).toBe("courses");
 	});
 
 	it("lays out each agent's settings with the address and key, saying where in the page's language", () => {

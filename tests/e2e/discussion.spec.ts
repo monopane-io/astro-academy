@@ -170,5 +170,5 @@ test("two people post and reply, one reports, and the team hides the post and bl
 	await bo.goto(lessonHref);
 	await expect(bo.locator("[data-discussion-closed]")).toBeVisible();
 	await expect(bo.locator("[data-start-thread]")).toHaveCount(0);
-	await expect(bo.locator("[data-post-note]").first()).toHaveText("Hidden by the academy.");
+	await expect(bo.locator("[data-post-note]").first()).toHaveText("Hidden by the team.");
 });

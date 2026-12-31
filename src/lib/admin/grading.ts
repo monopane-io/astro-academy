@@ -89,7 +89,7 @@ export function ordinal(number: number): string {
 const nameOf = (person: ApiPerson | null | undefined) =>
 	person
 		? person.displayName || person.email || plainReference(person.externalId)
-		: "Someone no longer in the academy";
+		: "Someone no longer here";
 
 /** The page of one hand-in. */
 export const handInHref = (item: Pick<ApiHandIn, "enrollmentId" | "id">) =>

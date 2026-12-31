@@ -283,7 +283,7 @@ export function catalogText(catalog: Catalog): string {
 			"",
 			"## Learn with your agent",
 			"",
-			`- [MCP connector](${catalog.connector.url}): an MCP server (streamable HTTP) that finds the courses here, teaches them lesson by lesson, takes the quizzes and records progress. ${catalog.connector.authMethods.includes("oauth") ? "An agent that takes a connector's address signs the person in on this academy (`/connect`) and needs no key; for an agent that takes a header, it takes" : "It takes"} the person's own key, sent as \`Authorization: Bearer <key>\`, which they make once signed in at ${catalog.connector.keys}`,
+			`- [MCP connector](${catalog.connector.url}): an MCP server (streamable HTTP) that finds the courses here, teaches them lesson by lesson, takes the quizzes and records progress. ${catalog.connector.authMethods.includes("oauth") ? "An agent that takes a connector's address signs the person in on this site (`/connect`) and needs no key; for an agent that takes a header, it takes" : "It takes"} the person's own key, sent as \`Authorization: Bearer <key>\`, which they make once signed in at ${catalog.connector.keys}`,
 		);
 	}
 	return `${lines.join("\n")}\n`;

@@ -26,14 +26,14 @@ const { admins, addsPeople, canManage, values, companies, change, changeValues }
 const companyBox = "[form:not(:has(input[name=role][value=recipient]:checked))_&]:hidden";
 const companyHint = companies.length
 	? "A client's training lead sees only that company's people and their training. None: they see only Dispatches, with every dispatch."
-	: "The academy has no client companies yet: give a person a company on their page first.";
+	: "There are no client companies yet: give a person a company on their page first.";
 ---
 
 <Admin title="Admins" minutesLeft={data.minutesLeft}>
 	<Notice done={data.done} error={data.error} />
 	<PageHeader
 		title="Admins"
-		description="People of the academy who help run it, without a Monopane account. They sign in at this site's admin area with their work email: Monopane emails them a code, or sends them through their company's sign-in when it has one."
+		description="People who help run the site, without a Monopane account. They sign in at this site's admin area with their work email: Monopane emails them a code, or sends them through their company's sign-in when it has one."
 	/>
 	<Tabs label="People" items={peopleTabs(Astro.url.pathname)} />
 	{
@@ -50,7 +50,7 @@ const companyHint = companies.length
 				<Empty
 					icon="users"
 					title="No admins yet"
-					description="Only people with a Monopane account can run the academy until someone is added here."
+					description="Only people with a Monopane account can run it until someone is added here."
 				/>
 			) : (
 				<ItemList>
@@ -84,7 +84,7 @@ const companyHint = companies.length
 						of={admin.userId}
 						fields={{ user: admin.userId }}
 						question={`Remove ${admin.name} as an admin?`}
-						consequence="They can no longer use the admin area as a local admin. They stay a person of the academy, and you can add them again."
+						consequence="They can no longer use the admin area as a local admin. They stay a person here, and you can add them again."
 						confirm="Remove"
 						undoable
 					/>
@@ -112,7 +112,7 @@ const companyHint = companies.length
 	{canManage && <Section
 		title="Add an admin"
 		id="new-admin"
-		description={`${addsPeople ? "Anyone with a work email address: they are added as a person if they are new." : "They must have signed in to the academy once."} You can give a role up to your own.`}
+		description={`${addsPeople ? "Anyone with a work email address: they are added as a person if they are new." : "They must have signed in to the site once."} You can give a role up to your own.`}
 	>
 		<FormCard do="add-admin">
 			<Field label="Their email address" name="email" type="email" value={values.email} required autocomplete="off" />

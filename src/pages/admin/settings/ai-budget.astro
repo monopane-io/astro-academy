@@ -21,7 +21,7 @@ if (response) return response;
 	<Notice done={data.done} error={data.error} />
 	<PageHeader
 		title="AI budget"
-		description="What the academy's AI may spend each month. One budget is for what your team uses: drafting, rebuilding, translating and rehearsing courses, and keeping lessons up to date. The other is the AI tutor's own. Each stops once its budget is spent, until the next month or a higher budget."
+		description="What AI may spend each month. One budget is for what your team uses: drafting, rebuilding, translating and rehearsing courses, and keeping lessons up to date. The other is the AI tutor's own. Each stops once its budget is spent, until the next month or a higher budget."
 	/>
 	<Tabs label="Settings" items={settingsTabs(Astro.url.pathname)} />
 	{data.included && <Alert class="mb-6" data-ai-included>{data.included}</Alert>}
@@ -72,7 +72,7 @@ if (response) return response;
 					data-ai-budget-settings
 				/>
 				<Alert class="mt-10" data-settings-read-only>
-					Only the academy's owners and admins with a Monopane account can change the AI budget.
+					Only the project's owners and admins with a Monopane account can change the AI budget.
 				</Alert>
 			</>
 		)
@@ -80,7 +80,7 @@ if (response) return response;
 
 	<Section
 		title="This month"
-		description={`${data.spent}. Import brand, which reads a website to find your branding, counts towards this month and still works when the budget is spent.${data.includedColumn && data.features.length > 0 ? " Every project of your organization shares its included AI, so this academy's included column can be less than what is gone." : ""}`}
+		description={`${data.spent}. Import brand, which reads a website to find your branding, counts towards this month and still works when the budget is spent.${data.includedColumn && data.features.length > 0 ? " Every project of your organization shares its included AI, so this project's included column can be less than what is gone." : ""}`}
 		id="spent"
 	>
 		{

@@ -47,7 +47,7 @@ export const WRITING_STYLE_PATH = `${SETTINGS_PATH}/writing-style`;
 /** The tabs of the Settings pages. */
 export function settingsTabs(path: string) {
 	return [
-		{ href: SETTINGS_PATH, label: "Academy", current: path === SETTINGS_PATH },
+		{ href: SETTINGS_PATH, label: "Site", current: path === SETTINGS_PATH },
 		{ href: DOMAIN_PATH, label: "Domain", current: path.startsWith(DOMAIN_PATH) },
 		{
 			href: `${SETTINGS_PATH}/survey`,
@@ -492,7 +492,7 @@ export function summaryOf(
 	const look = {
 		title: "Look",
 		items: [
-			{ name: "Main colour", value: shown(values["look.color"] ?? "", "The academy's own") },
+			{ name: "Main colour", value: shown(values["look.color"] ?? "", "The site's own") },
 			{
 				name: "Dark mode colour",
 				value: shown(values["look.darkColor"] ?? "", "The main colour"),
@@ -507,10 +507,10 @@ export function summaryOf(
 			},
 			{
 				name: "Typeface",
-				value: label(FONTS, values["look.font"] ?? "", "The academy's own"),
+				value: label(FONTS, values["look.font"] ?? "", "The site's own"),
 			},
-			{ name: "Corners", value: label(CORNERS, values["look.radius"] ?? "", "The academy's own") },
-			{ name: "Greys", value: label(TINTS, values["look.tint"] ?? "", "The academy's own") },
+			{ name: "Corners", value: label(CORNERS, values["look.radius"] ?? "", "The site's own") },
+			{ name: "Greys", value: label(TINTS, values["look.tint"] ?? "", "The site's own") },
 			{ name: "Logo", value: shown(values["look.logoUrl"] ?? "", "None") },
 			...(template ? [{ name: "Icon", value: shown(values["look.iconUrl"] ?? "", "None") }] : []),
 		],
@@ -533,7 +533,7 @@ export function summaryOf(
 			title: "Languages",
 			items: [
 				{
-					name: "The academy's language",
+					name: "The site's language",
 					value: label(LANGUAGE_CHOICES, values["words.language"] ?? "", "English"),
 				},
 				{
@@ -582,7 +582,7 @@ export function summaryOf(
 			title: "Signing in",
 			items: [
 				{
-					name: "Who can see the academy",
+					name: "Who can see the site",
 					value: label(ACCESS, values["signIn.access"] ?? "", "Everyone"),
 				},
 				...SIGN_IN_METHODS.map((method) => ({
@@ -868,20 +868,20 @@ export function ownHeaderPrompt(
 ): string {
 	const known = FRAMEWORKS[framework ?? ""];
 	const lines = [
-		"Put my company's website header on this academy, in place of its own.",
+		"Put my company's website header on this site, in place of its own.",
 		"",
 		...(source
 			? [
-					'Monopane runs this academy from its template and keeps its source. Follow the monopane-own-header skill (npx skills add monopane-io/agent-skills), its steps for an academy on a template, and the source\'s DESIGN.md, section "Bring your own header".',
-					`The academy's source: ${source} (the newest commit is the first). You need a key of this project that can deploy, made in the project's settings in the Monopane console.`,
+					'Monopane runs this site from its template and keeps its source. Follow the monopane-own-header skill (npx skills add monopane-io/agent-skills), its steps for a site on a template, and the source\'s DESIGN.md, section "Bring your own header".',
+					`The site's source: ${source} (the newest commit is the first). You need a key of this project that can deploy, made in the project's settings in the Monopane console.`,
 				]
 			: [
-					'This repository is a copy of Monopane\'s Astro academy starter. Follow its DESIGN.md, section "Bring your own header", and the monopane-own-header skill (npx skills add monopane-io/agent-skills).',
+					'This repository is a copy of Monopane\'s Astro starter. Follow its DESIGN.md, section "Bring your own header", and the monopane-own-header skill (npx skills add monopane-io/agent-skills).',
 				]),
 		"",
 		`The website: ${url}`,
 		source
-			? `Built with: ${known?.name ?? "not known"}. Rebuild its header as an Astro component from the live site's markup and styles: the academy's packages and build settings stay Monopane's template's.`
+			? `Built with: ${known?.name ?? "not known"}. Rebuild its header as an Astro component from the live site's markup and styles: the site's packages and build settings stay Monopane's template's.`
 			: known
 				? `Built with: ${known.name}. ${known.add}`
 				: "Built with: not known. If its header is a Vue, React or Svelte component, add Astro's integration for it (npx astro add vue, react or svelte); otherwise rebuild it as an Astro component from the live site's markup and styles.",
@@ -895,7 +895,7 @@ export function ownHeaderPrompt(
 		source
 			? "1. Rebuild the header as an Astro component from the live site's markup and styles, with its logo and links."
 			: "1. Bring the header component in: from the website's repository, or a package it shares, if you can reach one; otherwise rebuild it from the live site's markup. Tell me which you did.",
-		"2. Render it in src/components/company/Header.astro, point the SiteHeader import of src/layouts/Base.astro at that file and leave src/components/blocks/SiteHeader.astro as it is. Give it academyNav(Astro) from src/lib/academy-nav.ts: the academy's pages, the signed-in person, Sign in and Sign out. Keep every one reachable on a wide window and on a phone.",
+		"2. Render it in src/components/company/Header.astro, point the SiteHeader import of src/layouts/Base.astro at that file and leave src/components/blocks/SiteHeader.astro as it is. Give it academyNav(Astro) from src/lib/academy-nav.ts: the site's pages, the signed-in person, Sign in and Sign out. Keep every one reachable on a wide window and on a phone.",
 		"3. Keep the rules DESIGN.md gives for it: no cookie with a Domain, no shared page that depends on a cookie, Sign out as a form that posts.",
 		source
 			? "4. Run npm test, npm run check and npm run build, then commit the files you changed on top of the newest commit, so a preview deployment shows it."
@@ -1195,7 +1195,7 @@ export function settingsPage(context: PageContext): Promise<PageResult<SettingsD
 						"/branding",
 						lookFrom({ ...found, look: merged.look, words: { ...found.words, name: merged.name } }),
 					);
-					return go(context, SETTINGS_PATH, "Imported: the academy shows it now");
+					return go(context, SETTINGS_PATH, "Imported: the site shows it now");
 				} else if (action === "discard" && template) {
 					await api.send("DELETE", "/template-settings/draft");
 					return go(
@@ -1220,11 +1220,11 @@ export function settingsPage(context: PageContext): Promise<PageResult<SettingsD
 						);
 					}
 					await api.send("PUT", "/template-settings", document);
-					return go(context, SETTINGS_PATH, "Saved: the academy shows it now");
+					return go(context, SETTINGS_PATH, "Saved: the site shows it now");
 				} else {
 					// The project's branding: the look and the name, saved at once.
 					await api.send("PUT", "/branding", lookFrom(documentFrom(form)));
-					return go(context, SETTINGS_PATH, "Saved: the academy shows it now");
+					return go(context, SETTINGS_PATH, "Saved: the site shows it now");
 				}
 			} catch (failure) {
 				if (!(failure instanceof AdminRequestFailed)) throw failure;
@@ -1348,7 +1348,7 @@ export function domainPage(context: PageContext): Promise<PageResult<DomainData>
 					return go(
 						context,
 						DOMAIN_PATH,
-						"Domain removed: the academy no longer answers on it. Its DNS record is yours to remove.",
+						"Domain removed: the site no longer answers on it. Its DNS record is yours to remove.",
 					);
 				}
 				const made = await api.send<ApiDomain>("POST", "/domains", {
@@ -1381,7 +1381,7 @@ export function domainPage(context: PageContext): Promise<PageResult<DomainData>
 			expires:
 				domain.status === "active" || !domain.expiresAt
 					? null
-					: `If the record is still not there on ${longDate(domain.expiresAt)}, the domain is removed from the academy.`,
+					: `If the record is still not there on ${longDate(domain.expiresAt)}, the domain is removed from the site.`,
 		}));
 		const canChange = can(project, "project.domains.manage");
 		return {

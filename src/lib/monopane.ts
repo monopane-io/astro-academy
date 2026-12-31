@@ -971,7 +971,7 @@ export async function findOrCreateUser(
 /** Monopane would not make a user: the academy lets in only people it knows. */
 export class NotInvited extends Error {
 	constructor() {
-		super("This academy lets in only people it knows");
+		super("This site lets in only people it knows");
 		this.name = "NotInvited";
 	}
 }
@@ -1761,7 +1761,7 @@ export function listAllOffers(): Promise<Offer[]> {
 				});
 				if (result.data) return result.data;
 				if (result.response?.status === 403) throw FORBIDDEN;
-				throw new Error(`Could not read the academy's prices (${result.response?.status}).`);
+				throw new Error(`Could not read the site's prices (${result.response?.status}).`);
 			});
 		} catch (error) {
 			if (error === FORBIDDEN) return [];
@@ -2023,7 +2023,7 @@ export async function loadTemplateSettings(preview: boolean): Promise<unknown | 
 		});
 		return result.data ?? null;
 	} catch (error) {
-		console.error("Could not read the academy's settings:", error);
+		console.error("Could not read the site's settings:", error);
 		return null;
 	}
 }

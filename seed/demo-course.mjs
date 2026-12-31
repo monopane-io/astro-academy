@@ -16,14 +16,14 @@
 export const courses = [
 	{
 		slug: "academy-tour",
-		title: "A tour of this academy",
+		title: "A tour of this site",
 		description:
 			"Ten minutes on how courses, lessons, quizzes and credentials work here. Finish it to earn your first credential.",
 		tags: ["Getting started"],
 		estimatedMinutes: 10,
 		level: "beginner",
 		language: "en",
-		audience: "Anyone new to this academy",
+		audience: "Anyone new to this site",
 		objectives: [
 			"Find your way around a course and its lessons",
 			"Take a quiz and see how it is marked",
@@ -31,10 +31,10 @@ export const courses = [
 		],
 		translations: {
 			fr: {
-				title: "Visite de cette académie",
+				title: "Visite de ce site",
 				description:
 					"Dix minutes pour voir comment fonctionnent ici les cours, les leçons, les quiz et les attestations. Terminez-le pour obtenir votre première attestation.",
-				audience: "Toute personne qui découvre cette académie",
+				audience: "Toute personne qui découvre ce site",
 				objectives: [
 					"Vous repérer dans un cours et ses leçons",
 					"Répondre à un quiz et voir comment il est corrigé",
@@ -63,7 +63,7 @@ export const courses = [
 								title: "Comment un cours est construit",
 								config: {
 									content: [
-										"Ce site est une académie. Il contient des **cours**, et vous êtes dans le premier.",
+										"Ce site contient des **cours**, et vous êtes dans le premier.",
 										"Un cours est une suite de leçons. Certaines leçons sont regroupées en modules, comme les chapitres d’un livre ; d’autres, comme celle-ci, sont seules.",
 										"Une leçon est une suite d’activités. Il en existe quatre sortes :",
 										"- une lecture, comme cette page\n- une vidéo\n- un lien vers autre chose\n- un quiz",
@@ -77,7 +77,7 @@ export const courses = [
 						config: {
 							estimatedMinutes: 2,
 							content: [
-								"This site is an academy. It holds **courses**, and you are in the first one.",
+								"This site holds **courses**, and you are in the first one.",
 								"A course is a list of lessons. Some lessons are grouped into modules, like chapters in a book; others, like this one, stand on their own.",
 								"A lesson is a list of activities. There are four kinds:",
 								"- a reading, like this page\n- a video\n- a link to something elsewhere\n- a quiz",
@@ -361,7 +361,7 @@ export const courses = [
 						config: {
 							estimatedMinutes: 2,
 							content: [
-								"A **path** is a set of courses taken one after another. This course is the second of the path *Academy basics*; the tour is the first.",
+								"A **path** is a set of courses taken one after another. This course is the second of the path *First steps*; the tour is the first.",
 								"Some courses in a path are required and some are optional. When every required course is completed, the path is complete and you get a certificate for it, as you do for a course.",
 								"In a path taken in order, a course opens when the required courses before it are completed. Enrolling in the path enrolls you in each course as it opens.",
 								"Mark this as read to complete the course, and with it the path.",
@@ -377,7 +377,7 @@ export const courses = [
 		slug: "live-workshop",
 		title: "A live workshop",
 		description:
-			"A session held at a set time, in the academy's own meeting tool. Register for a time; the course is done once the academy marks you as having attended.",
+			"A session held at a set time, in a meeting tool. Register for a time; the course is done once you are marked as having attended.",
 		tags: ["Live"],
 		estimatedMinutes: 60,
 		lessons: [
@@ -390,7 +390,7 @@ export const courses = [
 						type: "live_session",
 						config: {
 							description:
-								"An hour with the team: a walk through the academy, then your questions. Bring one thing you want to do with it.",
+								"An hour with the team: a walk through the site, then your questions. Bring one thing you want to do with it.",
 							emails: true,
 						},
 						// The seed keeps one time ahead of it.
@@ -400,7 +400,7 @@ export const courses = [
 							capacity: 20,
 							joinUrl: "https://example.com/onboarding-workshop",
 							location: null,
-							host: "The academy team",
+							host: "The team",
 						},
 					},
 				],
@@ -412,7 +412,7 @@ export const courses = [
 		slug: "hand-in-work",
 		title: "Handing in work",
 		description:
-			"Work someone at the academy reads and grades: hand in a short plan, read the feedback, and hand in again until it passes.",
+			"Work a person reads and grades: hand in a short plan, read the feedback, and hand in again until it passes.",
 		tags: ["Hand-ins"],
 		estimatedMinutes: 15,
 		lessons: [
@@ -426,7 +426,7 @@ export const courses = [
 						config: {
 							instructions: [
 								"Write what you want to learn here in the next month, and **one thing** you will do each week to get there.",
-								"Add a file if it helps: a picture of a sketch, or a PDF. Someone at the academy reads it and writes back. Seven points out of ten passes; until then, change it and hand it in again.",
+								"Add a file if it helps: a picture of a sketch, or a PDF. A person on the team reads it and writes back. Seven points out of ten passes; until then, change it and hand it in again.",
 							].join("\n\n"),
 							maxScore: 10,
 							passMark: 7,
@@ -451,7 +451,7 @@ export const courses = [
 export const paths = [
 	{
 		slug: "academy-basics",
-		title: "Academy basics",
+		title: "First steps",
 		description: "The tour, then how paths work. Complete both for the path's certificate.",
 		sequential: true,
 		courses: ["academy-tour", "taking-a-path"],

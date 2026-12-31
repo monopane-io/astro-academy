@@ -22,7 +22,7 @@ const canRemind = await mayChange(Astro, "project.team.remind");
 	<Notice done={data.done} error={data.error} />
 	<PageHeader
 		title="My company"
-		description="Your company's people on this academy, and where they stand with the training they must take."
+		description="Your company's people on this site, and where they stand with the training they must take."
 	>
 		<Button slot="actions" variant="secondary" href="/admin/company/report.csv" data-company-csv>Download CSV</Button>
 		{
@@ -40,7 +40,7 @@ const canRemind = await mayChange(Astro, "project.team.remind");
 	<Section title="People" id="people">
 		{
 			data.people.length === 0 ? (
-				<Empty icon="users" title="Nobody from your company yet" description="People show here once the academy knows them as your company's." />
+				<Empty icon="users" title="Nobody from your company yet" description="People show here once they are known here as your company's." />
 			) : (
 				<ItemList>
 					{data.people.map((person) => (

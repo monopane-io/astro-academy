@@ -74,7 +74,7 @@ test("a signed-out page fetched ahead on hover is used on click, not fetched aga
 	const served = await fromServer(page);
 	const link = page
 		.locator("[data-course-tile]")
-		.getByRole("link", { name: "A tour of this academy" });
+		.getByRole("link", { name: "A tour of this site" });
 	const ahead = page.waitForResponse((response) => new URL(response.url()).pathname === COURSE);
 	await link.hover();
 	const prefetched = await ahead;
@@ -83,7 +83,7 @@ test("a signed-out page fetched ahead on hover is used on click, not fetched aga
 
 	await link.click();
 	await expect(page).toHaveURL(COURSE);
-	await expect(page.getByRole("heading", { level: 1 })).toHaveText("A tour of this academy");
+	await expect(page.getByRole("heading", { level: 1 })).toHaveText("A tour of this site");
 	expect(served().filter((path) => path === COURSE)).toHaveLength(1);
 });
 
@@ -95,12 +95,12 @@ test("a signed-out visitor can browse, and is asked to sign in for a lesson", as
 	await expect(page.getByRole("link", { name: "My learning" })).toHaveCount(0);
 	await expect(page.locator("[data-continue]")).toHaveCount(0);
 	await expect(
-		page.locator("[data-course-tile]").getByRole("link", { name: "A tour of this academy" }),
+		page.locator("[data-course-tile]").getByRole("link", { name: "A tour of this site" }),
 	).toBeVisible();
 	// Drafts are not listed.
 	await expect(page.getByText("Unpublished")).toHaveCount(0);
 	// The tile shows the course's topic and how long it takes.
-	const tile = page.locator("[data-course-tile]").filter({ hasText: "A tour of this academy" });
+	const tile = page.locator("[data-course-tile]").filter({ hasText: "A tour of this site" });
 	await expect(tile.locator("[data-course-duration]")).toHaveText("10 min");
 	// Its level and languages, as the course states them (#361): its own and the French it is translated into (#610).
 	await expect(tile.locator("[data-course-level]")).toHaveText("Beginner");
@@ -118,7 +118,7 @@ test("a signed-out visitor can browse, and is asked to sign in for a lesson", as
 	await expect(page.getByRole("heading", { level: 2 }).first()).toHaveText("Courses");
 	// The whole catalogue lists the learning paths too.
 	await expect(
-		page.locator("[data-paths-list]").getByRole("link", { name: "Academy basics" }),
+		page.locator("[data-paths-list]").getByRole("link", { name: "First steps" }),
 	).toBeVisible();
 	await page.goto("/");
 	// Demo mode says so on every page.
@@ -126,16 +126,16 @@ test("a signed-out visitor can browse, and is asked to sign in for a lesson", as
 
 	await page
 		.locator("[data-course-tile]")
-		.getByRole("link", { name: "A tour of this academy" })
+		.getByRole("link", { name: "A tour of this site" })
 		.click();
 	await expect(page).toHaveURL(COURSE);
-	await expect(page.getByRole("heading", { level: 1 })).toHaveText("A tour of this academy");
+	await expect(page.getByRole("heading", { level: 1 })).toHaveText("A tour of this site");
 	await expect(page.getByText("Welcome", { exact: true })).toBeVisible();
 	await expect(page.getByText("Quizzes", { exact: true })).toBeVisible();
 	await expect(page.getByText("Unpublished")).toHaveCount(0);
 	await expect(page.locator("[data-demo-notice]")).toBeVisible();
 	// Who it is for and what it teaches.
-	await expect(page.locator("[data-course-audience]")).toHaveText("For anyone new to this academy");
+	await expect(page.locator("[data-course-audience]")).toHaveText("For anyone new to this site");
 	await expect(
 		page.getByRole("region", { name: "What you'll learn" }).getByRole("listitem"),
 	).toHaveCount(3);
@@ -160,7 +160,7 @@ test("every page shares a picture: the academy's card, and each course's own wit
 	await expect(
 		page
 			.locator("[data-course-tile]")
-			.filter({ hasText: "A tour of this academy" })
+			.filter({ hasText: "A tour of this site" })
 			.locator("[data-cover]"),
 	).toBeVisible();
 	await page.goto(COURSE);
@@ -234,7 +234,7 @@ test("the user flow, from sign-in to a verified credential", async ({ page, brow
 	await expect(page.locator("[data-lesson-duration]")).toHaveText("About 4 min");
 	const reading = page.locator("[data-activity=reading]").first();
 	await expect(reading.locator("[data-state]")).toHaveText("Not done");
-	await expect(reading).toContainText("This site is an academy");
+	await expect(reading).toContainText("This site holds courses");
 	await reading.getByRole("button", { name: "Mark as read" }).click();
 	await expect(reading.locator("[data-state]")).toHaveText("Done");
 	// It is recorded in Monopane, not in the page: a reload still shows it done.
@@ -281,7 +281,7 @@ test("the user flow, from sign-in to a verified credential", async ({ page, brow
 	await settled(page);
 	const toCourse = page
 		.getByRole("navigation", { name: "Course contents" })
-		.getByRole("link", { name: "A tour of this academy" });
+		.getByRole("link", { name: "A tour of this site" });
 	const ahead = page.waitForResponse((response) => new URL(response.url()).pathname === COURSE);
 	await toCourse.hover();
 	expect((await ahead).headers()["cache-control"]).toBe("private, no-store");
@@ -313,17 +313,17 @@ test("the user flow, from sign-in to a verified credential", async ({ page, brow
 	await expect(page).toHaveURL("/my-learning");
 	expect(served().filter((path) => path === "/my-learning")).toHaveLength(1);
 	const inProgress = page.locator("[data-in-progress]");
-	await expect(inProgress).toContainText("A tour of this academy");
+	await expect(inProgress).toContainText("A tour of this site");
 	await expect(inProgress).toContainText("3 of 6 activities done");
 	await expect(page.locator("[data-completed]")).toHaveCount(0);
 	// The course's tile on the home page says the same, with a ring.
 	await page.goto("/");
-	const tourTile = page.locator("[data-course-tile]").filter({ hasText: "A tour of this academy" });
+	const tourTile = page.locator("[data-course-tile]").filter({ hasText: "A tour of this site" });
 	await expect(tourTile.locator("[data-course-progress]")).toHaveText("3 of 6 done");
 	await expect(tourTile.getByRole("progressbar")).toHaveAttribute("aria-valuenow", "50");
 	// The header holds it as well, with Continue to the first lesson not finished.
 	const current = page.locator("[data-continue]");
-	await expect(current.getByRole("heading", { level: 2 })).toHaveText("A tour of this academy");
+	await expect(current.getByRole("heading", { level: 2 })).toHaveText("A tour of this site");
 	await expect(current.locator("[data-course-progress]")).toHaveText("3 of 6 activities done");
 	await current.getByRole("link", { name: "Continue" }).click();
 	await expect(page.getByRole("heading", { level: 1 })).toHaveText("Quizzes");
@@ -427,7 +427,7 @@ test("the user flow, from sign-in to a verified credential", async ({ page, brow
 	await page.getByRole("link", { name: "See your certificate" }).click();
 	await expect(page).toHaveURL(`${COURSE}/complete`);
 	await expect(page.getByRole("heading", { level: 1 })).toHaveText(
-		"You completed A tour of this academy",
+		"You completed A tour of this site",
 	);
 	const code = (await page.locator("[data-credential-code]").innerText()).trim();
 	expect(code).toMatch(/^[A-Z0-9]{4}(-[A-Z0-9]{4}){3}$/);
@@ -443,7 +443,7 @@ test("the user flow, from sign-in to a verified credential", async ({ page, brow
 
 	// The certificate names the user and the course.
 	await expect(page.locator("[data-credential]")).toContainText("Ada Lovelace");
-	await expect(page.locator("[data-credential]")).toContainText("A tour of this academy");
+	await expect(page.locator("[data-credential]")).toContainText("A tour of this site");
 
 	await page.goto(COURSE);
 	await expect(page.locator("[data-course-progress]")).toContainText(
@@ -455,7 +455,7 @@ test("the user flow, from sign-in to a verified credential", async ({ page, brow
 	await page.goto("/my-learning");
 	await expect(page.locator("[data-in-progress]")).toHaveCount(0);
 	const finished = page.locator("[data-completed]");
-	await expect(finished).toContainText("A tour of this academy");
+	await expect(finished).toContainText("A tour of this site");
 	await expect(finished.getByRole("link", { name: "See your certificate" })).toHaveAttribute(
 		"href",
 		`${COURSE}/complete`,
@@ -463,10 +463,10 @@ test("the user flow, from sign-in to a verified credential", async ({ page, brow
 	// The home page marks it too, and its header no longer offers it.
 	await page.goto("/");
 	await expect(
-		page.locator("[data-course-tile]").filter({ hasText: "A tour of this academy" }),
+		page.locator("[data-course-tile]").filter({ hasText: "A tour of this site" }),
 	).toContainText("Completed");
 	await expect(
-		page.locator("[data-continue]").filter({ hasText: "A tour of this academy" }),
+		page.locator("[data-continue]").filter({ hasText: "A tour of this site" }),
 	).toHaveCount(0);
 
 	// --- Anyone can verify it, signed out ------------------------------------
@@ -475,7 +475,7 @@ test("the user flow, from sign-in to a verified credential", async ({ page, brow
 	watch(verifyPage);
 	await verifyPage.goto(`/credentials/${code}`);
 	const valid = verifyPage.locator("[data-credential-valid]");
-	await expect(valid).toContainText("A tour of this academy");
+	await expect(valid).toContainText("A tour of this site");
 	await expect(valid).toContainText("Ada Lovelace");
 	await expect(valid).toContainText(code);
 	await expect(verifyPage.getByRole("heading", { level: 1 })).toHaveText(
@@ -494,7 +494,7 @@ test("the user flow, from sign-in to a verified credential", async ({ page, brow
 	const issued = new Date();
 	expect(Object.fromEntries(linkedIn.searchParams)).toEqual({
 		startTask: "CERTIFICATION_NAME",
-		name: "A tour of this academy",
+		name: "A tour of this site",
 		organizationName: await valid
 			.locator("dt", { hasText: "Issued by" })
 			.locator("xpath=following-sibling::dd")
@@ -516,23 +516,23 @@ test("the user flow, from sign-in to a verified credential", async ({ page, brow
 	const file = await verifyPage.request.get(downloadHref ?? "");
 	expect(file.status()).toBe(200);
 	expect(file.headers()["content-disposition"]).toBe(
-		`attachment; filename="a-tour-of-this-academy-${code}.jwt"`,
+		`attachment; filename="a-tour-of-this-site-${code}.jwt"`,
 	);
 	const parts = (await file.text()).split(".");
 	expect(parts).toHaveLength(3);
 	const badge = JSON.parse(Buffer.from(parts[1] ?? "", "base64url").toString("utf8"));
 	expect(badge.type).toEqual(["VerifiableCredential", "OpenBadgeCredential"]);
-	expect(badge.name).toBe("A tour of this academy");
+	expect(badge.name).toBe("A tour of this site");
 	expect(badge.credentialSubject.identifier[0].identityHash).toBe("Ada Lovelace");
 	expect(JSON.stringify(badge)).not.toContain(email);
 	// A link to the page previews as the credential.
 	await expect(verifyPage.locator('meta[property="og:title"]')).toHaveAttribute(
 		"content",
-		"A tour of this academy: credential",
+		"A tour of this site: credential",
 	);
 	await expect(verifyPage.locator('meta[property="og:description"]')).toHaveAttribute(
 		"content",
-		/^Ada Lovelace completed A tour of this academy\. Issued by .+ on \d+ \w+ \d{4}\.$/,
+		/^Ada Lovelace completed A tour of this site\. Issued by .+ on \d+ \w+ \d{4}\.$/,
 	);
 	const picture = badge.credentialSubject.achievement.image?.id;
 	if (picture) {
@@ -554,7 +554,7 @@ test("the user flow, from sign-in to a verified credential", async ({ page, brow
 
 	// --- A learning path, after its first course -----------------------------
 	await page.goto("/");
-	await page.locator("[data-paths-list]").getByRole("link", { name: "Academy basics" }).click();
+	await page.locator("[data-paths-list]").getByRole("link", { name: "First steps" }).click();
 	await expect(page).toHaveURL(PATH);
 	await expect(page.locator("[data-path-step]")).toHaveCount(2);
 	await page.getByRole("button", { name: "Enroll in this path" }).click();
@@ -573,13 +573,13 @@ test("the user flow, from sign-in to a verified credential", async ({ page, brow
 	await expect(page.locator("[data-path-progress]")).toContainText("You have completed this path");
 	await page.getByRole("link", { name: "See your certificate" }).click();
 	await expect(page).toHaveURL(`${PATH}/complete`);
-	await expect(page.locator("[data-credential]")).toContainText("Academy basics");
+	await expect(page.locator("[data-credential]")).toContainText("First steps");
 	await expect(page.locator("[data-credential]")).toContainText("Ada Lovelace");
 	const pathCode = (await page.locator("[data-credential-code]").innerText()).trim();
 	expect(pathCode).not.toBe(code);
 
 	await page.goto("/my-learning");
-	await expect(page.locator("[data-paths]")).toContainText("Academy basics");
+	await expect(page.locator("[data-paths]")).toContainText("First steps");
 	await expect(page.locator("[data-paths]")).toContainText("Completed on");
 
 	const checker = await browser.newContext();
@@ -588,7 +588,7 @@ test("the user flow, from sign-in to a verified credential", async ({ page, brow
 	await checkPage.goto(`/credentials/${pathCode}`);
 	const pathValid = checkPage.locator("[data-credential-valid]");
 	await expect(pathValid).toContainText("Path");
-	await expect(pathValid).toContainText("Academy basics");
+	await expect(pathValid).toContainText("First steps");
 	await checker.close();
 
 	// --- Sign out ------------------------------------------------------------
@@ -646,7 +646,7 @@ test("the header holds the course worked on last, not the one enrolled in last",
 	await reading.getByRole("button", { name: "Mark as read" }).click();
 	await expect(reading.locator("[data-state]")).toHaveText("Done");
 	await page.goto("/");
-	await expect(current).toHaveText("A tour of this academy");
+	await expect(current).toHaveText("A tour of this site");
 });
 
 test("nothing secret reached the browser", async () => {

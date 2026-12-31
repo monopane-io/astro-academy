@@ -94,7 +94,7 @@ test.describe("signed hand-off (AUTH_MODE=jwt)", () => {
 		expect(new URL(page.url()).searchParams.get("return_to")).toBe(`${JWT_SITE}/my-learning`);
 		await page.getByLabel("Subject").fill(sub);
 		await page.getByLabel("Email").fill(`${sub}@example.com`);
-		await page.getByRole("button", { name: "Go to the academy" }).click();
+		await page.getByRole("button", { name: "Go to the site" }).click();
 
 		await expect(page).toHaveURL(`${JWT_SITE}/my-learning`);
 		await expectSignedIn(page, "Jay Doe");

@@ -276,7 +276,7 @@ function allowanceOf({ monthlyLimit, spent, included }: ApiBudget) {
 	// Never on: no budget was set and none is included, so no month brings any back.
 	const why =
 		monthlyLimit === 0 && !included?.amount
-			? "AI is off for this academy."
+			? "AI is off for this site."
 			: "There is no AI left to answer this month.";
 	return { allowance: null, off: budget ? null : `${why} ${WHO_SETS_AI_BUDGET}` };
 }

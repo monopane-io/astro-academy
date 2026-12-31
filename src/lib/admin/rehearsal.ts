@@ -228,7 +228,7 @@ export async function rehearsalView(
 			budget && !((budget.included?.left ?? 0) > 0) && budget.spent >= budget.monthlyLimit
 				? `${
 						budget.monthlyLimit === 0
-							? "A rehearsal uses AI, which is off in this academy."
+							? "A rehearsal uses AI, which is off for this site."
 							: "A rehearsal uses AI, and this month's AI budget is spent."
 					} ${WHO_SETS_AI_BUDGET}`
 				: null,
@@ -258,7 +258,7 @@ export async function rehearsalAction(
 				if (failure instanceof AdminRequestFailed && failure.code === "AI_BUDGET_REACHED") {
 					throw new AdminRequestFailed(
 						409,
-						`A rehearsal uses AI, which is off in this academy or has used this month's budget. ${WHO_SETS_AI_BUDGET}`,
+						`A rehearsal uses AI, which is off for this site or has used this month's budget. ${WHO_SETS_AI_BUDGET}`,
 					);
 				}
 				throw failure;

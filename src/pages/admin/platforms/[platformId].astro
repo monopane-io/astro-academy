@@ -46,7 +46,7 @@ const { platform, tool, registered, link, values } = data;
 				part="dialog"
 				do="delete-platform"
 				name={platform.name}
-				consequence="Every launch from their LMS is refused from then on. The courses it offered keep their dispatches, whose packages play again; their users stay users of this academy."
+				consequence="Every launch from their LMS is refused from then on. The courses it offered keep their dispatches, whose packages play again; their users stay users here."
 			/>
 		)}
 	</PageHeader>
@@ -61,7 +61,7 @@ const { platform, tool, registered, link, values } = data;
 	<Section
 		title="Add it to their LMS"
 		id="tool"
-		description="Their LMS adds this academy as an LTI 1.3 tool, once. Until it is registered here, nothing launches."
+		description="Their LMS adds this site as an LTI 1.3 tool, once. Until it is registered here, nothing launches."
 	>
 		<div class="grid gap-6">
 			{registered && <Facts title={registered.title} items={registered.items} data-admin-platform-registered />}

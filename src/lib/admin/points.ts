@@ -52,7 +52,7 @@ export function pointsPage(context: PageContext): Promise<PageResult<PointsData>
 			if (Object.keys(errors).length === 0) {
 				try {
 					await api.send("PUT", "/points-settings", body);
-					return go(context, POINTS_PATH, "Saved: the academy shows it now");
+					return go(context, POINTS_PATH, "Saved: the site shows it now");
 				} catch (failure) {
 					if (!(failure instanceof AdminRequestFailed)) throw failure;
 					error = failure.message;

@@ -38,9 +38,9 @@ describe("the company's kit", () => {
 		expect(drawnCover("crs_1", {})).toBe(null);
 	});
 
-	it('has "Academy" beside a logo that writes the company\'s name, and any other name whole', () => {
+	it("writes no company name a second time beside a logo that has it, and any other name whole", () => {
 		expect(besideLogo("Acme Academy", LOGO, kit)).toEqual({ hidden: "Acme ", shown: "Academy" });
-		expect(besideLogo("Acme", LOGO, kit)).toEqual({ hidden: "Acme ", shown: "Academy" });
+		expect(besideLogo("Acme", LOGO, kit)).toEqual({ hidden: "Acme ", shown: "" });
 		const spaced = { ...kit, logo: { url: LOGO, spells: "Craft&Commerce" } };
 		expect(besideLogo("Craft & Commerce Academy", LOGO, spaced)).toEqual({
 			hidden: "Craft & Commerce ",

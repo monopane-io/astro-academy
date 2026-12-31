@@ -51,7 +51,7 @@ async function setPoints(admin: Page, on: boolean) {
 	await form.getByLabel("Award points").setChecked(on);
 	await form.getByLabel("Show a leaderboard to signed-in people").setChecked(on);
 	await form.getByRole("button", { name: "Save" }).click();
-	await expect(admin.getByText("Saved: the academy shows it now")).toBeVisible();
+	await expect(admin.getByText("Saved: the site shows it now")).toBeVisible();
 }
 
 /** A person signed in (demo mode) who has completed the course. */

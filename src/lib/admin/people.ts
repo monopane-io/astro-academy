@@ -190,7 +190,7 @@ export async function invite(
 	const { config } = context.locals;
 	const store = env.MAGIC_LINKS;
 	if (!canInvite(context) || !store) {
-		throw new AdminRequestFailed(400, "This academy does not sign people in by email link.");
+		throw new AdminRequestFailed(400, "This site does not sign people in by email link.");
 	}
 	const link = await makeSignInLink(
 		store,
@@ -222,14 +222,14 @@ export async function invite(
 					: failure.status === 429
 						? "Too many invitations and sign-in emails were sent for now. Try again later."
 						: failure.status === 422
-							? "Invitations can be sent only from the academy's own address, not from this copy of it."
+							? "Invitations can be sent only from the site's own address, not from this copy of it."
 							: `The invitation could not be sent: ${failure.message}`,
 			);
 		}
 		return;
 	}
 	if (!config.resendApiKey || !config.emailFrom) {
-		throw new AdminRequestFailed(400, "This academy has no way to send email set up.");
+		throw new AdminRequestFailed(400, "This site has no way to send email set up.");
 	}
 	try {
 		await resendSender(config.resendApiKey, config.emailFrom).send({

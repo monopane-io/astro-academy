@@ -16,7 +16,7 @@
 		// "jwt" or "oidc": sign-in with your own product or identity provider
 		// (see "Signing users in with your own product" in the README).
 		"AUTH_MODE": "demo",
-		"SITE_NAME": "Academy",
+		"SITE_NAME": "Site",
 		"SITE_TAGLINE": "Courses to help you get the most out of the product."
 	},
 

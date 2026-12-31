@@ -112,7 +112,7 @@ const { connection, canManage, setup, provider, shown, links, directory, groups,
 					part="dialog"
 					do="remove-connection"
 					question={`Remove ${connection.name}?`}
-					consequence="Their people sign in the academy's own way again, and any sign-in through their company that has started ends. The people it added stay."
+					consequence="Their people sign in the site's own way again, and any sign-in through their company that has started ends. The people it added stay."
 					confirm="Remove"
 				/>
 				<DeleteAction
@@ -163,7 +163,7 @@ const { connection, canManage, setup, provider, shown, links, directory, groups,
 	<Section
 		title="For their IT administrator"
 		id="setup"
-		description="What their identity provider asks for about this academy. Send it to them, or send a set-up link above and they copy it themselves."
+		description="What their identity provider asks for about this site. Send it to them, or send a set-up link above and they copy it themselves."
 	>
 		<Facts items={setup} stacked class="max-w-form" data-admin-sso-setup />
 	</Section>

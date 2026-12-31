@@ -649,7 +649,7 @@ test("an admin makes a learning path, orders its courses and publishes it", asyn
 	await expect(page.locator("[data-path-state]")).toHaveText("Draft");
 
 	// Two courses, then the second moved first and made optional.
-	for (const course of ["A tour of this academy", "Taking a path"]) {
+	for (const course of ["A tour of this site", "Taking a path"]) {
 		await page.getByLabel("Course to add").selectOption({ label: course });
 		await page.getByRole("button", { name: "Add course" }).click();
 		await expect(done).toHaveText("Course added.");
@@ -1081,7 +1081,7 @@ test("an admin adds people, uploads a list, enrols and drops them, and ends acce
 	const stamp = Date.now();
 	const ada = `ada.${stamp}@example.com`;
 	const grace = `grace.${stamp}@example.com`;
-	const TOUR = "A tour of this academy";
+	const TOUR = "A tour of this site";
 	const done = page.locator("[data-admin-done]");
 	const heading = page.getByRole("heading", { level: 1 });
 	await signInAsAdmin(page);
@@ -1120,10 +1120,10 @@ test("an admin adds people, uploads a list, enrols and drops them, and ends acce
 	await expect(done).toHaveText(`Enrolled again in ${TOUR}.`);
 	await expect(tour.locator("[data-state]")).toHaveText("In progress");
 	// And a path, from the same form.
-	await page.getByLabel("Enroll in").selectOption({ label: "Academy basics (path)" });
+	await page.getByLabel("Enroll in").selectOption({ label: "First steps (path)" });
 	await page.getByRole("button", { name: "Enroll", exact: true }).click();
 	await expect(done).toHaveText("Enrolled.");
-	await expect(page.locator('[data-admin-path-enrollment="Academy basics"]')).toBeVisible();
+	await expect(page.locator('[data-admin-path-enrollment="First steps"]')).toBeVisible();
 
 	// --- They sign in for the first time and find what they were given --------
 	const signInAs = async (email: string) => {
@@ -1208,7 +1208,7 @@ test("an admin adds people, uploads a list, enrols and drops them, and ends acce
 	await expect(row.locator("[data-enrolled]")).toHaveText(String(stats.totalEnrollments));
 	await expect(row.locator("[data-completed]")).toHaveText(String(stats.completedEnrollments));
 	await expect(row.locator("[data-rate]")).toHaveText(`${Math.round(stats.completionRate * 100)}%`);
-	await expect(page.locator('[data-report-path="Academy basics"]')).toBeVisible();
+	await expect(page.locator('[data-report-path="First steps"]')).toBeVisible();
 	const downloading = page.waitForEvent("download");
 	await page.locator("[data-completions-csv]").click();
 	const download = await downloading;
@@ -1402,7 +1402,7 @@ test("an admin reads the trends, and narrows the reports to a department and a t
 	test.setTimeout(120_000);
 	const stamp = Date.now();
 	const department = `Field sales ${stamp}`;
-	const TOUR = "A tour of this academy";
+	const TOUR = "A tour of this site";
 	const heading = page.getByRole("heading", { level: 1 });
 
 	// --- A manager and two of their team, who completed the tour a week apart --

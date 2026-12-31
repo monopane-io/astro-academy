@@ -20,7 +20,7 @@ if (response) return response;
 	<Notice done={data.done} error={data.error} />
 	<PageHeader
 		title="AI tutor"
-		description="An AI tutor on the catalogue and on each lesson that answers people's questions from the academy's own courses, and names the lessons it used."
+		description="An AI tutor on the catalogue and on each lesson that answers people's questions from the site's own courses, and names the lessons it used."
 	/>
 	<Tabs label="Settings" items={settingsTabs(Astro.url.pathname)} />
 	{
@@ -64,7 +64,7 @@ if (response) return response;
 					data-tutor-settings
 				/>
 				<Alert class="mt-10" data-settings-read-only>
-					Only the academy's owners and admins can change the AI tutor.
+					Only the project's owners and admins can change the AI tutor.
 				</Alert>
 			</>
 		)

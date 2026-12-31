@@ -25,7 +25,7 @@ const seesSso = await mayChange(Astro, "project.sso.read");
 	<Notice done={data.done} />
 	<PageHeader
 		title="People"
-		description="Everyone who can sign in to the academy, and when they joined. Open someone to enroll them, drop a course or end their access."
+		description="Everyone who can sign in to the site, and when they joined. Open someone to enroll them, drop a course or end their access."
 	>
 		{
 			data.canUpdate && (
@@ -144,7 +144,7 @@ const seesSso = await mayChange(Astro, "project.sso.read");
 							? "Try part of a name, an email address or a reference, or clear the filters."
 							: data.canAdd
 								? "Add the people who will take your courses, one at a time or as a list from a spreadsheet. People also appear here the first time they sign in."
-								: (data.addedLater ?? "People appear here the first time they sign in to the academy.")
+								: (data.addedLater ?? "People appear here the first time they sign in to the site.")
 					}
 				>
 					{!data.narrowed && data.canAdd && (

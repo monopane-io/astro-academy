@@ -38,7 +38,7 @@ const { course, languages, choices } = data;
 						<Field label="Written in" name="language" as="select" required>
 							<option value="">Choose a language</option>
 							{choices.academy.length > 0 && (
-								<optgroup label="This academy's languages">
+								<optgroup label="This site's languages">
 									{choices.academy.map((choice) => <option value={choice.value}>{choice.label}</option>)}
 								</optgroup>
 							)}
@@ -132,7 +132,7 @@ const { course, languages, choices } = data;
 					<Field class="min-w-0 flex-1" label="Language" name="language" as="select" required>
 						<option value="">Choose a language</option>
 						{choices.academy.length > 0 && (
-							<optgroup label="This academy's languages">
+							<optgroup label="This site's languages">
 								{choices.academy.map((choice) => <option value={choice.value}>{choice.label}</option>)}
 							</optgroup>
 						)}

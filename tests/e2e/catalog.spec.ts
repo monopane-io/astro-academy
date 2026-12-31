@@ -68,7 +68,7 @@ test("searches the catalogue by a word in a lesson, keeps a topic, and clears", 
 	await expect(page.getByRole("status")).toHaveText("1 course found");
 	const tiles = page.locator("[data-course-tile]");
 	await expect(tiles).toHaveCount(1);
-	await expect(tiles.getByRole("link", { name: "A tour of this academy" })).toBeVisible();
+	await expect(tiles.getByRole("link", { name: "A tour of this site" })).toBeVisible();
 	// Where it matched: the lesson, and the words around them.
 	const match = tiles.locator("[data-course-match]");
 	await expect(match).toContainText("In “Welcome”");
@@ -104,8 +104,8 @@ test("searches the catalogue by a word in a lesson, keeps a topic, and clears", 
 });
 
 test("finds a learning path by its words, and never a draft", async ({ page }) => {
-	await page.goto("/?q=basics");
-	await expect(page.locator("[data-paths-list]")).toContainText("Academy basics");
+	await page.goto("/?q=first+steps");
+	await expect(page.locator("[data-paths-list]")).toContainText("First steps");
 	// "leaves" is only in a draft lesson's reading.
 	await page.goto("/?q=leaves");
 	await expect(page.locator("[data-search-empty]")).toBeVisible();
