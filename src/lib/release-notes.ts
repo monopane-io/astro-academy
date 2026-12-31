@@ -22,6 +22,9 @@ export const RELEASE_NOTES: readonly ReleaseNote[] = [
 	{
 		date: "2026-12-31",
 		changes: [
+			"The tutor now sits beside each lesson, behind one button that stays in view, and stays open from lesson to lesson. It suggests three questions from the lesson, so nobody starts with an empty box.",
+			"People can select words in a lesson and have the tutor explain them, ask for an example, talk the lesson through, or be quizzed. Its questions are for practice only: they count as no result, and are never taken from your own quizzes.",
+			"Settings, Tutor, counts how often the tutor is opened and asked beside lessons, never by whom.",
 			"The pages and the admin area no longer say academy, in any language. They say site, or our team where a person does something. Your site's own name stays as you wrote it.",
 			"Beside a logo that already writes your company's name, the header shows the logo alone, unless you named your site your company's name and Academy.",
 		],

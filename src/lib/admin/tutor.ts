@@ -1,6 +1,6 @@
 import type { PageContext, PageResult } from "../pages";
 /**
- * Settings, AI tutor: whether signed-in people may ask the tutor about the
+ * Settings, Tutor: whether signed-in people may ask the tutor about the
  * academy's courses, on the catalogue and on each lesson. Monopane keeps the
  * setting per environment and answers only while the tutor also has a
  * monthly AI budget of its own, which an owner or admin sets beside it (Settings, AI budget).
@@ -15,6 +15,8 @@ export interface TutorData extends AdminPage {
 	enabled: boolean;
 	/** While it is on, whether it answers and from which budget; null when off or unread. */
 	budget: { text: string; needed: boolean } | null;
+	/** How much it is used beside lessons, never by whom. */
+	use: { opened: number; asked: number; finished: number } | undefined;
 }
 
 /** Which budget lets the tutor answer. Included AI never pays for it. */
@@ -80,10 +82,11 @@ export function tutorPage(context: PageContext): Promise<PageResult<TutorData>> 
 				error = failure.message;
 			}
 		}
-		const { enabled } = await api.get<{ enabled: boolean }>("/tutor-settings");
+		const { enabled, use } = await api.get<Pick<TutorData, "enabled" | "use">>("/tutor-settings");
 		return {
 			canChange,
 			enabled,
+			use,
 			budget: enabled ? await tutorBudget(api) : null,
 			done: doneMessage(context),
 			error,

@@ -1147,28 +1147,36 @@ const NOT_REHEARSED = {
 
 	<Section
 		title="The AI tutor"
-		description="Ours, after the answer-with-sources pattern of docs assistants: the latest conversation on surfaces, each answer's lessons as numbered links, then the box to ask in."
+		description="Ours, after the answer-with-sources pattern of docs assistants: the latest conversation on surfaces, each answer's lessons as numbered links, then what to tap and the box to ask in. Shown as beside a lesson, where TutorPanel holds it."
 	>
-		<div class="max-w-prose">
+		<div class="max-w-88">
 			<Tutor
-				about="lesson"
+				lesson={{ title: "Joining tables", lang: null }}
 				class=""
 				tutor={{
 					conversationId: "tuc_sample",
 					exchanges: [
 						{
 							question: "Can you explain joins more simply?",
+							choices: [],
 							answer: "A join puts rows of two tables side by side where a column matches [1]. An inner join keeps only the rows that match on both sides [2].",
 							sources: [
 								{ title: "Joining tables, in SQL basics", href: "#" },
 								{ title: "Inner and outer joins, in SQL basics", href: "#" },
 							],
 						},
-						{ question: "What is our travel policy?", answer: "I found nothing about that in this site's courses, so I can't answer it here.", sources: [] },
+						{
+							question: "Quiz me",
+							answer: "Which join keeps rows that match on both sides only?",
+							choices: ["A) A left join", "B) An inner join", "C) A full join"],
+							sources: [{ title: "Joining tables, in SQL basics", href: "#" }],
+						},
 					],
 					newHref: "#",
 					error: null,
 					typed: "",
+					words: "",
+					panel: { open: true, openHref: "#", closeHref: "#", offers: null },
 				}}
 			/>
 		</div>

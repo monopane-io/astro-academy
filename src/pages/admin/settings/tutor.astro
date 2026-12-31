@@ -3,6 +3,7 @@ import Facts from "../../../components/blocks/Facts.astro";
 import FormCard from "../../../components/blocks/FormCard.astro";
 import Notice from "../../../components/blocks/Notice.astro";
 import PageHeader from "../../../components/blocks/PageHeader.astro";
+import Section from "../../../components/blocks/Section.astro";
 import Tabs from "../../../components/blocks/Tabs.astro";
 import Alert from "../../../components/ui/Alert.astro";
 import Button from "../../../components/ui/Button.astro";
@@ -16,11 +17,11 @@ const { response, data } = await tutorPage(Astro);
 if (response) return response;
 ---
 
-<Admin title="AI tutor" minutesLeft={data.minutesLeft}>
+<Admin title="Tutor" minutesLeft={data.minutesLeft}>
 	<Notice done={data.done} error={data.error} />
 	<PageHeader
-		title="AI tutor"
-		description="An AI tutor on the catalogue and on each lesson that answers people's questions from the site's own courses, and names the lessons it used."
+		title="Tutor"
+		description="An AI tutor on the catalogue and beside each lesson. It answers people's questions from the site's own courses and names the lessons it used. Beside a lesson it also explains words, shows an example and asks practice questions."
 	/>
 	<Tabs label="Settings" items={settingsTabs(Astro.url.pathname)} />
 	{
@@ -48,7 +49,7 @@ if (response) return response;
 							<TextLink href={AI_BUDGET_PATH}>AI budget</TextLink> of its own, which an owner or admin sets.{" "}
 						</>
 					)}
-					It never answers a question of a quiz someone has open. Each
+					It never answers a question of a quiz someone has open, and its own practice questions count as no result. Each
 					conversation is kept 30 days, for the person only; the questions asked are in Monopane,
 					without names.
 				</p>
@@ -60,13 +61,26 @@ if (response) return response;
 			<>
 				<Facts
 					class="max-w-form"
-					items={[{ name: "AI tutor", value: data.enabled ? "On" : "Off" }]}
+					items={[{ name: "Tutor", value: data.enabled ? "On" : "Off" }]}
 					data-tutor-settings
 				/>
 				<Alert class="mt-10" data-settings-read-only>
-					Only the project's owners and admins can change the AI tutor.
+					Only the project's owners and admins can change the tutor.
 				</Alert>
 			</>
+		)
+	}
+	{
+		data.use && (
+			<Section title="Use beside lessons" description="Counts only, never who asked or what." class="mt-10">
+				<Facts
+					items={[
+						{ name: "Times opened", value: String(data.use.opened) },
+						{ name: "Messages sent", value: String(data.use.asked) },
+						{ name: "Practice quizzes and talks finished", value: String(data.use.finished) },
+					]}
+				/>
+			</Section>
 		)
 	}
 </Admin>

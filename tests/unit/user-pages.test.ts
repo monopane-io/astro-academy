@@ -643,12 +643,15 @@ describe("the tutor", () => {
 				{
 					question: "What is a join?",
 					answer: "It combines two tables [1].",
+					choices: [],
 					sources: [{ title: "One, in SQL", href: "/courses/sql/lsn_1" }],
 				},
 			],
 			newHref: "/?tutor=new#tutor",
 			error: null,
 			typed: "",
+			words: "",
+			panel: null,
 		});
 		const fresh = await homePage(userPage("/?tutor=new").context);
 		expect(fresh.data?.tutor).toMatchObject({ conversationId: null, exchanges: [], newHref: null });
@@ -666,7 +669,12 @@ describe("the tutor", () => {
 			},
 		});
 		const { context } = userPage("/courses/sql/lsn_1", {
-			form: { do: "tutor-ask", body: "Explain it more simply", conversationId: "tuc_1" },
+			form: {
+				do: "tutor-ask",
+				about: "lesson",
+				body: "Explain it more simply",
+				conversationId: "tuc_1",
+			},
 			params: { slug: "sql", lessonId: "lsn_1" },
 		});
 		const result = await lessonPage(context);
@@ -676,7 +684,24 @@ describe("the tutor", () => {
 			courseId: "crs_1",
 			lessonId: "lsn_1",
 		});
-		expect(location(result)).toBe("/courses/sql/lsn_1#tutor");
+		expect(location(result)).toBe("/courses/sql/lsn_1?tutor=last#tutor");
+	});
+
+	it("comes closed with a lesson, and suggests questions only once asked", async () => {
+		const suggested = { suggestions: ["What does a join do?"], hasText: true };
+		monopane({
+			...LESSON,
+			"GET /users/usr_1/tutor/conversations": { data: [] },
+			"POST /users/usr_1/tutor/suggestions": suggested,
+		});
+		const params = { slug: "sql", lessonId: "lsn_1" };
+		const shown = await lessonPage(userPage("/courses/sql/lsn_1", { params }).context);
+		expect(shown.data?.tutor?.panel).toMatchObject({ open: false, offers: null });
+		// The lesson itself waits for nothing more than before.
+		expect(calls.some((url) => url.pathname.endsWith("/tutor/suggestions"))).toBe(false);
+		const asked = userPage("/courses/sql/lsn_1", { params, form: { do: "tutor-suggest" } });
+		const reply = (await lessonPage(asked.context)).response;
+		expect(await reply?.json()).toEqual({ ...suggested, error: null });
 	});
 
 	it("says in plain words why a question was not answered, and keeps it", async () => {

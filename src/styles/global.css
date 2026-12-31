@@ -427,6 +427,28 @@
 		scroll-padding-bottom: 8rem;
 	}
 
+	/* The tutor beside a lesson (TutorPanel): the page is wider while it is
+	   open. In a narrower window it is a sheet over the page's foot, and closed
+	   it is a button there: what is reached with Tab stops above either, and
+	   the page scrolls clear of them. */
+	html:has([data-tutor-panel]:not([hidden])) {
+		--container-page: 92rem;
+	}
+	html:has([data-tutor-panel][hidden]) {
+		scroll-padding-bottom: 5rem;
+		body {
+			padding-bottom: 4.5rem;
+		}
+	}
+	@media screen and (width < 80rem) {
+		html:has([data-tutor-panel]:not([hidden])) {
+			scroll-padding-bottom: 57dvh;
+			body {
+				padding-bottom: 55dvh;
+			}
+		}
+	}
+
 	/* A form's "Who" choice: the fields of the other choices are hidden
 	   (the training forms; CSS only, so it works without script). */
 	[data-who] {

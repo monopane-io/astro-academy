@@ -270,7 +270,14 @@ import {
 	takeState,
 } from "./sign-in";
 import { renderText } from "./text";
-import { type TutorProblem, type TutorView, isTutorForm, tutorAction, tutorView } from "./tutor";
+import {
+	type TutorProblem,
+	type TutorView,
+	isTutorForm,
+	tutorAction,
+	tutorOffers,
+	tutorView,
+} from "./tutor";
 import { type VideoPlayer, videoPlayer } from "./video";
 
 /** The parts of Astro a page hands over. `Astro` itself satisfies this. */
@@ -2931,11 +2938,12 @@ export async function lessonPage(context: PageContext): Promise<PageResult<Lesso
 	// only the user, so it goes with them, unless a form may change it.
 	const lessonId = context.params.lessonId ?? "";
 	const get = context.request.method !== "POST";
+	const tutorPlace = { courseId: course.id, lessonId };
 	const [sections, enrolled, tutorShown] = await Promise.all([
 		getOutline(course.id),
 		user ? findEnrollment(user.userId, course.id) : Promise.resolve(null),
 		user && get
-			? tutorView(user.userId, context.url, null, { lessonId }, context.locals.t).catch(() => null)
+			? tutorView(user.userId, context.url, null, tutorPlace, context.locals.t).catch(() => null)
 			: null,
 		user && /^\w+$/.test(lessonId)
 			? listLessonActivities(course.id, lessonId).catch(() => null)
@@ -3110,10 +3118,12 @@ export async function lessonPage(context: PageContext): Promise<PageResult<Lesso
 			return respond(context.redirect(`${here}?done=${done}:${activityId}#${activityId}`, 303));
 		}
 		liveRefused = { activityId, text: refused };
+	} else if (form?.get("do") === "tutor-suggest") {
+		// Asked for by the panel's script once the page is shown.
+		return respond(Response.json(await tutorOffers(user.userId, tutorPlace, context.locals.t)));
 	} else if (form && isTutorForm(form)) {
-		const place = { courseId: course.id, lessonId: lesson.id };
 		const { url, locals, request } = context;
-		const done = await tutorAction(user.userId, form, url, place, locals.t, request);
+		const done = await tutorAction(user.userId, form, url, tutorPlace, locals.t, request);
 		if ("redirect" in done) return respond(context.redirect(done.redirect, 303));
 		if ("response" in done) return respond(done.response);
 		tutorProblem = done;
@@ -3258,13 +3268,9 @@ export async function lessonPage(context: PageContext): Promise<PageResult<Lesso
 		form ? lessonOpenings(course, sections, enrollmentId) : openings,
 		get
 			? tutorShown
-			: tutorView(
-					user.userId,
-					context.url,
-					tutorProblem,
-					{ lessonId: lesson.id },
-					context.locals.t,
-				).catch(() => null),
+			: tutorView(user.userId, context.url, tutorProblem, tutorPlace, context.locals.t).catch(
+					() => null,
+				),
 		together ? together[2] : discussion(),
 	]);
 	const quizzes = new Map(quizList);

@@ -911,6 +911,139 @@ test.describe("the admin area, to WCAG 2.2 AA and in plain words", () => {
 		await page.context().close();
 	});
 
+	// Here, after the agent, as both set the project's AI budgets.
+	test("as a learner: the tutor beside a lesson, tapped, given words, and kept open", async ({
+		browser,
+		request,
+	}) => {
+		test.skip(!AGENT_REQUIRED, "AGENT_TEST is not set: the tutor needs a model");
+		test.setTimeout(300_000);
+		const login = await request.post(`${API_URL}/auth/login`, {
+			data: { email: OWNER[0], password: OWNER[1] },
+		});
+		const { token: owner } = (await login.json()) as { token: string };
+		const setTutor = async (enabled: boolean) => {
+			for (const [path, data] of [
+				["ai/budget", { monthlyLimit: 0, tutorMonthlyLimit: enabled ? 5 : 0 }],
+				["tutor-settings", { enabled }],
+			] as const) {
+				const set = await request.put(`${API_URL}/projects/${PROJECT}/${path}`, {
+					headers: { Authorization: `Bearer ${owner}` },
+					data,
+				});
+				expect(set.ok(), await set.text()).toBe(true);
+			}
+		};
+		await setTutor(true);
+		const courses = await api<{ data: { id: string; slug: string }[] }>(
+			request,
+			"GET",
+			"/courses?limit=100",
+		);
+		const tour = courses.data.find((course) => course.slug === "academy-tour");
+		const { id } = await api<{ id: string }>(request, "POST", "/users", {
+			externalId: `wcag-tutor-${STAMP}`,
+			email: `tutor-${STAMP}@example.dev`,
+			displayName: "Tutor Learner",
+		});
+		await api(request, "POST", `/courses/${tour?.id}/enrollments`, { userId: id });
+		const { token } = await api<{ token: string }>(request, "POST", `/users/${id}/token`, {
+			expiresIn: 300,
+		});
+		const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+		const page = await context.newPage();
+		const signed = await page.request.post("/auth/token", { form: { token }, maxRedirects: 0 });
+		expect(signed.status()).toBe(303);
+		await page.goto("/courses/academy-tour");
+		await page
+			.getByRole("link", { name: /^(Start|Continue)/ })
+			.first()
+			.click();
+		const text = page.locator("[data-lesson-text]").first();
+		await expect(text).toBeVisible();
+		const lesson = new URL(page.url()).pathname;
+		// Loaded whole, so that its script runs before the first key.
+		await page.goto(lesson);
+
+		// Opened from the keyboard, with questions from the lesson to tap.
+		const panel = page.locator("[data-tutor-panel]");
+		const opener = page.locator("[data-tutor-open]");
+		const answers = panel.locator("[data-tutor-answer]");
+		await expect(panel).toBeHidden();
+		await opener.press("Enter");
+		await expect(panel).toBeFocused();
+		await panel.getByRole("button", { name: "What is this lesson about?" }).click();
+		await expect(answers).toHaveText(["Read it first, then try it once yourself [1]."]);
+		await expect(panel.locator("[data-tutor-sources] a")).toHaveAttribute("href", lesson);
+		await expect(panel.locator("[data-tutor-exchange]").last()).toBeFocused();
+
+		// A quiz of the tutor's own, answered by a tap; what was being written stays.
+		const box = panel.getByLabel("Ask about this lesson");
+		await box.fill("Half a question");
+		await panel.getByRole("button", { name: "Quiz me" }).click();
+		await expect(answers).toHaveCount(2);
+		await panel.getByRole("button", { name: "A) Reading this page" }).click();
+		await expect(answers).toHaveCount(3);
+		await expect(answers.last()).toContainText("That is right [1].");
+		await expect(panel.locator("[data-tutor-choices]")).toHaveCount(1);
+		await expect(box).toHaveValue("Half a question");
+
+		// Words selected in the lesson: explained at once, or put in the box to ask about.
+		const select = () =>
+			text.evaluate((el) => getSelection()?.selectAllChildren(el.querySelector("p") ?? el));
+		const words = (await text.locator("p").first().innerText()).trim();
+		const tools = page.getByRole("group", { name: "The words you selected" });
+		await select();
+		await tools.getByRole("button", { name: "Explain this" }).click();
+		await expect(answers).toHaveCount(4);
+		await expect(panel.locator("[data-tutor-exchange]").last()).toContainText(`“${words}”`);
+		await select();
+		await expect(tools).toBeVisible();
+		await page.setViewportSize({ width: 390, height: 844 });
+		await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
+		await page.setViewportSize({ width: 1440, height: 900 });
+		await tools.getByRole("button", { name: "Ask", exact: true }).click();
+		await expect(panel.getByLabel("Words from the lesson")).toHaveValue(words);
+		await expect(box).toBeFocused();
+
+		// Open still on the next lesson, with that lesson's own questions; the pill comes off.
+		await page
+			.locator("[data-course-contents] a:not([aria-current])[href*='/lsn_']:visible")
+			.first()
+			.click();
+		await expect(page).not.toHaveURL(new RegExp(lesson));
+		await expect(panel).toBeVisible();
+		await expect(panel.locator("[data-tutor-suggestions] button")).toHaveCount(3);
+		await panel.getByLabel(/^About this lesson/).uncheck();
+		// Refused with nothing asked yet, the questions to tap stay.
+		await panel.getByText("Ask about words in the lesson").click();
+		await panel.getByRole("button", { name: "Explain this" }).click();
+		await expect(panel.locator("[data-tutor-error]")).toHaveText(
+			"Select or write words from the lesson first.",
+		);
+		await expect(panel).toBeFocused();
+		await expect(panel.getByLabel(/^About this lesson/)).not.toBeChecked();
+		await expect(panel.locator("[data-tutor-suggestions] button")).toHaveCount(3);
+		// A quiz is about the lesson again, and so is the reply in it.
+		await panel.getByRole("button", { name: "Quiz me" }).click();
+		await expect(panel.getByLabel(/^About this lesson/)).toBeChecked();
+		await panel.getByRole("button", { name: "A) Reading this page" }).click();
+		await expect(answers.last()).toContainText("That is right [1].");
+
+		// Nothing the page has, a quiz here, is under the panel or the sheet, and Escape closes
+		// it, for good. (The first lesson's text names an API, and its video ends the Tab order.)
+		const findings = await check(page, new URL(page.url()).pathname, LOOKS, true, {});
+		expect(findings, report(findings)).toEqual([]);
+		await box.press("Escape");
+		await expect(panel).toBeHidden();
+		await expect(opener).toBeFocused();
+		await page.reload();
+		await expect(opener).toBeVisible();
+		await expect(panel).toBeHidden();
+		await setTutor(false);
+		await context.close();
+	});
+
 	test("as an owner: every page", async ({ browser }) => {
 		test.setTimeout(900_000);
 		const page = await signIn(browser, OWNER);

@@ -1,9 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const conversations = vi.hoisted(() => vi.fn());
+const [conversations, suggest] = vi.hoisted(() => [vi.fn(), vi.fn()]);
 vi.mock("../../src/lib/monopane", () => ({
 	askTutor: vi.fn(),
 	tutorConversations: conversations,
+	suggestTutorQuestions: suggest,
 }));
 import { pageLanguage } from "../../src/lib/i18n";
 import { tutorView } from "../../src/lib/tutor";
@@ -20,7 +21,10 @@ const here = new URL("https://academy.test/courses/a/lsn_1");
 const lesson = { courseId: "crs_a", lessonId: "lsn_1" };
 
 describe("the conversation of the place", () => {
-	beforeEach(() => conversations.mockReset());
+	beforeEach(() => {
+		conversations.mockReset();
+		suggest.mockReset();
+	});
 
 	it("continues one last asked from the same lesson", async () => {
 		conversations.mockResolvedValue(talk("crs_a", "lsn_1"));
@@ -36,6 +40,45 @@ describe("the conversation of the place", () => {
 			expect(view?.conversationId).toBeNull();
 			expect(view?.exchanges).toEqual([]);
 		}
+	});
+
+	it("goes on with the one just had, wherever it was asked, and `new` starts over", async () => {
+		conversations.mockResolvedValue(talk(null, null));
+		const at = (tutor: string) =>
+			tutorView("usr_1", new URL(`${here}?tutor=${tutor}`), null, lesson, t);
+		expect((await at("last"))?.conversationId).toBe("tuc_1");
+		suggest.mockResolvedValue({ suggestions: ["Why?"], hasText: true });
+		expect(await at("new")).toMatchObject({
+			conversationId: null,
+			panel: { open: true, offers: { suggestions: ["Why?"], hasText: true, error: null } },
+		});
+	});
+
+	it("is open only when asked for, and never has the lesson wait for suggestions", async () => {
+		conversations.mockResolvedValue([]);
+		const shown = await tutorView("usr_1", here, null, lesson, t);
+		expect(shown?.panel).toEqual({
+			open: false,
+			openHref: "/courses/a/lsn_1?tutor=open#tutor",
+			closeHref: "/courses/a/lsn_1",
+			offers: null,
+		});
+		expect(suggest).not.toHaveBeenCalled();
+	});
+
+	it("still offers its questions beside a refusal, which no script asks for again", async () => {
+		conversations.mockResolvedValue([]);
+		suggest.mockResolvedValue({ suggestions: ["Why?"], hasText: true });
+		const problem = { error: "No words", typed: "", words: "" };
+		const view = await tutorView("usr_1", here, problem, lesson, t);
+		expect(view).toMatchObject({ error: "No words", panel: { offers: { suggestions: ["Why?"] } } });
+	});
+
+	it("says so when its budget is spent", async () => {
+		conversations.mockResolvedValue([]);
+		suggest.mockResolvedValue("AI_BUDGET_REACHED");
+		const view = await tutorView("usr_1", new URL(`${here}?tutor=open`), null, lesson, t);
+		expect(view?.error).toBe(t("tutor.budgetReached"));
 	});
 
 	it("shows on the catalogue only one asked from no lesson", async () => {

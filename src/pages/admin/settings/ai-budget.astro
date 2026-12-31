@@ -44,7 +44,7 @@ if (response) return response;
 					hint={data.included ? "0 for no budget: these features stop when the included AI is used up. Amounts are what the AI models cost at their list price." : "0 turns these features off. Amounts are what the AI models cost at their list price."}
 				/>
 				<Field
-					label="AI tutor, US dollars a month"
+					label="Tutor, US dollars a month"
 					name="tutorMonthlyLimit"
 					type="number"
 					inputmode="decimal"
@@ -67,7 +67,7 @@ if (response) return response;
 					class="max-w-form"
 					items={[
 						{ name: "Your team", value: data.budget },
-						{ name: "AI tutor", value: data.tutorBudget },
+						{ name: "Tutor", value: data.tutorBudget },
 					]}
 					data-ai-budget-settings
 				/>

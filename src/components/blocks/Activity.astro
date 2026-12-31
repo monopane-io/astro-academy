@@ -82,7 +82,7 @@ const doneState = activity.done ? t("activity.done") : t("activity.notDone");
 					meta={activity.minutes !== null ? t("activity.minutesToRead", { minutes: activity.minutes }) : null}
 					lang={lang}
 				/>
-				<div class="reading" lang={lang} set:html={activity.html} />
+				<div class="reading" lang={lang} data-lesson-text set:html={activity.html} />
 			</>
 		)
 	}

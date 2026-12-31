@@ -1,0 +1,254 @@
+---
+import type { TutorView } from "../../lib/tutor";
+import Button from "../ui/Button.astro";
+import Icon from "../ui/Icon.astro";
+import Tutor from "./Tutor.astro";
+
+/**
+ * The tutor beside a lesson: a column at its other side in a wide window, a
+ * sheet over the page's foot in a narrower one, which leaves the lesson
+ * readable above it. One button, always in view, opens it; it stays open from
+ * lesson to lesson in this tab (sessionStorage) until it is closed. Selecting
+ * words of the lesson ([data-lesson-text]) offers to explain them or to ask
+ * about them. Without JavaScript the button is a link to the page with the
+ * tutor open, and the words are written into its box.
+ */
+interface Props {
+	tutor: TutorView;
+	lesson: { title: string; lang: string | null };
+}
+
+const { tutor, lesson } = Astro.props;
+const { t } = Astro.locals;
+const { panel } = tutor;
+---
+
+{
+	panel && (
+		<>
+			<Button
+				class="fixed end-4 bottom-4 z-30 shadow-md print:hidden"
+				size="lg"
+				href={panel.openHref}
+				hidden={panel.open}
+				data-astro-prefetch="false"
+				data-tutor-open
+			>
+				<Icon name="message" />
+				{t("tutor.title")}
+			</Button>
+			<aside
+				class="flex flex-col border-border bg-background outline-hidden max-xl:fixed max-xl:inset-x-0 max-xl:bottom-0 max-xl:z-40 max-xl:h-[55dvh] max-xl:rounded-t-xl max-xl:border-t max-xl:shadow-lg xl:sticky xl:top-24 xl:h-[calc(100dvh-7rem)] xl:self-start xl:rounded-xl xl:border print:hidden"
+				aria-labelledby="tutor-title"
+				tabindex="-1"
+				hidden={!panel.open}
+				data-tutor-panel
+				transition:name="tutor"
+				transition:animate="none"
+			>
+				<div class="flex items-center justify-between gap-3 border-border border-b px-4 py-2">
+					<h2 class="text-subheading" id="tutor-title">{t("tutor.title")}</h2>
+					<Button variant="ghost" size="sm" icon href={panel.closeHref} aria-label={t("tutor.close")} data-tutor-close>
+						<Icon name="x" />
+					</Button>
+				</div>
+				<div class="min-h-0 flex-1 overflow-y-auto p-4">
+					<Tutor class="" tutor={tutor} lesson={lesson} />
+				</div>
+			</aside>
+			<div class="absolute z-30 flex gap-1 rounded-md border border-border bg-card p-1 shadow-md print:hidden" role="group" aria-label={t("tutor.selected")} hidden data-tutor-selection>
+				<Button size="sm" variant="ghost" value="explain">{t("tutor.explain")}</Button>
+				<Button size="sm" variant="ghost" value="ask">{t("tutor.ask")}</Button>
+			</div>
+			{/* Left open: shown before the page is first drawn, so the lesson does not move. */}
+			<script is:inline>
+				try {
+					if (sessionStorage.getItem("tutor") === "open") {
+						document.querySelector("[data-tutor-panel]").hidden = false;
+						document.querySelector("[data-tutor-open]").hidden = true;
+					}
+				} catch {}
+			</script>
+		</>
+	)
+}
+
+<script>
+	const find = <E extends HTMLElement = HTMLElement>(name: string) =>
+		document.querySelector<E>(`[data-tutor-${name}]`);
+
+	/** Shows or hides the panel, its button the other way round. */
+	function set(open: boolean) {
+		const [panel, button] = [find("panel"), find("open")];
+		if (!panel || !button) return;
+		panel.hidden = !open;
+		button.hidden = open;
+	}
+
+	/** Whether the tutor was left open in this tab. A browser that keeps nothing for sites forgets. */
+	function keep(open?: boolean): boolean {
+		try {
+			if (open !== undefined) sessionStorage.setItem("tutor", open ? "open" : "");
+			return sessionStorage.getItem("tutor") === "open";
+		} catch {
+			return false;
+		}
+	}
+
+	/**
+	 * The questions to start with, asked for once the panel is seen, so the
+	 * lesson itself never waits for them. A press on the button also asks when
+	 * there are none to show: that is how Monopane counts the tutor's openings.
+	 */
+	async function suggest(pressed: boolean) {
+		const waiting = find("suggesting");
+		if (waiting ? waiting.hasAttribute("data-asked") : !pressed) return;
+		waiting?.setAttribute("data-asked", "");
+		const body = new FormData();
+		body.set("do", "tutor-suggest");
+		const offers: { suggestions: string[]; hasText: boolean; error: string | null } | null =
+			await fetch(location.pathname, { method: "POST", body })
+				.then((reply) => reply.json())
+				.catch(() => null);
+		if (!waiting?.isConnected) return;
+		const [list, one] = [find("suggestions"), find<HTMLTemplateElement>("suggestion")];
+		for (const question of offers?.suggestions ?? []) {
+			const button = one?.content.firstElementChild?.cloneNode(true);
+			if (!(button instanceof HTMLButtonElement)) break;
+			button.value = question;
+			button.textContent = question;
+			list?.append(button);
+		}
+		waiting.remove();
+		if (offers?.error) {
+			const failed = find<HTMLTemplateElement>("failed")?.content.cloneNode(true) as DocumentFragment | undefined;
+			const words = failed?.querySelector("[data-tutor-error]");
+			if (failed && words) {
+				words.textContent = offers.error;
+				list?.before(failed);
+			}
+		}
+		if (offers?.hasText === false) {
+			find("ways")?.setAttribute("hidden", "");
+			find("no-text")?.removeAttribute("hidden");
+		}
+	}
+
+	function open() {
+		if (!find("panel")?.hidden) return;
+		keep(true);
+		set(true);
+		void suggest(true);
+	}
+
+	function close() {
+		keep(false);
+		set(false);
+		// Loaded again, the page is as it was left: `tutor` in the address opens it.
+		if (new URLSearchParams(location.search).has("tutor")) {
+			history.replaceState(history.state, "", location.pathname);
+		}
+		find("open")?.focus();
+	}
+
+	/** The words selected in the lesson, when they are all in one text of it. */
+	function selected(): { words: string; range: Range } | null {
+		const selection = getSelection();
+		if (!selection || selection.isCollapsed || !selection.rangeCount) return null;
+		const range = selection.getRangeAt(0);
+		const at = range.commonAncestorContainer;
+		const text = (at instanceof Element ? at : at.parentElement)?.closest("[data-lesson-text]");
+		const words = selection.toString().trim();
+		return text && words && words.length <= 1000 ? { words, range } : null;
+	}
+
+	/**
+	 * Under the end of the selected words, and in the page right after their
+	 * paragraph, so that Tab goes from the words to it.
+	 */
+	function offer() {
+		const tools = find("selection");
+		if (!tools || tools.contains(document.activeElement)) return;
+		const now = selected();
+		tools.hidden = !now;
+		if (!now) return;
+		const { endContainer: end } = now.range;
+		const inside = end instanceof Element ? end : end.parentElement;
+		const block = inside?.closest("[data-lesson-text] > *") ?? inside?.closest("[data-lesson-text]");
+		block?.after(tools);
+		tools.style.cssText = "margin: 0; top: 0; left: 0";
+		const from = tools.getBoundingClientRect();
+		const words = [...now.range.getClientRects()].at(-1) ?? now.range.getBoundingClientRect();
+		const start = block?.getBoundingClientRect().left ?? 8;
+		const left = Math.min(Math.max(start, words.right - from.width), innerWidth - from.width - 8);
+		tools.style.top = `${words.bottom + 6 - from.top}px`;
+		tools.style.left = `${left - from.left}px`;
+	}
+
+	let settling: ReturnType<typeof setTimeout> | undefined;
+	document.addEventListener("selectionchange", () => {
+		clearTimeout(settling);
+		settling = setTimeout(offer, 200);
+	});
+	// The words are elsewhere now, and the tools would widen a page made narrower.
+	addEventListener("resize", offer);
+
+	/** Hands the selected words to the tutor: to be explained at once, or to be asked about. */
+	function hand(explain: boolean) {
+		const now = selected();
+		const tools = find("selection");
+		if (!now || !tools) return;
+		open();
+		const details = find<HTMLDetailsElement>("words");
+		const box = details?.querySelector("textarea");
+		if (!details || !box) return;
+		details.open = true;
+		box.value = now.words;
+		getSelection()?.removeAllRanges();
+		tools.hidden = true;
+		if (explain) {
+			find("panel")?.focus({ preventScroll: true });
+			find<HTMLButtonElement>("explain")?.click();
+		} else {
+			find("panel")?.querySelector<HTMLElement>("textarea[name=body]")?.focus();
+		}
+	}
+
+	// A press on the tools would otherwise take the selection away first.
+	document.addEventListener("pointerdown", (event) => {
+		if (event.target instanceof Element && event.target.closest("[data-tutor-selection]")) event.preventDefault();
+	});
+
+	// Before the page's router, which would follow the button's link.
+	document.addEventListener(
+		"click",
+		(event) => {
+			const target = event.target instanceof Element ? event.target : null;
+			const tool = target?.closest<HTMLButtonElement>("[data-tutor-selection] button");
+			if (tool) return hand(tool.value === "explain");
+			const link = target?.closest("[data-tutor-open], [data-tutor-close]");
+			if (!link || event.button || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+			event.preventDefault();
+			if (link.matches("[data-tutor-close]")) return close();
+			open();
+			find("panel")?.focus({ preventScroll: true });
+		},
+		true,
+	);
+	document.addEventListener("keydown", (event) => {
+		if (event.key !== "Escape" || !(event.target instanceof Element)) return;
+		if (event.target.closest("[data-tutor-panel]")) close();
+	});
+
+	// Left open, it is open in the next lesson too, before that is shown.
+	document.addEventListener("astro:after-swap", () => {
+		if (keep()) set(true);
+	});
+	// On this page now (a page without the client router fires no page-load),
+	// and on each page the router swaps in.
+	const begin = () => {
+		if (find("panel")?.hidden === false) void suggest(false);
+	};
+	begin();
+	document.addEventListener("astro:page-load", begin);
+</script>

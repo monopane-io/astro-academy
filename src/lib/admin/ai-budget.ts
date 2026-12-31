@@ -31,7 +31,7 @@ export const aiBudgetLink = (message: string | undefined) =>
 /** Monopane's names for its AI features, as this page says them. */
 const FEATURES: Record<string, string> = {
 	branding: "Import brand",
-	tutor: "AI tutor",
+	tutor: "Tutor",
 	drafting: "Drafting courses",
 	translation: "Translating courses",
 	rehearsal: "Rehearsing courses",

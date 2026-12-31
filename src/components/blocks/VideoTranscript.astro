@@ -63,7 +63,7 @@ const summary =
 						<Icon name="chevron-right" size="sm" class="transition group-open/disclosure:rotate-90 rtl:group-open/disclosure:-rotate-90" />
 						{t("videoTranscript.transcript")}
 					</summary>
-					<div class="reading max-h-96 overflow-y-auto pb-4" role="region" aria-label={t("videoTranscript.transcriptOf", { title })} lang={lang} tabindex="0" set:html={transcriptHtml} />
+					<div class="reading max-h-96 overflow-y-auto pb-4" role="region" aria-label={t("videoTranscript.transcriptOf", { title })} lang={lang} tabindex="0" data-lesson-text set:html={transcriptHtml} />
 				</details>
 			)}
 		</div>

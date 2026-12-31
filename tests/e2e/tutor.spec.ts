@@ -4,10 +4,11 @@ import { type Page, expect, test } from "@playwright/test";
 /**
  * The AI tutor, against a real Monopane API that has no AI model to ask.
  * While it is off, neither the catalogue nor a lesson shows it. An admin
- * turns it on in Settings, AI tutor, and gives it an AI budget
+ * turns it on in Settings, Tutor, and gives it an AI budget
  * (through Monopane, as the console would); a signed-in person then finds it
  * on both pages. A question no lesson covers is answered so, and a question
- * of the quiz they have open is refused, neither of which needs a model.
+ * of the quiz they have open is refused, neither of which needs a model:
+ * typed, among selected words, or sent with Quiz me or Show an example.
  * With JavaScript the answer comes through the stream Monopane writes it in;
  * without, the form is sent as a page. The
  * pages pass axe-core's WCAG 2.2 AA rules. The tutor and the budget are
@@ -57,7 +58,7 @@ async function signInAsAdmin(page: Page) {
 	await expect(page).toHaveURL(/\/admin$/);
 }
 
-/** Settings, AI tutor, as an admin would. */
+/** Settings, Tutor, as an admin would. */
 async function setTutor(admin: Page, on: boolean) {
 	await admin.goto("/admin/settings/tutor");
 	const form = admin.locator("[data-tutor-form]");
@@ -150,7 +151,7 @@ test("the tutor shows only while on, says what the courses do not cover, and lea
 		await page.goto(lessonHref);
 		await expect(page.getByRole("heading", { name: "The sky" })).toBeVisible({ timeout: 1_000 });
 	}).toPass({ timeout: 90_000, intervals: [3_000] });
-	await expect(page.locator("[data-tutor]")).toHaveCount(0);
+	await expect(page.locator("[data-tutor], [data-tutor-open]")).toHaveCount(0);
 
 	const adminContext = await browser.newContext();
 	const admin = await adminContext.newPage();
@@ -202,19 +203,33 @@ test("the tutor shows only while on, says what the courses do not cover, and lea
 		await expect(tutor.getByLabel("Ask about the courses")).toHaveValue("cut short");
 		await page.unroute(home);
 
-		// The lesson, whose quiz is open: its question is not answered.
+		// Beside the lesson, whose quiz is open: its question is not answered,
+		// typed, or among words given to be explained.
 		await page.goto(lessonHref);
-		const onLesson = page.locator("[data-tutor]");
-		await onLesson.getByLabel("Ask about this lesson").fill(QUESTION);
-		await onLesson.getByRole("button", { name: "Ask", exact: true }).click();
-		await expect(onLesson.locator("[data-tutor-answer]").last()).toContainText(
-			"That is a question of a quiz you have open",
+		const panel = page.locator("[data-tutor-panel]");
+		await expect(panel).toBeHidden();
+		await page.locator("[data-tutor-open]").click();
+		await expect(panel).toBeFocused();
+		const refused = "That is a question of a quiz you have open";
+		const answers = panel.locator("[data-tutor-answer]");
+		await panel.getByLabel("Ask about this lesson").fill(QUESTION);
+		await panel.getByRole("button", { name: "Ask", exact: true }).click();
+		await expect(answers).toHaveCount(1);
+		await expect(answers.last()).toContainText(refused);
+		await panel.getByText("Ask about words in the lesson").click();
+		await panel.getByLabel("Words from the lesson").fill(QUESTION);
+		await panel.getByRole("button", { name: "Explain this" }).click();
+		await expect(answers).toHaveCount(2);
+		await expect(answers.last()).toContainText(refused);
+		// A way to be helped needs the model, which this API has not: it says so.
+		await panel.getByRole("button", { name: "Quiz me" }).click();
+		await expect(panel.locator("[data-tutor-error]")).toHaveText(
+			"The tutor could not answer just now. Try again in a moment.",
 		);
 		await passesAxe(page);
 
 		// Without JavaScript the form is sent as a page, and the answer is on the
-		// next. (On the catalogue: a lesson's question needs the model, which
-		// this API has not.)
+		// next, on the catalogue and beside a lesson, whose button is then a link.
 		const plain = await browser.newContext({
 			storageState: await context.storageState(),
 			javaScriptEnabled: false,
@@ -227,6 +242,15 @@ test("the tutor shows only while on, says what the courses do not cover, and lea
 		await expect(box.locator("[data-tutor-answer]").last()).toHaveText(
 			"I found nothing about that in this site's courses, so I can't answer it here.",
 		);
+		await noScript.goto(lessonHref);
+		await noScript.getByRole("link", { name: "Tutor", exact: true }).click();
+		const beside = noScript.locator("[data-tutor-panel]");
+		await beside.getByText("Ask about words in the lesson").click();
+		await beside.getByLabel("Words from the lesson").fill(QUESTION);
+		await beside.getByRole("button", { name: "Explain this" }).click();
+		await expect(beside.locator("[data-tutor-answer]").last()).toContainText(refused);
+		await beside.getByRole("link", { name: "Close the tutor" }).click();
+		await expect(beside).toBeHidden();
 		await plain.close();
 	} finally {
 		await setTutor(admin, false);

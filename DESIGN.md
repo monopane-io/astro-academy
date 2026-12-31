@@ -623,14 +623,23 @@ no search engine follows, "Hidden by the team" or "This post was
 deleted" in its place; Edit, Delete and Report in its menu, Report opening
 the reasons under it), `PostForm` (one box of plain text and the button that
 sends it, with Cancel when it was opened from a post),
-`Tutor` (the AI tutor at the foot of the catalogue and under a lesson's
-activities, while the site has it on: "Ask the tutor", a line saying the
+`Tutor` (the AI tutor at the foot of the catalogue, and in `TutorPanel`
+beside a lesson, while the site has it on: "Tutor", a line saying the
 answers are written by AI from the site's courses, the latest
 conversation, each question and its answer as plain text on a surface with
 the lessons it came from as a numbered list of links, then a `PostForm`; a
 refusal stays as an Alert with the words kept; "Start a new conversation"
 beside the heading; with JavaScript, the answer appears on a surface below
-the conversation as it is written),
+the conversation as it is written. With `lesson` it is one form of things to
+tap: suggested questions while nothing is asked, the choices of the tutor's
+own question, "Quiz me", "Show an example" and "Talk it through", then a pill
+naming the lesson, which can be taken off, a box for words of the lesson, and
+the box to ask in), `TutorPanel` (the tutor beside a lesson, in the `Lesson`
+layout's `tutor` slot: one "Tutor" button fixed at the page's corner opens a
+column at the lesson's other side, or in a narrower window a sheet over the
+page's foot, open from lesson to lesson until it is closed; selecting words
+inside `data-lesson-text` offers "Explain this" and "Ask" under them, so put
+that attribute on text people learn from, never on a quiz),
 `Survey` (the short survey under the certificate once a course is completed:
 the Quiz's layout, a row of five choices for a rating, a line saying whether
 the answers keep the person's name, then a thank-you; "Change your answers"

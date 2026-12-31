@@ -45,7 +45,7 @@ describe("the AI budget page", () => {
 			includedColumn: false,
 			features: [
 				{ name: "Drafting courses", included: "", cost: "$1.50" },
-				{ name: "AI tutor", included: "", cost: "Less than $0.01" },
+				{ name: "Tutor", included: "", cost: "Less than $0.01" },
 			],
 		});
 	});
@@ -71,7 +71,7 @@ describe("the AI budget page", () => {
 			includedColumn: true,
 			features: [
 				{ name: "Drafting courses", included: "$6.00", cost: "" },
-				{ name: "AI tutor", included: "", cost: "$1.00" },
+				{ name: "Tutor", included: "", cost: "$1.00" },
 			],
 		});
 	});

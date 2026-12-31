@@ -2702,14 +2702,16 @@ export async function setLeaderboardHidden(userId: string, hidden: boolean): Pro
 // --- The AI tutor ------------------------------------------------------------
 
 /** A question to the tutor and its answer, which cites `sources` as [1], [2]. */
-export type TutorExchange = TutorMessage;
+export type TutorExchange = TutorMessage & { choices?: string[] };
 
 /**
  * What Monopane sends for the user's latest conversation with the tutor (of
  * the last 30 days); null while the academy has the tutor off (or Monopane
  * cannot say).
  */
-export function tutorConversations(userId: string): Promise<TutorConversation[] | null> {
+export function tutorConversations(
+	userId: string,
+): Promise<(Omit<TutorConversation, "messages"> & { messages: TutorExchange[] })[] | null> {
 	return startedAhead(`tutor:${userId}`, async () => {
 		const result = await listTutorConversations({
 			path: { projectId: project(), userId },
@@ -2726,7 +2728,15 @@ export function tutorConversations(userId: string): Promise<TutorConversation[] 
  */
 export async function askTutor(
 	userId: string,
-	question: { message: string; conversationId?: string; courseId?: string; lessonId?: string },
+	question: {
+		message: string;
+		conversationId?: string;
+		courseId?: string;
+		lessonId?: string;
+		/** Words of the lesson the message is about. */
+		selection?: string;
+		help?: "explain" | "example" | "quiz" | "talk";
+	},
 	stream = false,
 ): Promise<string | ReadableStream<Uint8Array> | null> {
 	const result = await sendTutorMessage({
@@ -2741,6 +2751,28 @@ export async function askTutor(
 	if (result.response?.ok)
 		return stream ? (result.data as unknown as ReadableStream<Uint8Array>) : null;
 	return result.error?.error?.code ?? String(result.response?.status ?? 0);
+}
+
+/**
+ * The questions the tutor suggests on a lesson, made once for each version of
+ * it, and whether it has text to be helped with; else the refusal's code.
+ */
+export async function suggestTutorQuestions(
+	userId: string,
+	place: { courseId?: string; lessonId: string },
+): Promise<{ suggestions: string[]; hasText: boolean } | string> {
+	// Newer than the SDK this site has.
+	const result = await client.post<
+		{ 200: { suggestions: string[]; hasText: boolean } },
+		{ 409: { error: { code: string } } }
+	>({
+		security: [{ scheme: "bearer", type: "http" }],
+		url: "/projects/{projectId}/users/{userId}/tutor/suggestions",
+		path: { projectId: project(), userId },
+		body: place,
+		headers: { "Content-Type": "application/json" },
+	});
+	return result.data ?? result.error?.error?.code ?? String(result.response?.status ?? 0);
 }
 
 // --- A course taken in another learning system, linked by the person (#979) ------

@@ -1,7 +1,10 @@
 ---
-import type { TutorView } from "../../lib/tutor";
-import { surface } from "../../lib/ui";
+import { TUTOR_HELP, type TutorView } from "../../lib/tutor";
+import { checkbox, surface } from "../../lib/ui";
 import Alert from "../ui/Alert.astro";
+import Button from "../ui/Button.astro";
+import Field from "../ui/Field.astro";
+import Icon from "../ui/Icon.astro";
 import TextLink from "../ui/TextLink.astro";
 import PostForm from "./PostForm.astro";
 
@@ -11,62 +14,149 @@ import PostForm from "./PostForm.astro";
  * cites them, then a box to ask in. A refusal stays as an alert above the
  * box, with the words that were not answered kept in it. With JavaScript,
  * the answer appears as it is written (the script below).
+ *
+ * With `lesson` it is what TutorPanel holds beside that lesson: one form,
+ * where a tap sends a suggested question, an answer to the tutor's own
+ * question, or a way to be helped, and the box has the lesson it is about
+ * (to take off) and the lesson's words to ask about.
  */
 interface Props {
 	tutor: TutorView;
-	/** What the box asks about: this lesson, or the courses. */
-	about: "lesson" | "courses";
+	/** The lesson it is beside; left out on the catalogue. */
+	lesson?: { title: string; lang: string | null };
 	/** In place of the space above it (`mt-12`). */
 	class?: string;
 }
 
-const { tutor, about, class: extra } = Astro.props;
+const { tutor, lesson, class: extra } = Astro.props;
 const { t } = Astro.locals;
+const offers = tutor.panel?.offers;
+const fresh = tutor.exchanges.length === 0;
+const Room = lesson ? "form" : "div";
+const room = lesson ? { method: "post" as const, "data-tutor-form": "", "data-stay": "" } : {};
+const wraps = "h-auto w-full justify-start! whitespace-normal! py-2 text-start";
 ---
 
-<section class:list={["grid gap-6", extra ?? "mt-12"]} id="tutor" aria-labelledby="tutor-title" data-tutor>
-	<div class="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-2">
-		<h2 class="text-heading" id="tutor-title">{t("tutor.title")}</h2>
-		{tutor.newHref && <TextLink href={tutor.newHref} data-tutor-new>{t("tutor.newConversation")}</TextLink>}
-	</div>
-	<p class="text-muted-foreground">{t("tutor.disclaimer")}</p>
+<section class:list={["grid grid-cols-1 gap-6", extra ?? "mt-12"]} id="tutor" aria-labelledby={lesson ? undefined : "tutor-title"} data-tutor>
 	{
-		tutor.exchanges.length > 0 && (
-			<ol class="grid gap-4" aria-label={t("tutor.conversation")}>
-				{tutor.exchanges.map((exchange) => (
-					<li class={`${surface} grid gap-3 px-6 py-5`} data-tutor-exchange>
-						<p class="font-medium whitespace-pre-line wrap-anywhere">{exchange.question}</p>
-						<p class="whitespace-pre-line wrap-anywhere" data-tutor-answer>{exchange.answer}</p>
-						{exchange.sources.length > 0 && (
-							<ol class="text-muted-foreground list-decimal ps-5 text-sm" aria-label={t("tutor.sources")} data-tutor-sources>
-								{exchange.sources.map((source) => (
-									<li>
-										<TextLink href={source.href}>{source.title}</TextLink>
-									</li>
-								))}
-							</ol>
-						)}
-					</li>
-				))}
-			</ol>
+		(!lesson || tutor.newHref) && (
+			<div class="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-2">
+				{!lesson && <h2 class="text-heading" id="tutor-title">{t("tutor.title")}</h2>}
+				{tutor.newHref && <TextLink href={tutor.newHref} data-tutor-new data-astro-prefetch="false">{t("tutor.newConversation")}</TextLink>}
+			</div>
 		)
 	}
-	<div class={`${surface} grid gap-3 px-6 py-5`} hidden data-tutor-pending>
-		<p class="font-medium whitespace-pre-line wrap-anywhere" data-tutor-pending-question></p>
-		<p class="whitespace-pre-line wrap-anywhere" data-tutor-pending-answer></p>
-	</div>
-	<template data-tutor-failed><Alert variant="error" role="alert" data-tutor-error>{t("tutor.notNow")}</Alert></template>
-	{tutor.error && <Alert variant="error" role="alert" data-tutor-error>{tutor.error}</Alert>}
-	<PostForm
-		do="tutor-ask"
-		scope="tutor"
-		fields={tutor.conversationId ? { conversationId: tutor.conversationId } : {}}
-		label={about === "lesson" ? t("tutor.askAboutLesson") : t("tutor.askAboutCourses")}
-		submit={t("tutor.ask")}
-		value={tutor.typed}
-		maxlength={2000}
-		data-tutor-form
-	/>
+	<p class:list={["text-muted-foreground", lesson && "text-sm"]}>{t("tutor.disclaimer")}</p>
+	<Room class="grid grid-cols-1 gap-6" {...room}>
+		{
+			lesson && (
+				<>
+					{/* What Enter sends: the box, never the first thing to tap. */}
+					<button type="submit" hidden />
+					<input type="hidden" name="do" value="tutor-ask" />
+					{tutor.conversationId && <input type="hidden" name="conversationId" value={tutor.conversationId} />}
+				</>
+			)
+		}
+		{
+			!fresh && (
+				<ol class="grid grid-cols-1 gap-4" aria-label={t("tutor.conversation")}>
+					{tutor.exchanges.map((exchange, i) => (
+						<li class={`${surface} grid gap-3 ${lesson ? "p-4 text-sm" : "px-6 py-5"} outline-hidden`} tabindex="-1" data-tutor-exchange>
+							<p class="font-medium whitespace-pre-line wrap-anywhere">{exchange.question}</p>
+							<p class="whitespace-pre-line wrap-anywhere" data-tutor-answer>{exchange.answer}</p>
+							{lesson && i === tutor.exchanges.length - 1 && exchange.choices.length > 0 && (
+								<div class="grid gap-2" role="group" aria-label={t("tutor.choose")} data-tutor-choices>
+									{exchange.choices.map((choice) => (
+										<Button class={wraps} type="submit" name="say" value={choice} formnovalidate>{choice}</Button>
+									))}
+								</div>
+							)}
+							{exchange.sources.length > 0 && (
+								<ol class="text-muted-foreground list-decimal ps-5 text-sm" aria-label={t("tutor.sources")} data-tutor-sources>
+									{exchange.sources.map((source) => (
+										<li>
+											<TextLink href={source.href}>{source.title}</TextLink>
+										</li>
+									))}
+								</ol>
+							)}
+						</li>
+					))}
+				</ol>
+			)
+		}
+		<div class={`${surface} grid gap-3 ${lesson ? "p-4 text-sm" : "px-6 py-5"}`} hidden data-tutor-pending>
+			<p class="font-medium whitespace-pre-line wrap-anywhere" data-tutor-pending-question></p>
+			<p class="whitespace-pre-line wrap-anywhere" data-tutor-pending-answer></p>
+		</div>
+		<p class="text-muted-foreground text-sm empty:sr-only" role="status" data-tutor-doing data-words={t("tutor.answering")}></p>
+		<template data-tutor-failed><Alert variant="error" role="alert" data-tutor-error>{t("tutor.notNow")}</Alert></template>
+		{tutor.error && <Alert variant="error" role="alert" data-tutor-error>{tutor.error}</Alert>}
+		{
+			lesson && (
+				<>
+					{fresh && (
+						<div class="grid gap-2" role="group" aria-label={t("tutor.suggested")} data-tutor-suggestions>
+							{offers ? (
+								offers.suggestions.map((question) => (
+									<Button class={wraps} type="submit" name="say" value={question} lang={lesson.lang} formnovalidate>{question}</Button>
+								))
+							) : (
+								<>
+									<p class="text-muted-foreground text-sm" data-tutor-suggesting>{t("tutor.suggesting")}</p>
+									<template data-tutor-suggestion>
+										<Button class={wraps} type="submit" name="say" lang={lesson.lang} formnovalidate />
+									</template>
+								</>
+							)}
+						</div>
+					)}
+					<p class="text-muted-foreground text-sm" hidden={offers?.hasText !== false} data-tutor-no-text>{t("tutor.noText")}</p>
+					<div class="grid gap-2" hidden={offers?.hasText === false} data-tutor-ways>
+						<div class="flex flex-wrap gap-2">
+							{(["quiz", "example", "talk"] as const).map((way) => (
+								<Button size="sm" type="submit" name="help" value={way} formnovalidate>{t(TUTOR_HELP[way])}</Button>
+							))}
+						</div>
+						<p class="text-muted-foreground text-sm">{t("tutor.practice")}</p>
+					</div>
+					<div class="grid gap-3 border-border border-t pt-5">
+						<label class="inline-flex w-fit max-w-full cursor-pointer items-center gap-2 rounded-full border border-border bg-muted px-3 py-1 text-sm" data-tutor-about>
+							<input class={checkbox} type="checkbox" name="about" value="lesson" checked />
+							<span class="truncate">{t("tutor.about")} <span lang={lesson.lang}>{lesson.title}</span></span>
+						</label>
+						<details class="group/disclosure" open={tutor.words !== ""} data-tutor-words>
+							<summary class="flex min-h-6 w-fit cursor-pointer list-none items-center gap-2 rounded-md text-sm outline-hidden hover:text-primary focus-visible:ring-[3px] focus-visible:ring-ring/50 [&::-webkit-details-marker]:hidden">
+								<Icon name="chevron-right" size="sm" class="transition group-open/disclosure:rotate-90 rtl:-scale-x-100 motion-reduce:transition-none" />
+								{t("tutor.aboutWords")}
+							</summary>
+							<div class="mt-3 grid gap-3">
+								<Field label={t("tutor.words")} name="selection" scope="tutor" as="textarea" rows={2} value={tutor.words} maxlength="1000" />
+								<Button class="justify-self-end" size="sm" type="submit" name="help" value="explain" formnovalidate data-tutor-explain>{t("tutor.explain")}</Button>
+							</div>
+						</details>
+						<Field label={t("tutor.askAboutLesson")} name="body" scope="tutor" as="textarea" rows={2} value={tutor.typed} maxlength="2000" required />
+						<Button class="justify-self-end" variant="primary" type="submit">{t("tutor.ask")}</Button>
+					</div>
+				</>
+			)
+		}
+		{
+			!lesson && (
+				<PostForm
+					do="tutor-ask"
+					scope="tutor"
+					fields={tutor.conversationId ? { conversationId: tutor.conversationId } : {}}
+					label={t("tutor.askAboutCourses")}
+					submit={t("tutor.ask")}
+					value={tutor.typed}
+					maxlength={2000}
+					data-tutor-form
+				/>
+			)
+		}
+	</Room>
 </section>
 
 <script>
@@ -77,24 +167,45 @@ const { t } = Astro.locals;
 	 * again from the page it sends on to. Anything else the page answers (a
 	 * refusal, with the words kept) takes the tutor's place as it is.
 	 */
-	function show(tutor: HTMLElement, html: string, url: string) {
-		const fresh = new DOMParser().parseFromString(html, "text/html").querySelector("[data-tutor]");
-		if (fresh) tutor.replaceWith(fresh);
-		else location.assign(url);
+	function show(tutor: HTMLElement, html: string, url: string, tapped: HTMLButtonElement | null) {
+		const fresh = new DOMParser().parseFromString(html, "text/html").querySelector<HTMLElement>("[data-tutor]");
+		if (!fresh) return location.assign(url);
+		const within = tutor.contains(document.activeElement) || document.activeElement === document.body;
+		const box = (from: HTMLElement) => from.querySelector<HTMLTextAreaElement>("textarea[name=body]");
+		const pill = (from: HTMLElement) => from.querySelector<HTMLInputElement>("input[name=about]");
+		// Something tapped leaves what was being written. The pill stays as it was left, but a
+		// quiz or a talk is about the lesson, and so are the replies in it.
+		const [typed, written] = [box(tutor), box(fresh)];
+		if (tapped && typed && written) written.value = typed.value;
+		const [was, now] = [pill(tutor), pill(fresh)];
+		if (was && now && !["quiz", "talk"].includes(tapped?.value ?? "")) now.checked = was.checked;
+		tutor.replaceWith(fresh);
+		// The answer is read from its start. A refusal is said by itself (role=alert), and
+		// the keyboard stays where the person was: in the panel, or in the box.
+		const answer = [...fresh.querySelectorAll<HTMLElement>("[data-tutor-exchange]")].at(-1);
+		const refused = fresh.querySelector("[data-tutor-error]");
+		if (within) (refused ? (fresh.closest<HTMLElement>("[data-tutor-panel]") ?? written) : answer)?.focus();
 	}
 
 	async function ask(form: HTMLFormElement, tutor: HTMLElement, button: HTMLElement | null) {
+		const doing = tutor.querySelector<HTMLElement>("[data-tutor-doing]");
 		const pending = tutor.querySelector<HTMLElement>("[data-tutor-pending]");
 		const answer = tutor.querySelector("[data-tutor-pending-answer]");
 		const question = tutor.querySelector("[data-tutor-pending-question]");
 		const failed = tutor.querySelector<HTMLTemplateElement>("[data-tutor-failed]");
 		if (!pending || !answer || !question || !failed) return form.submit();
-		const body = new FormData(form);
+		const body = new FormData(form, button);
+		const tapped = button instanceof HTMLButtonElement && button.name ? button : null;
+		const words = String(body.get("selection") ?? "").trim();
 		tutor.querySelector("[data-tutor-error]")?.remove();
-		question.textContent = String(body.get("body") ?? "");
+		question.textContent = tapped ? (tapped.textContent ?? "").trim() : String(body.get("body") ?? "");
+		if (words && (!tapped || tapped.value === "explain")) question.textContent = `“${words}”\n${question.textContent}`;
+		if (doing) doing.textContent = doing.dataset.words ?? "";
 		answer.textContent = "";
 		pending.hidden = false;
+		pending.scrollIntoView({ block: "nearest" });
 		button?.setAttribute("aria-busy", "true");
+		tutor.setAttribute("data-asking", "");
 		let next: string | null = null;
 		let answered = false;
 		try {
@@ -104,7 +215,7 @@ const { t } = Astro.locals;
 				headers: { Accept: "text/event-stream" },
 			});
 			next = reply.headers.get("X-Tutor-Next");
-			if (!next || !reply.body) return show(tutor, await reply.text(), reply.url);
+			if (!next || !reply.body) return show(tutor, await reply.text(), reply.url, tapped);
 			const reader = reply.body.pipeThrough(new TextDecoderStream()).getReader();
 			let buffer = "";
 			for (;;) {
@@ -124,14 +235,16 @@ const { t } = Astro.locals;
 			}
 			if (answered) {
 				history.replaceState(history.state, "", next);
-				return show(tutor, await (await fetch(next)).text(), next);
+				return show(tutor, await (await fetch(next)).text(), next, tapped);
 			}
 		} catch {
 			// Not answered, or answered and the page could not be read again.
 			if (answered && next) return location.assign(next);
 		}
 		button?.removeAttribute("aria-busy");
-		form.before(failed.content.cloneNode(true));
+		tutor.removeAttribute("data-asking");
+		if (doing) doing.textContent = "";
+		pending.after(failed.content.cloneNode(true));
 	}
 
 	// Before the page's router, which would send the form as a page.
@@ -143,7 +256,7 @@ const { t } = Astro.locals;
 			if (!form || !tutor || event.defaultPrevented) return;
 			event.preventDefault();
 			// One question at a time: a second press while one is answered sends nothing.
-			if (event.submitter?.getAttribute("aria-busy") === "true") return;
+			if (tutor.hasAttribute("data-asking")) return;
 			void ask(form, tutor, event.submitter);
 		},
 		true,
