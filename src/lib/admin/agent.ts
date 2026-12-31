@@ -46,6 +46,8 @@ interface ApiPlan {
 		undo?: string | null;
 		/** The file a course is drafted from, which only the console can send. */
 		document?: string | null;
+		/** The site itself is changed: its preview is looked at in the console. */
+		change?: boolean;
 		/** A course being drafted: the step is done once that has started. */
 		jobId?: string | null;
 	}[];
@@ -303,12 +305,12 @@ const PLAN_STATES: Record<ApiPlan["state"], Pick<AgentPlan, "state" | "badge" | 
 function planHere(plan: ApiPlan): AgentPlan {
 	const waits = plan.state === "proposed";
 	const kept = plan.steps.some((step) => step.leftOut) ? "The steps that were kept" : "Every step";
-	const drafts = plan.steps.some((step) => step.jobId);
+	const drafts = plan.steps.some((step) => step.jobId && !step.change);
 	return {
 		id: plan.id,
 		waits,
 		version: plan.version ?? 0,
-		inConsole: waits && plan.steps.some((step) => step.document && !step.leftOut),
+		inConsole: waits && plan.steps.some((step) => (step.document || step.change) && !step.leftOut),
 		...PLAN_STATES[plan.state],
 		...(plan.state === "done" &&
 			(drafts

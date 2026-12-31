@@ -175,6 +175,9 @@ describe("the agent's page", () => {
 			return (await agentPage(adminPage(PATH))).data?.exchanges[0]?.plan;
 		};
 		expect(await shows({})).toMatchObject({ waits: true, inConsole: true });
+		// So is a change of the site itself, whose preview is looked at there (#1380).
+		const change = { ...step, document: null, change: true, jobId: "job_2" };
+		expect(await shows({ steps: [change] })).toMatchObject({ inConsole: true });
 		const started = { state: "done", steps: [{ ...step, state: "done", jobId: "job_1" }] };
 		expect(await shows(started)).toMatchObject({
 			inConsole: false,
