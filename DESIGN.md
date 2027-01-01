@@ -523,7 +523,7 @@ publish button reads "Submit for review" for someone who may not approve
 
 A preview as a learner (`/admin/courses/<id>/preview`) is drawn with the user
 pages' own layouts and blocks, so it looks exactly as a learner's page does;
-`Activity`, `Quiz`, `Lab`, `HandIn`, `RolePlay`, `Acknowledgement` and `LiveSession` take
+`Activity`, `Quiz`, `Lab`, `HandIn`, `Observation`, `RolePlay`, `Acknowledgement` and `LiveSession` take
 `preview`, which shows the buttons a learner would press, turned off.
 
 ### Blocks for the user pages
@@ -612,7 +612,13 @@ a quiet box, each file as a link through the site), then once graded an Alert
 with the headline and the points and the feedback as plain text, never who
 graded; the form (a text box and a file field, posted to the lesson and sent
 on by the site's server, so it works without script) until the work passes,
-and earlier hand-ins folded under "Earlier"; `RolePlay`: a conversation with a
+and earlier hand-ins folded under "Earlier"; `Observation`: work someone
+watches and signs by a link in their email: the instructions and what they
+look for, then the latest request (who was asked, until when, and "Take the
+request back"), once signed each criterion's level in words, the feedback as
+plain text and who signed, when and where, and the form to ask someone while
+nobody is asked; the link itself is never on the page, and no words say that
+anyone checked who the assessor is; `RolePlay`: a conversation with a
 character an AI plays: the situation, "Who you are" and "Your goal"; before it
 starts, the line saying who can read it and that it is an AI, beside the one
 primary button; then the conversation, the person's words on the right and the
@@ -637,6 +643,10 @@ admin area's Try it is the same block;
 confirms, set apart in a quiet box under what to read first, with one
 secondary button in the activity's own words ("I confirm"); the statement is
 sent back exactly as shown, and once confirmed the header says when),
+`SignOff` (the assessor's page, `/sign-off/<token>`, in no menu: read on a
+phone beside the person, so one column, a `RadioGroup` for each criterion with
+"I could not judge this" last, what signing records said above the one primary
+button, and a line that always says which it is, kept on this device or sent),
 `LiveSession` (a live session in a lesson: what it covers, then the person's
 own session first on a surface, its time in the session's own time zone,
 named ("15:00 to 16:30, London time"), with Join (primary and large from 15

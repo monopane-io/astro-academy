@@ -1,0 +1,137 @@
+---
+import type { ObservationEntry } from "../../lib/observation";
+import type { ObservationView } from "../../lib/pages";
+import Alert from "../ui/Alert.astro";
+import Badge from "../ui/Badge.astro";
+import Button from "../ui/Button.astro";
+import Field from "../ui/Field.astro";
+import Icon from "../ui/Icon.astro";
+import ActivityHeader from "./ActivityHeader.astro";
+
+/**
+ * Work someone watches and signs: what to do and what it is judged by, then
+ * the latest request: asked (and a way to take it back), signed, with each
+ * criterion's level, the feedback and who signed, or ended without an
+ * answer. The form to ask one of the assessors shows when none is asked and
+ * the work has not passed. Their link goes to them alone: it is never here.
+ */
+interface Props {
+	watched: ObservationView;
+	/** Where the forms are sent. */
+	action: string;
+	/** A preview in the admin area: the form is shown, and sends nothing. */
+	preview?: boolean;
+	/** The language the course is written in, for the instructions and the criteria. */
+	lang?: string | null;
+}
+
+const { watched, action, preview = false, lang } = Astro.props;
+const { t } = Astro.locals;
+const { latest } = watched;
+const tone = (entry: ObservationEntry) =>
+	entry.result ? (entry.result.passed ? "success" : "destructive") : "neutral";
+const summary =
+	"flex cursor-pointer list-none items-center gap-2 py-3 font-medium text-sm outline-hidden hover:text-primary focus-visible:ring-[3px] focus-visible:ring-ring/50 rounded-md [&::-webkit-details-marker]:hidden";
+---
+
+<ActivityHeader title={watched.title} state={watched.state} tone={latest ? tone(latest) : watched.done ? "success" : "neutral"} lang={lang} />
+<div class="reading" lang={lang} set:html={watched.html} />
+
+{
+	watched.criteria.length > 0 && !latest?.result && (
+		<div class="flex flex-col gap-2">
+			<h3 class="text-subheading">{t("watched.criteria")}</h3>
+			<ul class="flex list-disc flex-col gap-1 ps-5" lang={lang}>
+				{watched.criteria.map((label) => <li>{label}</li>)}
+			</ul>
+		</div>
+	)
+}
+
+{
+	latest && (
+		<div class="flex flex-col gap-4" data-watched-latest={latest.status}>
+			{latest.result ? (
+				<>
+					<Alert variant={latest.result.passed ? "success" : "error"} role="status">
+						{latest.state}
+						{!latest.result.passed && watched.open && <span class="block font-normal">{t("watched.again")}</span>}
+					</Alert>
+					<dl class="flex flex-col gap-3" data-watched-criteria>
+						{latest.result.criteria.map((item) => (
+							<div class="flex flex-col gap-1">
+								<div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
+									<dt class="font-medium" lang={lang}>{item.label}</dt>
+									<dd class="text-muted-foreground text-sm">{item.level}</dd>
+								</div>
+								{item.reason && <dd class="whitespace-pre-line text-muted-foreground text-sm">{item.reason}</dd>}
+							</div>
+						))}
+					</dl>
+					<div class="flex flex-col gap-2" data-watched-feedback>
+						<h3 class="text-subheading">{t("handIn.feedback")}</h3>
+						<p class="whitespace-pre-line">{latest.result.note}</p>
+						<p class="text-muted-foreground text-sm">{latest.result.signed}</p>
+					</div>
+				</>
+			) : (
+				<Alert variant="info" role="status">
+					{latest.line}
+					{latest.status !== "asked" && <span class="block font-normal">{latest.state}</span>}
+				</Alert>
+			)}
+			{latest.status === "asked" && (
+				<form method="post" action={`${action}#${watched.id}`}>
+					<input type="hidden" name="activityId" value={watched.id} />
+					<input type="hidden" name="withdraw" value={latest.id} />
+					<Button variant="secondary" type="submit" disabled={preview} data-watched-withdraw>{t("watched.withdraw")}</Button>
+				</form>
+			)}
+		</div>
+	)
+}
+
+{watched.problem && <Alert variant={preview ? "info" : "error"} role={preview ? undefined : "alert"} data-watched-problem>{watched.problem}</Alert>}
+
+{
+	(watched.open || preview) &&
+		(watched.assessors.length > 0 || preview ? (
+			<form class="flex flex-col gap-5" method="post" action={`${action}#${watched.id}`} data-watched-form>
+				<input type="hidden" name="activityId" value={watched.id} />
+				<Field label={t("watched.who")} name="assessor" scope={watched.id} as="select" required hint={t("watched.whoHint")}>
+					<option value="">{t("quiz.choose")}</option>
+					{watched.assessors.map(({ id, name }) => <option value={id}>{name}</option>)}
+				</Field>
+				<div>
+					<Button variant="secondary" size="lg" type="submit" disabled={preview} data-watched-ask>
+						{latest ? t("watched.askAgain") : t("watched.ask")}
+					</Button>
+				</div>
+			</form>
+		) : (
+			<Alert variant="info" data-watched-nobody>{t("watched.nobody")}</Alert>
+		))
+}
+
+{
+	watched.earlier.length > 0 && (
+		<details class="group/disclosure border-border border-y" data-watched-earlier>
+			<summary class={summary}>
+				<Icon name="chevron-right" size="sm" class="transition group-open/disclosure:rotate-90 rtl:group-open/disclosure:-rotate-90" />
+				{t("handIn.earlier")}
+				<span class="font-normal text-muted-foreground">{watched.earlier.length}</span>
+			</summary>
+			<ol class="flex flex-col divide-y divide-border pb-4">
+				{watched.earlier.map((entry) => (
+					<li class="flex flex-col gap-2 py-4 text-sm">
+						<div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
+							<p class="text-muted-foreground">{entry.line}</p>
+							<Badge variant={tone(entry)}>{entry.state}</Badge>
+						</div>
+						{entry.result && <p class="whitespace-pre-line">{entry.result.note}</p>}
+					</li>
+				))}
+			</ol>
+		</details>
+	)
+}

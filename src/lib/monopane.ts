@@ -1633,6 +1633,127 @@ export async function handInFileUrl(
 	return result.data?.url ?? null;
 }
 
+// --- Work that is watched and signed --------------------------------------------
+//
+// A user asks an assessor, who gets a link by email and signs on this site.
+// Newer than the SDK this site has, so asked by address.
+
+interface ScoringCriterion {
+	id: string;
+	label: string;
+	description?: string;
+	graderNote?: string;
+	levels?: { label: string; description?: string }[];
+}
+
+/** One request to an assessor. What they wrote is plain text. */
+export interface Observation {
+	id: string;
+	status: "asked" | "signed" | "ended" | "withdrawn";
+	assessor: { name: string | null };
+	scoringGuide: { criteria: ScoringCriterion[] };
+	signOff: { observedOn: string; place: string; signedName: string | null } | null;
+	result: {
+		passed: boolean;
+		note?: string | null;
+		dimensions: { id: string; level: number; rationale?: string | null }[];
+	} | null;
+	expiresAt: string;
+	createdAt: string;
+}
+
+/** This enrollment's requests, newest first, and whom the person may ask now. */
+export interface Observations {
+	data: Observation[];
+	assessors: { id: string; name: string }[];
+}
+
+export async function listObservations(
+	enrollmentId: string,
+	activityId: string,
+): Promise<Observations | undefined> {
+	const result = await client.get<{ 200: Observations }>({
+		security: [{ scheme: "bearer", type: "http" }],
+		url: "/projects/{projectId}/enrollments/{enrollmentId}/activities/{activityId}/observations",
+		path: { projectId: project(), enrollmentId, activityId },
+	});
+	return result.data;
+}
+
+/** Null once the assessor has the link, else the refusal's code. */
+export async function askAssessor(
+	enrollmentId: string,
+	activityId: string,
+	assessor: string,
+): Promise<string | null> {
+	const result = await client.post({
+		security: [{ scheme: "bearer", type: "http" }],
+		url: "/projects/{projectId}/enrollments/{enrollmentId}/activities/{activityId}/observations",
+		path: { projectId: project(), enrollmentId, activityId },
+		body: { assessor },
+		headers: { "Content-Type": "application/json" },
+	});
+	return refusalOf(result);
+}
+
+/** Null once the link has stopped, else the refusal's code. */
+export async function withdrawObservation(
+	enrollmentId: string,
+	observationId: string,
+): Promise<string | null> {
+	const result = await client.post({
+		security: [{ scheme: "bearer", type: "http" }],
+		url: "/projects/{projectId}/enrollments/{enrollmentId}/observations/{observationId}/withdraw",
+		path: { projectId: project(), enrollmentId, observationId },
+	});
+	return refusalOf(result);
+}
+
+/** What an assessor's link asks of them. */
+export interface SignOffRequest {
+	person: string;
+	activity: string;
+	course: string;
+	language: string | null;
+	instructions: string;
+	scoringGuide: { criteria: ScoringCriterion[] };
+	knownBy: "signed_in" | "link";
+}
+
+export interface SignOffBody {
+	criteria: { id: string; level?: number; cannotJudge?: true; reason?: string }[];
+	note: string;
+	observedOn: string;
+	place: string;
+	signedName: string;
+}
+
+/**
+ * The link's token is all an assessor needs: this site's key is never sent.
+ * Someone signed in here is asked for as themself, which Monopane records.
+ */
+const signOffCall = (token: string) => ({
+	...(personInHand() ? { security: [{ scheme: "bearer", type: "http" } as const] } : {}),
+	url: "/sign-offs/{token}",
+	path: { token },
+});
+
+/** What the link asks, or the refusal's code. */
+export async function readSignOff(token: string): Promise<SignOffRequest | string> {
+	const result = await client.get<{ 200: SignOffRequest }>(signOffCall(token));
+	return result.data ?? refusalOf(result) ?? "";
+}
+
+/** Null once signed, else the refusal's code. */
+export async function sendSignOff(token: string, body: SignOffBody): Promise<string | null> {
+	const result = await client.post({
+		...signOffCall(token),
+		body: { ...body },
+		headers: { "Content-Type": "application/json" },
+	});
+	return refusalOf(result);
+}
+
 // --- Learning paths -----------------------------------------------------------
 //
 // A path is courses in order that end in a credential.

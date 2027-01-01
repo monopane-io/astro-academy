@@ -191,6 +191,7 @@ import {
 	listLessonActivities,
 	listMyAssignments,
 	listMyTeam,
+	listObservations,
 	listOffers,
 	listPathEnrollments,
 	listPlans,
@@ -236,7 +237,13 @@ import {
 	userWithToken,
 	verify,
 } from "./monopane";
-import type { BoughtCode, HandIn } from "./monopane";
+import type { BoughtCode, HandIn, Observations } from "./monopane";
+import {
+	type ObservationEntry,
+	type ObservationProblem,
+	observationFromForm,
+	observationStanding,
+} from "./observation";
 import { type PlanBox, planBox, planHref } from "./plans";
 import { type PlaybookView, playbookView } from "./playbook";
 import { type ResultView, practiceStartHref, resultView } from "./practice";
@@ -2529,6 +2536,23 @@ export interface RolePlayView extends ActivityBase {
 	problem: string | null;
 }
 
+export interface ObservationView extends ActivityBase {
+	type: "observation";
+	/** What to do, and what the assessor watches, as safe HTML. */
+	html: string;
+	/** What it is judged by, each criterion's name. */
+	criteria: string[];
+	/** The state in words for the header. */
+	state: string;
+	latest: ObservationEntry | null;
+	earlier: ObservationEntry[];
+	assessors: { id: string; name: string }[];
+	/** The form to ask someone is shown. */
+	open: boolean;
+	/** Why asking did not go through, or why the requests cannot be read. Plain text. */
+	problem: string | null;
+}
+
 export interface TaughtSessionView extends ActivityBase {
 	type: "taught_session";
 	subject: string;
@@ -2545,6 +2569,7 @@ export interface TaughtSessionView extends ActivityBase {
 type SessionSteps = { label: string; hint?: string; done: boolean; current?: boolean }[];
 
 export type ActivityView =
+	| ObservationView
 	| RolePlayView
 	| TaughtSessionView
 	| ProviderView
@@ -2683,6 +2708,11 @@ export function activityView(
 		lists: new Map(),
 		problem: null,
 	},
+	/** Each watched activity's requests (undefined: unread); a refusal just now. */
+	observations: {
+		lists: Map<string, Observations | undefined>;
+		problem: ObservationProblem | null;
+	} = { lists: new Map(), problem: null },
 	/** Each taught session activity's session to show (null: none yet, or unread). */
 	sessions: Map<string, TaughtSession | null> = new Map(),
 ): ActivityView | null {
@@ -2965,6 +2995,24 @@ export function activityView(
 			typed: refused?.typed ?? (latest?.status === "not_passed" ? (latest.text ?? "") : ""),
 		};
 	}
+	// Work someone watches and signs by a link.
+	if ((activity.type as string) === "observation") {
+		const read = observations.lists.get(activity.id);
+		const standing = observationStanding(read, words, base.done);
+		const refused = observations.problem?.activityId === activity.id ? observations.problem : null;
+		const guide = (activity as { scoringGuide?: { criteria: { label: string }[] } }).scoringGuide;
+		return {
+			...base,
+			...standing,
+			type: "observation",
+			html: renderText(text(config.instructions) ?? "", t),
+			criteria: (guide?.criteria ?? []).map(({ label }) => label),
+			state: standing.latest?.state ?? t("watched.notAsked"),
+			problem: preview
+				? t("watched.preview")
+				: (refused?.text ?? (read ? null : t("watched.unread"))),
+		};
+	}
 	if ((activity.type as string) === "role_play") {
 		const read = rolePlays.lists.get(activity.id);
 		const refused = rolePlays.problem?.activityId === activity.id ? rolePlays.problem : null;
@@ -3120,6 +3168,15 @@ export async function lessonPage(context: PageContext): Promise<PageResult<Lesso
 				),
 			),
 			Promise.all(
+				ofType("observation").map(
+					async (activity) =>
+						[
+							activity.id,
+							await listObservations(enrollmentId, activity.id).catch(() => undefined),
+						] as const,
+				),
+			),
+			Promise.all(
 				ofType("taught_session").map(async (activity) => {
 					const read = await listTaughtSessions(enrollmentId, activity.id).catch(() => undefined);
 					return [activity.id, read ? latestSession(read) : null] as const;
@@ -3208,6 +3265,7 @@ export async function lessonPage(context: PageContext): Promise<PageResult<Lesso
 	let tutorProblem: TutorProblem | null = null;
 	let liveRefused: { activityId: string; text: string } | null = null;
 	let rolePlayProblem: RolePlayProblem | null = null;
+	let observationProblem: ObservationProblem | null = null;
 	// Files over the hand-in's limit are refused before the form is read, so
 	// this server never holds them: the form names its activity in its address.
 	const oversize = context.request.method === "POST" && handInFormTooLarge(context.request);
@@ -3307,6 +3365,11 @@ export async function lessonPage(context: PageContext): Promise<PageResult<Lesso
 			// Each file is sent to Monopane from here, then the work is handed in.
 			handInProblem = await handInFromForm(enrollment.id, activity, form, context.locals);
 			if (!handInProblem) return respond(context.redirect(`${here}#${activity.id}`, 303));
+		} else if ((activity.type as string) === "observation") {
+			// Asking an assessor, who is emailed the link, or taking that back.
+			const { locals } = context;
+			observationProblem = await observationFromForm(enrollment.id, activity.id, form, locals);
+			if (!observationProblem) return respond(context.redirect(`${here}#${activity.id}`, 303));
 		} else if (activity.type === "acknowledgement") {
 			// The statement as the page showed it: Monopane records it if it is
 			// still the activity's, and says so if it changed meanwhile.
@@ -3329,8 +3392,12 @@ export async function lessonPage(context: PageContext): Promise<PageResult<Lesso
 		}
 	}
 
-	const [[labList, resultList, liveStates, handInList, rolePlayList, sessionList], progress] =
-		await Promise.all([together?.[1] ?? ofKinds(), together?.[0] ?? syncedProgress()]);
+	const [kinds, progress] = await Promise.all([
+		together?.[1] ?? ofKinds(),
+		together?.[0] ?? syncedProgress(),
+	]);
+	const [labList, resultList, liveStates, handInList, rolePlayList, observationList, sessionList] =
+		kinds;
 	const labs = new Map(labList);
 	// Each practice task's start link, and its latest result for this enrollment.
 	const practices = new Map<string, PracticeState>(
@@ -3447,6 +3514,7 @@ export async function lessonPage(context: PageContext): Promise<PageResult<Lesso
 					{ states: liveStates, here, refused: liveRefused },
 					{ lists: new Map(handInList), problem: handInProblem },
 					{ lists: new Map(rolePlayList), problem: rolePlayProblem },
+					{ lists: new Map(observationList), problem: observationProblem },
 					new Map(sessionList),
 				),
 			)

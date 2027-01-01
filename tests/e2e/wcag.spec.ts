@@ -4,6 +4,7 @@ import { join, relative } from "node:path";
 import AxeBuilder from "@axe-core/playwright";
 import { type APIRequestContext, type Browser, type Page, expect, test } from "@playwright/test";
 import { unplainWords } from "../../src/lib/admin/plain-words";
+import { signOffLink, watched } from "../support/observation";
 import { scormPackage } from "../support/scorm-package.mjs";
 
 /**
@@ -1478,6 +1479,7 @@ const LEARNER_PAGES: Record<string, string | null> = {
 	"courses/[slug]/playbook.astro": null,
 	"review/[token]/index.astro": null,
 	"review/[token]/[lessonId].astro": null,
+	"sign-off/[token]/index.astro": null,
 };
 
 function learnerPageFiles(): string[] {
@@ -1584,6 +1586,15 @@ test.describe("the learners' pages, to WCAG 2.2 AA", () => {
 		expect((await request.put(uploadUrl, { data: zip })).ok()).toBe(true);
 		await api(request, "POST", `${parts}/${packaged.id}/package/complete`);
 		await api(request, "PATCH", `${parts}/${packaged.id}`, { status: "published" });
+		// Work someone watches: the lesson asks an assessor, whose email opens a page of its own.
+		const assessor = `assessor-${stamp}@example.dev`;
+		const call = (method: string, path: string, body?: unknown) => api(request, method, path, body);
+		const observed = await api<{ id: string }>(request, "POST", parts, {
+			title: "Hand a customer over",
+			type: "observation",
+			config: await watched(call, { name: "Sam Reyes", email: assessor }),
+		});
+		await api(request, "PATCH", `${parts}/${observed.id}`, { status: "published" });
 		const user = await api<{ id: string }>(request, "POST", "/users", {
 			externalId: `wcag-learner-${stamp}`,
 			email: `learner-${stamp}@example.dev`,
@@ -1602,7 +1613,13 @@ test.describe("the learners' pages, to WCAG 2.2 AA", () => {
 			activityId: done.reading.id,
 		});
 		await api(request, "PATCH", `${progress}/${record.id}`, { status: "completed" });
-		await enrol(going.course.id);
+		const started = await enrol(going.course.id);
+		await api(
+			request,
+			"POST",
+			`/enrollments/${started.id}/activities/${observed.id}/observations`,
+			{ assessor: "assessor" },
+		);
 		await api(request, "POST", `/enrollments/${finished.id}/discussion-posts`, {
 			body: "A question for the course.",
 		});
@@ -1688,10 +1705,12 @@ test.describe("the learners' pages, to WCAG 2.2 AA", () => {
 			`/credentials/${code}`,
 			`/review/${done.token}`,
 			`/review/${done.token}/${done.lesson.id}`,
+			await signOffLink(assessor),
 		];
 		for (const address of publicPages)
 			findings.push(...(await check(visitor, address, LOOKS, true, {})));
 		findings.push(...(await check(visitor, "/no-such-page", LOOKS, true, { status: 404 })));
+		findings.push(...(await check(visitor, "/sign-off/ended", LOOKS, true, { status: 410 })));
 		expect(findings, report(findings)).toEqual([]);
 	});
 });

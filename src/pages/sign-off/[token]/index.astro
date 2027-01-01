@@ -1,0 +1,19 @@
+---
+import SignOff from "../../../components/blocks/SignOff.astro";
+import Base from "../../../layouts/Base.astro";
+import { signOffPage } from "../../../lib/observation";
+
+/** What an assessor's emailed link opens: watch someone's work, score it and sign. In no menu. */
+const page = await signOffPage(Astro);
+if (page.response) return page.response;
+Astro.response.status = page.status;
+Astro.response.headers.set("Cache-Control", "no-store");
+Astro.response.headers.set("X-Robots-Tag", "noindex");
+// No other site is told the address. "no-referrer" would also take the origin
+// off the form, and Astro refuses a form without one.
+Astro.response.headers.set("Referrer-Policy", "same-origin");
+---
+
+<Base title={page.data.title}>
+	<SignOff page={page.data} />
+</Base>

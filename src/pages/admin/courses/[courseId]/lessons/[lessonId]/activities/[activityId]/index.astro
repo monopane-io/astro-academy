@@ -347,6 +347,13 @@ const [canChange, canSchedule] = await Promise.all([
 			)
 		}
 		{
+			type === "observation" && (
+				<p class="text-muted-foreground text-sm" data-admin-observation>
+					Who may watch and sign, and what they score, is set through Monopane's API or its connector. Here you change its title.
+				</p>
+			)
+		}
+		{
 			type === "taught_session" && (
 				<>
 					<Field label="What should the tutor teach?" name="subject" as="textarea" rows={2} value={values.subject} required maxlength="500" hint="In a sentence, as in When and how we give refunds. The person reads this before they start." />

@@ -11,6 +11,7 @@ import HandIn from "./HandIn.astro";
 import Lab from "./Lab.astro";
 import LinkCard from "./LinkCard.astro";
 import LiveSession from "./LiveSession.astro";
+import Observation from "./Observation.astro";
 import Practice from "./Practice.astro";
 import Quiz from "./Quiz.astro";
 import RolePlay from "./RolePlay.astro";
@@ -184,6 +185,8 @@ const doneState = activity.done ? t("activity.done") : t("activity.notDone");
 	{activity.type === "practice" && <Practice practice={activity} lang={lang} />}
 
 	{activity.type === "hand_in" && <HandIn handIn={activity} action={action} preview={preview} lang={lang} />}
+
+	{activity.type === "observation" && <Observation watched={activity} action={action} preview={preview} lang={lang} />}
 
 	{activity.type === "role_play" && <RolePlay play={activity} action={action} preview={preview} lang={lang} />}
 

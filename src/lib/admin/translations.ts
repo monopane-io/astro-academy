@@ -519,6 +519,7 @@ function fieldsOf(kind: PartKind, type: string | null, own: Row): FieldSpec[] {
 			config("confirmLabel", "Button text", "input"),
 		],
 		lab: [config("description", "What to do", "textarea")],
+		observation: [config("instructions", "What to do", "rich")],
 		role_play: [
 			config("situation", "Situation", "rich"),
 			config("userRole", "Who the person is", "textarea"),

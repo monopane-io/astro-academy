@@ -1,5 +1,5 @@
 ---
-import { radio } from "../../lib/ui";
+import { fieldId, radio } from "../../lib/ui";
 
 /**
  * One choice out of a few, all visible. For a longer list, use a select. What
@@ -8,20 +8,26 @@ import { radio } from "../../lib/ui";
 interface Props {
 	label: string;
 	name: string;
-	options: { value: string; label: string; hint?: string }[];
+	options: { value: string; label: string; hint?: string; lang?: string }[];
 	value?: string;
 	required?: boolean;
+	/** More about the question, under its label. */
+	hint?: string | null;
+	/** The language the label, the hint and the options are written in, when it may not be the page's. */
+	lang?: string | null;
 }
 
-const { label, name, options, value, required = false } = Astro.props;
+const { label, name, options, value, required = false, hint, lang } = Astro.props;
+const hintId = hint ? fieldId(name, "hint") : undefined;
 ---
 
-<fieldset class="flex flex-col gap-3">
+<fieldset class="flex flex-col gap-3" aria-describedby={hintId} lang={lang}>
 	<legend class="mb-2 font-medium text-sm">{label}</legend>
+	{hint && <p class="-mt-1 whitespace-pre-line text-muted-foreground text-sm" id={hintId}>{hint}</p>}
 	{
 		options.map((option) => (
 			<>
-			<label class="flex cursor-pointer items-start gap-3 text-sm">
+			<label class="flex cursor-pointer items-start gap-3 text-sm" lang={option.lang}>
 				<input
 					class={`${radio} mt-0.5`}
 					type="radio"

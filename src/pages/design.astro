@@ -27,6 +27,7 @@ import LiveSession from "../components/blocks/LiveSession.astro";
 import LtiRegistrationFields from "../components/blocks/LtiRegistrationFields.astro";
 import Message from "../components/blocks/Message.astro";
 import Objectives from "../components/blocks/Objectives.astro";
+import Observation from "../components/blocks/Observation.astro";
 import PageSkeleton from "../components/blocks/PageSkeleton.astro";
 import Pager from "../components/blocks/Pager.astro";
 import PathAction from "../components/blocks/PathAction.astro";
@@ -82,7 +83,14 @@ import Document from "../layouts/Document.astro";
 import { answerHtml } from "../lib/admin/agent";
 import { NO_BRAND } from "../lib/brand";
 import { discussionView } from "../lib/discussion";
-import type { CourseCard, CoursePage, HandInView, PathPage, RolePlayView } from "../lib/pages";
+import type {
+	CourseCard,
+	CoursePage,
+	HandInView,
+	ObservationView,
+	PathPage,
+	RolePlayView,
+} from "../lib/pages";
 import type { QuestionType } from "../lib/quiz";
 import { ADMIN_SKELETONS, USER_SKELETONS } from "../lib/skeleton";
 import type { SessionSectionView, SessionTalk } from "../lib/taught-session";
@@ -369,6 +377,47 @@ const handInSample = (status: "waiting" | "not_passed" | "passed"): HandInView =
 	problem: null,
 	refusal: null,
 	typed: "",
+});
+
+/** Watched work as the lesson shows it: nobody asked, asked, then signed. */
+const watchedSample = (status: "open" | "asked" | "signed"): ObservationView => ({
+	id: `act_watched_${status}`,
+	lang: null,
+	type: "observation",
+	title: "Hand a customer over",
+	done: false,
+	html: "<p>Hand a customer over to a colleague, on a call.</p>",
+	criteria: ["Introduces the customer", "Says what happens next"],
+	state: { open: "Nobody asked yet", asked: "Asked", signed: "Signed: not passed yet" }[status],
+	latest:
+		status === "open"
+			? null
+			: {
+					id: "obs_design",
+					status,
+					state: status === "asked" ? "Asked" : "Signed: not passed yet",
+					line: "You asked Sam Reyes on 6 December 2026. Their link works until 20 December 2026.",
+					result:
+						status === "asked"
+							? null
+							: {
+									passed: false,
+									criteria: [
+										{ label: "Introduces the customer", level: "Met", reason: null },
+										{
+											label: "Says what happens next",
+											level: "Not met",
+											reason: "The customer asked twice.",
+										},
+									],
+									note: "A warm start. Say who calls them back, and when.",
+									signed: "Signed by Sam Reyes, who watched on 8 December 2026: the support desk.",
+								},
+				},
+	earlier: [],
+	assessors: [{ id: "sam", name: "Sam Reyes" }],
+	open: status !== "asked",
+	problem: null,
 });
 
 /** A role-play as the lesson shows it: before it starts, while they talk, then with its feedback. */
@@ -956,6 +1005,16 @@ const NOT_REHEARSED = {
 			{(["waiting", "not_passed", "passed"] as const).map((status) => (
 				<div class="flex flex-col gap-4" data-design-hand-in={status}>
 					<HandIn action="#" preview handIn={handInSample(status)} />
+				</div>
+			))}
+		</div>
+	</Section>
+
+	<Section title="Watched work" description="Ours: Observation, work someone watches and signs by a link in their email. Nobody asked, asked, then signed and not passed, with the form again. The link is never shown.">
+		<div class="flex max-w-prose flex-col gap-10">
+			{(["open", "asked", "signed"] as const).map((status) => (
+				<div class="flex flex-col gap-4" data-design-watched={status}>
+					<Observation action="#" preview={status === "asked"} watched={watchedSample(status)} />
 				</div>
 			))}
 		</div>

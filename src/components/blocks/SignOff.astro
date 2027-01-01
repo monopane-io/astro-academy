@@ -1,0 +1,211 @@
+---
+import type { SignOffForm, SignOffOver } from "../../lib/observation";
+import Alert from "../ui/Alert.astro";
+import Button from "../ui/Button.astro";
+import Field from "../ui/Field.astro";
+import FieldGroup from "../ui/FieldGroup.astro";
+import RadioGroup from "../ui/RadioGroup.astro";
+import Message from "./Message.astro";
+import PageIntro from "./PageIntro.astro";
+
+/**
+ * The assessor's page: whose work to watch, what to look for, each criterion
+ * as a choice with room for a reason, then a note, when and where, and their
+ * name. Read on a phone beside the person, so one column and one button. The
+ * form works without script. With it, what is entered stays on the phone
+ * until it has arrived: signed without a connection, it says so and goes by
+ * itself once there is one.
+ */
+interface Props {
+	page: SignOffForm | SignOffOver;
+}
+
+const { page } = Astro.props;
+const { t } = Astro.locals;
+---
+
+{
+	page.state !== "open" ? (
+		<Message title={page.title} text={page.text} icon={page.state === "signed" ? "circle-check" : "info"} data-sign-off-over={page.state} />
+	) : (
+		<>
+			<PageIntro title={page.title} text={page.work} />
+			<section class="mt-10 flex flex-col gap-4">
+				<h2 class="text-heading">{t("signOff.watch")}</h2>
+				<div class="reading" lang={page.lang} set:html={page.html} />
+			</section>
+			<form
+				class="mt-10 flex flex-col gap-10"
+				method="post"
+				data-sign-off
+				data-kept={t("signOff.kept")}
+				data-sending={t("signOff.sending")}
+				data-waiting={t("signOff.waiting")}
+			>
+				<section class="flex flex-col gap-8">
+					<h2 class="text-heading">{t("signOff.saw")}</h2>
+					{page.criteria.map((criterion) => (
+						<div class="flex flex-col gap-4" data-sign-off-criterion>
+							<RadioGroup label={criterion.label} hint={criterion.hint} name={criterion.name} options={criterion.options} value={criterion.level} required lang={page.lang} />
+							<Field label={t("signOff.reason")} name={criterion.reasonName} as="textarea" rows={2} maxlength="2000" value={criterion.reason} optional />
+						</div>
+					))}
+				</section>
+				<section class="flex flex-col gap-7">
+					<h2 class="text-heading">{t("signOff.yours")}</h2>
+					<FieldGroup>
+						<Field label={t("signOff.note")} name="note" as="textarea" rows={4} maxlength="5000" value={page.typed.note} hint={t("signOff.noteHint")} required />
+						<Field label={t("signOff.when")} name="observedOn" type="date" value={page.typed.observedOn} required narrow />
+						<Field label={t("signOff.where")} name="place" value={page.typed.place} maxlength="200" required />
+						<Field label={t("signOff.name")} name="signedName" value={page.typed.signedName} maxlength="200" autocomplete="name" required />
+					</FieldGroup>
+					<p class="text-muted-foreground text-sm" data-sign-off-record>{page.record}</p>
+					<div>
+						<Button variant="primary" size="lg" type="submit">{t("signOff.sign")}</Button>
+					</div>
+				</section>
+			</form>
+			<div class="mt-6 flex flex-col gap-4">
+				<Alert variant="error" role="alert" data-sign-off-problem hidden={!page.problem}>{page.problem}</Alert>
+				<p class="text-muted-foreground text-sm" role="status" data-sign-off-status />
+			</div>
+		</>
+	)
+}
+
+<script>
+	/** What was entered, and whether it was signed and has still to arrive. */
+	interface Kept {
+		entries: [string, string][];
+		signed: boolean;
+	}
+
+	const key = () => `sign-off:${location.pathname}`;
+	const formShown = () => document.querySelector<HTMLFormElement>("form[data-sign-off]");
+	const entriesOf = (form: HTMLFormElement) =>
+		[...new FormData(form)].filter((entry): entry is [string, string] => typeof entry[1] === "string");
+	let again: ReturnType<typeof setTimeout> | undefined;
+	let sending = false;
+
+	function kept(): Kept | null {
+		try {
+			return JSON.parse(localStorage.getItem(key()) ?? "null");
+		} catch {
+			return null;
+		}
+	}
+
+	/** True once it is on the phone: a browser may refuse to keep anything. */
+	function keep(value: Kept | null): boolean {
+		try {
+			if (value) localStorage.setItem(key(), JSON.stringify(value));
+			else localStorage.removeItem(key());
+			return true;
+		} catch {
+			return false;
+		}
+	}
+
+	function say(words: string | undefined) {
+		const status = document.querySelector<HTMLElement>("[data-sign-off-status]");
+		if (status && status.textContent !== (words ?? "")) status.textContent = words ?? "";
+	}
+
+	function refuse(words: string) {
+		const box = document.querySelector<HTMLElement>("[data-sign-off-problem]");
+		const line = box?.querySelector("p");
+		if (!box || !line) return;
+		line.textContent = words;
+		box.hidden = !words;
+		if (words) box.scrollIntoView({ block: "nearest" });
+	}
+
+	/** Sends what was signed: gone through, refused (and back to change), or kept until there is a connection. */
+	async function send(form: HTMLFormElement, entries: [string, string][]) {
+		if (sending) return;
+		sending = true;
+		clearTimeout(again);
+		form.inert = true;
+		refuse("");
+		// Said once: while it waits, each try is not announced again.
+		if (!form.hasAttribute("data-waits")) say(form.dataset.sending);
+		const address = location.pathname;
+		try {
+			const reply = await fetch(address, {
+				method: "POST",
+				body: new URLSearchParams(entries),
+				headers: { Accept: "application/json" },
+			});
+			// Anything but this site's own answer (a hotel's sign-in page) is no answer.
+			const answer = (await reply.json()) as { state?: string; text?: string };
+			if (location.pathname !== address) return;
+			if (answer.state === "refused") {
+				keep({ entries, signed: false });
+				form.inert = false;
+				form.removeAttribute("data-waits");
+				say(form.dataset.kept);
+				refuse(answer.text ?? "");
+				form.querySelector<HTMLElement>("button[type=submit]")?.focus();
+				return;
+			}
+			if (!answer.state || answer.state === "unavailable") throw new Error("not received");
+			keep(null);
+			location.replace(address);
+		} catch {
+			form.setAttribute("data-waits", "");
+			say(form.dataset.waiting);
+			document.querySelector("[data-sign-off-status]")?.scrollIntoView({ block: "nearest" });
+			again = setTimeout(retry, 15_000);
+		} finally {
+			sending = false;
+		}
+	}
+
+	function retry() {
+		const form = formShown();
+		const value = kept();
+		if (form?.hasAttribute("data-waits")) void send(form, value?.entries ?? entriesOf(form));
+	}
+
+	// Before the page's router, which would send the form as a page.
+	document.addEventListener(
+		"submit",
+		(event) => {
+			const form = event.target;
+			if (!(form instanceof HTMLFormElement) || !form.matches("[data-sign-off]")) return;
+			event.preventDefault();
+			event.stopPropagation();
+			const entries = entriesOf(form);
+			keep({ entries, signed: true });
+			void send(form, entries);
+		},
+		true,
+	);
+	document.addEventListener("input", (event) => {
+		const form = (event.target as HTMLElement).closest<HTMLFormElement>("[data-sign-off]");
+		if (form && keep({ entries: entriesOf(form), signed: false })) say(form.dataset.kept);
+	});
+	window.addEventListener("online", retry);
+	document.addEventListener("astro:page-load", () => {
+		// Signed, ended or not theirs: nothing of it stays on this device.
+		const over = document.querySelector<HTMLElement>("[data-sign-off-over]")?.dataset.signOffOver;
+		if (over && over !== "unavailable") keep(null);
+		const form = formShown();
+		if (!form) return;
+		const value = kept();
+		if (!value) {
+			// Today where the assessor is, which the server cannot know.
+			const day = form.elements.namedItem("observedOn");
+			if (day instanceof HTMLInputElement) day.value = new Date().toLocaleDateString("en-CA");
+			return;
+		}
+		for (const [name, entry] of value.entries) {
+			const field = form.elements.namedItem(name);
+			if (field instanceof RadioNodeList || field instanceof HTMLInputElement || field instanceof HTMLTextAreaElement) {
+				field.value = entry;
+			}
+		}
+		if (value.signed) void send(form, value.entries);
+		else say(form.dataset.kept);
+	});
+</script>

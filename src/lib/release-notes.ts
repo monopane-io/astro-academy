@@ -22,6 +22,9 @@ export const RELEASE_NOTES: readonly ReleaseNote[] = [
 	{
 		date: "2027-01-01",
 		changes: [
+			"A lesson can hold work that someone watches and signs. The person picks an assessor you allow, who gets a link by email, scores what they saw on a phone and signs, with no account.",
+			"What an assessor enters stays on their device, and is sent when the connection is back if there was none when they signed.",
+			"Watched work is set up by your developers or your agent for now. Here you see it in a lesson and change its title.",
 			"On a course's Learn with your agent tab, Draft them again now asks first, because it replaces the exercises with every change made to them.",
 		],
 	},

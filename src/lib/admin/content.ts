@@ -134,6 +134,7 @@ interface ApiActivity {
 		| "practice"
 		| "hand_in"
 		| "role_play"
+		| "observation"
 		| "taught_session"
 		| "acknowledgement"
 		| "provider"
@@ -1285,7 +1286,8 @@ export function inSentence(label: string): string {
  * from a lab provider) and a practice task (done on this site and graded by
  * the project's own backend) are made through Monopane's API or its
  * connector, not here: this area shows them, changes their titles, and keeps
- * their settings. So is a library course's activity (a course licensed from
+ * their settings. So is work someone watches and signs by a link (its
+ * assessors and its scoring guide), and a library course's activity (a course licensed from
  * a content provider, added from the Content library): it keeps the course it
  * plays.
  */
@@ -1293,6 +1295,7 @@ export const TYPE_LABELS = {
 	...Object.fromEntries(ACTIVITY_TYPES.map((type) => [type.value, type.label])),
 	lab: "Lab",
 	practice: "Practice task",
+	observation: "Watched work",
 	acknowledgement: "Acknowledgement",
 	provider: "Library course",
 } as Record<ActivityType, string>;
