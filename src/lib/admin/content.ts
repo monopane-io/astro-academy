@@ -1542,6 +1542,8 @@ export interface ActivityData extends AdminPage {
 	reviewers: ReviewerChoice[];
 	/** A hand-in's settings as facts, for someone who may not change them; null for the other kinds. */
 	handInFacts: { name: string; value: string }[] | null;
+	/** A hand-in graded by a scoring guide: the form leaves out points and the pass mark. */
+	byGuide: boolean;
 	/** The courses a role-play may take as background; empty for the other kinds. */
 	backgrounds: { value: string; label: string }[];
 	/** A saved role-play's try and how often people did it; null for the other kinds. */
@@ -1921,7 +1923,12 @@ export function chapterLines(value: unknown): string {
 		.join("\n");
 }
 
-function configFromForm(form: FormData, type: string): Record<string, unknown> {
+function configFromForm(
+	form: FormData,
+	type: string,
+	/** Its settings before the form. */
+	config: Record<string, unknown> = {},
+): Record<string, unknown> {
 	if (type === "reading") {
 		return { content: text(form, "content"), estimatedMinutes: whole(form, "minutes") };
 	}
@@ -1956,7 +1963,7 @@ function configFromForm(form: FormData, type: string): Record<string, unknown> {
 	if (type === "live_session") {
 		return { description: optional(form, "description"), emails: form.get("emails") === "on" };
 	}
-	if (type === "hand_in") return handInSettings(form);
+	if (type === "hand_in") return handInSettings(form, config);
 	if (type === "role_play") return rolePlaySettings(form);
 	throw new AdminRequestFailed(400, "Choose what kind of activity this is.");
 }
@@ -2053,15 +2060,26 @@ export const HAND_IN_ALLOWS = [
 	{ value: "files", label: "Files only" },
 ];
 
+/** Whether a hand-in's work is graded by the criteria of a scoring guide, not by points. */
+export const byGuide = (config: Record<string, unknown> | undefined): boolean =>
+	typeof config?.scoringGuideId === "string";
+
 /** How a hand-in is graded, in a line: "Out of 10, 7 to pass", or "Passed or not passed". */
 export function gradedText(config: Record<string, unknown>): string {
+	if (byGuide(config)) return "By a scoring guide";
 	return typeof config.maxScore === "number"
 		? `Out of ${config.maxScore}, ${config.passMark ?? config.maxScore} to pass`
 		: "Passed or not passed";
 }
 
-/** A hand-in's settings from its form. Points and a pass mark go together, or neither. */
-export function handInSettings(form: FormData): Record<string, unknown> {
+/**
+ * A hand-in's settings from its form. Points and a pass mark go together, or
+ * neither. One graded by a scoring guide keeps it: the form does not show it.
+ */
+export function handInSettings(
+	form: FormData,
+	before: Record<string, unknown> = {},
+): Record<string, unknown> {
 	const allows = text(form, "allows");
 	const maxScore = whole(form, "maxScore");
 	const passMark = text(form, "passMark") === "" ? undefined : Number(text(form, "passMark"));
@@ -2082,7 +2100,11 @@ export function handInSettings(form: FormData): Record<string, unknown> {
 		instructions: text(form, "instructions"),
 		text: allows !== "files",
 		files: allows !== "text",
-		...(maxScore !== undefined ? { maxScore, passMark } : {}),
+		...(byGuide(before)
+			? { scoringGuideId: before.scoringGuideId }
+			: maxScore !== undefined
+				? { maxScore, passMark }
+				: {}),
 		reviewers: form
 			.getAll("reviewers")
 			.filter((id): id is string => typeof id === "string" && id !== ""),
@@ -2112,7 +2134,9 @@ export function savedConfig(
 	if (activity.type === "quiz") {
 		return { ...activity.config, passingThreshold: percentToFraction(form), ...quizLimits(form) };
 	}
-	return isType(activity.type) ? configFromForm(form, activity.type) : activity.config;
+	return isType(activity.type)
+		? configFromForm(form, activity.type, activity.config)
+		: activity.config;
 }
 
 const newQuestionId = () => `q_${crypto.randomUUID().slice(0, 8)}`;
@@ -2352,6 +2376,7 @@ export function activityPage(context: PageContext): Promise<PageResult<ActivityD
 				scheduleHref: null,
 				reviewers: asked === "hand_in" ? await reviewerChoices(api, []) : [],
 				handInFacts: null,
+				byGuide: false,
 				backgrounds: await backgroundsFor(asked),
 				rolePlay: null,
 			};
@@ -2406,6 +2431,7 @@ export function activityPage(context: PageContext): Promise<PageResult<ActivityD
 					? `/admin/live-sessions/new?course=${courseId}&activity=${activity.id}`
 					: null,
 			reviewers,
+			byGuide: activity.type === "hand_in" && byGuide(activity.config),
 			handInFacts:
 				activity.type === "hand_in"
 					? [

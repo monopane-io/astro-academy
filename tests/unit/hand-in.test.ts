@@ -194,6 +194,24 @@ describe("a hand-in's settings in the course editor", () => {
 		});
 	});
 
+	it("keeps the scoring guide it is graded by, and takes no points beside it", () => {
+		expect(
+			settingsFromForm(
+				form({ instructions: "Plan", allows: "both", maxScore: "10", passMark: "7" }),
+				{
+					instructions: "Old",
+					scoringGuideId: "sgd_1",
+				},
+			),
+		).toEqual({
+			instructions: "Plan",
+			text: true,
+			files: true,
+			scoringGuideId: "sgd_1",
+			reviewers: [],
+		});
+	});
+
 	it("refuses points without a pass mark, and a pass mark above them", () => {
 		expect(() => settingsFromForm(form({ instructions: "Plan", maxScore: "10" }))).toThrow(
 			/pass mark/,

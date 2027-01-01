@@ -12,6 +12,7 @@
 import type { PageContext, PageResult } from "../pages";
 import { renderText } from "../text";
 import { type AdminApi, AdminRequestFailed, type Page, usersById } from "./api";
+import { byGuide } from "./content";
 import {
 	type AdminPage,
 	doneMessage,
@@ -46,6 +47,8 @@ interface ApiHandIn {
 		note: string | null;
 		generatedBy?: string | null;
 	} | null;
+	/** The criteria the work is graded by, when it is by a scoring guide. */
+	scoringGuide?: unknown;
 	gradedBy?: string | null;
 	gradedAt: string | null;
 	handedInAt: string;
@@ -240,8 +243,10 @@ export interface HandInData extends AdminPage {
 	/** The most points, or null for a grade of passed or not; the pass mark. */
 	maxScore: number | null;
 	passMark: number | null;
-	/** The form is shown: the work waits to be graded. */
+	/** The form is shown: the work waits to be graded, here. */
 	gradable: boolean;
+	/** The work waits, and is graded by a scoring guide, which this page cannot do. */
+	byGuide: boolean;
 	/** The work the person handed in since, when this one was replaced. */
 	newerHref: string | null;
 	values: Record<string, string>;
@@ -370,6 +375,7 @@ export function handInPage(context: PageContext): Promise<PageResult<HandInData>
 		const activity = activities.find((item) => item.id === read.activityId);
 		const config = activity?.config ?? {};
 		const maxScore = maxScoreOf(config);
+		const guided = read.scoringGuide !== undefined || byGuide(config);
 		const newer =
 			read.status === "replaced" ? history.find((item) => item.status === "waiting") : null;
 		return {
@@ -385,7 +391,8 @@ export function handInPage(context: PageContext): Promise<PageResult<HandInData>
 				.map((item) => handInRow(item, maxScore, admins)),
 			maxScore,
 			passMark: typeof config.passMark === "number" ? config.passMark : null,
-			gradable: read.status === "waiting",
+			gradable: read.status === "waiting" && !guided,
+			byGuide: read.status === "waiting" && guided,
 			newerHref: newer ? handInHref(newer) : null,
 			values: result.typed ?? {},
 			done: doneMessage(context),

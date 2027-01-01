@@ -89,6 +89,13 @@ const left = FEEDBACK_MAX - (values.note ?? "").length;
 		}
 
 		{
+			data.byGuide && (
+				<Alert variant="info" data-grading-guide>
+					This work is graded by a scoring guide, and cannot be graded on this page yet. It waits until someone grades it by the guide's criteria with a connected agent.
+				</Alert>
+			)
+		}
+		{
 			data.gradable && !canGrade && (
 				<Alert data-admin-read-only>Your role in this project lets you read this work, not grade it.</Alert>
 			)

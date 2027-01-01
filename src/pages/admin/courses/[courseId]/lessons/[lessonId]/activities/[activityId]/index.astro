@@ -267,18 +267,24 @@ const [canChange, canSchedule] = await Promise.all([
 						hint="What to do and what to hand in. Someone on your team grades it with written feedback; until it passes, the person can hand in again."
 					/>
 					<RadioGroup label="What may be handed in" name="allows" value={values.allows} options={HAND_IN_ALLOWS} />
-					<Field
-						label="Graded out of"
-						name="maxScore"
-						type="number"
-						value={values.maxScore}
-						optional
-						min="1"
-						max="1000"
-						narrow
-						hint="The most points. Leave this and the pass mark empty to grade it passed or not passed."
-					/>
-					<Field label="Pass mark" name="passMark" type="number" value={values.passMark} optional min="0" max="1000" step="any" narrow />
+					{data.byGuide ? (
+						<p class="text-muted-foreground text-sm" data-hand-in-guide>Graded by the criteria of a scoring guide, not by points.</p>
+					) : (
+						<>
+							<Field
+								label="Graded out of"
+								name="maxScore"
+								type="number"
+								value={values.maxScore}
+								optional
+								min="1"
+								max="1000"
+								narrow
+								hint="The most points. Leave this and the pass mark empty to grade it passed or not passed."
+							/>
+							<Field label="Pass mark" name="passMark" type="number" value={values.passMark} optional min="0" max="1000" step="any" narrow />
+						</>
+					)}
 					<fieldset class="flex flex-col gap-3" data-hand-in-reviewers>
 						<legend class="mb-2 font-medium text-sm">Reviewers</legend>
 						<p class="-mt-1 text-muted-foreground text-sm">

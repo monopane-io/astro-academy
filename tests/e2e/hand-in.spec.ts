@@ -226,5 +226,43 @@ test("a learner hands in, an admin grades it from Grading, and a pass completes 
 	await expect(work.locator("[data-hand-in-headline]")).toHaveText("Ready to run");
 	await expect(work.locator("[data-hand-in-form]")).toHaveCount(0);
 	await expect(user.locator("[data-course-complete]")).toBeVisible();
+
+	// --- Work graded by a scoring guide is not graded here -----------------------
+	const guide = await api("POST", "/scoring-guides", {
+		title: `Plan ${stamp}`,
+		passMark: 50,
+		criteria: [{ id: "who", label: "Says who to interview", graderNote: "At least three people" }],
+	});
+	await api("POST", `/scoring-guides/${guide.id}/publish`);
+	const activities = `${lessons}/${lesson.id}/activities`;
+	const guided = await api("POST", activities, {
+		title: "Your next plan",
+		type: "hand_in",
+		config: { instructions: "Write the next one.", scoringGuideId: guide.id },
+	});
+	// Its settings saved from the form keep the guide, which the form only names.
+	await admin.goto(`/admin/courses/${course.id}/lessons/${lesson.id}/activities/${guided.id}`);
+	await expect(admin.locator("[data-hand-in-guide]")).toBeVisible();
+	await expect(admin.getByLabel("Pass mark")).toHaveCount(0);
+	await admin.getByLabel("Title").fill("Your second plan");
+	await admin.getByRole("button", { name: /^Save hand-in/i }).click();
+	await expect(admin.locator("[data-admin-done]")).toBeVisible();
+	const saved = await api("GET", `${activities}/${guided.id}`);
+	expect(saved).toMatchObject({
+		title: "Your second plan",
+		config: { scoringGuideId: guide.id },
+	});
+	await api("PATCH", `${activities}/${guided.id}`, { status: "published" });
+	const enrollments = (await api("GET", `/courses/${course.id}/enrollments`)) as unknown as {
+		data: { id: string; userId: string }[];
+	};
+	const own = enrollments.data[0];
+	const waiting = await api("POST", `/enrollments/${own?.id}/activities/${guided.id}/hand-ins`, {
+		text: "Four customers, on Monday.",
+	});
+	await admin.goto(`/admin/grading/${own?.id}/${waiting.id}`);
+	await expect(admin.locator("[data-grading-text]")).toHaveText("Four customers, on Monday.");
+	await expect(admin.locator("[data-grading-guide]")).toContainText("graded by a scoring guide");
+	await expect(admin.locator("[data-grading-form]")).toHaveCount(0);
 	await user.context().close();
 });
