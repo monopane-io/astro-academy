@@ -155,6 +155,7 @@ interface ApiCheck {
 	title: string;
 	lessonId?: string;
 	language?: string;
+	step?: string;
 }
 
 export const byPosition = (a: { position: number }, b: { position: number }) =>
@@ -743,6 +744,11 @@ const CHECK_WORDS: Record<string, string> = {
 	empty_lesson: "This lesson has no activities.",
 	empty_reading: "This reading has no text.",
 	quiz_passes_everyone: "This quiz has a pass mark of 0, so everyone passes.",
+	lab_test_failed: "This lab failed its last test, so people may get stuck in it.",
+	lab_changed_since_tested: "This lab changed since its last test.",
+	lab_not_tested: "This lab has not been tested.",
+	lab_cannot_be_proven:
+		"This lab cannot be proven to work: it makes no place to test it in. Try it yourself.",
 	no_package: "No package has been uploaded for this activity.",
 	session_not_tried:
 		"This taught session has not been tried as it is now. Try it on its page before you publish it.",
@@ -784,7 +790,8 @@ function checkRows(courseId: string, findings: ApiCheck[]): CheckRow[] {
 	const languages = new Map<string, { untranslated: number; changed: number }>();
 	for (const finding of findings) {
 		const words = CHECK_WORDS[finding.code];
-		if (words) rows.push({ title: finding.title, meta: words, href: hrefOf(finding) });
+		const meta = finding.step ? `${words} Step: ${finding.step}` : words;
+		if (words) rows.push({ title: finding.title, meta, href: hrefOf(finding) });
 		if (finding.language) {
 			const counts = languages.get(finding.language) ?? { untranslated: 0, changed: 0 };
 			counts[finding.code === "untranslated" ? "untranslated" : "changed"] += 1;
