@@ -25,6 +25,10 @@
  * then put the address it listens on, reachable over https, as the step's
  * `checkUrl`. In your product, keep `verifyLabCheck` and `labCheckHandler`
  * and write `hasDone` against your own data.
+ *
+ * For a lab that gives each person a place of their own, start from
+ * `lab-backend.mjs` instead, which answers for both:
+ * https://monopane.io/docs/labs#your-half-ready-to-copy
  */
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { createServer } from "node:http";
@@ -85,19 +89,26 @@ async function hasDone({ externalId, stepId }) {
 /** Serves a handler with Node's own HTTP server. */
 export function serve(handler, port, host = "127.0.0.1") {
 	const server = createServer(async (incoming, outgoing) => {
-		const chunks = [];
-		for await (const chunk of incoming) chunks.push(chunk);
-		const request = new Request(`http://${host}${incoming.url}`, {
-			method: incoming.method,
-			headers: Object.entries(incoming.headers).flatMap(([name, value]) =>
-				typeof value === "string" ? [[name, value]] : [],
-			),
-			body:
-				incoming.method === "GET" || incoming.method === "HEAD" ? undefined : Buffer.concat(chunks),
-		});
-		const response = await handler(request).catch(() => new Response("Error", { status: 500 }));
-		outgoing.writeHead(response.status, Object.fromEntries(response.headers));
-		outgoing.end(Buffer.from(await response.arrayBuffer()));
+		try {
+			const chunks = [];
+			for await (const chunk of incoming) chunks.push(chunk);
+			const request = new Request(`http://${host}${incoming.url}`, {
+				method: incoming.method,
+				headers: Object.entries(incoming.headers).flatMap(([name, value]) =>
+					typeof value === "string" ? [[name, value]] : [],
+				),
+				body:
+					incoming.method === "GET" || incoming.method === "HEAD"
+						? undefined
+						: Buffer.concat(chunks),
+			});
+			const response = await handler(request);
+			outgoing.writeHead(response.status, Object.fromEntries(response.headers));
+			outgoing.end(Buffer.from(await response.arrayBuffer()));
+		} catch {
+			// A request cut short, or an error of `hasDone`: the server goes on.
+			outgoing.writeHead(500).end();
+		}
 	});
 	return new Promise((resolve) => server.listen(port, host, () => resolve(server)));
 }
