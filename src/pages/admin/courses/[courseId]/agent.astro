@@ -1,6 +1,7 @@
 ---
 import AgentExercise from "../../../../components/blocks/AgentExercise.astro";
 import CourseHeader from "../../../../components/blocks/CourseHeader.astro";
+import DeleteAction from "../../../../components/blocks/DeleteAction.astro";
 import Facts from "../../../../components/blocks/Facts.astro";
 import FormCard from "../../../../components/blocks/FormCard.astro";
 import Notice from "../../../../components/blocks/Notice.astro";
@@ -80,15 +81,26 @@ const budgetLink = aiBudgetLink(data.error);
 			}
 			{
 				canChange && !data.stopped && (
-					data.hasObjectives ? (
+					data.hasObjectives && drafted ? (
+						<div class="flex flex-wrap items-center gap-3">
+							<Button data-dialog-open="confirm-draft">Draft them again</Button>
+							<p class="text-muted-foreground text-sm">
+								AI reads the course and drafts them, in up to a minute. It replaces the exercises below.
+							</p>
+							<DeleteAction
+								part="dialog"
+								do="draft"
+								question="Draft the exercises again?"
+								confirm="Draft them again"
+								consequence="The new ones replace the exercises below, with every change made to them. What people have now stays until you approve the new ones. It takes up to a minute."
+							/>
+						</div>
+					) : data.hasObjectives ? (
 						<form method="post" class="flex flex-wrap items-center gap-3">
 							<input type="hidden" name="do" value="draft" />
-							<Button type="submit" variant={drafted ? "secondary" : "primary"}>
-								{drafted ? "Draft them again" : "Draft the exercises"}
-							</Button>
+							<Button type="submit" variant="primary">Draft the exercises</Button>
 							<p class="text-muted-foreground text-sm">
-								AI reads the course and drafts them, in up to a minute.{" "}
-								{drafted ? "It replaces the exercises below." : "You change and approve them first."}
+								AI reads the course and drafts them, in up to a minute. You change and approve them first.
 							</p>
 						</form>
 					) : data.suggested === null ? (

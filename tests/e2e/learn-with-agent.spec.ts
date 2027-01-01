@@ -7,7 +7,8 @@ import { expect, test } from "@playwright/test";
  * that begins one, the mistake that stays shut until the lesson is done, the
  * quiz their agent is refused and the site gives them, and what they wrote
  * once their agent sent it, and the playbook they write at the end (the job
- * has no model, so its check is refused and nothing can be approved). The agent is this test, at the connector. What
+ * has no model, so its check is refused and nothing can be approved). The agent is this test, at the connector.
+ * And its author, who is asked before a new draft replaces what they changed (#1496). What
  * AI drafts is tested from recorded answers (tests/unit/agent-learning.test.ts).
  *
  * Skipped unless the site has TOKEN_SIGN_IN=on (exported from .dev.vars) and
@@ -17,6 +18,8 @@ import { expect, test } from "@playwright/test";
 const API = process.env.MONOPANE_API_URL ?? "";
 const KEY = process.env.MONOPANE_SETUP_API_KEY ?? "";
 const PROJECT = process.env.MONOPANE_PROJECT_ID ?? "";
+const EMAIL = process.env.MONOPANE_ADMIN_EMAIL ?? "";
+const PASSWORD = process.env.MONOPANE_ADMIN_PASSWORD ?? "";
 const WCAG_22_AA = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22a", "wcag22aa"];
 
 async function api(method: string, path: string, body?: unknown) {
@@ -218,6 +221,77 @@ test("a person does a lesson's exercises with their agent, and the quiz on the s
 		expect(file.headers()["content-type"]).toContain("text/html");
 	} finally {
 		await api("DELETE", `/users/${user.id}`);
+		await api("DELETE", `/courses/${course.id}`);
+	}
+});
+
+test("an author is asked before a new draft replaces the exercises they changed", async ({
+	page,
+}) => {
+	test.skip(!EMAIL || !PASSWORD, "MONOPANE_ADMIN_EMAIL and MONOPANE_ADMIN_PASSWORD are not set");
+	const stamp = Date.now();
+	const course = await api("POST", "/courses", {
+		title: `Drafts ${stamp}`,
+		slug: `drafts-${stamp}`,
+		objectives: ["Explain stand-ins"],
+	});
+	try {
+		await page.goto("/admin");
+		await page.getByRole("link", { name: "Sign in with a Monopane account instead" }).click();
+		await page.getByLabel("Email", { exact: true }).fill(EMAIL);
+		await page.getByLabel("Password").fill(PASSWORD);
+		await page.getByRole("button", { name: "Sign in", exact: true }).click();
+		await page.getByRole("button", { name: "Allow" }).click();
+		await expect(page).toHaveURL(/\/admin$/);
+
+		// Nothing to lose yet: the first draft is one press, with no question.
+		const tab = `/admin/courses/${course.id}/agent`;
+		const question = page.getByRole("alertdialog", { name: "Draft the exercises again?" });
+		await page.goto(tab);
+		await page.getByRole("button", { name: "Draft the exercises" }).click();
+		await expect(page.locator("[data-admin-error]")).toBeVisible();
+		await expect(question).toHaveCount(0);
+
+		await api("PATCH", `/courses/${course.id}/agent-learning`, {
+			exercises: [
+				{
+					objective: "Explain stand-ins",
+					lessonId: null,
+					fits: true,
+					why: "",
+					kind: "explain",
+					task: "As it was drafted.",
+					workedCase: null,
+					goodAnswer: [],
+					mistake: null,
+					correction: null,
+				},
+			],
+		});
+		await page.goto(tab);
+		const exercise = page.locator("[data-agent-exercise]").first();
+		const task = exercise.getByLabel("What the person is asked to do");
+		await exercise.locator("summary").click();
+		await task.fill("As its author changed it.");
+		await exercise.getByRole("button", { name: "Save exercise" }).click();
+		await expect(page.locator("[data-admin-done]")).toContainText("Exercise saved");
+
+		const again = page.getByRole("button", { name: "Draft them again" });
+		await again.click();
+		await expect(question).toContainText("with every change made to them");
+		await expect(question).toContainText("What people have now stays until you approve");
+		await question.getByRole("button", { name: "Cancel" }).click();
+		await expect(question).toBeHidden();
+		await expect(again).toBeFocused();
+		await page.goto(tab);
+		await expect(task).toHaveValue("As its author changed it.");
+
+		// Its yes asks for the draft, which the job has no model for: nothing is replaced.
+		await again.click();
+		await question.getByRole("button", { name: "Draft them again" }).click();
+		await expect(page.locator("[data-admin-error]")).toBeVisible();
+		await expect(task).toHaveValue("As its author changed it.");
+	} finally {
 		await api("DELETE", `/courses/${course.id}`);
 	}
 });

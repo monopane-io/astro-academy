@@ -20,6 +20,12 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: readonly ReleaseNote[] = [
 	{
+		date: "2027-01-01",
+		changes: [
+			"On a course's Learn with your agent tab, Draft them again now asks first, because it replaces the exercises with every change made to them.",
+		],
+	},
+	{
 		date: "2026-12-31",
 		changes: [
 			"A course can send a refresher: a few questions from it, some weeks after someone completes it. AI drafts them or you write them, on the course's new Refresher tab, and nobody is sent one you have not approved.",
