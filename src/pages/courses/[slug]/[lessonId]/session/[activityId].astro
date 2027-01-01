@@ -1,0 +1,36 @@
+---
+import PageIntro from "../../../../../components/blocks/PageIntro.astro";
+import TaughtSession from "../../../../../components/blocks/TaughtSession.astro";
+import Alert from "../../../../../components/ui/Alert.astro";
+import Base from "../../../../../layouts/Base.astro";
+import { sessionPage } from "../../../../../lib/pages";
+
+const { response, data } = await sessionPage(Astro);
+if (response) return response;
+const { t } = Astro.locals;
+---
+
+<Base title={data.title} wide>
+	<PageIntro
+		compact
+		title={data.title}
+		text={data.subject}
+		back={{ href: data.lessonHref, label: t("scormPlayer.lesson") }}
+		lang={data.lang}
+		class="mb-10"
+	>
+		<span slot="meta" class="text-muted-foreground">{t("lessonView.about", { duration: data.duration })}</span>
+	</PageIntro>
+	{data.talk ? (
+		<TaughtSession
+			talk={data.talk}
+			action={data.action}
+			fields={data.language ? { language: data.language } : {}}
+			lessonHref={data.lessonHref}
+			againHref={`${data.action}?again=1`}
+			lang={data.lang}
+		/>
+	) : (
+		<Alert variant="error">{t("session.unread")}</Alert>
+	)}
+</Base>

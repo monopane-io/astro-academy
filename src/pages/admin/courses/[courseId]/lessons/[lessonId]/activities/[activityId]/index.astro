@@ -10,6 +10,7 @@ import PageHeader from "../../../../../../../../components/blocks/PageHeader.ast
 import QuestionFields from "../../../../../../../../components/blocks/QuestionFields.astro";
 import RolePlay from "../../../../../../../../components/blocks/RolePlay.astro";
 import Section from "../../../../../../../../components/blocks/Section.astro";
+import TaughtSession from "../../../../../../../../components/blocks/TaughtSession.astro";
 import VideoUpload from "../../../../../../../../components/blocks/VideoUpload.astro";
 import Alert from "../../../../../../../../components/ui/Alert.astro";
 import Badge from "../../../../../../../../components/ui/Badge.astro";
@@ -27,6 +28,7 @@ import {
 	inSentence,
 } from "../../../../../../../../lib/admin/content";
 import { mayChange } from "../../../../../../../../lib/admin/pages";
+import { SESSION_LEVELS } from "../../../../../../../../lib/admin/session-outline";
 import { STATES } from "../../../../../../../../lib/admin/state";
 import { FILE_ACCEPT } from "../../../../../../../../lib/admin/upload";
 
@@ -34,6 +36,10 @@ const { response, data } = await activityPage(Astro);
 if (response) return response;
 const { course, lesson, values, type } = data;
 const making = data.activityId === null;
+// A taught session is changed as a draft only: what learners take is what its author tried.
+const live = type === "taught_session" && data.published;
+const chosen = new Set(values.chosen?.split(" "));
+const everyone = new Set(values.everyone?.split(" "));
 const kind = inSentence(data.typeLabel);
 const title = making ? `New ${kind}` : values.title || data.typeLabel;
 const [canChange, canSchedule] = await Promise.all([
@@ -69,7 +75,15 @@ const [canChange, canSchedule] = await Promise.all([
 			</Alert>
 		)
 	}
-	{canChange && <FormCard do={making ? "add-activity" : "save-activity"} fields={making ? { type } : { expectedUpdatedAt: data.version }} upload={type === "reading" || type === "quiz" || type === "video"}>
+	{
+		canChange && live && (
+			<Alert class="mb-6" data-session-live>
+				Learners can take this session now. To change what it teaches, take it back to a draft on
+				{" "}<a class="underline" href={`${lesson.href}#${data.activityId}`}>the lesson's page</a>. Then try it here and publish it again.
+			</Alert>
+		)
+	}
+	{canChange && !live && <FormCard do={making ? "add-activity" : "save-activity"} fields={making ? { type } : { expectedUpdatedAt: data.version }} upload={type === "reading" || type === "quiz" || type === "video" || type === "taught_session"}>
 		<Field label="Title" name="title" value={values.title} required maxlength="500" autofocus={making} />
 
 		{
@@ -333,6 +347,45 @@ const [canChange, canSchedule] = await Promise.all([
 			)
 		}
 		{
+			type === "taught_session" && (
+				<>
+					<Field label="What should the tutor teach?" name="subject" as="textarea" rows={2} value={values.subject} required maxlength="500" hint="In a sentence, as in When and how we give refunds. The person reads this before they start." />
+					<RadioGroup label="Level" name="level" value={values.level} options={SESSION_LEVELS} />
+					<Field label="Length in minutes" name="minutes" type="number" value={values.sessionMinutes ?? values.minutes} required min="5" max="60" narrow />
+					<fieldset class="flex flex-col gap-3" data-session-sources>
+						<legend class="mb-2 font-medium text-sm">Courses it teaches from</legend>
+						<p class="-mt-1 text-muted-foreground text-sm">
+							The tutor teaches from their published lessons, and names the lesson. Someone who cannot open a course is not taught from it, unless you choose so under it. Then its drafts are quoted too.
+						</p>
+						<div class="flex max-h-96 flex-col gap-3 overflow-y-auto py-1 ps-1">
+							{data.backgrounds.map((course) => (
+								<div class="group flex flex-col gap-2">
+									<Checkbox label={course.label} name="sources" value={course.value} checked={chosen.has(course.value)} id={`source-${course.value}`} />
+									<div class="hidden ps-7 group-has-[[name=sources]:checked]:block">
+										<Checkbox label={`Quote ${course.label} to people who cannot open it too`} name="forEveryone" value={course.value} checked={everyone.has(course.value)} id={`everyone-${course.value}`} />
+									</div>
+								</div>
+							))}
+						</div>
+					</fieldset>
+					{data.session && data.session.files.length > 0 && (
+						<fieldset class="flex flex-col gap-3">
+							<legend class="mb-2 font-medium text-sm">PDFs it teaches from</legend>
+							{data.session.files.map((file) => (
+								<Checkbox label={file.label} name="sources" value={file.value} checked={chosen.has(file.value)} id={`source-${file.value}`} />
+							))}
+						</fieldset>
+					)}
+					<Field label="Add a PDF to teach from" name="pdf" type="file" accept="application/pdf" optional hint="Up to 50 MB, with text that can be selected. The tutor may quote it to everyone who takes the session." />
+					{making && (
+						<p class="text-muted-foreground text-sm">
+							Adding it writes an outline from these, which takes up to a minute. You change it and try it before anyone sees it.
+						</p>
+					)}
+				</>
+			)
+		}
+		{
 			type === "lab" && (
 				<p class="text-muted-foreground text-sm" data-admin-lab>
 					A lab's steps and addresses are set through Monopane's API or its connector. Here you change its title.
@@ -404,6 +457,73 @@ const [canChange, canSchedule] = await Promise.all([
 						{data.rolePlay.use} Counted without saying who, or what anyone wrote.
 					</p>
 				)}
+			</Section>
+		)
+	}
+
+	{
+		data.session && (
+			<Section title="Outline" id="outline" class="max-w-form" description="The sections the tutor teaches, in order. The person sees their names and goals.">
+				{canChange && !live && data.session.sections.length > 0 && (
+					<Fragment slot="actions">
+						<Button data-dialog-open="confirm-write-outline">Write it again</Button>
+						<Button href={data.session.addHref}>Add section</Button>
+						<DeleteAction
+							part="dialog"
+							do="write-outline"
+							question="Write a new outline?"
+							confirm="Write a new outline"
+							consequence="It is written from the sources and replaces the sections below, with the changes you made to them. It takes up to a minute."
+						/>
+					</Fragment>
+				)}
+				{data.session.changes && <Alert class="mb-4" data-session-changes>{data.session.changes}</Alert>}
+				{data.session.sections.length > 0 ? (
+					<>
+						<ItemList ordered>
+							{data.session.sections.map((section, index, all) => (
+								<ItemRow title={`${index + 1}. ${section.title}`} href={canChange && !live ? section.href : undefined} meta={section.facts} data-admin-section>
+									{canChange && !live && <Menu slot="actions" label={`Actions for section ${index + 1}`}>
+										<MenuItem href={section.href}>Edit</MenuItem>
+										<MenuItem fields={{ do: "move-section", id: section.id, direction: "up" }} disabled={index === 0} reason="it is first">Move up</MenuItem>
+										<MenuItem fields={{ do: "move-section", id: section.id, direction: "down" }} disabled={index === all.length - 1} reason="it is last">Move down</MenuItem>
+										<DeleteAction part="item" do="delete-section" of={section.id} />
+									</Menu>}
+									{canChange && !live && <DeleteAction
+										slot="actions"
+										part="dialog"
+										do="delete-section"
+										of={section.id}
+										fields={{ id: section.id }}
+										name={section.title}
+										consequence="The tutor no longer teaches it."
+									/>}
+								</ItemRow>
+							))}
+						</ItemList>
+						<p class="mt-3 text-muted-foreground text-sm">How often a section was reached and covered is counted without saying who, or what anyone wrote.</p>
+					</>
+				) : (
+					<div class="flex flex-col items-start gap-3">
+						<p class="text-muted-foreground text-sm">It has no outline yet. Written from the sources it takes up to a minute, or add its sections yourself.</p>
+						{canChange && !live && (
+							<form method="post" class="flex flex-wrap gap-2" data-stay>
+								<input type="hidden" name="do" value="write-outline" />
+								<Button variant="primary" type="submit">Write the outline</Button>
+								<Button href={data.session.addHref}>Add section</Button>
+							</form>
+						)}
+					</div>
+				)}
+			</Section>
+		)
+	}
+
+	{
+		data.session?.talk && canChange && (
+			<Section title="Try it" id="try" description="The version you last saved, taught as the person will have it. It uses the AI budget of the tutor and role-plays.">
+				{!data.session.tried && !live && <Alert class="mb-6" data-session-untried>Try it as it is now before you publish it: one section is enough.</Alert>}
+				<TaughtSession talk={data.session.talk} action={Astro.url.pathname} fields={data.session.carried} againHref={`${Astro.url.pathname}#try`} trying />
 			</Section>
 		)
 	}

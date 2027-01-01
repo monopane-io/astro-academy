@@ -45,6 +45,7 @@ import Stats from "../components/blocks/Stats.astro";
 import Survey from "../components/blocks/Survey.astro";
 import Table from "../components/blocks/Table.astro";
 import TableFilters from "../components/blocks/TableFilters.astro";
+import TaughtSession from "../components/blocks/TaughtSession.astro";
 import TeamSale from "../components/blocks/TeamSale.astro";
 import TrainingAudienceFields from "../components/blocks/TrainingAudienceFields.astro";
 import TranslationPair from "../components/blocks/TranslationPair.astro";
@@ -84,6 +85,7 @@ import { discussionView } from "../lib/discussion";
 import type { CourseCard, CoursePage, HandInView, PathPage, RolePlayView } from "../lib/pages";
 import type { QuestionType } from "../lib/quiz";
 import { ADMIN_SKELETONS, USER_SKELETONS } from "../lib/skeleton";
+import type { SessionSectionView, SessionTalk } from "../lib/taught-session";
 import { cx, surface } from "../lib/ui";
 
 // Most components and blocks on one page, to look the system over. DESIGN.md's
@@ -419,6 +421,42 @@ const rolePlaySample = (stage: "start" | "talk" | "done"): RolePlayView => ({
 	},
 	problem: null,
 });
+
+/** A taught session on its page: the first question, a section under way, then one covered. */
+const sessionSample = (stage: "start" | "talk" | "next"): SessionTalk => {
+	const section = (
+		id: string,
+		title: string,
+		goal: string,
+		state: SessionSectionView["state"] = "todo",
+	): SessionSectionView => ({ id, title, goals: [goal], state, turns: [] });
+	const first = section(
+		"s1",
+		"Who may give a refund",
+		"Say when a refund needs a manager",
+		stage === "start" ? "todo" : stage === "talk" ? "started" : "done",
+	);
+	if (stage !== "start") {
+		first.turns = [
+			{
+				said: "",
+				answer:
+					"Anyone on the team may refund up to $100 [1]. Above that, a manager agrees first.\n\nA customer asks for $140 back. What do you do?",
+				sources: [{ title: "Refunds", href: "#" }],
+			},
+		];
+	}
+	const second = section("s2", "How to give one", "Give a refund in the billing page");
+	return {
+		stage,
+		id: stage === "start" ? null : "tse_design",
+		sections: [first, second],
+		at: stage === "start" ? -1 : 0,
+		next: stage === "start" ? null : stage === "talk" ? first : second,
+		error: null,
+		typed: "",
+	};
+};
 
 const NOT_REHEARSED = {
 	running: null,
@@ -835,6 +873,18 @@ const NOT_REHEARSED = {
 				(["start", "talk", "done"] as const).map((stage) => (
 					<div class={cx(surface, "p-6")}>
 						<RolePlay action="#" preview play={rolePlaySample(stage)} />
+					</div>
+				))
+			}
+		</div>
+	</Section>
+
+	<Section title="A taught session" description="Ours (TaughtSession), on a page of its own: the first question, a section under way, and one covered. The outline is Checklist.">
+		<div class="flex flex-col gap-10">
+			{
+				(["start", "talk", "next"] as const).map((stage) => (
+					<div class={cx(surface, "p-6")}>
+						<TaughtSession action="#" againHref="#" fields={{}} talk={sessionSample(stage)} />
 					</div>
 				))
 			}

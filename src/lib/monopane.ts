@@ -2908,8 +2908,8 @@ export interface RolePlays {
 	available: boolean;
 }
 
-/** One role-play request. Newer than the SDK this site has. */
-async function rolePlayPost<T>(
+/** One request of a role-play or a taught session. Newer than the SDK this site has. */
+async function enrollmentPost<T>(
 	path: string,
 	body?: Record<string, unknown>,
 	stream = false,
@@ -2945,7 +2945,7 @@ export async function listRolePlays(
 
 /** Starts a conversation, or gives the open one; else the refusal's code. */
 export const startRolePlay = (enrollmentId: string, activityId: string) =>
-	rolePlayPost<RolePlay>(
+	enrollmentPost<RolePlay>(
 		`${of(enrollmentId)}/activities/${encodeURIComponent(activityId)}/role-plays`,
 	);
 
@@ -2957,7 +2957,7 @@ export async function sendRolePlayMessage(
 	stream = false,
 ): Promise<string | ReadableStream<Uint8Array> | null> {
 	const path = `${of(enrollmentId)}/role-plays/${encodeURIComponent(rolePlayId)}/messages`;
-	const answer = await rolePlayPost<ReadableStream<Uint8Array>>(path, body, stream);
+	const answer = await enrollmentPost<ReadableStream<Uint8Array>>(path, body, stream);
 	return typeof answer === "string" || stream ? answer : null;
 }
 
@@ -2968,7 +2968,82 @@ export async function finishRolePlay(
 	language?: string,
 ): Promise<string | null> {
 	const path = `${of(enrollmentId)}/role-plays/${encodeURIComponent(rolePlayId)}/finish`;
-	const answer = await rolePlayPost<RolePlay>(path, { language });
+	const answer = await enrollmentPost<RolePlay>(path, { language });
+	return typeof answer === "string" ? answer : null;
+}
+
+// --- Taught sessions: the tutor teaches to the author's outline ---------------------
+
+export interface TaughtSessionTurn {
+	/** The section of the outline it was in. */
+	section: string;
+	/** Empty where the tutor opens a section. */
+	message: string;
+	answer: string;
+	sources: {
+		title: string;
+		courseTitle: string | null;
+		courseSlug: string | null;
+		lessonId: string | null;
+	}[];
+	/** Where the tutor did not answer: a question of an open quiz, or a section with nothing open to teach from. */
+	kind?: "open_quiz" | "not_open";
+}
+
+export interface TaughtSession {
+	id: string;
+	status: "open" | "finished";
+	turns: TaughtSessionTurn[];
+	covered: string[];
+	/** The section it is in or comes to next; null once every one is covered. */
+	section: string | null;
+}
+
+export interface TaughtSessions {
+	/** The person's of the last 30 days, newest first. */
+	data: TaughtSession[];
+	/** Whether the tutor can teach now: false once the AI budget is used up. */
+	available: boolean;
+}
+
+export async function listTaughtSessions(
+	enrollmentId: string,
+	activityId: string,
+): Promise<TaughtSessions | undefined> {
+	const result = await client.get<{ 200: TaughtSessions }>({
+		security: [{ scheme: "bearer", type: "http" }],
+		url: "/projects/{projectId}/enrollments/{enrollmentId}/activities/{activityId}/taught-sessions",
+		path: { projectId: project(), enrollmentId, activityId },
+	});
+	return result.data;
+}
+
+/** Starts a session, or gives the open one; else the refusal's code. */
+export const startTaughtSession = (enrollmentId: string, activityId: string, known: string) =>
+	enrollmentPost<TaughtSession>(
+		`${of(enrollmentId)}/activities/${encodeURIComponent(activityId)}/taught-sessions`,
+		{ known },
+	);
+
+/** Null once answered, else the refusal's code; with `stream`, the answer as it is written. Without a message the tutor opens the next section. */
+export async function sendTaughtSessionMessage(
+	enrollmentId: string,
+	sessionId: string,
+	body: { message?: string; language?: string },
+	stream = false,
+): Promise<string | ReadableStream<Uint8Array> | null> {
+	const path = `${of(enrollmentId)}/taught-sessions/${encodeURIComponent(sessionId)}/messages`;
+	const answer = await enrollmentPost<ReadableStream<Uint8Array>>(path, body, stream);
+	return typeof answer === "string" || stream ? answer : null;
+}
+
+/** Null once it is finished, else the refusal's code. */
+export async function finishTaughtSession(
+	enrollmentId: string,
+	sessionId: string,
+): Promise<string | null> {
+	const path = `${of(enrollmentId)}/taught-sessions/${encodeURIComponent(sessionId)}/finish`;
+	const answer = await enrollmentPost<TaughtSession>(path);
 	return typeof answer === "string" ? answer : null;
 }
 

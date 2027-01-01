@@ -785,6 +785,36 @@ export default {
 		"Este juego de rol no se puede mostrar ahora. Inténtalo de nuevo en un momento.",
 	"rolePlay.preview":
 		"La conversación solo empieza para quien está inscrito en el curso. Pruébala en la página de la actividad.",
+	"session.known": "¿Cuánto sabes ya de esto?",
+	"session.knownNew": "Es nuevo para mí",
+	"session.knownSome": "Conozco lo básico",
+	"session.knownWell": "Conozco la mayor parte",
+	"session.private": "Solo tú puedes leer lo que escribes aquí. Se borra a los 30 días.",
+	"session.ai":
+		"El tutor es una IA y puede equivocarse. Enseña a partir de las fuentes que nombra.",
+	"session.outline": "Qué incluye",
+	"session.progress": "{number} de {total}",
+	"session.sources": "De dónde sale esto",
+	"session.ways": "Formas de recibir ayuda",
+	"session.simpler": "Explícalo de forma más sencilla",
+	"session.askMe": "Esto ya lo sé, pregúntame",
+	"session.box": "Escribe al tutor",
+	"session.send": "Enviar",
+	"session.goOn": "Seguir con {title}",
+	"session.covered": "Has visto todas las secciones.",
+	"session.without": "Has terminado sin ver todas las secciones.",
+	"session.again": "Hacerla otra vez",
+	"session.budget":
+		"El tutor ha agotado el cupo de este mes y ahora no puede enseñar. Puedes terminar sin él o volver el mes que viene.",
+	"session.finish": "Terminar sin el tutor",
+	"session.notCovered": "El tutor puede enseñarte el resto, así que todavía no se puede terminar.",
+	"session.openQuiz":
+		"Esa es una pregunta de un cuestionario que tienes abierto, así que el tutor no la responde. Pregunta sobre el tema.",
+	"session.notOpen":
+		"Las fuentes de esta sección aún no están disponibles para ti, así que el tutor la pasa por alto.",
+	"session.preview":
+		"La sesión solo empieza para quien está inscrito en el curso. Pruébala en la página de la actividad.",
+	"session.unread": "Esta sesión no se puede mostrar ahora. Inténtalo de nuevo en un momento.",
 	"liveSession.zone": "hora de {zone}",
 	"liveSession.when": "{day}, de {start} a {end}, {zone}",
 	"liveSession.dayAndTime": "{day}, {time}",

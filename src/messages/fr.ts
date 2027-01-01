@@ -799,6 +799,39 @@ export default {
 		"Ce jeu de rôle ne peut pas être affiché pour le moment. Réessayez dans un instant.",
 	"rolePlay.preview":
 		"La conversation ne commence que pour une personne inscrite au cours. Essayez-la sur la page de l’activité.",
+	"session.known": "Connaissez-vous déjà ce sujet ?",
+	"session.knownNew": "C’est nouveau pour moi",
+	"session.knownSome": "Je connais les bases",
+	"session.knownWell": "J’en connais la plus grande partie",
+	"session.private":
+		"Personne d’autre que vous ne peut lire ce que vous écrivez ici. Tout est supprimé après 30 jours.",
+	"session.ai":
+		"Le tuteur est une IA et peut se tromper. Il enseigne à partir des sources qu’il cite.",
+	"session.outline": "Ce qui est abordé",
+	"session.progress": "{number} sur {total}",
+	"session.sources": "D’où vient ceci",
+	"session.ways": "Façons d’être aidé",
+	"session.simpler": "Expliquez plus simplement",
+	"session.askMe": "Je connais, interrogez-moi",
+	"session.box": "Écrivez au tuteur",
+	"session.send": "Envoyer",
+	"session.goOn": "Passer à {title}",
+	"session.covered": "Vous avez vu toutes les parties.",
+	"session.without": "Vous avez terminé sans voir toutes les parties.",
+	"session.again": "Recommencer",
+	"session.budget":
+		"Le tuteur a épuisé son quota du mois et ne peut pas enseigner pour le moment. Vous pouvez terminer sans lui ou revenir le mois prochain.",
+	"session.finish": "Terminer sans le tuteur",
+	"session.notCovered":
+		"Le tuteur peut encore enseigner la suite : il n’est pas encore possible de terminer.",
+	"session.openQuiz":
+		"C’est une question d’un quiz que vous avez ouvert : le tuteur n’y répond pas. Posez plutôt une question sur le sujet.",
+	"session.notOpen":
+		"Les sources de cette partie ne vous sont pas encore ouvertes : le tuteur la passe.",
+	"session.preview":
+		"La séance ne commence que pour une personne inscrite au cours. Essayez-la sur la page de l’activité.",
+	"session.unread":
+		"Cette séance ne peut pas être affichée pour le moment. Réessayez dans un instant.",
 	"liveSession.zone": "heure de {zone}",
 	"liveSession.when": "{day}, de {start} à {end}, {zone}",
 	"liveSession.dayAndTime": "{day}, {time}",

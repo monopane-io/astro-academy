@@ -1,0 +1,248 @@
+---
+import { sessionSteps } from "../../lib/pages";
+import { KNOWN, type SessionTalk } from "../../lib/taught-session";
+import Alert from "../ui/Alert.astro";
+import Button from "../ui/Button.astro";
+import Field from "../ui/Field.astro";
+import Icon from "../ui/Icon.astro";
+import TextLink from "../ui/TextLink.astro";
+import Checklist from "./Checklist.astro";
+import Split from "./Split.astro";
+
+/**
+ * A taught session: how well the person knows the subject, then each section
+ * of the outline taught in turn, with the ways to be helped above one box and
+ * "Go on" once a section is covered. Sections behind are folded; the outline
+ * beside it (under it on a phone) says how far the person is. With the AI
+ * budget used up it can be finished without the tutor. It works without
+ * script; with it, the answer appears as it is written (the script below).
+ */
+interface Props {
+	talk: SessionTalk;
+	/** Where the forms are sent. */
+	action: string;
+	/** Sent with every form: the language shown, or the session a try carries, since nothing of a try is kept. */
+	fields: Record<string, string>;
+	/** Where someone who finished goes next, and where they take it again. */
+	lessonHref?: string;
+	againHref: string;
+	/** In the admin area's try: nothing is kept. */
+	trying?: boolean;
+	/** The language the outline is written in. */
+	lang?: string | null;
+}
+
+const { talk, action, fields, lessonHref, againHref, trying = false, lang } = Astro.props;
+const { t } = Astro.locals;
+const sent = Object.entries({ ...fields, ...(talk.id ? { sessionId: talk.id } : {}) });
+const shown = talk.sections
+	.map((section, i) => ({ ...section, i }))
+	.filter((section) => section.turns.length > 0);
+const covered = talk.sections.every((section) => section.state === "done");
+const summary =
+	"flex w-fit cursor-pointer list-none items-center gap-2 rounded-md py-2 font-medium outline-hidden hover:text-primary focus-visible:ring-[3px] focus-visible:ring-ring/50 [&::-webkit-details-marker]:hidden";
+const said =
+	"max-w-[85%] self-end whitespace-pre-line wrap-anywhere rounded-lg border border-border px-4 py-3";
+---
+
+<div data-taught-session data-session-stage={talk.stage}>
+	<Split>
+		<div class="flex max-w-prose flex-col gap-6">
+			{shown.map((section) => (
+				<details class="group/disclosure" open={section.i === talk.at} data-session-section={section.state}>
+					<summary class={summary}>
+						<Icon name="chevron-right" size="sm" class="transition group-open/disclosure:rotate-90 rtl:-scale-x-100 motion-reduce:transition-none" />
+						<span lang={lang}>{section.title}</span>
+						<span class="font-normal text-muted-foreground text-sm">{t("session.progress", { number: section.i + 1, total: talk.sections.length })}</span>
+					</summary>
+					<ol class="flex flex-col gap-5 pt-3">
+						{section.turns.map((turn) => (
+							<>
+								{turn.said && (
+									<li class={said}>
+										<span class="block text-muted-foreground text-sm">{t("rolePlay.said")}</span>
+										{turn.said}
+									</li>
+								)}
+								<li class="grid gap-2 rounded-md outline-hidden" tabindex="-1" data-session-answer>
+									<p class="whitespace-pre-line wrap-anywhere">{turn.answer}</p>
+									{turn.sources.length > 0 && (
+										<ol class="list-decimal ps-5 text-muted-foreground text-sm" aria-label={t("session.sources")} data-session-sources>
+											{turn.sources.map((source) => (
+												<li>{source.href ? <TextLink href={source.href} lang={lang}>{source.title}</TextLink> : <span lang={lang}>{source.title}</span>}</li>
+											))}
+										</ol>
+									)}
+								</li>
+							</>
+						))}
+					</ol>
+				</details>
+			))}
+
+			<div class="flex flex-col gap-5" hidden data-session-pending>
+				<p class={said} hidden data-session-saying></p>
+				<p class="whitespace-pre-line wrap-anywhere" data-session-answering></p>
+			</div>
+			<p class="text-muted-foreground text-sm empty:sr-only" role="status" data-session-doing data-words={t("tutor.answering")}></p>
+			<template data-session-failed><Alert variant="error" role="alert" data-session-error>{t("tutor.notNow")}</Alert></template>
+			{talk.error && <Alert variant="error" role="alert" data-session-error>{talk.error}</Alert>}
+
+			{talk.stage === "start" && (
+				<form method="post" action={action} data-stay data-session-send>
+					<input type="hidden" name="do" value="session-start" />
+					{sent.map(([name, value]) => <input type="hidden" name={name} value={value} />)}
+					<fieldset class="flex flex-col items-start gap-3">
+						<legend class="mb-4 text-heading">{t("session.known")}</legend>
+						{Object.entries(KNOWN).map(([value, label]) => (
+							<Button size="lg" type="submit" name="known" value={value}>{t(label)}</Button>
+						))}
+					</fieldset>
+				</form>
+			)}
+
+			{talk.stage === "next" && talk.next && (
+				<form method="post" action={action} data-stay data-session-send>
+					<input type="hidden" name="do" value="session-next" />
+					{sent.map(([name, value]) => <input type="hidden" name={name} value={value} />)}
+					<Button class="h-auto whitespace-normal! py-2 text-start" variant="primary" size="lg" type="submit">{t("session.goOn", { title: talk.next.title })}</Button>
+				</form>
+			)}
+
+			{(talk.stage === "talk" || (talk.stage === "next" && talk.at >= 0)) && (
+				<form class="grid gap-4" method="post" action={action} data-stay data-session-send>
+					{/* What Enter sends: the box, never the first thing to tap. */}
+					<button type="submit" hidden></button>
+					<input type="hidden" name="do" value="session-say" />
+					{sent.map(([name, value]) => <input type="hidden" name={name} value={value} />)}
+					{talk.stage === "talk" && (
+						<div class="flex flex-wrap gap-2" role="group" aria-label={t("session.ways")}>
+							{(["tutor.example", "session.simpler", "session.askMe"] as const).map((way) => (
+								<Button size="sm" type="submit" name="say" value={t(way)} formnovalidate>{t(way)}</Button>
+							))}
+						</div>
+					)}
+					<Field label={t("session.box")} name="body" as="textarea" scope="session" rows={2} value={talk.typed} maxlength="1000" required />
+					<Button class="justify-self-end" variant={talk.stage === "talk" ? "primary" : "secondary"} type="submit">{t("session.send")}</Button>
+				</form>
+			)}
+
+			{talk.stage === "closed" && (
+				<>
+					<Alert variant="info" data-session-closed>{t("session.budget")}</Alert>
+					{!trying && (
+						<form method="post" action={action} data-stay>
+							<input type="hidden" name="do" value={talk.id ? "session-finish" : "session-skip"} />
+							{sent.map(([name, value]) => <input type="hidden" name={name} value={value} />)}
+							<Button size="lg" type="submit">{t("session.finish")}</Button>
+						</form>
+					)}
+				</>
+			)}
+
+			{talk.stage === "done" && (
+				<>
+					<Alert variant={covered ? "success" : "info"} data-session-done>{t(covered ? "session.covered" : "session.without")}</Alert>
+					<div class="flex flex-wrap gap-3">
+						{lessonHref && <Button variant="primary" size="lg" href={lessonHref}>{t("scormPlayer.lesson")}</Button>}
+						<Button size="lg" href={againHref}>{t("session.again")}</Button>
+					</div>
+				</>
+			)}
+
+			<p class="text-muted-foreground text-sm" data-session-private>
+				{t("session.ai")} {trying ? t("rolePlay.tryPrivate") : t("session.private")}
+			</p>
+		</div>
+		<section slot="aside" aria-labelledby="session-outline">
+			<h2 class="mb-3 text-label" id="session-outline">{t("session.outline")}</h2>
+			<Checklist steps={sessionSteps(talk)} lang={lang} data-session-outline />
+		</section>
+	</Split>
+</div>
+
+<script>
+	import { readEvents } from "../../lib/event-stream";
+
+	/**
+	 * What the person sends: drawn at once, with the answer as Monopane writes
+	 * it, and then the session again from the page it sends on to. Anything else
+	 * the page answers (a refusal, with the words kept; the admin area's try)
+	 * takes the session's place as it is.
+	 */
+	function show(block: HTMLElement, html: string, url: string, kept: string) {
+		const fresh = new DOMParser()
+			.parseFromString(html, "text/html")
+			.querySelector<HTMLElement>("[data-taught-session]");
+		if (!fresh) return location.assign(url);
+		const box = fresh.querySelector<HTMLTextAreaElement>("textarea[name=body]");
+		// Something tapped leaves what was being written.
+		if (box && kept) box.value = kept;
+		block.replaceWith(fresh);
+		// The answer is read from its start. A refusal is said by itself (role=alert).
+		if (fresh.querySelector("[data-session-error]")) return box?.focus();
+		const open = fresh.querySelectorAll<HTMLElement>("details[open] [data-session-answer]");
+		[...open].at(-1)?.focus();
+	}
+
+	async function send(form: HTMLFormElement, block: HTMLElement, button: HTMLElement | null) {
+		const find = (part: string) => block.querySelector<HTMLElement>(`[data-session-${part}]`);
+		const [pending, saying, answer, doing] = ["pending", "saying", "answering", "doing"].map(find);
+		const failed = block.querySelector<HTMLTemplateElement>("[data-session-failed]");
+		if (!pending || !saying || !answer || !doing || !failed) return form.submit();
+		const body = new FormData(form, button);
+		const typed = form.querySelector("textarea")?.value.trim() ?? "";
+		const tapped = String(body.get("say") ?? "");
+		find("error")?.remove();
+		saying.textContent = tapped || typed;
+		saying.hidden = !saying.textContent;
+		answer.textContent = "";
+		pending.hidden = false;
+		doing.textContent = doing.dataset.words ?? "";
+		pending.scrollIntoView({ block: "nearest" });
+		button?.setAttribute("aria-busy", "true");
+		block.setAttribute("data-sending", "");
+		const kept = tapped ? typed : "";
+		let next: string | null = null;
+		let answered = false;
+		try {
+			const reply = await fetch(form.action, {
+				method: "POST",
+				body,
+				headers: { Accept: "text/event-stream" },
+			});
+			next = reply.headers.get("X-Next");
+			if (!next || !reply.body) return show(block, await reply.text(), reply.url, kept);
+			await readEvents(reply.body, (name, data) => {
+				if (name === "text") answer.textContent += data.text;
+				if (name === "message") answered = true;
+			});
+			if (answered) {
+				history.replaceState(history.state, "", next);
+				return show(block, await (await fetch(next)).text(), next, kept);
+			}
+		} catch {
+			// Answered, but the page could not be read again.
+			if (answered && next) return location.assign(next);
+		}
+		pending.hidden = true;
+		button?.removeAttribute("aria-busy");
+		block.removeAttribute("data-sending");
+		doing.textContent = "";
+		pending.after(failed.content.cloneNode(true));
+	}
+
+	// Before the page's router, which would send the form as a page.
+	document.addEventListener(
+		"submit",
+		(event) => {
+			const form = event.target instanceof HTMLFormElement ? event.target : null;
+			const block = form?.closest<HTMLElement>("[data-taught-session]");
+			if (!form?.hasAttribute("data-session-send") || !block || event.defaultPrevented) return;
+			event.preventDefault();
+			// One thing at a time: nothing is sent while an answer is being written.
+			if (!block.hasAttribute("data-sending")) void send(form, block, event.submitter);
+		},
+		true,
+	);
+</script>

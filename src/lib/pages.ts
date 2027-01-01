@@ -140,6 +140,7 @@ import {
 	type Submission,
 	type SurveyAnswer,
 	type SurveyQuestion,
+	type TaughtSession,
 	type TeamMember,
 	acknowledge,
 	acknowledgedAt,
@@ -194,6 +195,7 @@ import {
 	listPublishedCourses,
 	listPublishedPaths,
 	listRolePlays,
+	listTaughtSessions,
 	listUserHandIns,
 	lmsPeopleOf,
 	lmsSetupLink,
@@ -287,6 +289,14 @@ import {
 	signOut,
 	takeState,
 } from "./sign-in";
+import {
+	type SessionProblem,
+	type SessionTalk,
+	isSessionForm,
+	latestSession,
+	sessionAction,
+	sessionTalk,
+} from "./taught-session";
 import { renderText } from "./text";
 import {
 	type TutorProblem,
@@ -2515,8 +2525,24 @@ export interface RolePlayView extends ActivityBase {
 	problem: string | null;
 }
 
+export interface TaughtSessionView extends ActivityBase {
+	type: "taught_session";
+	subject: string;
+	/** About how long it takes: "15 min". */
+	duration: string;
+	/** Its sections, and how far the person is. */
+	steps: SessionSteps;
+	/** Under way: the button says Resume. */
+	started: boolean;
+	/** The page it is taken on (sessionPage); null in a preview, where nobody is enrolled. */
+	href: string | null;
+}
+
+type SessionSteps = { label: string; hint?: string; done: boolean; current?: boolean }[];
+
 export type ActivityView =
 	| RolePlayView
+	| TaughtSessionView
 	| ProviderView
 	| ReadingView
 	| LinkView
@@ -2653,6 +2679,8 @@ export function activityView(
 		lists: new Map(),
 		problem: null,
 	},
+	/** Each taught session activity's session to show (null: none yet, or unread). */
+	sessions: Map<string, TaughtSession | null> = new Map(),
 ): ActivityView | null {
 	const config = activity.config ?? {};
 	const base = {
@@ -2935,6 +2963,19 @@ export function activityView(
 			problem: preview ? t("rolePlay.preview") : read ? null : t("rolePlay.unread"),
 		};
 	}
+	if ((activity.type as string) === "taught_session") {
+		const latest = sessions.get(activity.id) ?? null;
+		const talk = sessionTalk(config, latest, true, null, t);
+		return {
+			...base,
+			type: "taught_session",
+			subject: text(config.subject) ?? "",
+			duration: formatMinutes(Number(config.minutes ?? 15), t),
+			steps: sessionSteps(talk),
+			started: latest?.status === "open",
+			href: preview ? null : `${live.here}/session/${activity.id}`,
+		};
+	}
 	// Required training.
 	if (activity.type === "acknowledgement") {
 		const description = text(config.description);
@@ -3061,6 +3102,12 @@ export async function lessonPage(context: PageContext): Promise<PageResult<Lesso
 							await listRolePlays(enrollmentId, activity.id).catch(() => undefined),
 						] as const,
 				),
+			),
+			Promise.all(
+				ofType("taught_session").map(async (activity) => {
+					const read = await listTaughtSessions(enrollmentId, activity.id).catch(() => undefined);
+					return [activity.id, read ? latestSession(read) : null] as const;
+				}),
 			),
 		]);
 	// Progress: what came with the enrollment, unless something may have changed
@@ -3266,9 +3313,8 @@ export async function lessonPage(context: PageContext): Promise<PageResult<Lesso
 		}
 	}
 
-	const [[labList, resultList, liveStates, handInList, rolePlayList], progress] = await Promise.all(
-		[together?.[1] ?? ofKinds(), together?.[0] ?? syncedProgress()],
-	);
+	const [[labList, resultList, liveStates, handInList, rolePlayList, sessionList], progress] =
+		await Promise.all([together?.[1] ?? ofKinds(), together?.[0] ?? syncedProgress()]);
 	const labs = new Map(labList);
 	// Each practice task's start link, and its latest result for this enrollment.
 	const practices = new Map<string, PracticeState>(
@@ -3385,6 +3431,7 @@ export async function lessonPage(context: PageContext): Promise<PageResult<Lesso
 					{ states: liveStates, here, refused: liveRefused },
 					{ lists: new Map(handInList), problem: handInProblem },
 					{ lists: new Map(rolePlayList), problem: rolePlayProblem },
+					new Map(sessionList),
 				),
 			)
 			.filter((view) => view !== null),
@@ -3415,13 +3462,21 @@ export interface PlayPage {
 	problem: string | null;
 }
 
-/**
- * `/courses/<slug>/<lesson>/play/<activity>`: a SCORM package in the whole
- * window. Only here is a package launched, since opening its player ends one
- * open elsewhere. A lesson not open yet goes to its page, which says when.
- */
-export async function playPage(context: PageContext): Promise<PageResult<PlayPage>> {
-	const { user, t } = context.locals;
+/** The course, lesson and one activity of a page of its own, for someone who may open it now. */
+async function ownPage(
+	context: PageContext,
+	type: string,
+): Promise<
+	PageResult<{
+		course: Course;
+		coursePath: string;
+		here: string;
+		enrollment: NonNullable<Awaited<ReturnType<typeof findEnrollment>>>;
+		activities: Awaited<ReturnType<typeof listLessonActivities>>;
+		activity: Awaited<ReturnType<typeof listLessonActivities>>[number];
+	}>
+> {
+	const { user } = context.locals;
 	const course = await getPublishedCourse(context.params.slug ?? "");
 	if (!course) return notFound(context);
 	const coursePath = `/courses/${course.slug}`;
@@ -3442,9 +3497,22 @@ export async function playPage(context: PageContext): Promise<PageResult<PlayPag
 	]);
 	if (openings.has(lesson.id)) return respond(context.redirect(here));
 	const activity = activities.find(
-		(item) => item.id === context.params.activityId && item.type === "scorm",
+		(item) => item.id === context.params.activityId && (item.type as string) === type,
 	);
 	if (!activity) return notFound(context);
+	return page({ course, coursePath, here, enrollment, activities, activity });
+}
+
+/**
+ * `/courses/<slug>/<lesson>/play/<activity>`: a SCORM package in the whole
+ * window. Only here is a package launched, since opening its player ends one
+ * open elsewhere. A lesson not open yet goes to its page, which says when.
+ */
+export async function playPage(context: PageContext): Promise<PageResult<PlayPage>> {
+	const { response, data } = await ownPage(context, "scorm");
+	if (response) return respond(response);
+	const { course, coursePath, here, enrollment, activities, activity } = data;
+	const { t } = context.locals;
 	const launch = await launchActivity(enrollment.id, activity.id);
 	const player = "url" in launch ? launch.url : null;
 	// The page may frame the player's address, and nothing else of it (src/lib/frames.ts).
@@ -3465,6 +3533,71 @@ export async function playPage(context: PageContext): Promise<PageResult<PlayPag
 							? "lessonPage.scormEmpty"
 							: "lessonPage.scormUnavailable",
 					),
+	});
+}
+
+// --- A taught session ---------------------------------------------------------
+
+/** The sections as `Checklist` draws them, with the goals of the one being taught or coming. */
+export const sessionSteps = ({ sections, next }: SessionTalk): SessionSteps =>
+	sections.map(({ id, title, goals, state }) => ({
+		label: title,
+		done: state === "done",
+		current: state === "started",
+		hint: id === next?.id ? goals.join("\n") : undefined,
+	}));
+
+export interface SessionPage {
+	title: string;
+	subject: string;
+	duration: string;
+	/** The language the session's words are in, or null. */
+	lang: string | null;
+	lessonHref: string;
+	/** Where the forms are sent: this page. */
+	action: string;
+	/** Sent with a message: the language the activity is shown in. */
+	language: string | null;
+	/** Null when it could not be read. */
+	talk: SessionTalk | null;
+}
+
+/**
+ * `/courses/<slug>/<lesson>/session/<activity>`: a taught session over the
+ * whole page, with its outline beside it. `?again=1` offers a finished one
+ * from its start.
+ */
+export async function sessionPage(context: PageContext): Promise<PageResult<SessionPage>> {
+	const { response, data } = await ownPage(context, "taught_session");
+	if (response) return respond(response);
+	const { course, here, enrollment, activity } = data;
+	const { locals, request, url } = context;
+	const action = `${here}/session/${activity.id}`;
+	let problem: SessionProblem | null = null;
+	if (request.method === "POST") {
+		const form = await request.formData();
+		if (!isSessionForm(form)) return notFound(context);
+		const done = await sessionAction(enrollment.id, activity.id, form, action, locals.t, request);
+		if ("redirect" in done) return respond(context.redirect(done.redirect, 303));
+		if ("response" in done) return respond(done.response);
+		problem = done;
+	}
+	const read = await listTaughtSessions(enrollment.id, activity.id).catch(() => undefined);
+	const latest = read ? latestSession(read) : null;
+	const again = url.searchParams.get("again") === "1" && latest?.status === "finished";
+	const config = activity.config ?? {};
+	const language = itemLang(activity, null);
+	return page({
+		title: activity.title,
+		subject: typeof config.subject === "string" ? config.subject : "",
+		duration: formatMinutes(Number(config.minutes ?? 15), locals.t),
+		lang: language ?? courseLang(course),
+		lessonHref: `${here}#${activity.id}`,
+		action,
+		language,
+		talk: read
+			? sessionTalk(config, again ? null : latest, read.available, problem, locals.t)
+			: null,
 	});
 }
 

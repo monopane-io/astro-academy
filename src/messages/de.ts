@@ -801,6 +801,39 @@ export default {
 		"Dieses Rollenspiel kann gerade nicht angezeigt werden. Versuchen Sie es gleich noch einmal.",
 	"rolePlay.preview":
 		"Das Gespräch beginnt nur für Personen, die im Kurs eingeschrieben sind. Probieren Sie es auf der Seite der Aktivität aus.",
+	"session.known": "Wie gut kennen Sie das Thema schon?",
+	"session.knownNew": "Es ist neu für mich",
+	"session.knownSome": "Ich kenne die Grundlagen",
+	"session.knownWell": "Ich kenne das meiste",
+	"session.private":
+		"Nur Sie können lesen, was Sie hier schreiben. Es wird nach 30 Tagen gelöscht.",
+	"session.ai":
+		"Der Tutor ist eine KI und kann sich irren. Er unterrichtet aus den Quellen, die er nennt.",
+	"session.outline": "Worum es geht",
+	"session.progress": "{number} von {total}",
+	"session.sources": "Woher das stammt",
+	"session.ways": "So kann der Tutor helfen",
+	"session.simpler": "Einfacher erklären",
+	"session.askMe": "Das weiß ich, fragen Sie mich dazu",
+	"session.box": "Dem Tutor schreiben",
+	"session.send": "Senden",
+	"session.goOn": "Weiter zu {title}",
+	"session.covered": "Sie haben alle Abschnitte durchgenommen.",
+	"session.without": "Sie haben dies abgeschlossen, ohne alle Abschnitte durchzunehmen.",
+	"session.again": "Noch einmal durchgehen",
+	"session.budget":
+		"Der Tutor hat sein Kontingent für diesen Monat aufgebraucht und kann gerade nicht unterrichten. Sie können ohne ihn abschließen oder nächsten Monat wiederkommen.",
+	"session.finish": "Ohne den Tutor abschließen",
+	"session.notCovered":
+		"Der Tutor kann den Rest noch unterrichten, daher lässt sich dies noch nicht abschließen.",
+	"session.openQuiz":
+		"Das ist eine Frage aus einem Quiz, das Sie gerade offen haben, daher beantwortet der Tutor sie nicht. Fragen Sie stattdessen zum Thema.",
+	"session.notOpen":
+		"Die Quellen dieses Abschnitts sind für Sie noch nicht freigegeben, daher überspringt der Tutor ihn.",
+	"session.preview":
+		"Die Einheit beginnt nur für Personen, die im Kurs eingeschrieben sind. Probieren Sie sie auf der Seite der Aktivität aus.",
+	"session.unread":
+		"Diese Einheit kann gerade nicht angezeigt werden. Versuchen Sie es gleich noch einmal.",
 	"liveSession.zone": "Ortszeit {zone}",
 	"liveSession.when": "{day}, {start} bis {end}, {zone}",
 	"liveSession.dayAndTime": "{day}, {time}",

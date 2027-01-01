@@ -10,6 +10,7 @@
  * academy's own agent writes it through Monopane.
  */
 import type { PageContext, PageResult } from "../pages";
+import { sectionsOf } from "../taught-session";
 import { WHO_SETS_AI_BUDGET } from "./ai-budget";
 import { type AdminApi, AdminRequestFailed } from "./api";
 import { type ApiCourse, type CourseHead, TYPE_LABELS, byPosition, courseHead } from "./content";
@@ -482,7 +483,7 @@ const ABOUT: FieldSpec = {
 };
 
 /** What of each part a translation carries, as the editor names it. */
-function fieldsOf(kind: PartKind, type: string | null): FieldSpec[] {
+function fieldsOf(kind: PartKind, type: string | null, own: Row): FieldSpec[] {
 	if (kind === "course") {
 		return [
 			TITLE,
@@ -527,6 +528,13 @@ function fieldsOf(kind: PartKind, type: string | null): FieldSpec[] {
 			config("criteria", "What good looks like", "lines"),
 		],
 		practice: [config("description", "What to do", "textarea")],
+		taught_session: [
+			config("subject", "What the tutor teaches", "textarea"),
+			...sectionsOf(own).flatMap(({ id }, index) => [
+				config(`outline.${id}.title`, `Section ${index + 1}`, "input"),
+				config(`outline.${id}.goals`, `Goals of section ${index + 1}`, "lines"),
+			]),
+		],
 	};
 	return [TITLE, ...(byType[type ?? ""] ?? [])];
 }
@@ -620,6 +628,28 @@ function questionWords(form: FormData, questions: Row[], saved: Map<unknown, Row
 	});
 }
 
+/** A taught session's settings with each section's words as fields of their own: `outline.<id>.title`. */
+const withOutlineWords = (config: Row): Row => ({
+	...config,
+	...Object.fromEntries(
+		sectionsOf(config).flatMap(({ id, title, goals }) => [
+			[`outline.${id}.title`, title],
+			[`outline.${id}.goals`, goals],
+		]),
+	),
+});
+
+/** Those fields back as the outline, one entry for each section with words of its own. */
+function gatherOutline(config: Row, own: Row) {
+	const outline = sectionsOf(own).flatMap(({ id }) => {
+		const title = config[`outline.${id}.title`];
+		const goals = config[`outline.${id}.goals`];
+		return title || goals ? [{ id, ...(title ? { title } : {}), ...(goals ? { goals } : {}) }] : [];
+	});
+	for (const key of Object.keys(config)) if (key.startsWith("outline")) delete config[key];
+	if (outline.length > 0) config.outline = outline;
+}
+
 /** The address below the course that `part` (in this area's address) names, and its kind. */
 function partFrom(part: string): { kind: PartKind; path: string } | null {
 	if (part === "course") return { kind: "course", path: "" };
@@ -650,12 +680,12 @@ export function partPage(context: PageContext): Promise<PageResult<PartData>> {
 		const where = `${address}/translations/${encodeURIComponent(language)}`;
 		const translation = await translationOf(api, where);
 		const saved = translation?.fields ?? {};
-		const savedConfig = isRow(saved.config) ? saved.config : {};
+		const savedConfig = withOutlineWords(isRow(saved.config) ? saved.config : {});
 		const savedQuestions = new Map(questionsOf(savedConfig).map((q) => [q.id, q]));
 
 		const type = target.kind === "activity" ? String(item.type) : null;
-		const specs = fieldsOf(target.kind, type);
-		const ownConfig = isRow(item.config) ? item.config : {};
+		const ownConfig = withOutlineWords(isRow(item.config) ? item.config : {});
+		const specs = fieldsOf(target.kind, type, ownConfig);
 		const questions = type === "quiz" ? questionsOf(ownConfig) : [];
 		const here = `${languagePath(course.id, language)}/${context.params.part}`;
 
@@ -677,6 +707,7 @@ export function partPage(context: PageContext): Promise<PageResult<PartData>> {
 			}
 			const translated = questionWords(form, questions, savedQuestions);
 			if (translated.length > 0) config.questions = translated;
+			if (type === "taught_session") gatherOutline(config, ownConfig);
 			if (Object.keys(config).length > 0) body.config = config;
 			try {
 				// The course's own translation keeps whether the language is published.

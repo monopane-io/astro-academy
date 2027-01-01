@@ -4,15 +4,18 @@ import Progress from "../ui/Progress.astro";
 /**
  * Steps towards something, drawn on the track: each fills in as it is done,
  * and one still to do links to where it is done (with `linkDone`, a done one
- * too, such as a course already completed).
+ * too, such as a course already completed). The step being done now is
+ * `current`.
  */
 interface Props {
-	steps: { label: string; hint?: string; done: boolean; href?: string }[];
+	steps: { label: string; hint?: string; done: boolean; current?: boolean; href?: string }[];
+	/** The language the steps are written in, when it may not be the page's. */
+	lang?: string | null;
 	linkDone?: boolean;
 	[attribute: string]: unknown;
 }
 
-const { steps, linkDone = false, ...rest } = Astro.props;
+const { steps, linkDone = false, lang, ...rest } = Astro.props;
 const { t } = Astro.locals;
 const done = steps.filter((step) => step.done).length;
 ---
@@ -23,8 +26,8 @@ const done = steps.filter((step) => step.done).length;
 	<ol class="track mt-3">
 		{
 			steps.map((step) => (
-				<li data-track={step.done ? "done" : "todo"} data-step={step.done ? "done" : "to-do"}>
-					<span class:list={["font-medium", step.done && "text-muted-foreground"]}>
+				<li data-track={step.done ? "done" : step.current ? "started" : "todo"} aria-current={step.current ? "step" : undefined} data-step={step.done ? "done" : "to-do"}>
+					<span class:list={["font-medium", step.done && "text-muted-foreground"]} lang={lang}>
 						{step.href && (linkDone || !step.done) ? (
 							<a class="hover:text-primary" href={step.href}>
 								{step.label}
@@ -33,8 +36,8 @@ const done = steps.filter((step) => step.done).length;
 							step.label
 						)}
 					</span>
-					<span class="text-muted-foreground text-sm">{step.done ? t("checklist.done") : t("checklist.toDo")}</span>
-					{step.hint && !step.done && <span class="basis-full text-muted-foreground text-sm">{step.hint}</span>}
+					<span class="text-muted-foreground text-sm">{step.done ? t("checklist.done") : step.current ? t("outline.inProgress") : t("checklist.toDo")}</span>
+					{step.hint && !step.done && <span class="basis-full whitespace-pre-line text-muted-foreground text-sm" lang={lang}>{step.hint}</span>}
 				</li>
 			))
 		}

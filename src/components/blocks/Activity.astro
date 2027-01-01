@@ -5,6 +5,7 @@ import Button from "../ui/Button.astro";
 import TextLink from "../ui/TextLink.astro";
 import Acknowledgement from "./Acknowledgement.astro";
 import ActivityHeader from "./ActivityHeader.astro";
+import Checklist from "./Checklist.astro";
 import EmbeddedPage from "./EmbeddedPage.astro";
 import HandIn from "./HandIn.astro";
 import Lab from "./Lab.astro";
@@ -21,7 +22,7 @@ import VideoTranscript from "./VideoTranscript.astro";
  * (bare, or as a card with a button), an embedded page, a quiz, a SCORM
  * package (played on a page of its own), a lab, a practice task, work handed in for a person to grade, an
  * acknowledgement, a live session (done
- * when the academy marks the person attended), a role-play (a conversation with a character an AI plays, done when it ends) or a course the academy
+ * when the academy marks the person attended), a role-play (a conversation with a character an AI plays, done when it ends), a taught session (taken on a page of its own, done when every section is covered) or a course the academy
  * licenses from a content provider (played in the provider's player, in a new
  * window), with the button that
  * marks it done (a quiz, a package, a lab and a practice task say themselves
@@ -185,6 +186,32 @@ const doneState = activity.done ? t("activity.done") : t("activity.notDone");
 	{activity.type === "hand_in" && <HandIn handIn={activity} action={action} preview={preview} lang={lang} />}
 
 	{activity.type === "role_play" && <RolePlay play={activity} action={action} preview={preview} lang={lang} />}
+
+	{
+		activity.type === "taught_session" && (
+			<>
+				<ActivityHeader
+					title={activity.title}
+					state={!activity.done && activity.started ? t("outline.inProgress") : doneState}
+					tone={tone}
+					meta={t("lessonView.about", { duration: activity.duration })}
+					lang={lang}
+				/>
+				<p class="text-lg" lang={lang}>{activity.subject}</p>
+				<Checklist steps={activity.steps} lang={lang} data-session-outline />
+				<p class="text-muted-foreground text-sm">{t("session.ai")} {t("session.private")}</p>
+				{activity.href ? (
+					<p>
+						<Button size="lg" href={activity.href}>
+							{activity.started ? t("scormPlayer.resume") : activity.done ? t("scormPlayer.openAgain") : t("continue.start")}
+						</Button>
+					</p>
+				) : (
+					<Alert variant="info">{t("session.preview")}</Alert>
+				)}
+			</>
+		)
+	}
 
 	{activity.type === "acknowledgement" && <Acknowledgement ack={activity} action={action} preview={preview} lang={lang} />}
 

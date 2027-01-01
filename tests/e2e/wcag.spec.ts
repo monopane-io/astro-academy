@@ -510,6 +510,8 @@ let STAMP = "";
 // A quiz, where the walk starts too: its questions are a kind of page only
 // a quiz links to, and a project with many lessons hides them deep down.
 let quiz = "";
+/** A taught session's page in the admin area, which links to its sections'. */
+let taughtEditor = "";
 // A quiz's results and a SCORM package's, checked by address as well: the
 // walk checks one page of a kind, and the two show different things. So are
 // the tour quiz's lesson and the form of each of its questions, one of each
@@ -520,6 +522,38 @@ let tourQuiz: { courseId: string; path: string; id: string } | null = null;
 // and the company's people with its sign-in and reports (#1060): the same
 // kinds of page as the reports and People, so checked by address after the walks.
 let narrowedReports: string[] = [];
+/** A course with a reading, and a taught session of two sections about it, all drafts. */
+async function taughtSession(request: APIRequestContext, slug: string) {
+	const { id: courseId } = await api<{ id: string }>(request, "POST", "/courses", {
+		title: "Taught",
+		slug,
+	});
+	const { id: lessonId } = await api<{ id: string }>(
+		request,
+		"POST",
+		`/courses/${courseId}/lessons`,
+		{ title: "With the tutor" },
+	);
+	const parts = `/courses/${courseId}/lessons/${lessonId}/activities`;
+	await api(request, "POST", parts, {
+		title: "What it is for",
+		type: "reading",
+		config: { content: "Read this first, then try it once." },
+	});
+	const outline = ["What it is for", "Your first time"].map((title, at) => ({
+		id: `s${at}`,
+		title,
+		goals: ["Say what this is for"],
+		sources: [lessonId],
+	}));
+	const { id } = await api<{ id: string }>(request, "POST", parts, {
+		title: "Taught by the tutor",
+		type: "taught_session",
+		config: { subject: "What this is for", sources: [{ id: courseId }], outline },
+	});
+	return { slug, courseId, lessonId, parts, id };
+}
+
 test.beforeAll(async ({ request }) => {
 	if (!OWNER[0] || !KEY) return;
 	STAMP = `${Date.now().toString(36)}-${process.pid}`;
@@ -592,6 +626,10 @@ test.beforeAll(async ({ request }) => {
 		await api(request, "POST", `${base}/publish`);
 		RESULTS.push(`/admin${base}`);
 	}
+	// A taught session still a draft: only then does its page link to each section's (#1396).
+	const draft = await taughtSession(request, `taught-${STAMP}`);
+	taughtEditor = `/admin${draft.parts}/${draft.id}`;
+	RESULTS.push(taughtEditor);
 	// A course in French (#611): a course's Translations tab links to a
 	// language's page, and it to each part's, only once it has one.
 	if (course) {
@@ -941,19 +979,23 @@ test.describe("the admin area, to WCAG 2.2 AA and in plain words", () => {
 			"/courses?limit=100",
 		);
 		const tour = courses.data.find((course) => course.slug === "academy-tour");
-		const { id } = await api<{ id: string }>(request, "POST", "/users", {
-			externalId: `wcag-tutor-${STAMP}`,
-			email: `tutor-${STAMP}@example.dev`,
-			displayName: "Tutor Learner",
-		});
-		await api(request, "POST", `/courses/${tour?.id}/enrollments`, { userId: id });
-		const { token } = await api<{ token: string }>(request, "POST", `/users/${id}/token`, {
-			expiresIn: 300,
-		});
 		const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
 		const page = await context.newPage();
-		const signed = await page.request.post("/auth/token", { form: { token }, maxRedirects: 0 });
-		expect(signed.status()).toBe(303);
+		/** Someone new, enrolled in the course, signed in on the page. */
+		const signInNew = async (name: string, courseId = "") => {
+			const { id } = await api<{ id: string }>(request, "POST", "/users", {
+				externalId: `wcag-${name}-${STAMP}`,
+				email: `${name}-${STAMP}@example.dev`,
+				displayName: "Tutor Learner",
+			});
+			await api(request, "POST", `/courses/${courseId}/enrollments`, { userId: id });
+			const { token } = await api<{ token: string }>(request, "POST", `/users/${id}/token`, {
+				expiresIn: 300,
+			});
+			const signed = await page.request.post("/auth/token", { form: { token }, maxRedirects: 0 });
+			expect(signed.status()).toBe(303);
+		};
+		await signInNew("tutor", tour?.id);
 
 		// What they would like to learn: asked with a tap, answered with a plan, which
 		// they shorten, save, share and find again. Every page of it is checked.
@@ -1090,6 +1132,35 @@ test.describe("the admin area, to WCAG 2.2 AA and in plain words", () => {
 		await page.reload();
 		await expect(opener).toBeVisible();
 		await expect(panel).toBeHidden();
+
+		// A taught session, tried by its author and published: each step of it is checked.
+		const taught = await taughtSession(request, `taught-learner-${STAMP}`);
+		await api(request, "POST", `/activities/${taught.id}/taught-session-tries`, { known: "new" });
+		await api(request, "POST", `/courses/${taught.courseId}/publish`);
+		// By someone else: a person may send the tutor ten messages a minute.
+		await signInNew("taught", taught.courseId);
+		const stage = (name: string) => page.locator(`[data-session-stage=${name}]`);
+		const session = `/courses/${taught.slug}/${taught.lessonId}/session/${taught.id}`;
+		// The site may remember for a minute that there was no such course.
+		await expect(async () => {
+			await page.goto(session);
+			await expect(stage("start")).toBeVisible({ timeout: 2_000 });
+		}).toPass({ timeout: 90_000 });
+		await checked();
+		await page.getByRole("button", { name: "It is new to me" }).press("Enter");
+		await expect(stage("talk")).toBeVisible();
+		await expect(page.locator("[data-session-answer]").last()).toBeFocused();
+		await checked();
+		const write = page.getByLabel("Write to the tutor");
+		await write.fill("Whoever joins next");
+		await page.getByRole("button", { name: "Send", exact: true }).press("Enter");
+		await expect(stage("next")).toBeVisible();
+		await page.getByRole("button", { name: "Go on to Your first time" }).press("Enter");
+		await expect(stage("talk")).toBeVisible();
+		await write.fill("I would sit beside them");
+		await page.getByRole("button", { name: "Send", exact: true }).press("Enter");
+		await expect(stage("done")).toBeVisible();
+		await checked();
 		await setTutor(false);
 		await context.close();
 	});
@@ -1107,6 +1178,7 @@ test.describe("the admin area, to WCAG 2.2 AA and in plain words", () => {
 			// Linked only while the academy asks for approval before publishing.
 			"/admin/review",
 			...(quiz ? [quiz] : []),
+			...(taughtEditor ? [taughtEditor] : []),
 		]);
 		findings.push(...notConnected);
 		// The agent is no page for the local admins, who may walk after this.
@@ -1195,7 +1267,9 @@ test.describe("the admin area, as local admins who have no Monopane account", ()
 				oidc: { issuer: `${PROVIDER}/oidc`, clientId: "monopane", clientSecret: "stand-in-secret" },
 			})
 		).id;
-		const [course] = (await api<{ data: { id: string }[] }>(request, "GET", "/courses")).data;
+		const course = (
+			await api<{ data: { id: string; status: string }[] }>(request, "GET", "/courses?limit=100")
+		).data.find(({ status }) => status === "published");
 		for (const person of [...Object.values(people), partner]) {
 			await api(request, "POST", "/users", {
 				externalId: `sso:${connectionId}:${person.subject}`,
@@ -1386,6 +1460,8 @@ const LEARNER_PAGES: Record<string, string | null> = {
 	"courses/[slug]/continue.astro": "only redirects to the lesson to go on with",
 	"courses/[slug]/[lessonId].astro": null,
 	"courses/[slug]/[lessonId]/play/[activityId].astro": null,
+	"courses/[slug]/[lessonId]/session/[activityId].astro":
+		"a session needs a model: checked with the tutor above",
 	"courses/[slug]/discussion.astro": null,
 	"courses/[slug]/playbook.astro": null,
 	"review/[token]/index.astro": null,

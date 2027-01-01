@@ -1,0 +1,50 @@
+---
+import FormCard from "../../../../../../../../../components/blocks/FormCard.astro";
+import Notice from "../../../../../../../../../components/blocks/Notice.astro";
+import PageHeader from "../../../../../../../../../components/blocks/PageHeader.astro";
+import Alert from "../../../../../../../../../components/ui/Alert.astro";
+import Button from "../../../../../../../../../components/ui/Button.astro";
+import Checkbox from "../../../../../../../../../components/ui/Checkbox.astro";
+import Field from "../../../../../../../../../components/ui/Field.astro";
+import Admin from "../../../../../../../../../layouts/Admin.astro";
+import { sectionPage } from "../../../../../../../../../lib/admin/content";
+import { mayChange } from "../../../../../../../../../lib/admin/pages";
+
+const { response, data } = await sectionPage(Astro);
+if (response) return response;
+const canChange = await mayChange(Astro, "project.content.write");
+const title = data.making ? "New section" : "Section";
+---
+
+<Admin title={title} minutesLeft={data.minutesLeft}>
+	<Notice error={data.error} />
+	<PageHeader title={title} trail={[
+			{ href: "/admin/courses", label: "Courses" },
+			{ href: data.course.href, label: data.course.title },
+			{ href: data.lesson.href, label: data.lesson.title },
+			{ href: data.session.href, label: data.session.title },
+		]} />
+	{
+		canChange ? (
+			<FormCard do="save-section">
+				<Field label="Name of the section" name="title" value={data.values.title} required maxlength="200" autofocus={data.making} />
+				<Field label="Goals" name="goals" as="textarea" rows={4} value={data.values.goals} required hint="What the person knows or can do after it. One per line, up to 6. They see these." />
+				<fieldset class="flex flex-col gap-3" data-section-parts>
+					<legend class="mb-2 font-medium text-sm">Taught from</legend>
+					<p class="-mt-1 text-muted-foreground text-sm">Up to 4. With none the tutor passes over the section, since it teaches from your sources only.</p>
+					<div class="flex max-h-96 flex-col gap-3 overflow-y-auto py-1 ps-1">
+						{data.parts.map((part) => (
+							<Checkbox label={part.label} name="sources" value={part.value} checked={part.checked} id={`part-${part.value}`} />
+						))}
+					</div>
+				</fieldset>
+				<Fragment slot="actions">
+					<Button href={data.session.href} variant="ghost">Cancel</Button>
+					<Button variant="primary" type="submit">{data.making ? "Add section" : "Save section"}</Button>
+				</Fragment>
+			</FormCard>
+		) : (
+			<Alert data-admin-read-only>Your role in this project lets you see this session, not change its sections.</Alert>
+		)
+	}
+</Admin>

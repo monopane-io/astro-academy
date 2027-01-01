@@ -4,6 +4,7 @@ import type { PageContext, PageResult, RolePlayView } from "../pages";
 import { pictureFocus, withFocus } from "../picture";
 import { packageLessons } from "../progress";
 import { isRolePlayForm, refusalText, rolePlayTalk } from "../role-play";
+import { type SessionTalk, sectionsOf, sessionRefusal, sessionTalk } from "../taught-session";
 /**
  * The course editor: what the pages under /admin/courses do.
  *
@@ -39,6 +40,19 @@ import {
 import { type ItemPrices, itemPrices, priceAction } from "./prices";
 import { type RehearsalView, rehearsalAction, rehearsalView } from "./rehearsal";
 import { activityResultsHref } from "./results";
+import {
+	type SessionReview,
+	type SessionTry,
+	changesText,
+	partsOf,
+	sectionFacts,
+	sectionFromForm,
+	sessionSettings,
+	sourcesIn,
+	takePdf,
+	trySession,
+	withOwnSources,
+} from "./session-outline";
 import { type State, flip, stateOf, toggledMessage } from "./state";
 import { languageName, languageTag } from "./translations";
 import { type ApiUpload, chosenFile, declaredType, uploadFile, withFile } from "./upload";
@@ -120,6 +134,7 @@ interface ApiActivity {
 		| "practice"
 		| "hand_in"
 		| "role_play"
+		| "taught_session"
 		| "acknowledgement"
 		| "provider"
 		| "live_session";
@@ -727,6 +742,8 @@ const CHECK_WORDS: Record<string, string> = {
 	empty_reading: "This reading has no text.",
 	quiz_passes_everyone: "This quiz has a pass mark of 0, so everyone passes.",
 	no_package: "No package has been uploaded for this activity.",
+	session_not_tried:
+		"This taught session has not been tried as it is now. Try it on its page before you publish it.",
 };
 
 const plural = (count: number, one: string, many: string) => `${count} ${count === 1 ? one : many}`;
@@ -1245,6 +1262,7 @@ export const ACTIVITY_TYPES: { value: ActivityType; label: string }[] = [
 	{ value: "quiz", label: "Quiz" },
 	{ value: "hand_in", label: "Hand-in" },
 	{ value: "role_play", label: "Role-play" },
+	{ value: "taught_session", label: "Taught session" },
 	{ value: "scorm", label: "SCORM package" },
 	{ value: "live_session", label: "Live session" },
 ];
@@ -1330,6 +1348,7 @@ function activitySummary(activity: ApiActivity): string {
 	}
 	if (activity.type === "hand_in") return gradedText(config);
 	if (activity.type === "role_play") return `With ${stringOf(config.characterName)}`;
+	if (activity.type === "taught_session") return stringOf(config.subject);
 	return stringOf(config.url);
 }
 
@@ -1548,6 +1567,22 @@ export interface ActivityData extends AdminPage {
 	backgrounds: { value: string; label: string }[];
 	/** A saved role-play's try and how often people did it; null for the other kinds. */
 	rolePlay: { view: RolePlayView; carried: Record<string, string>; use: string | null } | null;
+	/** A taught session's files, outline and try; null for the other kinds. */
+	session: SessionFacts | null;
+}
+
+export interface SessionFacts {
+	/** The PDFs it is taught from, as its form lists them. */
+	files: { value: string; label: string }[];
+	/** What changed in its sources since it was last tried. */
+	changes: string | null;
+	/** Whether it was tried as it is now: only then can it be published. */
+	tried: boolean;
+	sections: { id: string; title: string; facts: string; href: string }[];
+	addHref: string;
+	/** Null until it has an outline. */
+	talk: SessionTalk | null;
+	carried: Record<string, string>;
 }
 
 /** What Monopane says of a SCORM package (getScormPackage). */
@@ -1965,6 +2000,7 @@ function configFromForm(
 	}
 	if (type === "hand_in") return handInSettings(form, config);
 	if (type === "role_play") return rolePlaySettings(form);
+	if (type === "taught_session") return sessionSettings(form, {});
 	throw new AdminRequestFailed(400, "Choose what kind of activity this is.");
 }
 
@@ -2134,6 +2170,7 @@ export function savedConfig(
 	if (activity.type === "quiz") {
 		return { ...activity.config, passingThreshold: percentToFraction(form), ...quizLimits(form) };
 	}
+	if (activity.type === "taught_session") return sessionSettings(form, activity.config);
 	return isType(activity.type)
 		? configFromForm(form, activity.type, activity.config)
 		: activity.config;
@@ -2176,6 +2213,16 @@ function activityValues(activity: ApiActivity): Record<string, string> {
 		criteria: stringList(config.criteria).join("\n"),
 		maxTurns: typeof config.maxTurns === "number" ? String(config.maxTurns) : "10",
 		backgroundCourseId: stringOf(config.backgroundCourseId),
+		subject: stringOf(config.subject),
+		level: stringOf(config.level) || "beginner",
+		sessionMinutes: String(config.minutes ?? 15),
+		chosen: sourcesIn(config)
+			.map(({ id }) => id)
+			.join(" "),
+		everyone: sourcesIn(config)
+			.filter(({ forEveryone }) => forEveryone)
+			.map(({ id }) => id)
+			.join(" "),
 		height: typeof config.height === "number" ? String(config.height) : "",
 		passPercent: String(Math.round(threshold * 100)),
 		maxAttempts: typeof config.maxAttempts === "number" ? String(config.maxAttempts) : "",
@@ -2211,6 +2258,7 @@ export function activityPage(context: PageContext): Promise<PageResult<ActivityD
 		};
 
 		let tried: Awaited<ReturnType<typeof tryOut>> | null = null;
+		let triedSession: SessionTry | null = null;
 		const result = await handle(context, async (form) => {
 			const action = text(form, "do");
 			if (action === "video-address") return videoAddress(api, form, lessonId);
@@ -2218,6 +2266,11 @@ export function activityPage(context: PageContext): Promise<PageResult<ActivityD
 				tried = await tryOut(api, await readActivity(), form);
 				return {};
 			}
+			triedSession = await trySession(api, activityId, form);
+			if (triedSession) return {};
+			const outlined = await sectionsAction(context, api, `${base}/${activityId}`, form);
+			if (outlined) return outlined;
+			await takePdf(api, form, lessonId);
 			await takeVideo(api, form);
 			await takeCaptions(api, form, lessonId);
 			if (action === "add-activity") {
@@ -2266,6 +2319,21 @@ export function activityPage(context: PageContext): Promise<PageResult<ActivityD
 						"try",
 					);
 				}
+				if (activity.type === "taught_session") {
+					// Without one (nothing to read in the sources, no AI now) the page offers to write it.
+					const written = await writeOutline(api, activity.id).catch((failure: unknown) => {
+						if (failure instanceof AdminRequestFailed) return null;
+						throw failure;
+					});
+					return go(
+						context,
+						activityPath(courseId, lessonId, activity.id),
+						written
+							? "Taught session added as a draft. Check its outline, then try it."
+							: "Taught session added as a draft. Write its outline below.",
+						"outline",
+					);
+				}
 				return activity.type === "quiz"
 					? go(context, activityPath(courseId, lessonId, activity.id), "Quiz added as a draft")
 					: go(context, lessonHref, `${TYPE_LABELS[activity.type]} added as a draft`, activity.id);
@@ -2296,7 +2364,10 @@ export function activityPage(context: PageContext): Promise<PageResult<ActivityD
 				});
 				return go(context, activityPath(courseId, lessonId, activityId), "Question deleted");
 			}
-			const config = savedConfig(form, activity);
+			const config =
+				activity.type === "taught_session"
+					? await withOwnSources(api, savedConfig(form, activity))
+					: savedConfig(form, activity);
 			const added = activity.type === "reading" ? await readingFile(api, form, lessonId) : null;
 			await api.send("PATCH", `${base}/${activityId}`, {
 				expectedUpdatedAt: optional(form, "expectedUpdatedAt"),
@@ -2326,6 +2397,14 @@ export function activityPage(context: PageContext): Promise<PageResult<ActivityD
 					"try",
 				);
 			}
+			if (activity.type === "taught_session") {
+				return go(
+					context,
+					activityPath(courseId, lessonId, activityId),
+					"Taught session saved",
+					"outline",
+				);
+			}
 			return activity.type === "quiz"
 				? go(context, activityPath(courseId, lessonId, activityId), live("Quiz saved", shown))
 				: go(context, lessonHref, live(`${TYPE_LABELS[activity.type]} saved`, shown), activityId);
@@ -2342,7 +2421,7 @@ export function activityPage(context: PageContext): Promise<PageResult<ActivityD
 			minutesLeft: minutesLeft(session.expires),
 		};
 		const backgroundsFor = async (type: string) =>
-			type === "role_play"
+			type === "role_play" || type === "taught_session"
 				? (await api.all<ApiCourse>("/courses")).map(({ id, title }) => ({
 						value: id,
 						label: title,
@@ -2367,6 +2446,9 @@ export function activityPage(context: PageContext): Promise<PageResult<ActivityD
 					kind: "multiple_choice",
 					emails: "on",
 					allows: "both",
+					level: "beginner",
+					sessionMinutes: "15",
+					...(asked === "taught_session" ? { chosen: courseId } : {}),
 				},
 				questions: [],
 				addQuestionHref: null,
@@ -2379,6 +2461,7 @@ export function activityPage(context: PageContext): Promise<PageResult<ActivityD
 				byGuide: false,
 				backgrounds: await backgroundsFor(asked),
 				rolePlay: null,
+				session: null,
 			};
 		}
 
@@ -2408,7 +2491,13 @@ export function activityPage(context: PageContext): Promise<PageResult<ActivityD
 			typeLabel: TYPE_LABELS[activity.type] ?? activity.type,
 			published: activity.status === "published",
 			state: stateOf(activity.status),
-			values: valuesAfter(activityValues(activity), result.typed),
+			// A refused outline or try has none of the form's own values.
+			values: valuesAfter(
+				activityValues(activity),
+				activity.type === "taught_session" && result.typed?.do !== "save-activity"
+					? undefined
+					: result.typed,
+			),
 			questions:
 				activity.type === "quiz"
 					? questionsOf(activity.config).map((question) => ({
@@ -2457,6 +2546,10 @@ export function activityPage(context: PageContext): Promise<PageResult<ActivityD
 			backgrounds: await backgroundsFor(activity.type),
 			rolePlay:
 				activity.type === "role_play" ? await rolePlayShown(context, api, activity, tried) : null,
+			session:
+				activity.type === "taught_session"
+					? await sessionShown(context, api, activity, here, triedSession)
+					: null,
 		};
 	});
 }
@@ -2497,6 +2590,148 @@ async function rolePlayShown(
 			use &&
 			`Started ${plural(use.started, "time", "times")} and finished ${plural(use.finished, "time", "times")}, with ${plural(use.messages, "message", "messages")}.`,
 	};
+}
+
+/** Has Monopane write a taught session's outline from its sources, over the one it has. */
+const writeOutline = (api: AdminApi, activityId: string) =>
+	api.send<ApiActivity>("POST", `/activities/${activityId}/session-outline`);
+
+/** A change to a taught session's outline from the session's own page; null for another form. */
+async function sectionsAction(
+	context: PageContext,
+	api: AdminApi,
+	address: string,
+	form: FormData,
+): Promise<Response | null> {
+	const { courseId = "", lessonId = "", activityId = "" } = context.params;
+	const back = (message: string) =>
+		go(context, activityPath(courseId, lessonId, activityId), message, "outline");
+	const task = text(form, "do");
+	if (task === "write-outline") {
+		await writeOutline(api, activityId);
+		return back("Outline written. Check it, then try it.");
+	}
+	if (task !== "move-section" && task !== "delete-section") return null;
+	const { config } = await api.get<ApiActivity>(address);
+	const sections = sectionsOf(config);
+	const id = text(form, "id");
+	const order = moved(
+		sections.map((section) => section.id),
+		id,
+		text(form, "direction"),
+	);
+	const outline =
+		task === "delete-section"
+			? sections.filter((section) => section.id !== id)
+			: order.flatMap((one) => sections.find((section) => section.id === one) ?? []);
+	await api.send("PATCH", address, { type: "taught_session", config: { ...config, outline } });
+	return back(task === "delete-section" ? "Section deleted" : "Section moved");
+}
+
+/** A saved taught session: its outline with how often people got to each section, and its try. */
+async function sessionShown(
+	{ locals }: PageContext,
+	api: AdminApi,
+	{ id, config }: ApiActivity,
+	here: string,
+	tried: SessionTry | null,
+): Promise<SessionFacts> {
+	const [parts, review] = await Promise.all([
+		partsOf(api, config),
+		api.get<SessionReview>(`/activities/${id}/taught-session-review`).catch(() => null),
+	]);
+	const sections = sectionsOf(config);
+	const { code, typed } = tried?.problem ?? {};
+	const problem =
+		code === undefined ? null : { error: sessionRefusal(code, locals.t), typed: typed ?? "" };
+	return {
+		files: parts
+			.filter(({ of }) => of === "PDF")
+			.map((file) => ({ value: file.id, label: file.title })),
+		changes: review && changesText(review),
+		tried: review?.tried ?? true,
+		sections: sections.map((section) => ({
+			id: section.id,
+			title: section.title,
+			facts: sectionFacts(section, parts, review),
+			href: `${here}/sections/${section.id}`,
+		})),
+		addHref: `${here}/sections/new`,
+		talk:
+			sections.length > 0
+				? sessionTalk(config, tried?.latest ?? null, true, problem, locals.t)
+				: null,
+		carried: tried?.carried ?? {},
+	};
+}
+
+// --- One section of a taught session ------------------------------------------
+
+export interface SectionData extends AdminPage {
+	course: CourseHead;
+	lesson: LessonHead;
+	session: { title: string; href: string };
+	making: boolean;
+	values: Record<string, string>;
+	/** What it may be taught from. */
+	parts: { value: string; label: string; checked: boolean }[];
+}
+
+export function sectionPage(context: PageContext): Promise<PageResult<SectionData>> {
+	return signedIn(context, async (api, session) => {
+		const { courseId = "", lessonId = "", activityId = "", sectionId = "" } = context.params;
+		const making = sectionId === "new";
+		const address = `/courses/${courseId}/lessons/${lessonId}/activities/${activityId}`;
+		const href = activityPath(courseId, lessonId, activityId);
+
+		const result = await handle(context, async (form) => {
+			form.set("chosen", form.getAll("sources").join(" "));
+			const { config } = await api.get<ApiActivity>(address);
+			const sections = sectionsOf(config);
+			const made = sectionFromForm(
+				form,
+				making ? `s_${crypto.randomUUID().slice(0, 8)}` : sectionId,
+			);
+			if (!making && !sections.some(({ id }) => id === sectionId)) {
+				throw new AdminRequestFailed(404, "That section is no longer there.");
+			}
+			const outline = making
+				? [...sections, made]
+				: sections.map((section) => (section.id === sectionId ? made : section));
+			await api.send("PATCH", address, { type: "taught_session", config: { ...config, outline } });
+			return go(context, href, making ? "Section added" : "Section saved", "outline");
+		});
+		if (result instanceof Response) return result;
+
+		const read = await readLesson(context, api, courseId, lessonId);
+		if (read instanceof Response) return read;
+		const activity = await found(context, api.get<ApiActivity>(address));
+		if (activity instanceof Response) return activity;
+		const section = sectionsOf(activity.config).find(({ id }) => id === sectionId);
+		if (activity.type !== "taught_session" || (!making && !section)) {
+			return context.rewrite("/404");
+		}
+		const values = result.typed ?? {
+			title: section?.title ?? "",
+			goals: section?.goals.join("\n") ?? "",
+			chosen: section?.sources.join(" ") ?? "",
+		};
+		const chosen = new Set(values.chosen?.split(" "));
+		return {
+			course: courseHead(read.course),
+			lesson: read.head,
+			session: { title: activity.title, href },
+			making,
+			values,
+			parts: (await partsOf(api, activity.config)).map(({ id, title, of }) => ({
+				value: id,
+				label: `${title} (${of})`,
+				checked: chosen.has(id),
+			})),
+			error: result.error,
+			minutesLeft: minutesLeft(session.expires),
+		};
+	});
 }
 
 // --- One question of a quiz -------------------------------------------------

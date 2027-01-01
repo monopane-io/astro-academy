@@ -617,6 +617,17 @@ author's list as `Practice` draws an answer, with the words it is based on,
 and "Try again"; where someone needs help, an Alert in the site's own words
 takes the character's place; with the AI budget used up, "Finish without it".
 It works without script, and the admin area's Try it is the same block;
+a taught session in a lesson is its subject, its sections as a `Checklist`
+and one button, Start, Resume or Open again, to the page it is taken on, where
+`TaughtSession` is the whole page: "How well do you know this already?" with
+three buttons and no box; then the section being taught, open, with the ones
+behind it folded above, the tutor's words as plain text with the lessons they
+come from numbered under them and the person's in a bordered box on the right;
+three ways to be helped over one box; "Go on to" the next section as the one
+primary button once a section is covered; the outline beside it on the track
+with the goals of the section under way (under it on a phone); with the AI
+budget used up, "Finish without the tutor". It works without script, and the
+admin area's Try it is the same block;
 `Acknowledgement`: a statement the user
 confirms, set apart in a quiet box under what to read first, with one
 secondary button in the activity's own words ("I confirm"); the statement is

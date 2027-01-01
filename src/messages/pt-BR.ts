@@ -778,6 +778,36 @@ export default {
 	"rolePlay.unread": "Esta simulação não pode ser exibida agora. Tente novamente em instantes.",
 	"rolePlay.preview":
 		"A conversa só começa para quem está inscrito no curso. Experimente na página da atividade.",
+	"session.known": "Quanto você já sabe sobre isso?",
+	"session.knownNew": "É novo para mim",
+	"session.knownSome": "Conheço o básico",
+	"session.knownWell": "Conheço a maior parte",
+	"session.private": "Só você pode ler o que escreve aqui. Tudo é apagado após 30 dias.",
+	"session.ai": "O tutor é uma IA e pode errar. Ele ensina a partir das fontes que cita.",
+	"session.outline": "O que será visto",
+	"session.progress": "{number} de {total}",
+	"session.sources": "De onde vem isto",
+	"session.ways": "Formas de receber ajuda",
+	"session.simpler": "Explique de forma mais simples",
+	"session.askMe": "Já sei isso, me faça perguntas",
+	"session.box": "Escreva para o tutor",
+	"session.send": "Enviar",
+	"session.goOn": "Continuar para {title}",
+	"session.covered": "Você viu todas as seções.",
+	"session.without": "Você concluiu sem ver todas as seções.",
+	"session.again": "Fazer de novo",
+	"session.budget":
+		"O tutor esgotou a cota deste mês e não pode ensinar agora. Você pode concluir sem ele ou voltar no mês que vem.",
+	"session.finish": "Concluir sem o tutor",
+	"session.notCovered":
+		"O tutor ainda pode ensinar o restante, então ainda não é possível concluir.",
+	"session.openQuiz":
+		"Essa é uma pergunta de um questionário que você tem aberto, então o tutor não responde. Pergunte sobre o assunto.",
+	"session.notOpen":
+		"As fontes desta seção ainda não estão liberadas para você, então o tutor passa por ela.",
+	"session.preview":
+		"A sessão só começa para quem está inscrito no curso. Experimente na página da atividade.",
+	"session.unread": "Esta sessão não pode ser exibida agora. Tente novamente em instantes.",
 	"liveSession.zone": "horário de {zone}",
 	"liveSession.when": "{day}, das {start} às {end}, {zone}",
 	"liveSession.dayAndTime": "{day}, {time}",
