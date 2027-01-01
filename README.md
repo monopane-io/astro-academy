@@ -421,6 +421,8 @@ A `lab` activity is work the user does in your real product, checked by your pro
 - **Embedded** (`"mode": "embed"`, an `embedUrl` and an optional `height`): a lab from a lab provider (or your own sandbox), shown in a frame. When the provider tells your backend the user finished, your backend marks the activity completed through Monopane's progress API with the project's key. The frame gets the `sandbox` and `allow` that lab providers' embed codes ask for (`src/lib/labs.ts`, where to add one a provider needs), and only that lesson's page may frame the lab's address: it is always loaded whole, never swapped in place, so the browser applies its own Content-Security-Policy.
 - **Opened at a lab provider** (`"mode": "lti"`, a `providerId`, a `launchUrl` and an optional `passingThreshold`): a lab at a provider that takes LTI 1.3, such as Skillable or Instruqt. "Open the lab" opens it in a new window, where the user is signed in already, and the provider sends the score to Monopane, which marks the activity done. An owner or admin registers the provider in the Monopane console (project Settings, Webhooks, under Lab providers). See https://monopane.io/docs/labs.md.
 
+A lab of any other kind, such as `"mode": "ai"`, shows its description and a line saying that it cannot be done on this site yet.
+
 Labs are made through the API, an SDK or the connector (`createActivity` with `"type": "lab"`); the admin area shows them and changes their titles.
 
 ### Practice tasks

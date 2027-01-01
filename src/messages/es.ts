@@ -1143,6 +1143,7 @@ export default {
 	"lessonPage.scormUnavailable":
 		"Esta actividad no se puede reproducir ahora. Inténtalo de nuevo en un momento.",
 	"lessonPage.labUnavailable": "Este laboratorio no se puede mostrar ahora.",
+	"lessonPage.labNotHere": "Este laboratorio todavía no se puede hacer en este sitio.",
 	"lessonPage.labPassed": {
 		one: "{passed} de {count} paso superado",
 		other: "{passed} de {count} pasos superados",

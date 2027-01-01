@@ -1177,6 +1177,8 @@ export default {
 	"lessonPage.scormUnavailable":
 		"Diese Aktivität kann gerade nicht abgespielt werden. Versuchen Sie es gleich noch einmal.",
 	"lessonPage.labUnavailable": "Dieses Übungslabor kann gerade nicht angezeigt werden.",
+	"lessonPage.labNotHere":
+		"Dieses Übungslabor kann auf dieser Website noch nicht bearbeitet werden.",
 	"lessonPage.labPassed": {
 		one: "{passed} von {count} Schritt bestanden",
 		other: "{passed} von {count} Schritten bestanden",

@@ -1113,6 +1113,7 @@ export default {
 	"lessonPage.scormEmpty": "This activity has no content yet.",
 	"lessonPage.scormUnavailable": "This activity cannot be played right now. Try again in a moment.",
 	"lessonPage.labUnavailable": "This lab cannot be shown right now.",
+	"lessonPage.labNotHere": "This lab cannot be done on this site yet.",
 	"lessonPage.labPassed": {
 		one: "{passed} of {count} step passed",
 		other: "{passed} of {count} steps passed",

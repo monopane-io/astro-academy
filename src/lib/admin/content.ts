@@ -748,7 +748,7 @@ const CHECK_WORDS: Record<string, string> = {
 	lab_changed_since_tested: "This lab changed since its last test.",
 	lab_not_tested: "This lab has not been tested.",
 	lab_cannot_be_proven:
-		"This lab cannot be proven to work: it makes no place to test it in. Try it yourself.",
+		"This lab cannot be proven to work: it gives nothing to test it with. Try it yourself.",
 	no_package: "No package has been uploaded for this activity.",
 	session_not_tried:
 		"This taught session has not been tried as it is now. Try it on its page before you publish it.",

@@ -7,7 +7,8 @@
  * is such a backend). A lab in `embed` mode runs at a lab provider and is
  * shown here in a frame; the project's backend reports it done to Monopane
  * when the provider says so. A lab in `lti` mode opens at a lab provider in a
- * new window, signed in, and the provider sends its score to Monopane.
+ * new window, signed in, and the provider sends its score to Monopane. Any other
+ * mode is said not to be done here.
  */
 import { httpsFrame } from "./embeds";
 import type { MessageKey, Translate } from "./i18n";
@@ -58,6 +59,11 @@ export function isEmbeddedLab(config: Config | undefined): boolean {
 /** Whether a lab opens at a lab provider in a new window, signed in there. */
 export function opensAtProvider(config: Config | undefined): boolean {
 	return config?.mode === "lti";
+}
+
+/** Whether a lab is of a kind this copy of the site cannot show: an `ai` lab, or one added to Monopane since. */
+export function isUnknownLab(config: Config | undefined): boolean {
+	return !isEmbeddedLab(config) && !opensAtProvider(config) && config?.mode !== "check";
 }
 
 /** An embedded lab's frame, or null unless its address is an https one. */

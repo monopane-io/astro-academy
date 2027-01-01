@@ -1169,6 +1169,7 @@ export default {
 	"lessonPage.scormUnavailable":
 		"Cette activité ne peut pas être lue pour le moment. Réessayez dans un moment.",
 	"lessonPage.labUnavailable": "Cet atelier pratique ne peut pas être affiché pour le moment.",
+	"lessonPage.labNotHere": "Cet atelier pratique ne peut pas encore être fait sur ce site.",
 	"lessonPage.labPassed": {
 		one: "{passed} sur {count} étape réussie",
 		other: "{passed} sur {count} étapes réussies",

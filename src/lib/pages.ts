@@ -70,6 +70,7 @@ import {
 	type StepStatus,
 	checkProblemText,
 	isEmbeddedLab,
+	isUnknownLab,
 	labEmbed,
 	labSteps,
 	opensAtProvider,
@@ -2859,6 +2860,18 @@ export function activityView(
 				opens: false,
 				embed,
 				problem: embed ? null : t("lessonPage.labUnavailable"),
+			};
+		}
+		if (isUnknownLab(config)) {
+			return {
+				...base,
+				type: "lab",
+				description,
+				steps: [],
+				summary: null,
+				opens: false,
+				embed: null,
+				problem: t("lessonPage.labNotHere"),
 			};
 		}
 		const standing = labs.get(activity.id);

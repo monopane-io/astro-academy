@@ -9,6 +9,7 @@ import {
 	LAB_FRAME_SANDBOX,
 	checkProblemText,
 	isEmbeddedLab,
+	isUnknownLab,
 	labEmbed,
 	labSteps,
 	stepLabel,
@@ -16,6 +17,12 @@ import {
 } from "../../src/lib/labs";
 
 const { t } = pageLanguage("en");
+
+it("knows a lab of a kind this site cannot show", () => {
+	for (const mode of ["check", "embed", "lti"]) expect(isUnknownLab({ mode })).toBe(false);
+	expect(isUnknownLab({ mode: "ai", kind: "find_and_fix" })).toBe(true);
+	expect(isUnknownLab(undefined)).toBe(true);
+});
 
 describe("an embedded lab", () => {
 	it("is framed from its https address, at the height it asks for within reason", () => {
