@@ -405,6 +405,11 @@ layer and add it here, and on `/design` if it can be drawn there on its own.
   the line that begins it in their agent and a button that copies it. Its
   playbook, after the course, is a page of `Section`s: one box, what does not
   match the course above it, and the file above it once it is approved.
+- `RefresherCard`: one question of a refresher. Each answer is a button, so
+  one press answers; then it says in words which was theirs and which is
+  right, why, and links to the lesson when they missed it. One without answers
+  is turned over. With the right answer given and none chosen it shows the
+  right one, as on a course's Refresher tab.
 - `Facts`: names and values. `Feed`: what happened, newest first.
 - `Split`: two thirds and one third. `Stats`: a row of numbers. `Trend`: a
   number over time, one bar a week or month drawn on the server, read out

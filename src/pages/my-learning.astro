@@ -9,6 +9,7 @@ import Toggle from "../components/ui/Toggle.astro";
 import Base from "../layouts/Base.astro";
 import { AGENT_PAGE } from "../lib/agent";
 import { LEADERBOARD_PAGE, LINK_PAGE, REDEEM_PAGE, myLearningPage, pointsLine } from "../lib/pages";
+import { REFRESHERS_PAGE } from "../lib/refreshers";
 
 /**
  * The user's own page: the training the academy requires of them first, then
@@ -174,6 +175,16 @@ const primary = () => {
 					</LearningRow>
 				))}
 			</LearningList>
+		)
+	}
+
+	{
+		data.refreshers && (
+			<Section title={t("refreshers.title")} description={data.refreshers} id="refreshers">
+				<Button variant="secondary" href={REFRESHERS_PAGE} data-refreshers-link>
+					{t("refreshers.open")}
+				</Button>
+			</Section>
 		)
 	}
 

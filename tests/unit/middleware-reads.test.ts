@@ -125,6 +125,7 @@ it.each([
 				"users/usr_1/learning-plans",
 				"users/usr_1/live-sessions",
 				"users/usr_1/path-enrollments",
+				"users/usr_1/refreshers",
 				"users/usr_1/reports",
 			],
 			["users/usr_1/discussion-replies", "users/usr_1/discussion-settings"],

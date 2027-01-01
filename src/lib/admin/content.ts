@@ -414,6 +414,7 @@ export interface CourseHead {
 	surveyHref: string;
 	/** The exercises people do with their own agent (agent-learning.ts). */
 	agentHref: string;
+	refresherHref: string;
 	/** Its languages besides its own (translations.ts). */
 	translationsHref: string;
 	/** What learners saw after each change, and restoring it (versions.ts). */
@@ -441,6 +442,7 @@ export function courseHead(course: ApiCourse): CourseHead {
 		dispatchesHref: `${coursePath(course.id)}/dispatches`,
 		surveyHref: `${coursePath(course.id)}/survey`,
 		agentHref: `${coursePath(course.id)}/agent`,
+		refresherHref: `${coursePath(course.id)}/refresher`,
 		translationsHref: `${coursePath(course.id)}/translations`,
 		versionsHref: `${coursePath(course.id)}/versions`,
 		viewHref: course.status === "published" ? `/courses/${course.slug}` : null,

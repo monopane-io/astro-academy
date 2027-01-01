@@ -566,7 +566,18 @@ test.beforeAll(async ({ request }) => {
 	const tour = courses.data.find((c) => c.slug === "academy-tour");
 	if (tour) {
 		const base = `/courses/${tour.id}`;
+		// Its Refresher tab, with a question to choose from and one to turn over.
 		const lessons = await api<{ data: { id: string }[] }>(request, "GET", `${base}/lessons`);
+		await api(request, "PATCH", `${base}/refresher`, {
+			enabled: true,
+			cards: [["Yes", "No"], []].map((options, i) => ({
+				lessonId: lessons.data[0]?.id,
+				question: `What do you remember? (${i + 1})`,
+				options,
+				correctOption: options[0] ?? null,
+				answer: "Most of it.",
+			})),
+		});
 		for (const lesson of lessons.data) {
 			const activities = await api<{
 				data: {
@@ -1440,6 +1451,7 @@ const LEARNER_PAGES: Record<string, string | null> = {
 	"signed-out.astro": null,
 	"my-learning.astro": null,
 	"leaderboard.astro": null,
+	"refreshers.astro": null,
 	"redeem.astro": null,
 	"connect.astro": null,
 	"auth/jwt.astro": "drawn only for a hand-off token that failed",
@@ -1644,6 +1656,7 @@ test.describe("the learners' pages, to WCAG 2.2 AA", () => {
 			"/",
 			"/my-learning",
 			"/leaderboard",
+			"/refreshers",
 			"/redeem",
 			"/connect?request=walk",
 			"/my-learning/agent",

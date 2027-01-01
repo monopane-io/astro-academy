@@ -935,6 +935,30 @@ export default {
 		one: "{done} von {count} Schritt erledigt",
 		other: "{done} von {count} Schritten erledigt",
 	},
+	"refreshers.title": "Auffrischungen",
+	"refreshers.intro":
+		"Ein paar Fragen zu Kursen, die Sie abgeschlossen haben. Etwa zwei Minuten, und nichts wird benotet.",
+	"refreshers.empty":
+		"Im Moment gibt es keine für Sie. Nach manchen Kursen erhalten Sie einige Wochen später ein paar Fragen.",
+	"refreshers.waiting": {
+		one: "{count} Kurs hat Fragen für Sie: {courses}. Etwa zwei Minuten, ohne Note.",
+		other: "{count} Kurse haben Fragen für Sie: {courses}. Etwa zwei Minuten, ohne Note.",
+	},
+	"refreshers.kept": "Die Ihnen gesendeten bleiben 30 Tage hier.",
+	"refreshers.isOff": "Sie erhalten keine. Sie können sie wieder einschalten.",
+	"refreshers.open": "Auffrischungen öffnen",
+	"refreshers.changed": "Dieser Kurs wurde geändert, deshalb werden seine Fragen gerade überprüft.",
+	"refreshers.done":
+		"Das war alles. Ihr Team sieht, wie viele Personen eine Frage falsch hatten, nie wer.",
+	"refreshers.yours": "Ihre Antwort",
+	"refreshers.right": "Richtige Antwort",
+	"refreshers.yoursRight": "Ihre Antwort, und richtig",
+	"refreshers.turnOver": "An die Antwort denken, dann nachsehen",
+	"refreshers.lesson": "Zurück zur Lektion: {lesson}",
+	"refreshers.choice": "Auffrischungen nach einem Kurs",
+	"refreshers.choiceText":
+		"Eine Nachricht einige Wochen nach dem Abschluss eines Kurses, bei Kursen, die eine haben.",
+	"refreshers.toggle": "Auffrischungen an mich senden",
 	"tutor.title": "Tutor",
 	"tutor.close": "Tutor schließen",
 	"tutor.about": "Zu dieser Lektion:",

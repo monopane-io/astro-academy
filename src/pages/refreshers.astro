@@ -1,0 +1,51 @@
+---
+import PageIntro from "../components/blocks/PageIntro.astro";
+import RefresherCard from "../components/blocks/RefresherCard.astro";
+import Section from "../components/blocks/Section.astro";
+import Alert from "../components/ui/Alert.astro";
+import Button from "../components/ui/Button.astro";
+import Toggle from "../components/ui/Toggle.astro";
+import Base from "../layouts/Base.astro";
+import { refreshersPage } from "../lib/refreshers";
+
+/**
+ * The refreshers a person was sent in the last 30 days, each a few questions
+ * from a course they completed, and the one choice to be sent none.
+ */
+const { response, data } = await refreshersPage(Astro);
+if (response) return response;
+const { refreshers, off } = data;
+const { t } = Astro.locals;
+---
+
+<Base title={t("refreshers.title")}>
+	<PageIntro
+		title={t("refreshers.title")}
+		text={refreshers.length > 0 ? t("refreshers.intro") : t("refreshers.empty")}
+		back={{ href: "/my-learning", label: t("myLearning.title") }}
+	/>
+
+	{
+		refreshers.map(({ id, title, lang, courseChanged, done, cards }) => (
+			<Section title={title} id={id}>
+				<div class="flex max-w-form flex-col gap-10" data-refresher={id} data-state={done ? "done" : "open"}>
+					{courseChanged && <p class="text-muted-foreground text-sm">{t("refreshers.changed")}</p>}
+					{cards.map((card) => <RefresherCard card={card} refresher={id} lang={lang} />)}
+					{done && cards.some((card) => card.chosen) && (
+						<Alert variant="success" role="status" data-refresher-done>{t("refreshers.done")}</Alert>
+					)}
+				</div>
+			</Section>
+		))
+	}
+
+	<Section title={t("refreshers.choice")} description={t("refreshers.choiceText")} id="choice">
+		<form method="post" class="grid gap-4" data-stay data-refresher-choice>
+			<input type="hidden" name="do" value="choice" />
+			<Toggle label={t("refreshers.toggle")} name="send" checked={!off} />
+			<div>
+				<Button type="submit">{t("myLearning.save")}</Button>
+			</div>
+		</form>
+	</Section>
+</Base>

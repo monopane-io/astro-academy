@@ -933,6 +933,31 @@ export default {
 		one: "{done} étape sur {count} terminée",
 		other: "{done} étapes sur {count} terminées",
 	},
+	"refreshers.title": "Rappels",
+	"refreshers.intro":
+		"Quelques questions sur les cours que vous avez terminés. Environ deux minutes, et rien n’est noté.",
+	"refreshers.empty":
+		"Il n’y en a pas pour vous en ce moment. Après certains cours, vous recevez quelques questions, quelques semaines plus tard.",
+	"refreshers.waiting": {
+		one: "{count} cours a des questions pour vous : {courses}. Environ deux minutes, sans note.",
+		other:
+			"{count} cours ont des questions pour vous : {courses}. Environ deux minutes, sans note.",
+	},
+	"refreshers.kept": "Ceux que vous avez reçus restent ici 30 jours.",
+	"refreshers.isOff": "Vous n’en recevez pas. Vous pouvez les réactiver.",
+	"refreshers.open": "Ouvrir les rappels",
+	"refreshers.changed": "Ce cours a changé : ses questions sont en cours de révision.",
+	"refreshers.done":
+		"C’est tout. Votre équipe voit combien de personnes ont manqué une question, jamais qui.",
+	"refreshers.yours": "Votre réponse",
+	"refreshers.right": "Bonne réponse",
+	"refreshers.yoursRight": "Votre réponse, et la bonne",
+	"refreshers.turnOver": "Pensez à la réponse, puis regardez",
+	"refreshers.lesson": "Retour à la leçon : {lesson}",
+	"refreshers.choice": "Rappels après un cours",
+	"refreshers.choiceText":
+		"Un message quelques semaines après la fin d’un cours, pour les cours qui en ont un.",
+	"refreshers.toggle": "M’envoyer des rappels",
 	"tutor.title": "Tuteur",
 	"tutor.close": "Fermer le tuteur",
 	"tutor.about": "Sur cette leçon :",

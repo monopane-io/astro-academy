@@ -3145,6 +3145,83 @@ export async function changePlan(
 	}
 }
 
+// --- Refreshers, some weeks after a course. Newer than the SDK this site has. ---
+
+export interface Refreshers {
+	/** Those sent in the last 30 days, the newest first. */
+	data: {
+		id: string;
+		course: { id: string; title: string; slug: string };
+		/** Its author has to look at it again: no cards until then. */
+		courseChanged: boolean;
+		done: boolean;
+		cards: {
+			id: string;
+			question: string;
+			/** Empty: they think of the answer and turn the card over. */
+			options: string[];
+			lesson: { id: string; title: string } | null;
+			chosen: string | null;
+			/** Null until they chose. */
+			correctOption: string | null;
+			answer: string | null;
+		}[];
+	}[];
+	/** They turned refreshers off. */
+	off: boolean;
+}
+
+const refreshersAt = (userId: string, rest = "") => ({
+	security: [...BEARER],
+	url: `/projects/{projectId}/users/{userId}/${rest}`,
+	path: { projectId: project(), userId },
+});
+
+export async function listRefreshers(userId: string): Promise<Refreshers> {
+	const { data } = await client.get<{ 200: Refreshers }, unknown, true>({
+		...refreshersAt(userId, "refreshers"),
+		throwOnError: true,
+	});
+	return data;
+}
+
+/** As listRefreshers, as the person: each is counted as opened, once. */
+export async function openRefreshers(userId: string): Promise<Refreshers> {
+	const { data } = await client.post<{ 200: Refreshers }, unknown, true>({
+		...refreshersAt(userId, "refreshers/open"),
+		throwOnError: true,
+	});
+	return data;
+}
+
+/** The person's choice at a card. One that is gone or changed meanwhile is left: the page shows what is there. */
+export async function answerRefresher(
+	userId: string,
+	refresherId: string,
+	cardId: string,
+	option: string,
+): Promise<void> {
+	const result = await client.put({
+		...refreshersAt(
+			userId,
+			`refreshers/${encodeURIComponent(refresherId)}/cards/${encodeURIComponent(cardId)}`,
+		),
+		body: { option },
+		headers: JSON_BODY,
+	});
+	const status = result.response?.status ?? 500;
+	if (status >= 500) throw new Error(`Could not save the answer (${status}).`);
+}
+
+export async function chooseRefreshers(userId: string, off: boolean): Promise<void> {
+	await client.put({
+		...refreshersAt(userId, "refresher-choice"),
+		body: { off },
+		headers: JSON_BODY,
+		throwOnError: true,
+	});
+}
+
 /** What to offer them to learn; null while the site has the tutor off, which makes the plans. */
 export async function learningSuggestions(
 	userId: string,

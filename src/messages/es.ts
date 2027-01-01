@@ -912,6 +912,30 @@ export default {
 	"plan.list": "Tus planes",
 	"plan.open": "Abrir",
 	"plan.progress": { one: "{done} de {count} paso hecho", other: "{done} de {count} pasos hechos" },
+	"refreshers.title": "Repasos",
+	"refreshers.intro":
+		"Unas preguntas de los cursos que terminaste. Unos dos minutos, y nada se califica.",
+	"refreshers.empty":
+		"Ahora no hay ninguno para ti. Después de algunos cursos recibes unas preguntas, semanas más tarde.",
+	"refreshers.waiting": {
+		one: "{count} curso tiene preguntas para ti: {courses}. Unos dos minutos, sin nota.",
+		other: "{count} cursos tienen preguntas para ti: {courses}. Unos dos minutos, sin nota.",
+	},
+	"refreshers.kept": "Los que recibiste se quedan aquí 30 días.",
+	"refreshers.isOff": "No recibes ninguno. Puedes volver a activarlos.",
+	"refreshers.open": "Abrir los repasos",
+	"refreshers.changed": "Este curso ha cambiado, así que se están revisando sus preguntas.",
+	"refreshers.done":
+		"Eso es todo. Tu equipo ve cuántas personas fallaron una pregunta, nunca quiénes.",
+	"refreshers.yours": "Tu respuesta",
+	"refreshers.right": "Respuesta correcta",
+	"refreshers.yoursRight": "Tu respuesta, y correcta",
+	"refreshers.turnOver": "Piensa la respuesta y luego mira",
+	"refreshers.lesson": "Volver a la lección: {lesson}",
+	"refreshers.choice": "Repasos después de un curso",
+	"refreshers.choiceText":
+		"Un mensaje unas semanas después de completar un curso, en los cursos que lo tienen.",
+	"refreshers.toggle": "Enviarme repasos",
 	"tutor.title": "Tutor",
 	"tutor.close": "Cerrar el tutor",
 	"tutor.about": "Sobre esta lección:",

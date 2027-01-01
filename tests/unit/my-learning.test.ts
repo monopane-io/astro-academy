@@ -72,7 +72,7 @@ describe("My learning", () => {
 		expect(calls.find((call) => call.path.endsWith("/enrollments"))?.query.get("include")).toBe(
 			"progress",
 		);
-		expect(calls.length).toBeLessThan(12);
+		expect(calls.length).toBeLessThan(13);
 	});
 
 	it("says what waits on the person, and Continue once anything was handed in", async () => {

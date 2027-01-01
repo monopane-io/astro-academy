@@ -132,6 +132,7 @@ import {
 	type Proof,
 	type QuizAttempt,
 	type QuizRefusal,
+	type Refreshers,
 	type ReleaseRule,
 	type RolePlays,
 	SEARCH_MAX_LENGTH,
@@ -194,6 +195,7 @@ import {
 	listPlans,
 	listPublishedCourses,
 	listPublishedPaths,
+	listRefreshers,
 	listRolePlays,
 	listTaughtSessions,
 	listUserHandIns,
@@ -250,6 +252,7 @@ import {
 	readQuestions,
 	waitText,
 } from "./quiz";
+import { refreshersLine } from "./refreshers";
 import {
 	type RolePlayProblem,
 	type RolePlayTalk,
@@ -3763,6 +3766,8 @@ export interface MyLearningPage {
 	points: MyPoints | null;
 	/** The academy shows a leaderboard: the switch to leave it is offered. */
 	leaderboard: boolean;
+	/** What the line about refreshers says; null for someone sent none lately who did not turn them off. */
+	refreshers: string | null;
 	/** The learning plans they saved, the newest first. */
 	plans: { title: string; href: string; done: number; total: number }[];
 	/** Replies by others in the user's discussion threads since they last looked, newest first. */
@@ -3808,6 +3813,7 @@ export async function myLearningPage(context: PageContext): Promise<PageResult<M
 		links,
 		handIns,
 		plans,
+		refreshers,
 	] = await Promise.all([
 		listEnrollments(user.userId),
 		listPublishedCourses(),
@@ -3824,6 +3830,7 @@ export async function myLearningPage(context: PageContext): Promise<PageResult<M
 		listDispatchLinks(user.userId).catch(() => []),
 		listUserHandIns(user.userId).catch((): HandIn[] => []),
 		listPlans(user.userId).catch((): LearningPlan[] => []),
+		listRefreshers(user.userId).catch((): Refreshers => ({ data: [], off: false })),
 	]);
 	// The discussions of their courses: new replies, and the email of them.
 	const discussing = courses.filter(
@@ -3969,6 +3976,7 @@ export async function myLearningPage(context: PageContext): Promise<PageResult<M
 		replyEmails: settings?.replyEmails ?? null,
 		points,
 		leaderboard: Boolean(points && pointsSettings?.leaderboard),
+		refreshers: refreshersLine(refreshers, context.locals),
 		plans: plans.map((plan) => ({
 			title: plan.goal,
 			href: planHref(plan),

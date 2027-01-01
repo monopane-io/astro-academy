@@ -1,0 +1,168 @@
+---
+import CourseHeader from "../../../../components/blocks/CourseHeader.astro";
+import Facts from "../../../../components/blocks/Facts.astro";
+import FormCard from "../../../../components/blocks/FormCard.astro";
+import Notice from "../../../../components/blocks/Notice.astro";
+import RefresherCard from "../../../../components/blocks/RefresherCard.astro";
+import Section from "../../../../components/blocks/Section.astro";
+import Alert from "../../../../components/ui/Alert.astro";
+import Badge from "../../../../components/ui/Badge.astro";
+import Button from "../../../../components/ui/Button.astro";
+import Field from "../../../../components/ui/Field.astro";
+import TextLink from "../../../../components/ui/TextLink.astro";
+import Toggle from "../../../../components/ui/Toggle.astro";
+import Admin from "../../../../layouts/Admin.astro";
+import { aiBudgetLink } from "../../../../lib/admin/ai-budget";
+import { mayChange } from "../../../../lib/admin/pages";
+import { refresherPage } from "../../../../lib/admin/refresher";
+
+const { response, data } = await refresherPage(Astro);
+if (response) return response;
+const canChange = await mayChange(Astro, "project.content.write");
+const budgetLink = aiBudgetLink(data.error);
+---
+
+<Admin title={`${data.course.title}: refresher`} minutesLeft={data.minutesLeft}>
+	<Notice done={data.done} error={data.error} />
+	{budgetLink && <p class="mb-6 text-sm"><TextLink href={budgetLink.href}>{budgetLink.label}</TextLink></p>}
+	<CourseHeader course={data.course} tab="refresher" canChange={canChange} />
+
+	<Section
+		title="Refresher"
+		description="Some weeks after someone completes this course, they are sent a few questions from it. About two minutes, and nothing is graded: it changes no completion, certificate or due date. Each person can turn refreshers off."
+		id="setting"
+	>
+		<div class="flex max-w-form flex-col gap-6">
+			{
+				data.courseChanged && (
+					<Alert data-refresher-waiting>
+						The course changed since you approved these questions. Read them again, change what is no longer right, or have
+						new ones drafted, then approve them.
+					</Alert>
+				)
+			}
+			<p class="text-sm" data-refresher-state>{data.state}</p>
+			{
+				canChange && data.hasCards && (
+					<FormCard do="setting" data-refresher-setting>
+						<Toggle label="Send a refresher after this course" name="enabled" checked={data.enabled} />
+						<Field
+							label="Days after they complete it"
+							name="delayDays"
+							type="number"
+							min="7"
+							max="180"
+							narrow
+							value={data.delayDays}
+							hint="From 7 to 180, at the hour they completed it. Courses completed in the same week go in one message. Nobody whose days were over before you turn this on is sent one."
+							error={data.errors?.delayDays}
+							required
+						/>
+						<Button slot="actions" type="submit">Save</Button>
+					</FormCard>
+				)
+			}
+			{data.use.length > 0 && <Facts items={data.use} data-refresher-use />}
+		</div>
+	</Section>
+
+	{
+		canChange && (
+			<Section
+				title="The questions"
+				description="Three to five are enough. Nobody is sent one that you have not approved."
+				id="questions"
+			>
+				<div class="flex max-w-form flex-col gap-4">
+					<form method="post" class="flex flex-wrap items-center gap-3">
+						<input type="hidden" name="do" value="draft" />
+						<Button type="submit" variant={data.hasCards || data.drafted ? "secondary" : "primary"}>
+							{data.hasCards || data.drafted ? "Draft new ones" : "Draft the questions"}
+						</Button>
+						<p class="text-muted-foreground text-sm">AI reads the course and writes them, in up to a minute. Or write them yourself below.</p>
+					</form>
+					{
+						data.drafted && !data.errors && (
+							<Alert role="status" data-refresher-drafted>
+								Not saved yet. AI can be wrong: read each question against its lesson, change what you like, then approve.
+							</Alert>
+						)
+					}
+					<FormCard do="approve" fields={{ updatedAt: data.updatedAt }} data-refresher-cards>
+						{data.cards.map((card, i) => (
+							<fieldset class="flex min-w-0 flex-col gap-6 border-border [&:not(:first-of-type)]:border-t [&:not(:first-of-type)]:pt-6">
+								<legend class="sr-only">{`Question ${i + 1}`}</legend>
+								<Field
+									label={`Question ${i + 1}`}
+									name={`question${i}`}
+									as="textarea"
+									rows={2}
+									maxlength="500"
+									value={card.question}
+									hint={i === 0 ? "Empty a question to leave it out." : undefined}
+									error={data.errors?.[`question${i}`]}
+								/>
+								<Field
+									label="Answers to choose from"
+									name={`options${i}`}
+									as="textarea"
+									rows={3}
+									value={card.options}
+									hint={
+										i === 0
+											? "One a line, the right one first: people see them in the order of the alphabet. Leave it empty and the person thinks of the answer, then looks."
+											: undefined
+									}
+									error={data.errors?.[`options${i}`]}
+								/>
+								<Field
+									label="The answer, and why"
+									name={`answer${i}`}
+									as="textarea"
+									rows={2}
+									maxlength="1000"
+									value={card.answer}
+									hint={i === 0 ? "Shown once they have answered." : undefined}
+									error={data.errors?.[`answer${i}`]}
+								/>
+								<Field label="The lesson that teaches it" name={`lessonId${i}`} as="select" error={data.errors?.[`lessonId${i}`]}>
+									<option value="">Choose a lesson</option>
+									{data.lessons.map((lesson) => (
+										<option value={lesson.value} selected={lesson.value === card.lessonId}>{lesson.label}</option>
+									))}
+								</Field>
+							</fieldset>
+						))}
+						<Button slot="actions" variant={data.hasCards || data.drafted ? "primary" : "secondary"} type="submit">
+							Approve these questions
+						</Button>
+					</FormCard>
+				</div>
+			</Section>
+		)
+	}
+
+	{
+		data.approved.length > 0 && (
+			<Section
+				title="As people get them"
+				description="With the answers shown, and how many of those who answered missed each, never who."
+				id="approved"
+			>
+				<div class="flex max-w-form flex-col gap-10">
+					{data.approved.map(({ card, result, missedMost }) => (
+						<div class="flex flex-col gap-3">
+							<RefresherCard card={card} />
+							{result && (
+								<p class="flex flex-wrap items-center gap-2 text-muted-foreground text-sm" data-refresher-missed>
+									{result}
+									{missedMost && <Badge variant="neutral">Missed most</Badge>}
+								</p>
+							)}
+						</div>
+					))}
+				</div>
+			</Section>
+		)
+	}
+</Admin>

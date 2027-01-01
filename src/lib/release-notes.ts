@@ -22,6 +22,9 @@ export const RELEASE_NOTES: readonly ReleaseNote[] = [
 	{
 		date: "2026-12-31",
 		changes: [
+			"A course can send a refresher: a few questions from it, some weeks after someone completes it. AI drafts them or you write them, on the course's new Refresher tab, and nobody is sent one you have not approved.",
+			"A refresher takes about two minutes and is never graded. It changes no completion, certificate or due date. What someone misses links back to its lesson, and each person can turn refreshers off.",
+			"The Refresher tab counts how many were opened and which question is missed most, never by whom. When the course changes, refreshers wait until you have looked at the questions again.",
 			"A lesson can hold a role-play: a conversation by text with a character an AI plays, such as a customer who wants to cancel. You describe the situation, the character and what good looks like, and try it yourself before you publish it.",
 			"After a role-play a person reads feedback against your list, with the words it is based on, and can try again. Ending the conversation completes it, whatever the feedback says.",
 			"Only the person can read their role-play and its feedback, which are deleted after 30 days. You see how often it was done.",
