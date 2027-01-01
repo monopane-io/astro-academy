@@ -38,6 +38,7 @@ import PlanSteps from "../components/blocks/PlanSteps.astro";
 import QuestionFields from "../components/blocks/QuestionFields.astro";
 import Quiz from "../components/blocks/Quiz.astro";
 import Rehearsal from "../components/blocks/Rehearsal.astro";
+import RolePlay from "../components/blocks/RolePlay.astro";
 import Section from "../components/blocks/Section.astro";
 import SessionFields from "../components/blocks/SessionFields.astro";
 import Stats from "../components/blocks/Stats.astro";
@@ -80,9 +81,10 @@ import Document from "../layouts/Document.astro";
 import { answerHtml } from "../lib/admin/agent";
 import { NO_BRAND } from "../lib/brand";
 import { discussionView } from "../lib/discussion";
-import type { CourseCard, CoursePage, HandInView, PathPage } from "../lib/pages";
+import type { CourseCard, CoursePage, HandInView, PathPage, RolePlayView } from "../lib/pages";
 import type { QuestionType } from "../lib/quiz";
 import { ADMIN_SKELETONS, USER_SKELETONS } from "../lib/skeleton";
+import { cx, surface } from "../lib/ui";
 
 // Most components and blocks on one page, to look the system over. DESIGN.md's
 // "The pieces" is the complete list.
@@ -365,6 +367,57 @@ const handInSample = (status: "waiting" | "not_passed" | "passed"): HandInView =
 	problem: null,
 	refusal: null,
 	typed: "",
+});
+
+/** A role-play as the lesson shows it: before it starts, while they talk, then with its feedback. */
+const rolePlaySample = (stage: "start" | "talk" | "done"): RolePlayView => ({
+	id: `act_role_play_${stage}`,
+	lang: null,
+	type: "role_play",
+	title: "A customer who wants to cancel",
+	done: stage === "done",
+	html: "<p>Sam runs support at a company of 40 people. Last week nobody answered a ticket for three days.</p>",
+	talk: {
+		you: "The account manager who looks after Sam's company",
+		goal: "Understand what went wrong, and agree on one next step.",
+		name: "Sam",
+		opening: "Thanks for calling. I'll be honest, I'm ready to cancel.",
+		stage,
+		id: stage === "start" ? null : "rpl_design",
+		turns:
+			stage === "start"
+				? []
+				: [
+						{
+							said: "What happened last week?",
+							reply: "The import failed twice, and then nobody answered me.",
+							kind: undefined,
+						},
+					],
+		left: 9,
+		feedback:
+			stage === "done"
+				? [
+						{
+							criterion: "Asks what happened before offering anything",
+							outcome: "did",
+							label: "You did this",
+							comment: "You asked before you offered anything.",
+							quote: "What happened last week?",
+						},
+						{
+							criterion: "Offers one next step, with a date",
+							outcome: "missed",
+							label: "Try this next time",
+							comment: "You could have named a day to call back.",
+							quote: null,
+						},
+					]
+				: null,
+		error: null,
+		typed: "",
+	},
+	problem: null,
 });
 
 const NOT_REHEARSED = {
@@ -773,6 +826,18 @@ const NOT_REHEARSED = {
 			<p class="text-heading-sm">Heading, small</p>
 			<p class="text-subheading">Subheading</p>
 			<p class="text-label">Label</p>
+		</div>
+	</Section>
+
+	<Section title="A role-play" description="Ours (RolePlay): before it starts, while they talk, and with its feedback. The feedback is Practice's list.">
+		<div class="flex flex-col gap-10">
+			{
+				(["start", "talk", "done"] as const).map((stage) => (
+					<div class={cx(surface, "p-6")}>
+						<RolePlay action="#" preview play={rolePlaySample(stage)} />
+					</div>
+				))
+			}
 		</div>
 	</Section>
 

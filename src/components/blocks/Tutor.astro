@@ -125,6 +125,8 @@ const wraps = "h-auto w-full justify-start! whitespace-normal! py-2 text-start";
 </section>
 
 <script>
+	import { readEvents } from "../../lib/event-stream";
+
 	/**
 	 * A question sent from here: the page answers it with Monopane's events
 	 * (`text` pieces as the tutor writes, then `message`, or `error`), drawn
@@ -181,23 +183,10 @@ const wraps = "h-auto w-full justify-start! whitespace-normal! py-2 text-start";
 			});
 			next = reply.headers.get("X-Tutor-Next");
 			if (!next || !reply.body) return show(tutor, await reply.text(), reply.url, tapped);
-			const reader = reply.body.pipeThrough(new TextDecoderStream()).getReader();
-			let buffer = "";
-			for (;;) {
-				const { value, done } = await reader.read();
-				if (done) break;
-				buffer += value;
-				let end = buffer.indexOf("\n\n");
-				while (end >= 0) {
-					const event = buffer.slice(0, end);
-					buffer = buffer.slice(end + 2);
-					end = buffer.indexOf("\n\n");
-					const name = /^event: (.*)$/m.exec(event)?.[1];
-					const data = JSON.parse(/^data: (.*)$/m.exec(event)?.[1] ?? "null");
-					if (name === "text") answer.textContent += data.text;
-					if (name === "message") answered = true;
-				}
-			}
+			await readEvents(reply.body, (name, data) => {
+				if (name === "text") answer.textContent += data.text;
+				if (name === "message") answered = true;
+			});
 			if (answered) {
 				history.replaceState(history.state, "", next);
 				return show(tutor, await (await fetch(next)).text(), next, tapped);

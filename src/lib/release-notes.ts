@@ -22,6 +22,10 @@ export const RELEASE_NOTES: readonly ReleaseNote[] = [
 	{
 		date: "2026-12-31",
 		changes: [
+			"A lesson can hold a role-play: a conversation by text with a character an AI plays, such as a customer who wants to cancel. You describe the situation, the character and what good looks like, and try it yourself before you publish it.",
+			"After a role-play a person reads feedback against your list, with the words it is based on, and can try again. Ending the conversation completes it, whatever the feedback says.",
+			"Only the person can read their role-play and its feedback, which are deleted after 30 days. You see how often it was done.",
+			"Role-plays use the same monthly budget as the tutor, in Settings, AI budget.",
 			"The home page asks signed-in people what they would like to learn, while the tutor is on. AI answers with a short plan of your courses and lessons, each with why it is there and how long it takes.",
 			"A plan holds only courses the person may open. When none fits, it says so and shows the closest.",
 			"People can save a plan to My learning, take steps out of it and share it with a link. A plan enrolls nobody and buys nothing.",

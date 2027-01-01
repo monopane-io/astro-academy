@@ -41,7 +41,8 @@ describe("the AI budget page", () => {
 			tutorValue: "5.00",
 			tutorBudget: "$5.00 a month",
 			shared: false,
-			spent: "Spent in December 2026: $1.50 by your team's features, less than $0.01 by the tutor",
+			spent:
+				"Spent in December 2026: $1.50 by your team's features, less than $0.01 by the tutor and role-plays",
 			includedColumn: false,
 			features: [
 				{ name: "Drafting courses", included: "", cost: "$1.50" },

@@ -1,0 +1,322 @@
+---
+import type { RolePlayView } from "../../lib/pages";
+import { cx, surface } from "../../lib/ui";
+import Alert from "../ui/Alert.astro";
+import Badge from "../ui/Badge.astro";
+import Button from "../ui/Button.astro";
+import Field from "../ui/Field.astro";
+import Icon from "../ui/Icon.astro";
+import TextLink from "../ui/TextLink.astro";
+import ActivityHeader from "./ActivityHeader.astro";
+
+/**
+ * A role-play: the situation, who the person is and their goal; who can read
+ * the conversation, said before Start; then the conversation with the
+ * character and one box, or the feedback on it with the words it is based
+ * on, and Try again. Every form posts to the lesson and works without
+ * script; with it, the character's answer appears as it is written. All of
+ * it but the situation is plain text. In the admin area's try, `carried` is
+ * the conversation so far, which nothing keeps.
+ */
+interface Props {
+	play: RolePlayView;
+	/** Where the forms are sent. */
+	action: string;
+	/** A preview in the admin area: Start is shown, and sends nothing. */
+	preview?: boolean;
+	/** The admin area's try: the conversation to send back with each message. */
+	carried?: Record<string, string>;
+	/** The language the course is written in. */
+	lang?: string | null;
+}
+
+const { play, action, preview = false, carried, lang } = Astro.props;
+const { t } = Astro.locals;
+const { talk } = play;
+const name = talk?.name ?? "";
+const said = "max-w-[85%] whitespace-pre-line wrap-anywhere rounded-lg px-4 py-3";
+const tones = { did: "success", missed: "destructive", unclear: "neutral" } as const;
+const icons = { did: "check", missed: "x", unclear: "circle" } as const;
+const iconTones = {
+	did: "text-success",
+	missed: "text-destructive",
+	unclear: "text-muted-foreground",
+} as const;
+const HELPLINES = "findahelpline.com";
+const [beforeLink, afterLink] = t("rolePlay.careLink").split("{link}");
+const fields = {
+	activityId: play.id,
+	...(talk?.id ? { rolePlayId: talk.id } : {}),
+	...(play.lang ? { language: play.lang } : {}),
+	...carried,
+};
+const summary =
+	"flex w-fit cursor-pointer list-none items-center gap-2 rounded-md py-3 font-medium text-sm outline-hidden hover:text-primary focus-visible:ring-[3px] focus-visible:ring-ring/50 [&::-webkit-details-marker]:hidden";
+---
+
+<div class="flex flex-col gap-4" data-role-play={play.id} data-role-play-stage={talk?.stage}>
+	{
+		carried === undefined && (
+			<ActivityHeader
+				title={play.title}
+				state={play.done ? t("activity.done") : t("activity.notDone")}
+				tone={play.done ? "success" : "neutral"}
+				lang={lang}
+			/>
+		)
+	}
+	{play.problem && <Alert variant={preview ? "info" : "error"}>{play.problem}</Alert>}
+	{
+		talk && (
+			<>
+				<div class="reading" lang={lang} set:html={play.html} />
+				<dl class="flex flex-col gap-3">
+					<div>
+						<dt class="text-muted-foreground text-sm">{t("rolePlay.you")}</dt>
+						<dd class="whitespace-pre-line" lang={lang}>{talk.you}</dd>
+					</div>
+					<div>
+						<dt class="text-muted-foreground text-sm">{t("rolePlay.goal")}</dt>
+						<dd class="whitespace-pre-line" lang={lang}>{talk.goal}</dd>
+					</div>
+				</dl>
+
+				{(talk.stage === "start" || (talk.stage === "closed" && !talk.id)) && (
+					<p class="text-muted-foreground text-sm" data-role-play-private>
+						{carried === undefined ? t("rolePlay.private") : t("rolePlay.tryPrivate")} {t("rolePlay.ai", { name })}
+					</p>
+				)}
+
+				{talk.stage === "done" && (
+					<section class="flex flex-col gap-4 outline-hidden" tabindex="-1" aria-label={t("rolePlay.feedback")} data-role-play-feedback>
+						<h3 class="text-subheading">{t("rolePlay.feedback")}</h3>
+						{talk.feedback === null ? (
+							<Alert variant="info">{t("rolePlay.feedbackLater")}</Alert>
+						) : talk.feedback.length === 0 ? (
+							<p>{t("rolePlay.noFeedback")}</p>
+						) : (
+							<>
+								<ul class={cx(surface, "flex flex-col divide-y divide-border")} aria-label={t("rolePlay.feedback")}>
+									{talk.feedback.map((line) => (
+										<li class="flex gap-3 px-6 py-4" data-role-play-outcome={line.outcome}>
+											<Icon name={icons[line.outcome]} class={cx("mt-0.5", iconTones[line.outcome])} />
+											<div class="flex min-w-0 flex-1 flex-col gap-1">
+												<div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
+													<p class="font-medium" lang={lang}>{line.criterion}</p>
+													<Badge variant={tones[line.outcome]}>{line.label}</Badge>
+												</div>
+												{line.comment && <p class="whitespace-pre-line text-sm">{line.comment}</p>}
+												{line.quote && (
+													<blockquote class="mt-1 whitespace-pre-line border-border border-s-2 ps-3 text-muted-foreground text-sm">
+														{line.quote}
+													</blockquote>
+												)}
+											</div>
+										</li>
+									))}
+								</ul>
+								<p class="flex gap-2 text-muted-foreground text-sm">
+									<Icon name="info" class="mt-0.5" />
+									{t("rolePlay.feedbackNote")}
+								</p>
+							</>
+						)}
+					</section>
+				)}
+
+				{talk.id && (
+					<details class="group/disclosure" open={talk.stage !== "done"}>
+						<summary class={summary}>
+							<Icon name="chevron-right" size="sm" class="transition group-open/disclosure:rotate-90 rtl:-scale-x-100 motion-reduce:transition-none" />
+							{t("rolePlay.conversation", { name })}
+						</summary>
+						<ol class="flex flex-col gap-3 pt-2" data-role-play-turns>
+							<li class={cx(said, "self-start bg-muted")}>
+								<span class="block text-muted-foreground text-sm">{name}</span>
+								<span lang={lang}>{talk.opening}</span>
+							</li>
+							{talk.turns.map((turn) => (
+								<>
+									{turn.said && (
+										<li class={cx(said, "self-end border border-border")}>
+											<span class="block text-muted-foreground text-sm">{t("rolePlay.said")}</span>
+											{turn.said}
+										</li>
+									)}
+									{turn.kind === "care" ? (
+										<li data-role-play-care>
+											<Alert variant="info" class="outline-hidden" tabindex="-1" data-role-play-answer>
+												<span class="block whitespace-pre-line">{turn.reply}</span>
+												<span class="mt-2 block">
+													{beforeLink}<TextLink href={`https://${HELPLINES}`} target="_blank" rel="noopener noreferrer">{HELPLINES}</TextLink>{afterLink}
+												</span>
+											</Alert>
+										</li>
+									) : (
+										<li class={cx(said, "self-start bg-muted outline-hidden")} tabindex="-1" data-role-play-answer>
+											<span class="block text-muted-foreground text-sm">{turn.kind === "ai" ? t("rolePlay.site") : name}</span>
+											{turn.reply}
+										</li>
+									)}
+								</>
+							))}
+							<li class={cx(said, "self-end border border-border")} hidden data-role-play-saying>
+								<span class="block text-muted-foreground text-sm">{t("rolePlay.said")}</span>
+								<span data-text></span>
+							</li>
+							<li class={cx(said, "self-start bg-muted")} hidden data-role-play-answering>
+								<span class="block text-muted-foreground text-sm">{name}</span>
+								<span data-text></span>
+							</li>
+						</ol>
+					</details>
+				)}
+
+				<p class="text-muted-foreground text-sm empty:sr-only" role="status" data-role-play-doing></p>
+				<template data-role-play-failed><Alert variant="error" role="alert" data-role-play-error>{t("rolePlay.notNow", { name })}</Alert></template>
+				{talk.stage === "closed" && <Alert variant="info" data-role-play-closed>{t(talk.id ? "rolePlay.budgetOpen" : "rolePlay.budget")}</Alert>}
+				{talk.stage === "over" && <p>{t("rolePlay.over")}</p>}
+				{talk.error && <Alert variant="error" role="alert" data-role-play-error>{talk.error}</Alert>}
+
+				{talk.stage === "talk" && (
+					<form method="post" action={action} class="grid gap-3" data-stay data-role-play-say data-words={t("rolePlay.answering", { name })}>
+						<input type="hidden" name="do" value="role-play-say" />
+						{Object.entries(fields).map(([field, value]) => <input type="hidden" name={field} value={value} />)}
+						<Field label={t("rolePlay.box", { name })} name="body" scope={play.id} as="textarea" rows={2} value={talk.typed} maxlength="1000" required />
+						<div class="flex flex-wrap items-center justify-between gap-3">
+							<p class="text-muted-foreground text-sm">{t("rolePlay.left", { count: talk.left })}</p>
+							<Button variant="primary" type="submit">{t("rolePlay.say")}</Button>
+						</div>
+					</form>
+				)}
+
+				<form method="post" action={action} class="flex flex-wrap items-center gap-3" data-stay data-role-play-step data-words={talk.stage === "start" || talk.stage === "closed" ? undefined : t("rolePlay.writing")}>
+					{Object.entries(fields).map(([field, value]) => <input type="hidden" name={field} value={value} />)}
+					{talk.stage === "start" ? (
+						<Button variant="primary" size="lg" type="submit" name="do" value="role-play-start" disabled={preview}>
+							{t("rolePlay.start")}
+						</Button>
+					) : talk.stage === "closed" ? (
+						<Button variant="secondary" size="lg" type="submit" name="do" value={talk.id ? "role-play-end" : "role-play-skip"} disabled={preview}>
+							{t(talk.id ? "rolePlay.endWithout" : "rolePlay.finishWithout")}
+						</Button>
+					) : talk.stage !== "done" ? (
+						(talk.turns.length > 0 || talk.stage === "over") && (
+							<Button variant={talk.stage === "over" ? "primary" : "secondary"} type="submit" name="do" value="role-play-end">
+								{t("rolePlay.end")}
+							</Button>
+						)
+					) : (
+						<>
+							{talk.feedback === null && (
+								<Button variant="primary" type="submit" name="do" value="role-play-end">{t("rolePlay.getFeedback")}</Button>
+							)}
+							<Button variant="secondary" type="submit" name="do" value="role-play-start">{t("rolePlay.again")}</Button>
+						</>
+					)}
+				</form>
+				{talk.stage === "done" && carried === undefined && <p class="text-muted-foreground text-sm">{t("rolePlay.private")}</p>}
+			</>
+		)
+	}
+</div>
+
+<script>
+	import { readEvents } from "../../lib/event-stream";
+
+	/**
+	 * What the person says: drawn in the conversation at once, with the answer
+	 * as Monopane writes it, and then this block again from the page it sends
+	 * on to. Anything else the page answers (a refusal, with the words kept;
+	 * the admin area's try) takes the block's place as it is.
+	 */
+	function show(block: HTMLElement, html: string, url: string) {
+		const fresh = new DOMParser()
+			.parseFromString(html, "text/html")
+			.querySelector<HTMLElement>(`[data-role-play="${block.dataset.rolePlay}"]`);
+		if (!fresh) return location.assign(url);
+		block.replaceWith(fresh);
+		const answer = [...fresh.querySelectorAll<HTMLElement>("[data-role-play-answer]")].at(-1);
+		const box = fresh.querySelector<HTMLElement>("textarea[name=body]");
+		// A person who needs help reads that first; otherwise it is their turn, with the answer read out.
+		const care = answer?.closest("[data-role-play-care]");
+		const said = fresh.querySelector("[data-role-play-doing]");
+		if (care || !box) return answer?.focus();
+		if (said && answer && !fresh.querySelector("[data-role-play-error]")) {
+			said.classList.add("sr-only");
+			said.textContent = answer.textContent;
+		}
+		box.focus();
+	}
+
+	async function say(form: HTMLFormElement, block: HTMLElement, button: HTMLElement | null) {
+		const find = (part: string) => block.querySelector<HTMLElement>(`[data-role-play-${part}]`);
+		const [saying, answering, doing] = [find("saying"), find("answering"), find("doing")];
+		const failed = block.querySelector<HTMLTemplateElement>("[data-role-play-failed]");
+		const answer = answering?.querySelector("[data-text]");
+		const words = saying?.querySelector("[data-text]");
+		const box = form.querySelector("textarea");
+		if (!saying || !answering || !answer || !words || !failed || !box) return form.submit();
+		const body = new FormData(form, button);
+		find("error")?.remove();
+		words.textContent = box.value.trim();
+		answer.textContent = "";
+		saying.hidden = false;
+		box.value = "";
+		if (doing) doing.textContent = form.dataset.words ?? "";
+		doing?.scrollIntoView({ block: "nearest" });
+		button?.setAttribute("aria-busy", "true");
+		block.setAttribute("data-saying", "");
+		let next: string | null = null;
+		let answered = false;
+		try {
+			const reply = await fetch(form.action, {
+				method: "POST",
+				body,
+				headers: { Accept: "text/event-stream" },
+			});
+			next = reply.headers.get("X-Next");
+			if (!next || !reply.body) return show(block, await reply.text(), reply.url);
+			await readEvents(reply.body, (name, data) => {
+				if (name === "text") {
+					answering.hidden = false;
+					answer.textContent += data.text;
+				}
+				if (name === "message") answered = true;
+			});
+			if (answered) return show(block, await (await fetch(next)).text(), next);
+		} catch {
+			// Answered, but the page could not be read again.
+			if (answered && next) return location.assign(next);
+		}
+		saying.hidden = true;
+		answering.hidden = true;
+		box.value = words.textContent ?? "";
+		button?.removeAttribute("aria-busy");
+		block.removeAttribute("data-saying");
+		if (doing) doing.textContent = "";
+		form.before(failed.content.cloneNode(true));
+	}
+
+	// Before the page's router, which would send the form as a page.
+	document.addEventListener(
+		"submit",
+		(event) => {
+			const form = event.target instanceof HTMLFormElement ? event.target : null;
+			const block = form?.closest<HTMLElement>("[data-role-play]");
+			if (!form || !block || event.defaultPrevented) return;
+			// One thing at a time: nothing is sent while an answer is being written.
+			if (block.hasAttribute("data-saying")) return event.preventDefault();
+			if (form.hasAttribute("data-role-play-say")) {
+				event.preventDefault();
+				void say(form, block, event.submitter);
+				return;
+			}
+			// Ending it goes on as a page; the feedback takes a few seconds, which this says.
+			const doing = block.querySelector<HTMLElement>("[data-role-play-doing]");
+			const starts = (event.submitter as HTMLButtonElement | null)?.value === "role-play-start";
+			if (doing && form.dataset.words && !starts) doing.textContent = form.dataset.words;
+		},
+		true,
+	);
+</script>

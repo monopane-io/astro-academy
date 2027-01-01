@@ -8,6 +8,7 @@ import Notice from "../../../../../../../../components/blocks/Notice.astro";
 import PackageUpload from "../../../../../../../../components/blocks/PackageUpload.astro";
 import PageHeader from "../../../../../../../../components/blocks/PageHeader.astro";
 import QuestionFields from "../../../../../../../../components/blocks/QuestionFields.astro";
+import RolePlay from "../../../../../../../../components/blocks/RolePlay.astro";
 import Section from "../../../../../../../../components/blocks/Section.astro";
 import VideoUpload from "../../../../../../../../components/blocks/VideoUpload.astro";
 import Alert from "../../../../../../../../components/ui/Alert.astro";
@@ -21,6 +22,7 @@ import RadioGroup from "../../../../../../../../components/ui/RadioGroup.astro";
 import Admin from "../../../../../../../../layouts/Admin.astro";
 import {
 	HAND_IN_ALLOWS,
+	ROLE_PLAY_DIFFICULTIES,
 	activityPage,
 	inSentence,
 } from "../../../../../../../../lib/admin/content";
@@ -301,6 +303,30 @@ const [canChange, canSchedule] = await Promise.all([
 			)
 		}
 		{
+			type === "role_play" && (
+				<>
+					<p class="text-muted-foreground text-sm">
+						{making && "This starts as an example: change it to yours. "}The person talks by text with a character an AI plays, then reads feedback only they can see. Ending the conversation completes it, whatever the feedback says.
+					</p>
+					<Field label="Situation" name="situation" as="textarea" rows={6} rich value={values.situation} required maxlength="2000" hint="What has happened and where they are. The person reads this before they start." />
+					<Field label="Who the person is" name="userRole" value={values.userRole} required maxlength="300" />
+					<Field label="Their goal" name="goal" as="textarea" rows={2} value={values.goal} required maxlength="500" hint="Shown before they start, with the situation." />
+					<Field label="The character's name" name="characterName" value={values.characterName} required maxlength="80" narrow />
+					<Field label="Who the character is" name="character" as="textarea" rows={5} value={values.character} required maxlength="2000" hint="Their job, what they want and what they keep to themselves. The person never sees this." />
+					<RadioGroup label="How hard the character is" name="difficulty" value={values.difficulty} options={ROLE_PLAY_DIFFICULTIES} />
+					<Field label="What the character says first" name="opening" as="textarea" rows={2} value={values.opening} required maxlength="500" />
+					<Field label="What good looks like" name="criteria" as="textarea" rows={5} value={values.criteria} required hint="One per line, up to 8, each something you could point to in what the person says. The feedback follows this list; the person sees it only then." />
+					<Field label="Messages the person can send" name="maxTurns" type="number" value={values.maxTurns} required min="3" max="20" narrow />
+					<Field label="Course the character knows" name="backgroundCourseId" as="select" optional hint="The character may say what is in its published lessons.">
+						<option value="">None</option>
+						{data.backgrounds.map((choice) => (
+							<option value={choice.value} selected={choice.value === values.backgroundCourseId}>{choice.label}</option>
+						))}
+					</Field>
+				</>
+			)
+		}
+		{
 			type === "lab" && (
 				<p class="text-muted-foreground text-sm" data-admin-lab>
 					A lab's steps and addresses are set through Monopane's API or its connector. Here you change its title.
@@ -361,6 +387,19 @@ const [canChange, canSchedule] = await Promise.all([
 
 	{
 		!canChange && data.handInFacts && <Facts class="max-w-form" items={data.handInFacts} data-admin-hand-in-facts />
+	}
+
+	{
+		data.rolePlay && (
+			<Section title="Try it" id="try" class="max-w-form" description="The version you last saved, as the person will have it. It uses the AI budget of the tutor and role-plays.">
+				{canChange && <RolePlay play={data.rolePlay.view} action={Astro.url.pathname} carried={data.rolePlay.carried} />}
+				{data.rolePlay.use && (
+					<p class="mt-6 text-muted-foreground text-sm" data-role-play-use>
+						{data.rolePlay.use} Counted without saying who, or what anyone wrote.
+					</p>
+				)}
+			</Section>
+		)
 	}
 
 	{

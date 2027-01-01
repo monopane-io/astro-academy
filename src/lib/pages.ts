@@ -133,6 +133,7 @@ import {
 	type QuizAttempt,
 	type QuizRefusal,
 	type ReleaseRule,
+	type RolePlays,
 	SEARCH_MAX_LENGTH,
 	type SearchHit,
 	SignInRefused,
@@ -192,6 +193,7 @@ import {
 	listPlans,
 	listPublishedCourses,
 	listPublishedPaths,
+	listRolePlays,
 	listUserHandIns,
 	lmsPeopleOf,
 	lmsSetupLink,
@@ -246,6 +248,14 @@ import {
 	readQuestions,
 	waitText,
 } from "./quiz";
+import {
+	type RolePlayProblem,
+	type RolePlayTalk,
+	isRolePlayForm,
+	latestOf,
+	rolePlayAction,
+	rolePlayTalk,
+} from "./role-play";
 import {
 	type LmsPersonView,
 	type LmsSale,
@@ -2495,7 +2505,18 @@ export interface ProviderView extends ActivityBase {
 	problem: string | null;
 }
 
+export interface RolePlayView extends ActivityBase {
+	type: "role_play";
+	/** The situation, as safe HTML. */
+	html: string;
+	/** What the person reads and the conversation; null when it could not be read. */
+	talk: RolePlayTalk | null;
+	/** Why it cannot be done now, in words for the user. */
+	problem: string | null;
+}
+
 export type ActivityView =
+	| RolePlayView
 	| ProviderView
 	| ReadingView
 	| LinkView
@@ -2624,6 +2645,11 @@ export function activityView(
 	} = { states: new Map(), here: "", refused: null },
 	/** Each hand-in activity's hand-ins, newest first (undefined: unread); a refusal just now. */
 	handIns: { lists: Map<string, HandIn[] | undefined>; problem: HandInProblem | null } = {
+		lists: new Map(),
+		problem: null,
+	},
+	/** Each role-play activity's conversations (undefined: unread); a refusal just now. */
+	rolePlays: { lists: Map<string, RolePlays | undefined>; problem: RolePlayProblem | null } = {
 		lists: new Map(),
 		problem: null,
 	},
@@ -2895,6 +2921,20 @@ export function activityView(
 			typed: refused?.typed ?? (latest?.status === "not_passed" ? (latest.text ?? "") : ""),
 		};
 	}
+	if ((activity.type as string) === "role_play") {
+		const read = rolePlays.lists.get(activity.id);
+		const refused = rolePlays.problem?.activityId === activity.id ? rolePlays.problem : null;
+		return {
+			...base,
+			type: "role_play",
+			html: renderText(text(config.situation) ?? "", t),
+			talk:
+				read || preview
+					? rolePlayTalk(config, read ? latestOf(read) : null, read?.available ?? true, refused, t)
+					: null,
+			problem: preview ? t("rolePlay.preview") : read ? null : t("rolePlay.unread"),
+		};
+	}
 	// Required training.
 	if (activity.type === "acknowledgement") {
 		const description = text(config.description);
@@ -3013,6 +3053,15 @@ export async function lessonPage(context: PageContext): Promise<PageResult<Lesso
 						] as const,
 				),
 			),
+			Promise.all(
+				ofType("role_play").map(
+					async (activity) =>
+						[
+							activity.id,
+							await listRolePlays(enrollmentId, activity.id).catch(() => undefined),
+						] as const,
+				),
+			),
 		]);
 	// Progress: what came with the enrollment, unless something may have changed
 	// it since: a form, or a provider's course, where what the user did is read
@@ -3095,6 +3144,7 @@ export async function lessonPage(context: PageContext): Promise<PageResult<Lesso
 	let discussionProblem: { error: string; typed: DiscussionView["typed"] } | null = null;
 	let tutorProblem: TutorProblem | null = null;
 	let liveRefused: { activityId: string; text: string } | null = null;
+	let rolePlayProblem: RolePlayProblem | null = null;
 	// Files over the hand-in's limit are refused before the form is read, so
 	// this server never holds them: the form names its activity in its address.
 	const oversize = context.request.method === "POST" && handInFormTooLarge(context.request);
@@ -3139,6 +3189,15 @@ export async function lessonPage(context: PageContext): Promise<PageResult<Lesso
 		if ("redirect" in done) return respond(context.redirect(done.redirect, 303));
 		if ("response" in done) return respond(done.response);
 		tutorProblem = done;
+	} else if (form && isRolePlayForm(form)) {
+		const activity = ofType("role_play").find((item) => item.id === form.get("activityId"));
+		if (!activity) return notFound(context);
+		const { locals, request } = context;
+		const next = `${here}#${activity.id}`;
+		const done = await rolePlayAction(enrollment.id, activity, form, next, locals.t, request);
+		if ("redirect" in done) return respond(context.redirect(done.redirect, 303));
+		if ("response" in done) return respond(done.response);
+		rolePlayProblem = done;
 	} else if (form) {
 		const activity = activities.find((item) => item.id === form.get("activityId"));
 		if (!activity) return notFound(context);
@@ -3207,10 +3266,9 @@ export async function lessonPage(context: PageContext): Promise<PageResult<Lesso
 		}
 	}
 
-	const [[labList, resultList, liveStates, handInList], progress] = await Promise.all([
-		together?.[1] ?? ofKinds(),
-		together?.[0] ?? syncedProgress(),
-	]);
+	const [[labList, resultList, liveStates, handInList, rolePlayList], progress] = await Promise.all(
+		[together?.[1] ?? ofKinds(), together?.[0] ?? syncedProgress()],
+	);
 	const labs = new Map(labList);
 	// Each practice task's start link, and its latest result for this enrollment.
 	const practices = new Map<string, PracticeState>(
@@ -3326,6 +3384,7 @@ export async function lessonPage(context: PageContext): Promise<PageResult<Lesso
 					providerProblems,
 					{ states: liveStates, here, refused: liveRefused },
 					{ lists: new Map(handInList), problem: handInProblem },
+					{ lists: new Map(rolePlayList), problem: rolePlayProblem },
 				),
 			)
 			.filter((view) => view !== null),

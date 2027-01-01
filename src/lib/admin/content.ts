@@ -1,5 +1,9 @@
 import { clockTime } from "../metadata";
-import type { LiveSession } from "../monopane";
+import type { LiveSession, RolePlay, RolePlayTurn } from "../monopane";
+import type { PageContext, PageResult, RolePlayView } from "../pages";
+import { pictureFocus, withFocus } from "../picture";
+import { packageLessons } from "../progress";
+import { isRolePlayForm, refusalText, rolePlayTalk } from "../role-play";
 /**
  * The course editor: what the pages under /admin/courses do.
  *
@@ -14,9 +18,7 @@ import type { LiveSession } from "../monopane";
  * made of activities. Each of the four has its own "published" switch, and a
  * user only sees something when it and everything above it is published.
  */
-import type { PageContext, PageResult } from "../pages";
-import { pictureFocus, withFocus } from "../picture";
-import { packageLessons } from "../progress";
+import { renderText } from "../text";
 import { httpsOrLocal } from "../video";
 import { type AdminApi, AdminRequestFailed } from "./api";
 import { type ReviewerChoice, reviewerChoices } from "./grading";
@@ -117,6 +119,7 @@ interface ApiActivity {
 		| "lab"
 		| "practice"
 		| "hand_in"
+		| "role_play"
 		| "acknowledgement"
 		| "provider"
 		| "live_session";
@@ -1241,6 +1244,7 @@ export const ACTIVITY_TYPES: { value: ActivityType; label: string }[] = [
 	{ value: "embed", label: "Embedded page" },
 	{ value: "quiz", label: "Quiz" },
 	{ value: "hand_in", label: "Hand-in" },
+	{ value: "role_play", label: "Role-play" },
 	{ value: "scorm", label: "SCORM package" },
 	{ value: "live_session", label: "Live session" },
 ];
@@ -1325,6 +1329,7 @@ function activitySummary(activity: ApiActivity): string {
 		return `${words} ${words === 1 ? "word" : "words"}`;
 	}
 	if (activity.type === "hand_in") return gradedText(config);
+	if (activity.type === "role_play") return `With ${stringOf(config.characterName)}`;
 	return stringOf(config.url);
 }
 
@@ -1537,6 +1542,10 @@ export interface ActivityData extends AdminPage {
 	reviewers: ReviewerChoice[];
 	/** A hand-in's settings as facts, for someone who may not change them; null for the other kinds. */
 	handInFacts: { name: string; value: string }[] | null;
+	/** The courses a role-play may take as background; empty for the other kinds. */
+	backgrounds: { value: string; label: string }[];
+	/** A saved role-play's try and how often people did it; null for the other kinds. */
+	rolePlay: { view: RolePlayView; carried: Record<string, string>; use: string | null } | null;
 }
 
 /** What Monopane says of a SCORM package (getScormPackage). */
@@ -1948,7 +1957,93 @@ function configFromForm(form: FormData, type: string): Record<string, unknown> {
 		return { description: optional(form, "description"), emails: form.get("emails") === "on" };
 	}
 	if (type === "hand_in") return handInSettings(form);
+	if (type === "role_play") return rolePlaySettings(form);
 	throw new AdminRequestFailed(400, "Choose what kind of activity this is.");
+}
+
+/** How hard a role-play's character is. */
+export const ROLE_PLAY_DIFFICULTIES = [
+	{ value: "easy_going", label: "Easy-going", hint: "Friendly, and quick to agree." },
+	{ value: "neutral", label: "Neutral", hint: "Fair, and wants a reason." },
+	{ value: "difficult", label: "Difficult", hint: "Impatient and doubtful, never abusive." },
+];
+
+/** What a new role-play's form starts with: a whole one, to change, never an empty page. */
+const ROLE_PLAY_EXAMPLE = {
+	title: "A customer who wants to cancel",
+	situation:
+		"Sam runs support at a company of 40 people that pays for your product. Last week an import failed twice and nobody answered Sam's ticket for three days. Sam has asked for a call.",
+	userRole: "The account manager who looks after Sam's company",
+	goal: "Understand what went wrong for Sam, and agree on one next step.",
+	characterName: "Sam",
+	character:
+		"Head of support, direct and short of time. Annoyed about the silence more than about the failed import. Would stay if someone owned the problem and gave a date. Does not say so unless asked.",
+	difficulty: "neutral",
+	opening: "Thanks for calling. I'll be honest, I'm ready to cancel.",
+	criteria: [
+		"Asks what happened before offering anything",
+		"Says sorry for the three days without an answer",
+		"Offers one next step, with a date",
+	].join("\n"),
+	maxTurns: "10",
+};
+
+/** A role-play's settings from its form; what good looks like is one line each. */
+export function rolePlaySettings(form: FormData): Record<string, unknown> {
+	return {
+		situation: text(form, "situation"),
+		userRole: text(form, "userRole"),
+		goal: text(form, "goal"),
+		characterName: text(form, "characterName"),
+		character: text(form, "character"),
+		difficulty: text(form, "difficulty") || "neutral",
+		opening: text(form, "opening"),
+		criteria: text(form, "criteria")
+			.split("\n")
+			.map((line) => line.trim())
+			.filter(Boolean),
+		maxTurns: whole(form, "maxTurns"),
+		backgroundCourseId: optional(form, "backgroundCourseId"),
+	};
+}
+
+/**
+ * The try on a role-play's own page: the same conversation a person has, with
+ * the version last saved. Nothing of it is kept: the page carries it.
+ */
+async function tryOut(
+	api: AdminApi,
+	{ id, config }: ApiActivity,
+	form: FormData,
+): Promise<{
+	latest: Parameters<typeof rolePlayTalk>[1];
+	problem: { code: string; typed: string } | null;
+}> {
+	const maxTurns = typeof config.maxTurns === "number" ? config.maxTurns : 10;
+	const turns: RolePlayTurn[] = JSON.parse(text(form, "turns") || "[]");
+	const left = Number(text(form, "left"));
+	const latest = { id: "try", status: "open" as const, turns, turnsLeft: left, feedback: null };
+	const task = text(form, "do");
+	if (task === "role-play-start") {
+		return { latest: { ...latest, turns: [], turnsLeft: maxTurns }, problem: null };
+	}
+	const typed = text(form, "body");
+	const message = task === "role-play-end" ? undefined : typed;
+	if (message === "") return { latest, problem: { code: "NOTHING_SAID", typed } };
+	try {
+		const answer = await api.send<Pick<RolePlay, "turns" | "turnsLeft" | "feedback">>(
+			"POST",
+			`/activities/${id}/role-play-tries`,
+			{ turns, message },
+		);
+		return {
+			latest: { id: "try", status: message === undefined ? "finished" : "open", ...answer },
+			problem: null,
+		};
+	} catch (failure) {
+		if (!(failure instanceof AdminRequestFailed)) throw failure;
+		return { latest, problem: { code: failure.code ?? "", typed } };
+	}
 }
 
 /** What may be handed in, as the form's choice says it. */
@@ -2047,6 +2142,16 @@ function activityValues(activity: ApiActivity): Record<string, string> {
 		passMark: typeof config.passMark === "number" ? String(config.passMark) : "",
 		buttonLabel: stringOf(config.buttonLabel),
 		imageUrl: stringOf(config.imageUrl),
+		situation: stringOf(config.situation),
+		userRole: stringOf(config.userRole),
+		goal: stringOf(config.goal),
+		characterName: stringOf(config.characterName),
+		character: stringOf(config.character),
+		difficulty: stringOf(config.difficulty) || "neutral",
+		opening: stringOf(config.opening),
+		criteria: stringList(config.criteria).join("\n"),
+		maxTurns: typeof config.maxTurns === "number" ? String(config.maxTurns) : "10",
+		backgroundCourseId: stringOf(config.backgroundCourseId),
 		height: typeof config.height === "number" ? String(config.height) : "",
 		passPercent: String(Math.round(threshold * 100)),
 		maxAttempts: typeof config.maxAttempts === "number" ? String(config.maxAttempts) : "",
@@ -2081,9 +2186,14 @@ export function activityPage(context: PageContext): Promise<PageResult<ActivityD
 			return activity;
 		};
 
+		let tried: Awaited<ReturnType<typeof tryOut>> | null = null;
 		const result = await handle(context, async (form) => {
 			const action = text(form, "do");
 			if (action === "video-address") return videoAddress(api, form, lessonId);
+			if (isRolePlayForm(form)) {
+				tried = await tryOut(api, await readActivity(), form);
+				return {};
+			}
 			await takeVideo(api, form);
 			await takeCaptions(api, form, lessonId);
 			if (action === "add-activity") {
@@ -2122,6 +2232,14 @@ export function activityPage(context: PageContext): Promise<PageResult<ActivityD
 						context,
 						activityPath(courseId, lessonId, activity.id),
 						"SCORM package added as a draft. Upload its zip below.",
+					);
+				}
+				if (activity.type === "role_play") {
+					return go(
+						context,
+						activityPath(courseId, lessonId, activity.id),
+						"Role-play added as a draft. Try it below.",
+						"try",
 					);
 				}
 				return activity.type === "quiz"
@@ -2176,6 +2294,14 @@ export function activityPage(context: PageContext): Promise<PageResult<ActivityD
 					),
 				);
 			}
+			if (activity.type === "role_play") {
+				return go(
+					context,
+					activityPath(courseId, lessonId, activityId),
+					live("Role-play saved", shown),
+					"try",
+				);
+			}
 			return activity.type === "quiz"
 				? go(context, activityPath(courseId, lessonId, activityId), live("Quiz saved", shown))
 				: go(context, lessonHref, live(`${TYPE_LABELS[activity.type]} saved`, shown), activityId);
@@ -2191,6 +2317,13 @@ export function activityPage(context: PageContext): Promise<PageResult<ActivityD
 			error: result.error,
 			minutesLeft: minutesLeft(session.expires),
 		};
+		const backgroundsFor = async (type: string) =>
+			type === "role_play"
+				? (await api.all<ApiCourse>("/courses")).map(({ id, title }) => ({
+						value: id,
+						label: title,
+					}))
+				: [];
 
 		if (making) {
 			const asked = context.url.searchParams.get("type") ?? result.typed?.type ?? "";
@@ -2204,6 +2337,7 @@ export function activityPage(context: PageContext): Promise<PageResult<ActivityD
 				published: false,
 				state: "draft",
 				values: result.typed ?? {
+					...(asked === "role_play" ? ROLE_PLAY_EXAMPLE : {}),
 					newTab: "on",
 					passPercent: "70",
 					kind: "multiple_choice",
@@ -2218,6 +2352,8 @@ export function activityPage(context: PageContext): Promise<PageResult<ActivityD
 				scheduleHref: null,
 				reviewers: asked === "hand_in" ? await reviewerChoices(api, []) : [],
 				handInFacts: null,
+				backgrounds: await backgroundsFor(asked),
+				rolePlay: null,
 			};
 		}
 
@@ -2292,8 +2428,49 @@ export function activityPage(context: PageContext): Promise<PageResult<ActivityD
 							},
 						]
 					: null,
+			backgrounds: await backgroundsFor(activity.type),
+			rolePlay:
+				activity.type === "role_play" ? await rolePlayShown(context, api, activity, tried) : null,
 		};
 	});
+}
+
+/** A saved role-play as its page tries it, with how often people did it. */
+async function rolePlayShown(
+	context: PageContext,
+	api: AdminApi,
+	activity: ApiActivity,
+	tried: Awaited<ReturnType<typeof tryOut>> | null,
+): Promise<ActivityData["rolePlay"]> {
+	const { t } = context.locals;
+	const name = stringOf(activity.config.characterName);
+	const problem = tried?.problem
+		? { error: refusalText(tried.problem.code, name, t), typed: tried.problem.typed }
+		: null;
+	const use = await api
+		.get<{ started: number; messages: number; finished: number }>(
+			`/activities/${activity.id}/role-play-use`,
+		)
+		.catch(() => null);
+	return {
+		view: {
+			id: activity.id,
+			type: "role_play",
+			title: activity.title,
+			done: false,
+			lang: null,
+			html: renderText(stringOf(activity.config.situation), t),
+			talk: rolePlayTalk(activity.config, tried?.latest ?? null, true, problem, t),
+			problem: null,
+		},
+		carried: {
+			turns: JSON.stringify(tried?.latest?.turns ?? []),
+			left: String(tried?.latest?.turnsLeft ?? ""),
+		},
+		use:
+			use &&
+			`Started ${plural(use.started, "time", "times")} and finished ${plural(use.finished, "time", "times")}, with ${plural(use.messages, "message", "messages")}.`,
+	};
 }
 
 // --- One question of a quiz -------------------------------------------------

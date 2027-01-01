@@ -518,6 +518,14 @@ function fieldsOf(kind: PartKind, type: string | null): FieldSpec[] {
 			config("confirmLabel", "Button text", "input"),
 		],
 		lab: [config("description", "What to do", "textarea")],
+		role_play: [
+			config("situation", "Situation", "rich"),
+			config("userRole", "Who the person is", "textarea"),
+			config("goal", "Their goal", "textarea"),
+			config("characterName", "The character's name", "input"),
+			config("opening", "What the character says first", "textarea"),
+			config("criteria", "What good looks like", "lines"),
+		],
 		practice: [config("description", "What to do", "textarea")],
 	};
 	return [TITLE, ...(byType[type ?? ""] ?? [])];

@@ -32,6 +32,7 @@ export const aiBudgetLink = (message: string | undefined) =>
 const FEATURES: Record<string, string> = {
 	branding: "Import brand",
 	tutor: "Tutor",
+	role_play: "Role-plays",
 	drafting: "Drafting courses",
 	translation: "Translating courses",
 	rehearsal: "Rehearsing courses",
@@ -131,7 +132,7 @@ export function aiBudgetPage(context: PageContext): Promise<PageResult<AiBudgetD
 				? "Uses the team's"
 				: budget.tutor.monthlyLimit > 0
 					? `${dollars(budget.tutor.monthlyLimit)} a month`
-					: "None: the tutor is off",
+					: "None: the tutor and role-plays are off",
 			shared: !budget.tutor,
 			budget:
 				budget.monthlyLimit > 0
@@ -140,10 +141,10 @@ export function aiBudgetPage(context: PageContext): Promise<PageResult<AiBudgetD
 						? "None"
 						: "None: these features are off",
 			spent: budget.tutor
-				? `Spent in ${month}: ${dollars(budget.spent).toLowerCase()} by your team's features, ${dollars(budget.tutor.spent).toLowerCase()} by the tutor`
+				? `Spent in ${month}: ${dollars(budget.spent).toLowerCase()} by your team's features, ${dollars(budget.tutor.spent).toLowerCase()} by the tutor and role-plays`
 				: `${dollars(budget.spent)} spent in ${month}`,
 			included: included
-				? `${dollars(included.left)} of the ${dollars(included.amount)} of AI included for your organization is left this month. The features your team uses take from it first, then from their budget; the tutor never does.`
+				? `${dollars(included.left)} of the ${dollars(included.amount)} of AI included for your organization is left this month. The features your team uses take from it first, then from their budget; the tutor and role-plays never do.`
 				: null,
 			includedColumn: included !== null || usage.lines.some((line) => line.included),
 			features: [...costs].map(([feature, sum]) => ({

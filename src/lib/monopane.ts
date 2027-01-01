@@ -2875,6 +2875,103 @@ export async function suggestTutorQuestions(
 	return result.data ?? result.error?.error?.code ?? String(result.response?.status ?? 0);
 }
 
+// --- Role-plays: a conversation with a character an AI plays ---------------------
+
+export interface RolePlayTurn {
+	message: string;
+	reply: string;
+	/** Where the character did not answer: someone needs help, or asked whether it is an AI. */
+	kind?: "care" | "ai";
+}
+
+export interface RolePlay {
+	id: string;
+	number: number;
+	status: "open" | "finished";
+	turns: RolePlayTurn[];
+	turnsLeft: number;
+	/** Null until it is written; empty when nothing was said. */
+	feedback:
+		| {
+				criterion: string;
+				outcome: "did" | "missed" | "unclear";
+				comment: string;
+				quote: string | null;
+		  }[]
+		| null;
+}
+
+export interface RolePlays {
+	/** The person's of the last 30 days, newest first. */
+	data: RolePlay[];
+	/** Whether the character can answer now: false once the AI budget is used up. */
+	available: boolean;
+}
+
+/** One role-play request. Newer than the SDK this site has. */
+async function rolePlayPost<T>(
+	path: string,
+	body?: Record<string, unknown>,
+	stream = false,
+): Promise<T | string> {
+	const result = await client.post<{ 200: T }, { 409: { error: { code: string } } }>({
+		security: [{ scheme: "bearer", type: "http" }],
+		url: `/projects/{projectId}/enrollments${path}`,
+		path: { projectId: project() },
+		body,
+		headers: {
+			"Content-Type": "application/json",
+			...(stream ? { Accept: "text/event-stream" } : {}),
+		},
+		parseAs: stream ? "stream" : "json",
+	});
+	if (result.response?.ok) return result.data as T;
+	return result.error?.error?.code ?? String(result.response?.status ?? 0);
+}
+
+const of = (enrollmentId: string) => `/${encodeURIComponent(enrollmentId)}`;
+
+export async function listRolePlays(
+	enrollmentId: string,
+	activityId: string,
+): Promise<RolePlays | undefined> {
+	const result = await client.get<{ 200: RolePlays }>({
+		security: [{ scheme: "bearer", type: "http" }],
+		url: "/projects/{projectId}/enrollments/{enrollmentId}/activities/{activityId}/role-plays",
+		path: { projectId: project(), enrollmentId, activityId },
+	});
+	return result.data;
+}
+
+/** Starts a conversation, or gives the open one; else the refusal's code. */
+export const startRolePlay = (enrollmentId: string, activityId: string) =>
+	rolePlayPost<RolePlay>(
+		`${of(enrollmentId)}/activities/${encodeURIComponent(activityId)}/role-plays`,
+	);
+
+/** Null once answered, else the refusal's code; with `stream`, the answer as it is written. */
+export async function sendRolePlayMessage(
+	enrollmentId: string,
+	rolePlayId: string,
+	body: { message: string; language?: string },
+	stream = false,
+): Promise<string | ReadableStream<Uint8Array> | null> {
+	const path = `${of(enrollmentId)}/role-plays/${encodeURIComponent(rolePlayId)}/messages`;
+	const answer = await rolePlayPost<ReadableStream<Uint8Array>>(path, body, stream);
+	return typeof answer === "string" || stream ? answer : null;
+}
+
+/** Null once it is ended with what feedback there is, else the refusal's code. */
+export async function finishRolePlay(
+	enrollmentId: string,
+	rolePlayId: string,
+	language?: string,
+): Promise<string | null> {
+	const path = `${of(enrollmentId)}/role-plays/${encodeURIComponent(rolePlayId)}/finish`;
+	const answer = await rolePlayPost<RolePlay>(path, { language });
+	return typeof answer === "string" ? answer : null;
+}
+
 // --- A person's own learning plans -------------------------------------------------
 // Newer than the SDK this site has, so asked by their address.
 

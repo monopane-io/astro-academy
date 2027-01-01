@@ -735,6 +735,56 @@ export default {
 	"handIn.unavailable": "No se pudo entregar tu trabajo en este momento. Inténtalo de nuevo.",
 	"handIn.unread": "Tu trabajo no se puede leer en este momento.",
 	"handIn.preview": "Solo entrega trabajos quien está inscrito en el curso.",
+	"rolePlay.you": "Quién eres",
+	"rolePlay.goal": "Tu objetivo",
+	"rolePlay.private":
+		"Solo tú puedes leer esta conversación y sus comentarios. Se eliminan a los 30 días. Nuestro equipo ve que la hiciste y cuántas veces, nunca las palabras.",
+	"rolePlay.tryPrivate": "No se guarda nada de lo que escribas aquí.",
+	"rolePlay.ai": "A {name} lo interpreta una IA, que puede equivocarse.",
+	"rolePlay.start": "Empezar la conversación",
+	"rolePlay.conversation": "Tu conversación con {name}",
+	"rolePlay.said": "Tú",
+	"rolePlay.site": "Fuera del juego de rol",
+	"rolePlay.care":
+		"Dejemos aquí el juego de rol. Lo que has escrito suena serio, y tú importas más que este ejercicio. Si estás en peligro ahora, llama al número de emergencias de tu zona. Soy una IA y no soy la ayuda adecuada para esto: lo es una persona. Lo que has escrito no se guarda aquí.",
+	"rolePlay.careLink":
+		"Para hablar con alguien, {link} reúne líneas de ayuda gratuitas en tu país.",
+	"rolePlay.isAi":
+		"Soy una IA que interpreta un personaje en un ejercicio, no una persona real. Sigue cuando quieras.",
+	"rolePlay.answering": "{name} está respondiendo…",
+	"rolePlay.box": "¿Qué le dices a {name}?",
+	"rolePlay.left": { one: "Queda {count} mensaje", other: "Quedan {count} mensajes" },
+	"rolePlay.say": "Decirlo",
+	"rolePlay.writing": "Leyendo la conversación y escribiendo tus comentarios. Tarda unos segundos.",
+	"rolePlay.over":
+		"Has usado todos los mensajes. Termina la conversación para ver tus comentarios.",
+	"rolePlay.end": "Terminar y ver los comentarios",
+	"rolePlay.budget":
+		"La IA ha agotado el cupo de este mes, así que ahora nadie puede responder. Puedes terminar esto sin la conversación.",
+	"rolePlay.budgetOpen":
+		"La IA ha agotado el cupo de este mes, así que {name} no puede responder ahora. Puedes terminar aquí la conversación, por ahora sin comentarios.",
+	"rolePlay.endWithout": "Terminar la conversación",
+	"rolePlay.finishWithout": "Terminar sin ella",
+	"rolePlay.feedback": "Tus comentarios",
+	"rolePlay.feedbackLater": "Has terminado. Ahora no se han podido escribir tus comentarios.",
+	"rolePlay.getFeedback": "Obtener tus comentarios",
+	"rolePlay.noFeedback": "Has terminado sin decir nada, así que no hay comentarios.",
+	"rolePlay.feedbackNote":
+		"Escritos por una IA a partir de esta conversación; pueden tener errores. Son para ti: no cambian que hayas terminado.",
+	"rolePlay.did": "Lo hiciste",
+	"rolePlay.missed": "Para la próxima vez",
+	"rolePlay.unclear": "Difícil de decir",
+	"rolePlay.again": "Intentar de nuevo",
+	"rolePlay.notNow": "{name} no ha podido responder ahora. Inténtalo de nuevo en un momento.",
+	"rolePlay.tooMany": "Has enviado muchos mensajes en poco tiempo. Inténtalo más tarde.",
+	"rolePlay.tooLong": "Dilo en 1000 caracteres o menos.",
+	"rolePlay.writeFirst": "Escribe primero lo que quieres decir.",
+	"rolePlay.changed":
+		"Esta conversación siguió o terminó en otra ventana. Vuelve a cargar la página para verla.",
+	"rolePlay.unread":
+		"Este juego de rol no se puede mostrar ahora. Inténtalo de nuevo en un momento.",
+	"rolePlay.preview":
+		"La conversación solo empieza para quien está inscrito en el curso. Pruébala en la página de la actividad.",
 	"liveSession.zone": "hora de {zone}",
 	"liveSession.when": "{day}, de {start} a {end}, {zone}",
 	"liveSession.dayAndTime": "{day}, {time}",

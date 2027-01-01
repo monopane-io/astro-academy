@@ -518,7 +518,7 @@ publish button reads "Submit for review" for someone who may not approve
 
 A preview as a learner (`/admin/courses/<id>/preview`) is drawn with the user
 pages' own layouts and blocks, so it looks exactly as a learner's page does;
-`Activity`, `Quiz`, `Lab`, `HandIn`, `Acknowledgement` and `LiveSession` take
+`Activity`, `Quiz`, `Lab`, `HandIn`, `RolePlay`, `Acknowledgement` and `LiveSession` take
 `preview`, which shows the buttons a learner would press, turned off.
 
 ### Blocks for the user pages
@@ -607,7 +607,17 @@ a quiet box, each file as a link through the site), then once graded an Alert
 with the headline and the points and the feedback as plain text, never who
 graded; the form (a text box and a file field, posted to the lesson and sent
 on by the site's server, so it works without script) until the work passes,
-and earlier hand-ins folded under "Earlier"; `Acknowledgement`: a statement the user
+and earlier hand-ins folded under "Earlier"; `RolePlay`: a conversation with a
+character an AI plays: the situation, "Who you are" and "Your goal"; before it
+starts, the line saying who can read it and that it is an AI, beside the one
+primary button; then the conversation, the person's words on the right and the
+character's on the left with their names above, one box, how many messages are
+left and "End and see feedback"; then the feedback, a row per thing on the
+author's list as `Practice` draws an answer, with the words it is based on,
+and "Try again"; where someone needs help, an Alert in the site's own words
+takes the character's place; with the AI budget used up, "Finish without it".
+It works without script, and the admin area's Try it is the same block;
+`Acknowledgement`: a statement the user
 confirms, set apart in a quiet box under what to read first, with one
 secondary button in the activity's own words ("I confirm"); the statement is
 sent back exactly as shown, and once confirmed the header says when),

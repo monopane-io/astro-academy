@@ -21,7 +21,7 @@ if (response) return response;
 	<Notice done={data.done} error={data.error} />
 	<PageHeader
 		title="AI budget"
-		description="What AI may spend each month. One budget is for what your team uses: drafting, rebuilding, translating and rehearsing courses, and keeping lessons up to date. The other is the AI tutor's own. Each stops once its budget is spent, until the next month or a higher budget."
+		description="What AI may spend each month. One budget is for what your team uses: drafting, rebuilding, translating and rehearsing courses, and keeping lessons up to date. The other is what people use as they learn: the AI tutor and role-plays. Each stops once its budget is spent, until the next month or a higher budget."
 	/>
 	<Tabs label="Settings" items={settingsTabs(Astro.url.pathname)} />
 	{data.included && <Alert class="mb-6" data-ai-included>{data.included}</Alert>}
@@ -44,7 +44,7 @@ if (response) return response;
 					hint={data.included ? "0 for no budget: these features stop when the included AI is used up. Amounts are what the AI models cost at their list price." : "0 turns these features off. Amounts are what the AI models cost at their list price."}
 				/>
 				<Field
-					label="Tutor, US dollars a month"
+					label="Tutor and role-plays, US dollars a month"
 					name="tutorMonthlyLimit"
 					type="number"
 					inputmode="decimal"
@@ -55,7 +55,7 @@ if (response) return response;
 					narrow
 					value={data.tutorValue}
 					error={data.errors.tutorMonthlyLimit}
-					hint={data.shared ? "The tutor uses your team's budget until you set one of its own. 0 turns it off." : "0 turns the tutor off. Nothing else uses this budget."}
+					hint={data.shared ? "The tutor and role-plays use your team's budget until you set one for them. 0 turns both off." : "0 turns both off. Nothing else uses this budget."}
 				/>
 				<Button slot="actions" variant="primary" type="submit">
 					Save
@@ -67,7 +67,7 @@ if (response) return response;
 					class="max-w-form"
 					items={[
 						{ name: "Your team", value: data.budget },
-						{ name: "Tutor", value: data.tutorBudget },
+						{ name: "Tutor and role-plays", value: data.tutorBudget },
 					]}
 					data-ai-budget-settings
 				/>

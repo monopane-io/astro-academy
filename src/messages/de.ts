@@ -747,6 +747,60 @@ export default {
 		"Deine Arbeit konnte gerade nicht abgegeben werden. Versuch es noch einmal.",
 	"handIn.unread": "Deine Arbeit dazu kann gerade nicht gelesen werden.",
 	"handIn.preview": "Arbeiten gibt nur ab, wer im Kurs eingeschrieben ist.",
+	"rolePlay.you": "Wer Sie sind",
+	"rolePlay.goal": "Ihr Ziel",
+	"rolePlay.private":
+		"Nur Sie können dieses Gespräch und die Rückmeldung dazu lesen. Beides wird nach 30 Tagen gelöscht. Unser Team sieht, dass und wie oft Sie es gemacht haben, nie die Worte.",
+	"rolePlay.tryPrivate": "Nichts, was Sie hier schreiben, wird gespeichert.",
+	"rolePlay.ai": "{name} wird von einer KI gespielt, die sich irren kann.",
+	"rolePlay.start": "Gespräch beginnen",
+	"rolePlay.conversation": "Ihr Gespräch mit {name}",
+	"rolePlay.said": "Sie",
+	"rolePlay.site": "Außerhalb des Rollenspiels",
+	"rolePlay.care":
+		"Lassen wir das Rollenspiel hier. Was Sie geschrieben haben, klingt ernst, und Sie sind wichtiger als diese Übung. Wenn Sie jetzt in Gefahr sind, rufen Sie den Notruf an Ihrem Ort an. Ich bin eine KI und nicht die richtige Hilfe dafür: Das ist ein Mensch. Was Sie geschrieben haben, wird hier nicht gespeichert.",
+	"rolePlay.careLink":
+		"Wenn Sie mit jemandem sprechen möchten: {link} nennt kostenlose Hilfsangebote in Ihrem Land.",
+	"rolePlay.isAi":
+		"Ich bin eine KI, die in einer Übung eine Figur spielt, kein echter Mensch. Machen Sie weiter, wann immer Sie möchten.",
+	"rolePlay.answering": "{name} antwortet…",
+	"rolePlay.box": "Was sagen Sie zu {name}?",
+	"rolePlay.left": { one: "Noch {count} Nachricht", other: "Noch {count} Nachrichten" },
+	"rolePlay.say": "Sagen",
+	"rolePlay.writing":
+		"Das Gespräch wird gelesen und Ihre Rückmeldung geschrieben. Das dauert ein paar Sekunden.",
+	"rolePlay.over":
+		"Sie haben alle Nachrichten verbraucht. Beenden Sie das Gespräch, um Ihre Rückmeldung zu sehen.",
+	"rolePlay.end": "Beenden und Rückmeldung ansehen",
+	"rolePlay.budget":
+		"Die KI hat ihr Kontingent für diesen Monat aufgebraucht, deshalb kann gerade niemand antworten. Sie können dies ohne das Gespräch abschließen.",
+	"rolePlay.budgetOpen":
+		"Die KI hat ihr Kontingent für diesen Monat aufgebraucht, deshalb kann {name} gerade nicht antworten. Sie können das Gespräch hier beenden, vorerst ohne Rückmeldung.",
+	"rolePlay.endWithout": "Gespräch beenden",
+	"rolePlay.finishWithout": "Ohne Gespräch abschließen",
+	"rolePlay.feedback": "Ihre Rückmeldung",
+	"rolePlay.feedbackLater":
+		"Sie haben dies abgeschlossen. Ihre Rückmeldung konnte gerade nicht geschrieben werden.",
+	"rolePlay.getFeedback": "Rückmeldung abrufen",
+	"rolePlay.noFeedback":
+		"Sie haben dies abgeschlossen, ohne etwas zu sagen, deshalb gibt es keine Rückmeldung.",
+	"rolePlay.feedbackNote":
+		"Von KI anhand dieses Gesprächs verfasst und möglicherweise fehlerhaft. Sie ist für Sie: Am Abschluss ändert sie nichts.",
+	"rolePlay.did": "Gemacht",
+	"rolePlay.missed": "Fürs nächste Mal",
+	"rolePlay.unclear": "Schwer zu sagen",
+	"rolePlay.again": "Erneut versuchen",
+	"rolePlay.notNow": "{name} konnte gerade nicht antworten. Versuchen Sie es gleich noch einmal.",
+	"rolePlay.tooMany":
+		"Sie haben in kurzer Zeit viele Nachrichten gesendet. Versuchen Sie es später noch einmal.",
+	"rolePlay.tooLong": "Sagen Sie es in höchstens 1.000 Zeichen.",
+	"rolePlay.writeFirst": "Schreiben Sie zuerst, was Sie sagen möchten.",
+	"rolePlay.changed":
+		"Dieses Gespräch wurde in einem anderen Fenster fortgesetzt oder beendet. Laden Sie die Seite neu, um es zu sehen.",
+	"rolePlay.unread":
+		"Dieses Rollenspiel kann gerade nicht angezeigt werden. Versuchen Sie es gleich noch einmal.",
+	"rolePlay.preview":
+		"Das Gespräch beginnt nur für Personen, die im Kurs eingeschrieben sind. Probieren Sie es auf der Seite der Aktivität aus.",
 	"liveSession.zone": "Ortszeit {zone}",
 	"liveSession.when": "{day}, {start} bis {end}, {zone}",
 	"liveSession.dayAndTime": "{day}, {time}",
