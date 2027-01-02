@@ -33,6 +33,7 @@ const FEATURES: Record<string, string> = {
 	branding: "Import brand",
 	tutor: "Tutor",
 	role_play: "Role-plays",
+	lab: "AI labs",
 	drafting: "Drafting courses",
 	translation: "Translating courses",
 	rehearsal: "Rehearsing courses",
