@@ -122,6 +122,15 @@ describe("the agent's page", () => {
 		expect([cancelled?.method, rest]).toEqual(["DELETE", []]);
 	});
 
+	it("says which step was written before someone changed the same thing, whatever its title", async () => {
+		const said =
+			'Step 1 was written before someone changed the course "API tokens". Cancel the plan and ask again';
+		const refused = refusal(409, said, "STEP_OUTDATED");
+		monopane({ ...answers, "POST /assistant/plans/asp_1/approve": refused }, MAY);
+		const form = { do: "approve-plan", plan: "asp_1", chat: "asc_1", version: "0" };
+		expect((await agentPage(adminPage(PATH, { form }))).data?.error).toBe(said);
+	});
+
 	it("shows what was left out in the console, and leaves a plan with a file to it", async () => {
 		const plan = {
 			...message.plan,

@@ -142,8 +142,11 @@ export function adminApi(config: Config, session: AdminSession): AdminApi {
 					? APPROVAL_REQUIRED
 					: reply?.error?.code === "NAMES_HIDDEN"
 						? NAMES_HIDDEN
-						: // In plain words: Monopane's own message is written for whoever calls it.
-							plainRefusal(response.status, typeof message === "string" ? message : null),
+						: reply?.error?.code === "STEP_OUTDATED" && typeof message === "string"
+							? // Plain already, but for the title someone gave what it names ("API keys").
+								message
+							: // In plain words: Monopane's own message is written for whoever calls it.
+								plainRefusal(response.status, typeof message === "string" ? message : null),
 				refusedFields(reply?.error?.details),
 				typeof reply?.error?.code === "string" ? reply.error.code : null,
 				reply?.error?.details ?? null,
