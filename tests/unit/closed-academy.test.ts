@@ -22,6 +22,8 @@ describe("a closed academy", () => {
 			"/admin/settings",
 			"/credentials/ABC-123",
 			"/credentials/ABC-123/open-badge.jwt",
+			"/certifications/awards/ABC-123",
+			"/certifications/awards/ABC-123/open-badge.jwt",
 			"/review/rvw_token",
 		]) {
 			expect(staysOpen(path), path).toBe(true);
@@ -39,6 +41,7 @@ describe("a closed academy", () => {
 			"/administrator",
 			"/sign-in-elsewhere",
 			"/credentials",
+			"/certifications/crt_1",
 		]) {
 			expect(staysOpen(path), path).toBe(false);
 		}

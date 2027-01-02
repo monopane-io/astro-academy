@@ -523,6 +523,52 @@ let tourQuiz: { courseId: string; path: string; id: string } | null = null;
 // and the company's people with its sign-in and reports (#1060): the same
 // kinds of page as the reports and People, so checked by address after the walks.
 let narrowedReports: string[] = [];
+/**
+ * A published certification and someone on their way (#1428): they earned it
+ * by proof and can renew it, which asks for more proof and for credits; what
+ * they sent themselves waits for a reviewer. With `approval`, they wait for a
+ * lead's approval instead.
+ */
+async function certificationOf(request: APIRequestContext, userId: string, approval = false) {
+	const all = (...of: unknown[]) => ({ type: "group", need: "all", of });
+	const exam = { type: "proof", name: "Vendor exam" };
+	const credits = { type: "credits", total: 10, categories: [{ name: "Events", min: 2 }] };
+	const { id } = await api<{ id: string }>(request, "POST", "/certifications", {
+		name: approval ? "Team lead" : "Platform administrator",
+		description: "For the people who run the platform.",
+		draft: {
+			earn: approval ? all(exam, { type: "approval", reviewer: "Lead" }) : all(exam),
+			term: { type: "months", months: 12 },
+			renewal: { opensMonthsBefore: 11, requirements: all(exam, credits) },
+			graceDays: 14,
+		},
+	});
+	await api(request, "POST", `/certifications/${id}/publish`, { moves: "new" });
+	const happenedAt = new Date(Date.now() - 60 * 86_400_000).toISOString();
+	const evidence = `/users/${userId}/evidence`;
+	await api(request, "POST", evidence, { kind: "proof", name: exam.name, happenedAt });
+	if (approval) return { id, code: "" };
+	const { token } = await api<{ token: string }>(request, "POST", `/users/${userId}/token`, {
+		expiresIn: 300,
+	});
+	const sent = await request.post(`${API_URL}/projects/${PROJECT}${evidence}`, {
+		headers: { Authorization: `Bearer ${token}` },
+		data: { kind: "credits", amount: 2, category: "Events", happenedAt, note: "A meetup." },
+	});
+	expect(sent.status()).toBe(201);
+	let code: string | null | undefined;
+	await expect(async () => {
+		const holder = await api<{ awards: { code: string | null }[] }>(
+			request,
+			"GET",
+			`/certifications/${id}/holders/${userId}`,
+		);
+		code = holder.awards[0]?.code;
+		expect(code).toBeTruthy();
+	}).toPass({ timeout: 30_000 });
+	return { id, code: code as unknown as string };
+}
+
 /** A course with a reading, and a taught session of two sections about it, all drafts. */
 async function taughtSession(request: APIRequestContext, slug: string) {
 	const { id: courseId } = await api<{ id: string }>(request, "POST", "/courses", {
@@ -684,6 +730,9 @@ test.beforeAll(async ({ request }) => {
 		userIds: [userId],
 		dueDays: 7,
 	});
+	// Certifications: credits that wait for a reviewer, and someone who waits for an approval.
+	await certificationOf(request, userId);
+	await certificationOf(request, userId, true);
 	// Someone who reports to that person: a team, for the reports narrowed to it.
 	await api(request, "POST", "/users", {
 		externalId: `wcag-team-${STAMP}`,
@@ -1466,6 +1515,8 @@ const LEARNER_PAGES: Record<string, string | null> = {
 	"my-learning/plans/new.astro": "the answer to a form: checked with the tutor above",
 	"my-learning/plans/[id].astro": "a plan needs a model: checked with the tutor above",
 	"credentials/[code].astro": null,
+	"certifications/[id].astro": null,
+	"certifications/awards/[code].astro": null,
 	"paths/[slug]/index.astro": null,
 	"paths/[slug]/complete.astro": null,
 	"courses/[slug]/index.astro": null,
@@ -1640,6 +1691,7 @@ test.describe("the learners' pages, to WCAG 2.2 AA", () => {
 			},
 		);
 		expect(pathEnrollment.id).toBeTruthy();
+		const certification = await certificationOf(request, user.id);
 
 		// The leaderboard is off until points are on (Settings, Points), as points.spec.ts turns them on.
 		const owner = await signIn(browser, OWNER);
@@ -1689,6 +1741,7 @@ test.describe("the learners' pages, to WCAG 2.2 AA", () => {
 			`${course}/playbook`,
 			`/paths/${path.slug}`,
 			`/paths/${path.slug}/complete`,
+			`/certifications/${certification.id}`,
 		];
 		for (const address of signedInPages)
 			findings.push(...(await check(page, address, LOOKS, true, {})));
@@ -1703,6 +1756,8 @@ test.describe("the learners' pages, to WCAG 2.2 AA", () => {
 			"/sign-in",
 			"/signed-out",
 			`/credentials/${code}`,
+			`/certifications/${certification.id}`,
+			`/certifications/awards/${certification.code}`,
 			`/review/${done.token}`,
 			`/review/${done.token}/${done.lesson.id}`,
 			await signOffLink(assessor),

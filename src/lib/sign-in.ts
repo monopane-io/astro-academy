@@ -225,9 +225,9 @@ export function signInUrl(next: string): string {
 /**
  * What a signed-out visitor still opens in a closed academy (`signIn.access`
  * other than `open`): signing in and out, the admin area (it has its own
- * sign-in), a certificate's check page and its Open Badge (the people who
- * check one have no account), a review link and an assessor's link to sign
- * (its token is its key).
+ * sign-in), the check page of a certificate or a certification's award and its
+ * Open Badge (the people who check one have no account), a review link and an
+ * assessor's link to sign (its token is its key).
  */
 const OPEN_WHEN_CLOSED = [
 	/^\/sign-in\/?$/,
@@ -236,6 +236,7 @@ const OPEN_WHEN_CLOSED = [
 	/^\/auth\//,
 	/^\/admin(\/|$)/,
 	/^\/credentials\//,
+	/^\/certifications\/awards\//,
 	/^\/review\//,
 	/^\/sign-off\//,
 ];

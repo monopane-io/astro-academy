@@ -1573,12 +1573,38 @@ test("a viewer sees people and reports, and changes nothing (#463)", async ({ pa
 	await expect(page.locator("[data-preview-banner]")).toContainText("Preview as a learner");
 });
 
-test("a viewer is offered no change on any admin page (#480)", async ({ page }) => {
+test("a viewer is offered no change on any admin page (#480)", async ({ page, request }) => {
 	test.skip(
 		!VIEWER_EMAIL || !VIEWER_PASSWORD,
 		"MONOPANE_VIEWER_EMAIL and MONOPANE_VIEWER_PASSWORD are not set",
 	);
 	test.setTimeout(180_000);
+	// Something waits on Certifications, whose forms show only then (#1428).
+	if (KEY && PROJECT) {
+		const exam = { type: "proof", name: "Viewer exam" };
+		const made = await toApi<{ id: string }>(request, "/certifications", {
+			name: "Waits for a lead",
+			draft: {
+				earn: { type: "group", need: "all", of: [exam, { type: "approval", reviewer: "Lead" }] },
+				term: { type: "forever" },
+			},
+		});
+		await toApi(request, `/certifications/${made.id}/publish`, { moves: "new" });
+		const person = await toApi<{ id: string }>(request, "/users", {
+			externalId: `viewer-waits-${Date.now()}`,
+			displayName: "Wim Waiting",
+		});
+		const evidence = { kind: "proof", name: exam.name, happenedAt: "2026-12-01T00:00:00.000Z" };
+		await toApi(request, `/users/${person.id}/evidence`, evidence);
+		const { token } = await toApi<{ token: string }>(request, `/users/${person.id}/token`, {
+			expiresIn: 300,
+		});
+		const sent = await request.post(`${API_URL}/projects/${PROJECT}/users/${person.id}/evidence`, {
+			headers: { Authorization: `Bearer ${token}` },
+			data: { ...evidence, note: "The second one." },
+		});
+		expect(sent.status()).toBe(201);
+	}
 	await signInAsAdmin(page, { email: VIEWER_EMAIL, password: VIEWER_PASSWORD });
 
 	// The admin pages reachable by their links, two of each kind (a course, a
@@ -1619,6 +1645,13 @@ test("a viewer is offered no change on any admin page (#480)", async ({ page }) 
 	}
 	expect(read).toBeGreaterThan(10);
 	expect(offered).toEqual([]);
+	if (KEY && PROJECT) {
+		await page.goto("/admin/certifications");
+		await expect(
+			page.getByRole("heading", { name: "People waiting for an approval" }),
+		).toBeVisible();
+		await expect(page.locator("[data-admin-read-only]")).toContainText("not decide it");
+	}
 
 	// Where the form would be, one plain line says why there is none.
 	for (const path of ["/admin/courses", "/admin/courses/new", "/admin/paths/new"]) {

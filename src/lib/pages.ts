@@ -41,6 +41,7 @@ import { verifyUserToken } from "./auth/token";
 import { type AuthAdapter, type Identity, normaliseEmail } from "./auth/types";
 import { asPerson } from "./bookmark";
 import { buildCatalog, catalogText, searchResults } from "./catalog";
+import { certificationRows } from "./certifications";
 import type { Config } from "./config";
 import { BADGE_VERIFIER_URL, badgeFileName, badgeSummary, linkedInUrl } from "./credential";
 import {
@@ -3849,6 +3850,8 @@ export interface MyLearningPage {
 	leaderboard: boolean;
 	/** What the line about refreshers says; null for someone sent none lately who did not turn them off. */
 	refreshers: string | null;
+	/** The certifications they hold or have begun. */
+	certifications: Awaited<ReturnType<typeof certificationRows>>;
 	/** The learning plans they saved, the newest first. */
 	plans: { title: string; href: string; done: number; total: number }[];
 	/** Replies by others in the user's discussion threads since they last looked, newest first. */
@@ -3895,6 +3898,7 @@ export async function myLearningPage(context: PageContext): Promise<PageResult<M
 		handIns,
 		plans,
 		refreshers,
+		certifications,
 	] = await Promise.all([
 		listEnrollments(user.userId),
 		listPublishedCourses(),
@@ -3912,6 +3916,7 @@ export async function myLearningPage(context: PageContext): Promise<PageResult<M
 		listUserHandIns(user.userId).catch((): HandIn[] => []),
 		listPlans(user.userId).catch((): LearningPlan[] => []),
 		listRefreshers(user.userId).catch((): Refreshers => ({ data: [], off: false })),
+		certificationRows(user.userId, context.locals).catch(() => []),
 	]);
 	// The discussions of their courses: new replies, and the email of them.
 	const discussing = courses.filter(
@@ -4058,6 +4063,7 @@ export async function myLearningPage(context: PageContext): Promise<PageResult<M
 		points,
 		leaderboard: Boolean(points && pointsSettings?.leaderboard),
 		refreshers: refreshersLine(refreshers, context.locals),
+		certifications,
 		plans: plans.map((plan) => ({
 			title: plan.goal,
 			href: planHref(plan),

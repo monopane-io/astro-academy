@@ -3343,6 +3343,233 @@ export async function chooseRefreshers(userId: string, off: boolean): Promise<vo
 	});
 }
 
+// --- Certifications: what one takes, and where a person stands. Newer than the SDK this site has. ---
+
+/** What is asked for: a thing to do, or some of a group of them. */
+export type Requirement =
+	| { type: "group"; need: "all" | number; of: Requirement[] }
+	| {
+			type: "course" | "path" | "activity" | "certification" | "credits" | "approval" | "proof";
+			courseId?: string;
+			pathId?: string;
+			activityId?: string;
+			certificationId?: string;
+			reviewer?: string;
+			name?: string;
+			total?: number;
+			categories?: { name: string; min?: number; max?: number }[];
+			minScore?: number;
+			withinMonths?: number;
+	  };
+
+type Group = Extract<Requirement, { type: "group" }>;
+
+interface Named {
+	/** The titles of what is named, by ID. */
+	titles: Record<string, string>;
+	/** The course each activity named is in. */
+	activityCourses: Record<string, string>;
+}
+
+export interface PublishedCertification extends Named {
+	id: string;
+	name: string;
+	description: string | null;
+	version: number;
+	rules: {
+		earn: Group;
+		earnWithinMonths?: number;
+		term:
+			| { type: "months"; months: number }
+			| { type: "until"; date: string }
+			| { type: "forever" };
+		renewal?: { opensMonthsBefore: number; requirements: Group };
+		graceDays?: number;
+	};
+}
+
+export type CertificationStatus =
+	| "not_certified"
+	| "active"
+	| "renewal_open"
+	| "grace"
+	| "expired"
+	| "suspended"
+	| "revoked";
+
+/** One thing asked for and what became of it; `path` says where it is among the others: "of[1].of[0]". */
+export interface RequirementResult {
+	path: string;
+	type: Requirement["type"];
+	/** An ID, or a name from the rules. */
+	subject: string | null;
+	met: boolean;
+	have: number | null;
+	need: number | null;
+	categories?: { name: string; have: number; min: number | null; max: number | null }[];
+}
+
+export interface CertificationStanding extends Named {
+	status: CertificationStatus;
+	awards: { code: string | null }[];
+	next: {
+		step: "earn" | "renewal" | "return";
+		opensAt: string | null;
+		trace: RequirementResult[];
+	} | null;
+	/** Where they stand, in sentences. */
+	why: string[];
+}
+
+export interface UserCertification {
+	certificationId: string;
+	name: string;
+	status: CertificationStatus;
+	endsAt: string | null;
+	graceEndsAt: string | null;
+	awaitingApproval: boolean;
+}
+
+export interface Evidence {
+	id: string;
+	kind: string;
+	subject: string | null;
+	happenedAt: string;
+	category: string | null;
+	amount: number | null;
+	note: string | null;
+	url: string | null;
+	state: "counts" | "waiting" | "refused" | "voided";
+	reason: string | null;
+}
+
+export type NewEvidence = { happenedAt: string; note?: string; url?: string } & (
+	| { kind: "proof"; name: string }
+	| { kind: "credits"; amount: number; category?: string }
+);
+
+const certificationAt = (certificationId: string, rest: string) => ({
+	security: [...BEARER],
+	url: `/projects/{projectId}/certifications/{certificationId}/${rest}`,
+	path: { projectId: project(), certificationId },
+});
+
+/** The answer, null when there is no such thing; any other failure is one. */
+function orNull<T>(result: { data?: T; response?: Response }): T | null {
+	if (result.data !== undefined) return result.data;
+	const status = result.response?.status ?? 500;
+	if (status === 404 || status === 403) return null;
+	throw new Error(`Could not read the certification (${status}).`);
+}
+
+/** What a certification takes: the same for everyone, signed in or not. */
+export async function publishedCertification(
+	certificationId: string,
+	language: string,
+): Promise<PublishedCertification | null> {
+	return orNull(
+		await client.get<{ 200: PublishedCertification }>({
+			...certificationAt(certificationId, "published"),
+			query: { language },
+		}),
+	);
+}
+
+export async function certificationStanding(
+	certificationId: string,
+	userId: string,
+	language: string,
+): Promise<CertificationStanding | null> {
+	return orNull(
+		await client.get<{ 200: CertificationStanding }>({
+			...certificationAt(certificationId, `holders/${encodeURIComponent(userId)}`),
+			query: { language },
+		}),
+	);
+}
+
+/** Opens a course or path again for what the certification asks for. Refused: why, as a code. */
+export async function startRenewal(
+	certificationId: string,
+	userId: string,
+	what: { courseId: string } | { pathId: string },
+): Promise<Refused | null> {
+	const result = await client.post({
+		...certificationAt(certificationId, `holders/${encodeURIComponent(userId)}/renewal`),
+		body: what,
+		headers: JSON_BODY,
+	});
+	return result.response?.ok ? null : refusedOf(result.error);
+}
+
+const ofUser = (userId: string, rest: string) => ({
+	security: [...BEARER],
+	url: `/projects/{projectId}/users/{userId}/${rest}`,
+	path: { projectId: project(), userId },
+});
+
+/** The certifications the person was awarded, or did something towards. */
+export async function userCertifications(userId: string): Promise<UserCertification[]> {
+	const { data } = await client.get<{ 200: { data: UserCertification[] } }, unknown, true>({
+		...ofUser(userId, "certifications"),
+		throwOnError: true,
+	});
+	return data.data;
+}
+
+/** The latest of what counts, or may, towards the person's certifications. */
+export async function listEvidence(userId: string): Promise<Evidence[]> {
+	const { data } = await client.get<{ 200: { data: Evidence[] } }, unknown, true>({
+		...ofUser(userId, "evidence"),
+		query: { limit: 100 },
+		throwOnError: true,
+	});
+	return data.data;
+}
+
+/** Sends proof or credits from outside, which wait until someone accepts them. */
+export async function sendEvidence(userId: string, evidence: NewEvidence): Promise<Refused | null> {
+	const result = await client.post({
+		...ofUser(userId, "evidence"),
+		body: evidence,
+		headers: JSON_BODY,
+	});
+	return result.response?.ok ? null : refusedOf(result.error);
+}
+
+export interface AwardCheck {
+	status: "valid" | "suspended" | "expired" | "revoked";
+	code: string;
+	certificationId: string;
+	name: string;
+	userName: string | null;
+	projectName: string;
+	awardedAt: string;
+	validUntil: string | null;
+	newerCode: string | null;
+	openBadgeUrl: string | null;
+}
+
+/** What anyone may know about an award's code. Needs no API key. */
+export async function checkAward(code: string): Promise<AwardCheck | null> {
+	return orNull(
+		await client.get<{ 200: AwardCheck }>({
+			url: "/certification-awards/{code}/verify",
+			path: { code },
+		}),
+	);
+}
+
+/** An award as a signed Open Badge, as `openBadge` gives a credential's. */
+export async function awardBadge(code: string): Promise<string | null> {
+	const result = await client.get<{ 200: string }>({
+		url: "/certification-awards/{code}/open-badge",
+		path: { code },
+		parseAs: "text",
+	});
+	return result.response?.status === 200 && typeof result.data === "string" ? result.data : null;
+}
+
 /** What to offer them to learn; null while the site has the tutor off, which makes the plans. */
 export async function learningSuggestions(
 	userId: string,

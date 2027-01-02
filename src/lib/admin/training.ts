@@ -1083,10 +1083,22 @@ export function newRulePage(context: PageContext): Promise<PageResult<NewRuleDat
 
 // --- Reminders -----------------------------------------------------------------------
 
+/** The emails about a person's certifications, each of which can be off. */
+export const CERTIFICATION_EMAILS = {
+	earned: "When someone earns or renews a certification",
+	renewal_open: "When they can renew it",
+	ending_soon: "When it ends soon",
+	ended: "When it has ended",
+} as const;
+export type CertificationEmail = keyof typeof CERTIFICATION_EMAILS;
+const certificationEmails = Object.keys(CERTIFICATION_EMAILS) as CertificationEmail[];
+
 interface ApiReminderSettings {
 	remindersEnabled: boolean;
 	/** Newer than some Monopanes: read with a default. */
 	gradingEmailsEnabled?: boolean;
+	/** The emails about certifications that are off. */
+	certificationEmailsOff?: CertificationEmail[];
 	daysBefore: number;
 	overdueEveryDays: number;
 	senderName: string | null;
@@ -1099,6 +1111,8 @@ export interface RemindersData extends AdminPage {
 	values: {
 		remindersEnabled: boolean;
 		gradingEmailsEnabled: boolean;
+		/** The emails about certifications that go. */
+		certificationEmails: CertificationEmail[];
 		daysBefore: string;
 		overdueEveryDays: string;
 		senderName: string;
@@ -1139,6 +1153,7 @@ export function remindersPage(context: PageContext): Promise<PageResult<Reminder
 			await api.send("PUT", "/assignment-settings", {
 				remindersEnabled: text(form, "remindersEnabled") === "on",
 				gradingEmailsEnabled: text(form, "gradingEmailsEnabled") === "on",
+				certificationEmailsOff: certificationEmails.filter((one) => text(form, one) !== "on"),
 				daysBefore: reminderDays(form, "daysBefore", "Days before the due date"),
 				overdueEveryDays: reminderDays(form, "overdueEveryDays", "Again while overdue"),
 				senderName: text(form, "senderName") || null,
@@ -1149,10 +1164,14 @@ export function remindersPage(context: PageContext): Promise<PageResult<Reminder
 		if (result instanceof Response) return result;
 		const stored = await api.get<ApiReminderSettings>("/assignment-settings");
 		const typed = result.typed;
+		const going = certificationEmails.filter(
+			(one) => !stored.certificationEmailsOff?.includes(one),
+		);
 		const values = typed
 			? {
 					remindersEnabled: typed.remindersEnabled === "on",
 					gradingEmailsEnabled: typed.gradingEmailsEnabled === "on",
+					certificationEmails: certificationEmails.filter((one) => typed[one] === "on"),
 					daysBefore: typed.daysBefore ?? "",
 					overdueEveryDays: typed.overdueEveryDays ?? "",
 					senderName: typed.senderName ?? "",
@@ -1161,6 +1180,7 @@ export function remindersPage(context: PageContext): Promise<PageResult<Reminder
 			: {
 					remindersEnabled: stored.remindersEnabled,
 					gradingEmailsEnabled: stored.gradingEmailsEnabled !== false,
+					certificationEmails: going,
 					daysBefore: String(stored.daysBefore),
 					overdueEveryDays: String(stored.overdueEveryDays),
 					senderName: stored.senderName ?? "",
@@ -1174,6 +1194,10 @@ export function remindersPage(context: PageContext): Promise<PageResult<Reminder
 					name: "Email about grading",
 					value: stored.gradingEmailsEnabled === false ? "Off" : "On",
 				},
+				...certificationEmails.map((one) => ({
+					name: CERTIFICATION_EMAILS[one],
+					value: going.includes(one) ? "On" : "Off",
+				})),
 				{
 					name: "Before the due date",
 					value: plural(stored.daysBefore, "day before", "days before"),

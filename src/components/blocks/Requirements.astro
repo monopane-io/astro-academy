@@ -1,0 +1,53 @@
+---
+import type { Asked } from "../../lib/certifications";
+import Button from "../ui/Button.astro";
+
+/**
+ * What a certification asks for, drawn on the track: each thing with its
+ * limits, a group ("At least 2 of these") with its own inside it. With a
+ * person's progress, each says done or to do (neither, in a group that is met
+ * without it), and one they completed before and has to be done again has a
+ * button that opens it again.
+ */
+interface Props {
+	asked: Asked;
+	[attribute: string]: unknown;
+}
+
+const { asked, ...rest } = Astro.props;
+const { t } = Astro.locals;
+---
+
+<div class="w-full" {...rest}>
+	<p class="text-muted-foreground text-sm">{asked.text}</p>
+	<ol class="track mt-1">
+		{
+			asked.of.map((one) =>
+				one.of.length > 0 ? (
+					<li data-track={one.done ? "done" : "todo"}>
+						<Astro.self asked={one} />
+					</li>
+				) : (
+					<li data-track={one.done ? "done" : "todo"} data-requirement={one.done ? "done" : "to-do"}>
+						<span class:list={["min-w-0 flex-1 font-medium wrap-anywhere", one.done && "text-muted-foreground"]}>
+							{one.href ? <a class="hover:text-primary" href={one.href}>{one.text}</a> : one.text}
+						</span>
+						{one.done !== null && (
+							<span class="text-muted-foreground text-sm">{one.done ? t("checklist.done") : t("checklist.toDo")}</span>
+						)}
+						{one.hint && <span class="basis-full text-muted-foreground text-sm">{one.hint}</span>}
+						{one.again && (
+							<form method="post" class="basis-full pt-1">
+								<input type="hidden" name="do" value="again" />
+								<input type="hidden" name={one.again.name} value={one.again.value} />
+								<Button size="sm" type="submit" aria-label={t("certification.againName", { title: one.again.title })} data-take-again>
+									{t("certification.again")}
+								</Button>
+							</form>
+						)}
+					</li>
+				),
+			)
+		}
+	</ol>
+</div>

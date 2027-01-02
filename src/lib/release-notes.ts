@@ -22,6 +22,9 @@ export const RELEASE_NOTES: readonly ReleaseNote[] = [
 	{
 		date: "2027-01-01",
 		changes: [
+			"Each certification has a page that says what it takes. Signed in, people see what is done, what is left and by when, and can send proof or credits from elsewhere.",
+			"Under Learners, Certifications, your team accepts what people sent, with a reason they can read, and approves those who wait for it.",
+			"People get an email when they earn a certification, when they can renew it, before it ends and when it has ended. Turn each off on the Reminders tab of Required training.",
 			"A lesson can hold work that someone watches and signs. The person picks an assessor you allow, who gets a link by email, scores what they saw on a phone and signs, with no account.",
 			"What an assessor enters stays on their device, and is sent when the connection is back if there was none when they signed.",
 			"Watched work is set up by your developers or your agent for now. Here you see it in a lesson and change its title.",

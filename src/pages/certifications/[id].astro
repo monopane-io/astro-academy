@@ -1,0 +1,177 @@
+---
+import PageIntro from "../../components/blocks/PageIntro.astro";
+import Requirements from "../../components/blocks/Requirements.astro";
+import Section from "../../components/blocks/Section.astro";
+import Alert from "../../components/ui/Alert.astro";
+import Badge from "../../components/ui/Badge.astro";
+import Button from "../../components/ui/Button.astro";
+import Field from "../../components/ui/Field.astro";
+import Base from "../../layouts/Base.astro";
+import { OTHER_CATEGORY, certificationPage } from "../../lib/certifications";
+
+/**
+ * A certification: what it takes, for anyone; for someone signed in, where
+ * they stand first, what is left to do, and sending what they did elsewhere.
+ */
+const { response, data } = await certificationPage(Astro);
+if (response) return response;
+const { t } = Astro.locals;
+const { mine, takes, typed } = data;
+const TONES = {
+	active: "success",
+	renewal_open: "primary",
+	grace: "destructive",
+	expired: "destructive",
+	suspended: "destructive",
+	revoked: "destructive",
+	not_certified: "neutral",
+} as const;
+const STATES = {
+	counts: "success",
+	waiting: "neutral",
+	refused: "destructive",
+	voided: "neutral",
+} as const;
+const forms = mine
+	? [
+			...(mine.proofs.length > 0
+				? [{ kind: "proof", title: t("certification.sendProof") } as const]
+				: []),
+			...(mine.credits
+				? [{ kind: "credits", title: t("certification.sendCredits") } as const]
+				: []),
+		]
+	: [];
+const was = (kind: string, name: string) => (typed.do === kind ? typed[name] : undefined);
+---
+
+<Base title={data.name} description={data.description ?? undefined}>
+	<PageIntro title={data.name} text={data.description}>
+		{mine && (
+			<Badge slot="meta" variant={TONES[mine.status]} data-certification-status={mine.status}>
+				{t(`certification.status.${mine.status}`)}
+			</Badge>
+		)}
+	</PageIntro>
+
+	{data.error && <Alert variant="error" role="alert" class="mt-6" data-certification-error>{data.error}</Alert>}
+
+	{data.signInHref && (
+		<p class="mt-6">
+			<Button variant="primary" size="lg" href={data.signInHref}>{t("certification.signIn")}</Button>
+		</p>
+	)}
+
+	{mine && (
+		<Section title={t("certification.standing")} id="standing">
+			<ul class="flex max-w-prose flex-col gap-2" data-certification-why>
+				{mine.why.map((sentence) => <li>{sentence}</li>)}
+			</ul>
+			{mine.awardHref && (
+				<p class="mt-4">
+					<Button href={mine.awardHref} data-see-award>{t("certification.seeAward")}</Button>
+				</p>
+			)}
+		</Section>
+	)}
+
+	{mine?.next && (
+		<Section title={t("certification.left")} id="left">
+			<Requirements asked={mine.next} data-certification-left />
+		</Section>
+	)}
+
+	{mine && mine.sent.length > 0 && (
+		<Section title={t("certification.sent")} id="sent">
+			<ul class="divide-y divide-border" data-certification-sent>
+				{mine.sent.map((one) => (
+					<li class="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 py-3" data-evidence={one.state}>
+						<span class="min-w-0 font-medium wrap-anywhere">{one.text}</span>
+						<Badge variant={STATES[one.state]}>{t(`certification.state.${one.state}`)}</Badge>
+						<span class="basis-full text-muted-foreground text-sm wrap-anywhere">{one.meta}</span>
+						{one.reason && <span class="basis-full text-sm wrap-anywhere">{one.reason}</span>}
+					</li>
+				))}
+			</ul>
+		</Section>
+	)}
+
+	{forms.map(({ kind, title }) => (
+		<Section title={title} description={t("certification.sendText")} id={`send-${kind}`}>
+			{/* data-astro-reload: a page transition would lose the #sent the answer leads to. */}
+			<form method="post" class="flex max-w-form flex-col gap-6" data-astro-reload data-send={kind}>
+				<input type="hidden" name="do" value={kind} />
+				{kind === "proof" ? (
+					<Field label={t("certification.which")} name="proof" as="select" required>
+						{mine?.proofs.map((name) => (
+							<option value={name} selected={name === was(kind, "proof")}>{name}</option>
+						))}
+					</Field>
+				) : (
+					<>
+						<Field
+							label={t("certification.amount")}
+							name="amount"
+							inputmode="decimal"
+							value={was(kind, "amount")}
+							required
+							narrow
+						/>
+						{(mine?.credits?.categories.length ?? 0) > 0 && (
+							<Field label={t("certification.category")} name="category" as="select" required>
+								<option value="">{t("quiz.choose")}</option>
+								{mine?.credits?.categories.map((name) => (
+									<option value={name} selected={name === was(kind, "category")}>{name}</option>
+								))}
+								<option value={OTHER_CATEGORY} selected={was(kind, "category") === OTHER_CATEGORY}>{t("certification.otherCategory")}</option>
+							</Field>
+						)}
+					</>
+				)}
+				<Field
+					label={t("certification.date")}
+					name="date"
+					scope={kind}
+					type="date"
+					max={data.today}
+					value={was(kind, "date")}
+					required
+					narrow
+				/>
+				<Field
+					label={t("certification.link")}
+					name="url"
+					scope={kind}
+					type="url"
+					hint={t("certification.linkHint")}
+					value={was(kind, "url")}
+					optional
+				/>
+				<Field
+					label={t("certification.note")}
+					name="note"
+					scope={kind}
+					as="textarea"
+					maxlength="2000"
+					value={was(kind, "note")}
+					optional
+				/>
+				<div><Button type="submit">{t("certification.send")}</Button></div>
+			</form>
+		</Section>
+	))}
+
+	<Section title={t("certification.takes")} id="takes">
+		<h3 class="mb-2 font-medium">{t("certification.toEarn")}</h3>
+		<Requirements asked={takes.earn} data-certification-takes />
+		{takes.renewal && (
+			<>
+				<h3 class="mt-8 mb-2 font-medium">{t("certification.toRenew")}</h3>
+				<Requirements asked={takes.renewal} />
+			</>
+		)}
+		<ul class="mt-8 flex max-w-prose flex-col gap-2 text-muted-foreground" data-certification-term>
+			{takes.facts.map((fact) => <li>{fact}</li>)}
+		</ul>
+	</Section>
+</Base>

@@ -410,6 +410,12 @@ layer and add it here, and on `/design` if it can be drawn there on its own.
   right, why, and links to the lesson when they missed it. One without answers
   is turned over. With the right answer given and none chosen it shows the
   right one, as on a course's Refresher tab.
+- `Requirements`: what a certification asks for, on the track: each thing with
+  its limits under it, a group ("At least 2 of these:") with its own track
+  inside. With a person's progress each says Done or To do (neither, in a group
+  that is met without it), and one they
+  completed before has "Take it again". The same block says what it takes to
+  someone signed out.
 - `Facts`: names and values. `Feed`: what happened, newest first.
 - `Split`: two thirds and one third. `Stats`: a row of numbers. `Trend`: a
   number over time, one bar a week or month drawn on the server, read out
@@ -507,11 +513,11 @@ passes the file on to Monopane, which checks it and keeps it.
 The admin menu (`AdminNavBody`) is Overview, then four groups, each under a
 quiet `text-label` name in sentence case: Content, Learners, Sales, Setup. A
 new admin page joins the group it belongs to, never the end of the list, and
-no group grows past six. Each part is named as other learning systems and
+no group grows past seven. Each part is named as other learning systems and
 the standards name it, so someone who has run one finds it: Learning paths,
-Content library, Required training, Grading, Live sessions, LTI platforms (LTI 1.3
+Content library, Required training, Certifications, Grading, Live sessions, LTI platforms (LTI 1.3
 calls the other LMS the platform), Dispatches, CRM. A page's title is its menu
-name. Learners is People, Required training, Grading, Live sessions,
+name. Learners is People, Required training, Certifications, Grading, Live sessions,
 Discussions and Reports: live training's day-to-day work is people (who registered, who is
 waiting, who came), while what a session teaches is a lesson's activity,
 edited under Content. Review, under Content, is in the menu only while the

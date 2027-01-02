@@ -1,0 +1,61 @@
+---
+import CredentialShare from "../../../components/blocks/CredentialShare.astro";
+import Facts from "../../../components/blocks/Facts.astro";
+import PageIntro from "../../../components/blocks/PageIntro.astro";
+import Alert from "../../../components/ui/Alert.astro";
+import Badge from "../../../components/ui/Badge.astro";
+import Button from "../../../components/ui/Button.astro";
+import Base from "../../../layouts/Base.astro";
+import { awardPage } from "../../../lib/certifications";
+
+/** Public: anyone with an award's code can check here whether it is valid now. */
+const { t, settings } = Astro.locals;
+const { response, data: award } = await awardPage(Astro);
+if (response) return response;
+if (!award) Astro.response.status = 404;
+---
+
+<Base
+	title={award ? t("award.pageTitle", { title: award.name }) : t("credential.check")}
+	description={award?.summary}
+	image={award?.badge?.image ?? undefined}
+>
+	{
+		award ? (
+			<>
+				<PageIntro title={t(`award.${award.status}`)}>
+					<Badge slot="meta" variant={award.status === "valid" ? "success" : "destructive"} dot>
+						{t("credential.checked")}
+					</Badge>
+				</PageIntro>
+				<Facts
+					class="mt-8"
+					items={[
+						{ name: t("award.certification"), value: award.name, href: award.href },
+						{ name: t("credential.awardedTo"), value: award.userName },
+						{ name: t("credential.issuedBy"), value: award.issuedBy, lang: settings.language },
+						{ name: t("award.awardedOn"), value: award.awardedOn },
+						{ name: t("award.validUntil"), value: award.validUntil },
+						{ name: t("credential.code"), value: award.code, code: true },
+					]}
+					data-award={award.status}
+				/>
+				{award.newerHref && (
+					<div class="mt-6 flex flex-col items-start gap-3">
+						<p class="text-muted-foreground">{t("award.newer")}</p>
+						<Button href={award.newerHref} data-newer-award>{t("award.seeNewer")}</Button>
+					</div>
+				)}
+				{award.share && <CredentialShare {...award.share} />}
+			</>
+		) : (
+			<>
+				<PageIntro title={t("credential.invalid")} />
+				<Alert variant="error" class="mt-6" data-credential-invalid>
+					{t("credential.noSuch")}
+				</Alert>
+				<p class="mt-4 text-muted-foreground">{t("credential.tryAgain")}</p>
+			</>
+		)
+	}
+</Base>

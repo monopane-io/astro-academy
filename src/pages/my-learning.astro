@@ -122,6 +122,16 @@ const primary = () => {
 	}
 
 	{
+		data.certifications.length > 0 && (
+			<LearningList title={t("myLearning.certifications")} data-certifications>
+				{data.certifications.map(({ title, href, state, urgent, meta }) => (
+					<LearningRow title={title} href={href} state={state} tone={urgent ? "destructive" : "neutral"} meta={meta} />
+				))}
+			</LearningList>
+		)
+	}
+
+	{
 		paths.length > 0 && (
 			<LearningList title={t("myLearning.paths")} data-paths>
 				{paths.map((path) => (

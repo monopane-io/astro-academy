@@ -10,7 +10,7 @@ import Field from "../../../components/ui/Field.astro";
 import Toggle from "../../../components/ui/Toggle.astro";
 import Admin from "../../../layouts/Admin.astro";
 import { mayChange } from "../../../lib/admin/pages";
-import { remindersPage, trainingTabs } from "../../../lib/admin/training";
+import { CERTIFICATION_EMAILS, remindersPage, trainingTabs } from "../../../lib/admin/training";
 
 /** Whether Monopane emails people about the training they must take, when, and from which name. */
 const { response, data } = await remindersPage(Astro);
@@ -42,6 +42,16 @@ const { values, limit } = data;
 					checked={values.gradingEmailsEnabled}
 					hint="On: a person gets an email when their hand-in is graded, and each reviewer one a day while work waits for them. These share the day's limit with reminders, and use the name and address below."
 				/>
+				<fieldset class="flex flex-col gap-3">
+					<legend class="mb-3 font-medium text-sm">Emails about certifications</legend>
+					{Object.entries(CERTIFICATION_EMAILS).map(([name, label]) => (
+						<Toggle
+							label={label}
+							name={name}
+							checked={values.certificationEmails.some((one) => one === name)}
+						/>
+					))}
+				</fieldset>
 				<Field
 					label="Days before the due date"
 					name="daysBefore"

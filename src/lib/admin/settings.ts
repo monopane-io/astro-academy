@@ -201,7 +201,7 @@ export const ACCESS: { value: string; label: string; hint: string }[] = [
 	{
 		value: "signed_in",
 		label: "Only people signed in",
-		hint: "Every page asks people to sign in first. Anyone with an email address can make an account and get in. Prices show only once they are signed in. A certificate's check page and links shared for review stay open.",
+		hint: "Every page asks people to sign in first. Anyone with an email address can make an account and get in. Prices show only once they are signed in. The page that checks a certificate or a certification, and links shared for review, stay open.",
 	},
 	{
 		value: "invited",

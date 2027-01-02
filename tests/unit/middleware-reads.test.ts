@@ -120,6 +120,7 @@ it.each([
 				"hand-ins",
 				"paths",
 				"users/usr_1/assignments",
+				"users/usr_1/certifications",
 				"users/usr_1/dispatch-links",
 				"users/usr_1/enrollments",
 				"users/usr_1/learning-plans",

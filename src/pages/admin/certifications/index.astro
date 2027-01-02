@@ -1,0 +1,158 @@
+---
+import Empty from "../../../components/blocks/Empty.astro";
+import FormCard from "../../../components/blocks/FormCard.astro";
+import Notice from "../../../components/blocks/Notice.astro";
+import PageHeader from "../../../components/blocks/PageHeader.astro";
+import Pager from "../../../components/blocks/Pager.astro";
+import Section from "../../../components/blocks/Section.astro";
+import Table from "../../../components/blocks/Table.astro";
+import Alert from "../../../components/ui/Alert.astro";
+import Badge from "../../../components/ui/Badge.astro";
+import Button from "../../../components/ui/Button.astro";
+import Card from "../../../components/ui/Card.astro";
+import Field from "../../../components/ui/Field.astro";
+import TextLink from "../../../components/ui/TextLink.astro";
+import Admin from "../../../layouts/Admin.astro";
+import { certificationsPage } from "../../../lib/admin/certifications";
+import { mayChange } from "../../../lib/admin/pages";
+
+/** What people sent towards a certification and who waits for an approval, then the certifications. */
+const { response, data } = await certificationsPage(Astro);
+if (response) return response;
+const canDecide = await mayChange(Astro, "project.certifications.decide");
+const { waiting, approvals, certifications, typed } = data;
+---
+
+<Admin title="Certifications" minutesLeft={data.minutesLeft}>
+	<Notice done={data.done} error={data.error} />
+	<PageHeader
+		title="Certifications"
+		description="What people sent from elsewhere counts once you accept it. They read the reason you give."
+	/>
+	{
+		!canDecide && (
+			<Alert class="mb-6" data-admin-read-only>
+				Your role in this project lets you see what waits, not decide it.
+			</Alert>
+		)
+	}
+
+	<Section title="Proof and credits to look at" id="waiting">
+		{waiting.length === 0 && (
+			<Empty icon="inbox" title="Nothing waits for you" description="Proof and credits show here when someone sends them from a certification's page." />
+		)}
+		<div class="flex flex-col gap-4">
+			{waiting.map((one) => {
+				const about = (
+					<div class="flex flex-col gap-2">
+						<h3 class="text-subheading wrap-anywhere">{one.what}</h3>
+						<p class="text-muted-foreground text-sm">
+							<TextLink href={one.person.href}>{one.person.name}</TextLink>, {one.date}
+						</p>
+						{one.note && <p class="whitespace-pre-line text-sm wrap-anywhere">{one.note}</p>}
+						{one.url && (
+							<p class="text-sm wrap-anywhere">
+								<TextLink href={one.url} target="_blank" rel="noopener noreferrer nofollow">{one.url}</TextLink>
+							</p>
+						)}
+					</div>
+				);
+				return canDecide ? (
+					<FormCard do="evidence" fields={{ evidenceId: one.id }} stay data-evidence-waiting={one.id}>
+						{about}
+						<Field
+							label="Why"
+							name="reason"
+							scope={one.id}
+							as="textarea"
+							rows={2}
+							value={typed.evidenceId === one.id ? typed.reason : undefined}
+							required
+							maxlength="2000"
+							hint={`${one.person.name} can read it.`}
+						/>
+						<Button slot="actions" type="submit" name="decision" value="refuse">Do not accept</Button>
+						<Button slot="actions" type="submit" name="decision" value="accept" variant="primary">Accept</Button>
+					</FormCard>
+				) : (
+					<Card>{about}</Card>
+				);
+			})}
+		</div>
+		{(data.moreHref || data.firstHref) && (
+			<div class="mt-4">
+				<Pager summary="The longest waiting first" firstHref={data.firstHref} nextHref={data.moreHref} nextLabel="More" />
+			</div>
+		)}
+	</Section>
+
+	{approvals.length > 0 && (
+		<Section title="People waiting for an approval" description="They did everything else the certification asks for." id="approvals">
+			<div class="flex flex-col gap-4">
+				{approvals.map((one) => {
+					const about = (
+						<div class="flex flex-col gap-2">
+							<h3 class="text-subheading wrap-anywhere">{one.name}</h3>
+							<p class="text-muted-foreground text-sm">
+								<TextLink href={one.person.href}>{one.person.name}</TextLink>, for approval by {one.reviewer}
+							</p>
+							<ul class="flex flex-col gap-1 text-sm">
+								{one.why.map((sentence) => <li>{sentence}</li>)}
+							</ul>
+							{one.awardHref && <p class="text-sm"><TextLink href={one.awardHref}>Their latest award</TextLink></p>}
+						</div>
+					);
+					return canDecide ? (
+						<FormCard
+							do="approve"
+							fields={{ certificationId: one.certificationId, userId: one.userId, reviewer: one.reviewer }}
+							stay
+							data-approval-waiting={one.userId}
+						>
+							{about}
+							<Field
+								label="Note"
+								name="reason"
+								as="textarea"
+								rows={2}
+								scope={`${one.certificationId}-${one.userId}-${one.reviewer}`}
+								value={typed.userId === one.userId && typed.certificationId === one.certificationId && typed.reviewer === one.reviewer ? typed.reason : undefined}
+								optional
+								maxlength="2000"
+								hint={`${one.person.name} can read it.`}
+							/>
+							<Button slot="actions" type="submit" variant="primary">Approve</Button>
+						</FormCard>
+					) : (
+						<Card>{about}</Card>
+					);
+				})}
+			</div>
+			{data.moreApprovals && (
+				<p class="mt-4 text-muted-foreground text-sm">More people wait. They show here as you approve these.</p>
+			)}
+		</Section>
+	)}
+
+	<Section title="Your certifications" id="certifications">
+		<Table label="Your certifications" columns={[{ label: "Name" }, { label: "Version" }]}>
+			{certifications.map((one) => (
+				<tr data-certification-row>
+					<td class="font-medium">
+						{one.href ? <a class="hover:text-primary" href={one.href}>{one.name}</a> : one.name}
+					</td>
+					<td><Badge>{one.state}</Badge></td>
+				</tr>
+			))}
+			{certifications.length === 0 && (
+				<Empty
+					slot="empty"
+					icon="award"
+					bare
+					title="No certifications yet"
+					description="Ask whoever set up this site with Monopane to make one. Its page here opens once its first version is published."
+				/>
+			)}
+		</Table>
+	</Section>
+</Admin>
