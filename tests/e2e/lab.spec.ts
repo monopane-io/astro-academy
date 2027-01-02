@@ -1,6 +1,7 @@
 import type { Server } from "node:http";
+import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
-import { labCheckHandler, serve } from "../../seed/lab-check-endpoint.mjs";
+import { labCheckHandler, serve, verifyLabCheck } from "../../seed/lab-check-endpoint.mjs";
 
 /**
  * Hands-on labs. A course with two labs, made through Monopane's API: one
@@ -180,6 +181,311 @@ test("a user checks each step of a lab, and an embedded lab is framed on its own
 	for (const path of ["/", lessonUrl, `/courses/${slug}`]) {
 		expect(await policy(path)).not.toContain("labs.example.com");
 	}
+	await context.close();
+	await api("DELETE", `/courses/${course.id}`);
+});
+
+test("a lab with a place is practised in a run, and the same as an exam tells only the areas", async ({
+	browser,
+}) => {
+	const configured = Boolean(API && KEY && PROJECT && LOCAL_BASE);
+	test.skip(!configured && process.env.LAB_TEST !== "required", "Needs the settings above");
+	test.slow();
+
+	const { secret } = (await api("POST", "/check-secret")) as unknown as { secret: string };
+	// The backend: a place for each run, slow to be ready, and what is done in it.
+	const places = new Map<string, { asked: number; done: Set<string>; state?: "broken" }>();
+	let down = false;
+	await new Promise((resolve) => server?.close(resolve) ?? resolve(null));
+	server = await serve(
+		async (request: Request) => {
+			const text = await request.text();
+			if (!verifyLabCheck(request.headers.get("Monopane-Signature"), text, [secret])) {
+				return new Response("Not signed by Monopane", { status: 401 });
+			}
+			const sent = JSON.parse(text) as { action?: string; runId: string; stepId: string };
+			const place = places.get(sent.runId) ?? { asked: 0, done: new Set<string>() };
+			places.set(sent.runId, place);
+			if (!sent.action) {
+				if (down) return new Response("Down", { status: 500 });
+				return Response.json(
+					place.state
+						? { passed: false, state: place.state, message: "The inbox is gone." }
+						: {
+								passed: place.done.has(sent.stepId),
+								message: place.done.has(sent.stepId) ? "Found it." : "No answer yet.",
+							},
+				);
+			}
+			if (sent.action === "end") return Response.json({ status: "done" });
+			if (sent.action === "reset") {
+				place.done.clear();
+				place.state = undefined;
+			}
+			place.asked += 1;
+			if (place.asked === 1) return Response.json({ status: "preparing" });
+			return Response.json({
+				status: "ready",
+				url: "https://desk.example.com/open",
+				values: [{ name: "User name", value: "ada-17" }],
+				endsAt: new Date(Date.now() + 2 * 3600_000).toISOString(),
+			});
+		},
+		Number(new URL(LOCAL_BASE).port),
+	);
+	const newest = () => [...places.values()].at(-1) as { done: Set<string>; state?: "broken" };
+
+	const slug = `lab-runs-${Date.now()}`;
+	const course = await api("POST", "/courses", { title: `Desk ${Date.now()}`, slug });
+	const lessons = `/courses/${course.id}/lessons`;
+	// An activity is made as a draft, and published after.
+	const addLab = async (lessonId: string, title: string, position: number, config: object) => {
+		const activities = `${lessons}/${lessonId}/activities`;
+		const made = await api("POST", activities, {
+			title,
+			type: "lab",
+			position,
+			config: {
+				mode: "check",
+				environmentUrl: "https://backend.example.com/labs/place",
+				...config,
+			},
+		});
+		return api("PATCH", `${activities}/${made.id}`, { status: "published" });
+	};
+	const lesson = async (title: string, position: number, config: object) => {
+		const made = await api("POST", lessons, { title, position, moduleId: null });
+		const activity = await addLab(made.id, title, 0, config);
+		await api("PATCH", `${lessons}/${made.id}`, { status: "published" });
+		return { id: made.id, activityId: activity.id };
+	};
+	const step = (id: string, title: string, area: string, hints?: string[]) => ({
+		id,
+		title,
+		instructions: `${title} in the desk.`,
+		checkUrl: "https://backend.example.com/labs/check",
+		area,
+		...(hints ? { hints } : {}),
+	});
+	const practice = await lesson("Practise the desk", 0, {
+		testSchedule: "never",
+		steps: [step("find", "Find the ticket", "Finding", ["Look under **Inbox**.", "It is red."])],
+	});
+	const exam = await lesson("The desk exam", 1, {
+		testSchedule: "never",
+		exam: { timeLimitMinutes: 30, maxAttempts: 2 },
+		steps: [
+			step("find", "Find the ticket", "Finding tickets"),
+			step("answer", "Answer it", "Answering customers"),
+		],
+	});
+	// A lesson of two, side by side.
+	const config = { testSchedule: "never", steps: [step("find", "Find the ticket", "Finding")] };
+	const pair = await lesson("Two desks", 2, config);
+	await addLab(pair.id, "The second desk", 1, config);
+	await api("PATCH", `/courses/${course.id}`, { status: "published" });
+
+	const context = await browser.newContext({ viewport: { width: 375, height: 800 } });
+	const page = await context.newPage();
+	await page.goto(`/sign-in?next=${encodeURIComponent(`/courses/${slug}`)}`);
+	await page.getByLabel("Your name").fill("Grace Hopper");
+	await page.getByLabel("Email address").fill(`grace-${Date.now()}@example.com`);
+	await page.getByRole("button", { name: "Sign in", exact: true }).click();
+	await page.getByRole("button", { name: "Enroll in this course" }).click();
+	await expect(page).toHaveURL(new RegExp(`/courses/${slug}/${practice.id}`));
+
+	const fits = async () =>
+		expect(
+			await page.evaluate(() => document.documentElement.scrollWidth - innerWidth),
+		).toBeLessThanOrEqual(0);
+	const accessible = async () => {
+		const found = await new AxeBuilder({ page })
+			.include("[data-activity=lab]")
+			.withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"])
+			.analyze();
+		expect(found.violations).toEqual([]);
+	};
+	const lab = page.locator("[data-activity=lab]");
+	const phase = (name: string) =>
+		expect(lab.locator("[data-lab-phase]")).toHaveAttribute("data-lab-phase", name, {
+			timeout: 30_000,
+		});
+
+	// --- Practice ------------------------------------------------------------------
+	await expect(lab.getByRole("button", { name: "Start the lab" })).toBeVisible();
+	await expect(lab.getByRole("button", { name: "Check my work" })).toHaveCount(0);
+	await accessible();
+	// By keyboard alone.
+	await lab.getByRole("button", { name: "Start the lab" }).focus();
+	await page.keyboard.press("Enter");
+	await expect(lab.getByText("Your place is being set up.").first()).toBeVisible();
+	await expect(page.locator("[data-lab-said]")).toContainText("Your place is being set up.");
+	// It moves on by itself.
+	await phase("ready");
+	await expect(page.locator("[data-lab-said]")).toHaveText("Your place is ready.");
+	await expect(lab.getByRole("link", { name: "Open your place" })).toHaveAttribute(
+		"href",
+		"https://desk.example.com/open",
+	);
+	await expect(lab.locator("code")).toHaveText("ada-17");
+	await expect(lab.locator("[data-lab-seconds]")).toHaveText("120 minutes left");
+	await expect(lab.locator("[data-lab-almost]")).toBeHidden();
+	await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+	await lab.getByRole("button", { name: "Copy User name" }).click();
+	await expect(lab.getByRole("button", { name: "Copied" })).toBeVisible();
+	expect(await page.evaluate(() => navigator.clipboard.readText())).toBe("ada-17");
+
+	const message = lab.locator("[data-lab-message]");
+	const state = lab.locator("[data-step-state]");
+	const check = lab.getByRole("button", { name: "Check my work" });
+	await check.click();
+	await expect(state).toHaveText("Not passed yet");
+	await expect(message).toHaveText("No answer yet.");
+	newest().state = "broken";
+	await check.click();
+	await expect(state).toHaveText("Place not as it should be");
+	await expect(message).toContainText("The inbox is gone. Start over");
+	await accessible();
+	await lab.getByRole("button", { name: "Show a hint" }).click();
+	await expect(lab.locator("[data-lab-hint]")).toContainText("Look under Inbox.");
+	await lab.getByRole("button", { name: "Show the next hint" }).click();
+	await expect(lab.locator("[data-lab-hint]")).toHaveCount(2);
+	await expect(lab.getByRole("button", { name: /hint/ })).toHaveCount(0);
+
+	// Starting over asks first.
+	const dialog = page.getByRole("alertdialog", { name: "Start over?" });
+	// Refused until ten seconds after the place was asked for, and then pressed again.
+	await expect(async () => {
+		await lab.getByRole("button", { name: "Start over" }).click();
+		await dialog.getByRole("button", { name: "Start over" }).click();
+		await expect(dialog).toBeHidden();
+		await expect.poll(() => newest().state, { timeout: 2000 }).toBeUndefined();
+	}).toPass({ timeout: 40_000 });
+	await phase("ready");
+	down = true;
+	await check.click();
+	await expect(state).toHaveText("Could not check");
+	await expect(message).toContainText("could not be checked just now");
+	down = false;
+	newest().done.add("find");
+	await check.click();
+	await expect(state).toHaveText("Passed");
+	await expect(lab.locator("[data-state]")).toHaveText("Done");
+	await fits();
+	await lab.getByRole("button", { name: "End the lab" }).click();
+	await page
+		.getByRole("alertdialog", { name: "End the lab?" })
+		.getByRole("button", { name: "End the lab" })
+		.click();
+	await expect(lab.getByRole("button", { name: "Start again" })).toBeVisible();
+
+	// --- The exam ------------------------------------------------------------------
+	const examUrl = new URL(`/courses/${slug}/${exam.id}`, page.url()).href;
+	await page.goto(examUrl);
+	await expect(lab).toContainText("You have 30 minutes.");
+	await expect(lab).toContainText("This is attempt 1 of 2.");
+	await expect(lab).toContainText("This exam is not supervised");
+	// What it asks is shown once it has started.
+	await expect(lab.locator("[data-lab-step]")).toHaveCount(0);
+	await accessible();
+
+	// Without JavaScript: the forms and a link do it.
+	const plain = await browser.newContext({
+		javaScriptEnabled: false,
+		storageState: await context.storageState(),
+	});
+	const noScript = await plain.newPage();
+	await noScript.goto(examUrl);
+	await noScript.getByRole("button", { name: "Start the exam" }).click();
+	await expect(async () => {
+		const again = noScript.getByRole("link", { name: "Look again" });
+		if (await again.isVisible()) await noScript.goto(examUrl);
+		await expect(noScript.locator("[data-lab-step]")).toHaveCount(2, { timeout: 1000 });
+	}).toPass({ timeout: 30_000 });
+	await expect(noScript.locator("[data-lab-seconds]")).toHaveText("30 minutes left");
+	await expect(noScript.getByRole("button", { name: /Check my work|hint|Start over/ })).toHaveCount(
+		0,
+	);
+	newest().done.add("find");
+	await noScript.getByRole("button", { name: "Hand in the exam" }).click();
+	await expect(noScript.locator("[data-lab-phase=ready]")).toHaveCount(0);
+	await plain.close();
+
+	// The first tab says how it went: what to work on, and no check's words.
+	await page.reload();
+	await phase("start");
+	await expect(lab).toContainText("You did not pass the exam this time.");
+	await expect(lab.locator("[data-lab-areas] li")).toHaveText(["Answering customers"]);
+	await expect(lab).not.toContainText("No answer yet.");
+	await expect(lab.locator("[data-lab-step]")).toHaveCount(0);
+	await accessible();
+
+	// The second attempt, with the time almost up: the browser's clock only shows it.
+	await page.clock.install();
+	await lab.getByRole("button", { name: "Take the exam again" }).click();
+	await expect(async () => {
+		await page.clock.runFor(5000);
+		await expect(lab.locator("[data-lab-phase]")).toHaveAttribute("data-lab-phase", "ready", {
+			timeout: 1000,
+		});
+	}).toPass({ timeout: 30_000 });
+	await page.clock.fastForward("26:00");
+	await expect(lab.locator("[data-lab-almost]")).toBeVisible();
+	await expect(lab.locator("[data-lab-almost]")).toContainText("left. Your work is then checked");
+	await expect(page.locator("[data-lab-said]")).toContainText("left. Your work is then checked");
+	await accessible();
+	// More time, given while the page is open, shows there by itself.
+	const { data: runs } = (await api(
+		"GET",
+		`/lab-runs?activityId=${exam.activityId}`,
+	)) as unknown as {
+		data: { enrollmentId: string }[];
+	};
+	await api(
+		"POST",
+		`/enrollments/${runs[0]?.enrollmentId}/activities/${exam.activityId}/allowances`,
+		{ minutes: 30, reason: "Agreed beforehand" },
+	);
+	await expect(async () => {
+		await page.clock.runFor(60_000);
+		await expect(lab.locator("[data-lab-seconds]")).toHaveText(/^(59|60) minutes left$/, {
+			timeout: 1000,
+		});
+	}).toPass({ timeout: 30_000 });
+	await expect(lab.locator("[data-lab-almost]")).toBeHidden();
+	await page.clock.fastForward("59:00");
+	await page.clock.fastForward("10:00");
+	// Ten minutes past the end by this browser's clock: the exam goes on.
+	await page.reload();
+	await expect(lab.locator("[data-lab-seconds]")).toHaveText(/^(59|60) minutes left$/);
+	newest().done.add("find").add("answer");
+	await lab.getByRole("button", { name: "Hand in the exam" }).click();
+	await page
+		.getByRole("alertdialog", { name: "Hand in the exam?" })
+		.getByRole("button", { name: "Hand in the exam" })
+		.click();
+	await expect(async () => {
+		await page.clock.runFor(5000);
+		await expect(lab).toContainText("You passed the exam.", { timeout: 1000 });
+	}).toPass({ timeout: 30_000 });
+	await expect(lab.locator("[data-state]")).toHaveText("Done");
+	await expect(lab.getByRole("button", { name: /exam/ })).toHaveCount(0);
+
+	// One lab moving on by itself leaves the other's clock as it was.
+	await page.goto(new URL(`/courses/${slug}/${pair.id}`, page.url()).href);
+	const start = async (at: number, ready: () => Promise<unknown>) => {
+		await lab.nth(at).getByRole("button", { name: "Start the lab" }).click();
+		await expect(lab.nth(at).locator("[data-lab-phase=preparing]")).toBeVisible();
+		await ready();
+		await expect(async () => {
+			await page.clock.runFor(5000);
+			await expect(lab.nth(at).locator("[data-lab-phase=ready]")).toBeVisible({ timeout: 1000 });
+		}).toPass({ timeout: 30_000 });
+	};
+	await start(0, async () => {});
+	await start(1, () => page.clock.fastForward("30:00"));
+	await expect(lab.nth(1).locator("[data-lab-seconds]")).toHaveText(/^1(19|20) minutes left$/);
+	await expect(lab.nth(0).locator("[data-lab-seconds]")).toHaveText(/^(8[5-9]|90) minutes left$/);
 	await context.close();
 	await api("DELETE", `/courses/${course.id}`);
 });

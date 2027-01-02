@@ -1,0 +1,101 @@
+---
+import type { LabView } from "../../lib/pages";
+import Alert from "../ui/Alert.astro";
+import Badge from "../ui/Badge.astro";
+import Button from "../ui/Button.astro";
+
+/**
+ * A lab's steps on the track: what to do, where the user stands, what the
+ * check said, the hints they opened, and "Check my work" (sent in place, so
+ * the page does not reload). In an exam only what to do: nothing is checked
+ * until it is over.
+ */
+interface Props {
+	lab: LabView;
+	action: string;
+	preview?: boolean;
+	lang?: string | null;
+}
+
+const { lab, action, preview = false, lang } = Astro.props;
+const { t } = Astro.locals;
+const tones = {
+	not_checked: "neutral",
+	passed: "success",
+	failed: "destructive",
+	error: "neutral",
+} as const;
+// Why a step did not pass is read before the button is pressed again: never grey.
+const messages = {
+	not_checked: "text-muted-foreground text-sm",
+	passed: "text-success text-sm",
+	failed: "text-foreground",
+} as const;
+const track = { not_checked: "todo", passed: "done", failed: "started", error: "started" } as const;
+---
+
+<ol class="track" data-lab-steps>
+	{lab.steps.map((step) => (
+		<li data-track={track[step.status]} data-lab-step={step.id}>
+			<div class="flex w-full min-w-0 flex-col gap-3 pb-6">
+				<div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+					<h3 class="text-subheading" lang={lang}>{step.title}</h3>
+					{!lab.run?.exam && (
+						<Badge variant={tones[step.status]} data-step-state>
+							{step.label}
+						</Badge>
+					)}
+				</div>
+				<div class="reading" lang={lang} set:html={step.html} />
+				{step.hints.map((hint, index) => (
+					<div class="border-border border-s-2 ps-4" data-lab-hint>
+						<p class="text-label">{t("labRun.hintNumber", { number: index + 1, count: step.hintCount })}</p>
+						<div class="reading" lang={lang} set:html={hint} />
+					</div>
+				))}
+				{step.message &&
+					(step.status === "error" ? (
+						<Alert variant="error" data-lab-message>{step.message}</Alert>
+					) : (
+						<p
+							class:list={["whitespace-pre-line", messages[step.status]]}
+							data-lab-message
+						>
+							{step.message}
+						</p>
+					))}
+				{step.problem && (
+					<Alert variant="error" role="alert" data-lab-problem>
+						{step.problem}
+					</Alert>
+				)}
+				{step.status !== "passed" && step.canCheck && (
+					<div class="flex flex-wrap items-center gap-3">
+						<form method="post" action={action} data-stay>
+							<input type="hidden" name="activityId" value={lab.id} />
+							<input type="hidden" name="stepId" value={step.id} />
+							{lab.run?.runId && <input type="hidden" name="runId" value={lab.run.runId} />}
+							<Button variant="secondary" type="submit" disabled={step.locked || preview}>
+								{t("lab.checkMyWork")}
+							</Button>
+						</form>
+						{lab.run && !step.locked && step.hints.length < step.hintCount && (
+							<form method="post" action={action} data-stay>
+								<input type="hidden" name="activityId" value={lab.id} />
+								<input type="hidden" name="stepId" value={step.id} />
+								<input type="hidden" name="runId" value={lab.run.runId} />
+								<input type="hidden" name="do" value="lab-hint" />
+								<Button variant="ghost" type="submit" disabled={preview}>
+									{t(step.hints.length > 0 ? "labRun.nextHint" : "labRun.hint")}
+								</Button>
+							</form>
+						)}
+						{step.locked && (
+							<span class="text-muted-foreground text-sm">{t("lab.passStepBefore")}</span>
+						)}
+					</div>
+				)}
+			</div>
+		</li>
+	))}
+</ol>

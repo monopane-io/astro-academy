@@ -1,0 +1,330 @@
+---
+import type { LabRunView } from "../../lib/labs";
+import { timeText } from "../../lib/time-left";
+import Alert from "../ui/Alert.astro";
+import Button from "../ui/Button.astro";
+import Dialog from "../ui/Dialog.astro";
+import TextLink from "../ui/TextLink.astro";
+
+/**
+ * One go at a lab: starting it, the person's place to work, the time left,
+ * and ending it, around the lab's steps (the slot). While the place is being
+ * made, or an exam is being checked, the page is read again every few seconds
+ * and this area replaced once it has moved on; the same when its time is up,
+ * and every minute before that, since more time may be given meanwhile.
+ * The clock here only shows the time: Monopane keeps every limit. Without a
+ * script each button sends its form, and a link looks again.
+ */
+interface Props {
+	id: string;
+	run: LabRunView;
+	action: string;
+	preview?: boolean;
+}
+
+/** From here on the page warns that the time is almost up, in seconds. */
+const ALMOST = 300;
+
+const { id, run, action, preview = false } = Astro.props;
+const { t, lang } = Astro.locals;
+const left = run.secondsLeft;
+const time = left === null ? "" : timeText(left, lang);
+const almost = run.exam ? "labRun.examAlmostUp" : "labRun.almostUp";
+// Written here for the script, which puts the time in.
+const gap = { time: "{time}" };
+const waiting = { preparing: t("labRun.preparing"), checking: t("labRun.checking") };
+const said =
+	run.phase === "start"
+		? (run.outcome?.text ?? "")
+		: run.phase === "ready"
+			? t("labRun.ready")
+			: waiting[run.phase];
+const asks = [
+	...(run.canReset
+		? [
+				{
+					do: "lab-reset",
+					label: t("labRun.reset"),
+					title: t("labRun.resetQuestion"),
+					says: t("labRun.resetSays"),
+				},
+			]
+		: []),
+	...(run.phase === "ready"
+		? [
+				run.exam
+					? {
+							do: "lab-end",
+							label: t("labRun.handIn"),
+							title: t("labRun.handInQuestion"),
+							says: t("labRun.handInSays"),
+						}
+					: {
+							do: "lab-end",
+							label: t("labRun.end"),
+							title: t("labRun.endQuestion"),
+							says: t("labRun.endSays"),
+						},
+			]
+		: []),
+];
+---
+
+<div
+	class="flex flex-col gap-4"
+	data-lab-area={id}
+	data-lab-phase={run.phase}
+	data-lab-state={[run.phase, run.runId, run.endsAt].join(" ")}
+	data-lab-says={said}
+>
+	{
+		run.outcome && (
+			<div class="flex flex-col gap-3" data-lab-outcome>
+				<Alert variant={run.outcome.tone}>{run.outcome.text}</Alert>
+				{run.outcome.areas.length > 0 && (
+					<div>
+						<h3 class="text-subheading">{t("labRun.areas")}</h3>
+						<ul class="mt-2 list-disc ps-5" data-lab-areas>
+							{run.outcome.areas.map((area) => (
+								<li>{area}</li>
+							))}
+						</ul>
+					</div>
+				)}
+			</div>
+		)
+	}
+
+	{run.facts.map((fact) => <p>{fact}</p>)}
+
+	{run.exam && <p class="text-muted-foreground text-sm" data-lab-unsupervised>{t("labRun.unsupervised")}</p>}
+
+	{
+		run.start && (
+			<form method="post" action={action} data-stay>
+				<input type="hidden" name="activityId" value={id} />
+				<input type="hidden" name="do" value="lab-start" />
+				<Button variant="primary" size="lg" type="submit" disabled={preview}>
+					{run.start}
+				</Button>
+			</form>
+		)
+	}
+
+	{
+		(run.phase === "preparing" || run.phase === "checking") && (
+			<>
+				<Alert>{waiting[run.phase]}</Alert>
+				<noscript>
+					<TextLink href={`${action}#${id}`}>{t("labRun.look")}</TextLink>
+				</noscript>
+			</>
+		)
+	}
+
+	{
+		left !== null && (
+			<>
+				<p class="font-medium tabular-nums" data-lab-seconds={left} data-words={t("labRun.left", gap)}>
+					{t("labRun.left", { time })}
+				</p>
+				<div hidden={left > ALMOST} data-lab-almost={ALMOST}>
+					<Alert>
+						<span data-words={t(almost, gap)}>{t(almost, { time })}</span>
+					</Alert>
+				</div>
+			</>
+		)
+	}
+
+	{
+		run.values.length > 0 && (
+			<dl class="grid gap-3">
+				{run.values.map(({ name, value }) => (
+					<div class="flex flex-wrap items-center gap-x-4 gap-y-1">
+						<dt class="w-full text-muted-foreground text-sm sm:w-40">{name}</dt>
+						<dd class="flex min-w-0 flex-1 flex-wrap items-center gap-3">
+							<code class="min-w-0 select-all break-all" translate="no">{value}</code>
+							<Button size="sm" hidden data-lab-copy={value} data-copied={t("labRun.copied")}>
+								<span data-lab-copy-word>{t("labRun.copy")}</span>{" "}
+								<span class="sr-only">{name}</span>
+							</Button>
+						</dd>
+					</div>
+				))}
+			</dl>
+		)
+	}
+
+	{
+		run.url && (
+			<p>
+				<Button variant={run.exam ? "secondary" : "primary"} size="lg" href={run.url} target="_blank" rel="noopener noreferrer">
+					{t("labRun.open")}
+				</Button>
+			</p>
+		)
+	}
+
+	{run.problem && <Alert variant="error" role="alert" data-lab-run-problem>{run.problem}</Alert>}
+
+	<slot />
+
+	{
+		asks.length > 0 && (
+			<div class="flex flex-wrap gap-3">
+				{asks.map((ask) => (
+					<form method="post" action={action} data-stay>
+						<input type="hidden" name="activityId" value={id} />
+						<input type="hidden" name="runId" value={run.runId} />
+						<input type="hidden" name="do" value={ask.do} />
+						<Button
+							variant={run.exam ? "primary" : "secondary"}
+							type="submit"
+							data-dialog-open={`${ask.do}-${id}`}
+						>
+							{ask.label}
+						</Button>
+					</form>
+				))}
+			</div>
+		)
+	}
+	{
+		asks.map((ask) => (
+			<Dialog id={`${ask.do}-${id}`} title={ask.title} alert>
+				{ask.says}
+				<Fragment slot="actions">
+					<form method="dialog">
+						<Button type="submit" class="w-full">
+							{t("deleteAction.cancel")}
+						</Button>
+					</form>
+					<form method="post" action={action} data-stay>
+						<input type="hidden" name="activityId" value={id} />
+						<input type="hidden" name="runId" value={run.runId} />
+						<input type="hidden" name="do" value={ask.do} />
+						<Button variant="primary" type="submit" class="w-full">
+							{ask.label}
+						</Button>
+					</form>
+				</Fragment>
+			</Dialog>
+		))
+	}
+</div>
+<p class="sr-only" role="status" data-lab-said={id}></p>
+
+<script>
+	import { timeText } from "../../lib/time-left";
+
+	/** How often the page is read again while something is awaited. */
+	const EVERY = 4000;
+	/** And while there is only a time to show. */
+	const EVERY_IN_TIME = 60_000;
+	/** When the time left is said to a screen reader, in seconds before the end. */
+	const SAID_AT = [600, 300, 60];
+	let timer: ReturnType<typeof setInterval> | undefined;
+
+	const areas = () => [...document.querySelectorAll<HTMLElement>("[data-lab-area]")];
+	const say = (id: string | undefined, text: string) => {
+		const status = document.querySelector(`[data-lab-said="${id}"]`);
+		if (status) status.textContent = text;
+	};
+
+	function follow() {
+		clearInterval(timer);
+		for (const button of document.querySelectorAll<HTMLElement>("[data-lab-copy]")) {
+			button.hidden = false;
+		}
+		const shown = Date.now();
+		const clocks = areas().flatMap((area) => {
+			const line = area.querySelector<HTMLElement>("[data-lab-seconds]");
+			if (!line) return [];
+			const seconds = Number(line.dataset.labSeconds);
+			return [{ area, line, seconds, before: seconds }];
+		});
+		const waits = areas().some((area) => ["preparing", "checking"].includes(area.dataset.labPhase ?? ""));
+		for (const area of areas()) {
+			// Said once the page stands: starting or handing in was just pressed.
+			if (waits && !clocks.some((clock) => clock.area === area)) {
+				say(area.dataset.labArea, area.dataset.labSays ?? "");
+			}
+		}
+		if (!waits && clocks.length === 0) return;
+		let asked = shown;
+		const tick = () => {
+			let look = waits;
+			for (const clock of clocks) {
+				const { area, line, seconds } = clock;
+				const left = Math.max(0, seconds - (Date.now() - shown) / 1000);
+				const time = timeText(left, document.documentElement.lang);
+				const inWords = (from: HTMLElement | null) => (from?.dataset.words ?? "").replace("{time}", time);
+				line.textContent = inWords(line);
+				const box = area.querySelector<HTMLElement>("[data-lab-almost]");
+				const warning = box?.querySelector<HTMLElement>("[data-words]") ?? null;
+				if (warning) warning.textContent = inWords(warning);
+				if (box) box.hidden = left > Number(box.dataset.labAlmost);
+				if (SAID_AT.some((at) => left <= at && clock.before > at)) {
+					say(area.dataset.labArea, inWords(box?.hidden ? line : warning));
+				}
+				clock.before = left;
+				// Where this clock goes on from when another lab's area is replaced.
+				line.dataset.labSeconds = String(left);
+				if (left === 0) look = true;
+			}
+			if (Date.now() - asked >= (look ? EVERY : EVERY_IN_TIME)) {
+				asked = Date.now();
+				void readAgain();
+			}
+		};
+		timer = setInterval(tick, 1000);
+	}
+
+	/** The page read again: an area that has moved on takes the place of the one here. */
+	async function readAgain() {
+		const here = location.pathname;
+		const page = await fetch(here).catch(() => null);
+		if (!page?.ok || location.pathname !== here) return;
+		const next = new DOMParser().parseFromString(await page.text(), "text/html");
+		let moved = false;
+		for (const area of areas()) {
+			const id = area.dataset.labArea;
+			const now = next.querySelector<HTMLElement>(`[data-lab-area="${id}"]`);
+			if (!now || now.dataset.labState === area.dataset.labState) continue;
+			const focused = area.contains(document.activeElement);
+			area.replaceWith(now);
+			if (focused) {
+				now.tabIndex = -1;
+				now.focus();
+			}
+			const state = now.closest("[data-activity]")?.querySelector("[data-state]");
+			const said = next.getElementById(id ?? "")?.querySelector("[data-state]");
+			if (state && said) state.replaceWith(said);
+			// The same run with another end: how long there is now.
+			const time =
+				now.dataset.labPhase === area.dataset.labPhase && now.querySelector("[data-lab-seconds]");
+			say(id, (time ? time.textContent?.trim() : now.dataset.labSays) ?? "");
+			moved = true;
+		}
+		if (moved) follow();
+	}
+
+	document.addEventListener("click", async (event) => {
+		const button =
+			event.target instanceof Element ? event.target.closest<HTMLElement>("[data-lab-copy]") : null;
+		if (!button) return;
+		try {
+			await navigator.clipboard.writeText(button.dataset.labCopy ?? "");
+		} catch {
+			return;
+		}
+		const word = button.querySelector("[data-lab-copy-word]");
+		if (word) word.textContent = button.dataset.copied ?? "";
+		say(button.closest<HTMLElement>("[data-lab-area]")?.dataset.labArea, button.dataset.copied ?? "");
+	});
+	// A page without the client router has only the first of these.
+	follow();
+	document.addEventListener("astro:page-load", follow);
+	document.addEventListener("astro:before-swap", () => clearInterval(timer));
+</script>

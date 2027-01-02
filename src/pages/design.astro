@@ -20,6 +20,7 @@ import Facts from "../components/blocks/Facts.astro";
 import FeaturedCourse from "../components/blocks/FeaturedCourse.astro";
 import Feed from "../components/blocks/Feed.astro";
 import HandIn from "../components/blocks/HandIn.astro";
+import Lab from "../components/blocks/Lab.astro";
 import LearningRow from "../components/blocks/LearningRow.astro";
 import LessonOutlineList from "../components/blocks/LessonOutlineList.astro";
 import LinkCard from "../components/blocks/LinkCard.astro";
@@ -1035,6 +1036,56 @@ const NOT_REHEARSED = {
 					confirmLabel: "I confirm",
 					confirmed: null,
 					notice: null,
+				}}
+			/>
+		</div>
+	</Section>
+
+	<Section title="A lab under way" description="Ours: LabRun around LabSteps. The person's place with its values to copy, the time left, a hint, a check that did not pass, and starting over or ending it.">
+		<div class="flex max-w-prose flex-col gap-4">
+			<Lab
+				action="#"
+				preview
+				lab={{
+					id: "act_lab",
+					type: "lab",
+					title: "Restore a table",
+					done: false,
+					lang: null,
+					description: null,
+					summary: "0 of 1 steps passed",
+					opens: false,
+					embed: null,
+					problem: null,
+					steps: [
+						{
+							id: "find",
+							title: "Find the backup",
+							html: "<p>Open <strong>Storage</strong> and find last night's backup.</p>",
+							status: "failed",
+							label: "Not passed yet",
+							message: "No backup is chosen yet. Choose one, then check again.",
+							locked: false,
+							problem: null,
+							canCheck: true,
+							hints: ["<p>It is the newest one.</p>"],
+							hintCount: 2,
+						},
+					],
+					run: {
+						exam: false,
+						phase: "ready",
+						runId: "lbr_design",
+						outcome: null,
+						facts: [],
+						start: null,
+						url: "https://example.com/",
+						values: [{ name: "User name", value: "ada-17" }],
+						endsAt: null,
+						secondsLeft: 280,
+						canReset: true,
+						problem: null,
+					},
 				}}
 			/>
 		</div>

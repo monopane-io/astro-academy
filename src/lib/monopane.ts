@@ -1429,7 +1429,10 @@ export async function syncProviderProgress(
 export type LabStepStanding = Pick<
 	SdkLabStepStanding,
 	"stepId" | "title" | "status" | "message" | "attempts" | "locked"
->;
+> & {
+	/** Why there is no answer. `broken`: the person's place cannot be checked as it is. */
+	error?: string | null;
+};
 
 /** Every step of a lab with where the user stands on it, or null when it cannot be read. */
 export async function labStanding(
@@ -1461,10 +1464,11 @@ export async function runLabCheck(
 	enrollmentId: string,
 	activityId: string,
 	stepId: string,
+	runId?: string,
 ): Promise<LabCheckRun> {
 	const result = await sdkRunLabCheck({
 		path: { projectId: project(), enrollmentId, activityId },
-		body: { stepId },
+		body: { stepId, ...(runId ? { runId } : {}) },
 	});
 	const status = result.response?.status ?? 0;
 	if (status === 200 || status === 201) return { ran: true };
@@ -1473,8 +1477,90 @@ export async function runLabCheck(
 	if (status === 429) {
 		return { ran: false, problem: "wait", retryAfter: retryAfter > 0 ? retryAfter : null };
 	}
+	// The page, read again, shows that the run is over.
+	if (code === "RUN_ENDED" || code === "EXAM_RUN") return { ran: true };
 	if (code === "STEP_LOCKED") return { ran: false, problem: "locked", retryAfter: null };
 	return { ran: false, problem: "unavailable", retryAfter: null };
+}
+
+/** One go at a lab: its state, the place to work in, and each step with the hints opened in it. */
+export interface LabRun {
+	id: string;
+	state: "preparing" | "ready" | "checking" | "ended" | "could_not_start";
+	endReason: "ended" | "time_up" | "abandoned" | "removed" | null;
+	error: string | null;
+	mode: "practice" | "exam";
+	attemptBack: "could_not_check" | "given_back" | "started_over" | null;
+	/** How an exam went: this site is told whether the person passed, and the areas to work on. */
+	result: { passed: boolean; areas: string[] } | null;
+	hasEnvironment: boolean;
+	endsAt: string | null;
+	url: string | null;
+	values: { name: string; value: string }[];
+	steps: (LabStepStanding & { hintCount: number; hints: string[] })[];
+}
+
+/** Where a person stands on a lab that is done in runs. */
+export interface LabPlace {
+	hasEnvironment: boolean;
+	run: LabRun | null;
+	exam: {
+		minutes: number;
+		maxAttempts: number | null;
+		attemptsUsed: number;
+		retryAt: string | null;
+		passed: boolean;
+	} | null;
+}
+
+const LAB_RUNS = "/projects/{projectId}/enrollments/{enrollmentId}/activities/{activityId}/runs";
+
+/** The person's newest run of a lab and what an exam leaves them, or null when it cannot be read. */
+export async function labPlace(enrollmentId: string, activityId: string): Promise<LabPlace | null> {
+	// Newer than the SDK this site has.
+	const { data } = await client.get<{ 200: LabPlace }>({
+		security: [{ scheme: "bearer", type: "http" }],
+		url: LAB_RUNS,
+		path: { projectId: project(), enrollmentId, activityId },
+		query: inLanguage(),
+	});
+	return data ?? null;
+}
+
+const LAB_WORK = {
+	start: LAB_RUNS,
+	reset: `${LAB_RUNS}/{runId}/reset`,
+	end: `${LAB_RUNS}/{runId}/end`,
+	hint: `${LAB_RUNS}/{runId}/steps/{stepId}/hints`,
+};
+export type LabWork = keyof typeof LAB_WORK;
+
+/** What the page shows by itself once it is read again: the run is over, or the exam allows no other. */
+const LAB_SHOWN = new Set([
+	"RUN_ENDED",
+	"EXAM_RUN",
+	"EXAM_PASSED",
+	"ATTEMPTS_EXHAUSTED",
+	"EXAM_COOLDOWN",
+	"NO_MORE_HINTS",
+]);
+
+/** Starts a run of a lab, puts its place back, ends it or opens a hint. Null when done, else why not. */
+export async function workLab(
+	work: LabWork,
+	enrollmentId: string,
+	activityId: string,
+	at: { runId: string; stepId: string },
+): Promise<{ retryAfter: number | null } | null> {
+	const { response, error } = await client.post({
+		security: [{ scheme: "bearer", type: "http" }],
+		url: LAB_WORK[work],
+		path: { projectId: project(), enrollmentId, activityId, ...at },
+	});
+	const code = (error as { error?: { code?: string } } | undefined)?.error?.code;
+	if (response?.ok || (code && LAB_SHOWN.has(code))) return null;
+	const retryAfter = Number(response?.headers.get("Retry-After"));
+	return { retryAfter: response?.status === 429 && retryAfter > 0 ? retryAfter : null };
 }
 
 // --- Practice tasks -----------------------------------------------------------

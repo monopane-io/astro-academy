@@ -692,6 +692,70 @@ export default {
 	"labs.finishStepBefore": "Schließen Sie zuerst den Schritt davor ab.",
 	"labs.cannotCheck":
 		"Dieses Übungslabor kann gerade nicht geprüft werden. Versuchen Sie es später erneut.",
+	"labRun.start": "Übungslabor starten",
+	"labRun.startAgain": "Neu starten",
+	"labRun.startExam": "Prüfung starten",
+	"labRun.startExamAgain": "Prüfung erneut ablegen",
+	"labRun.place": "Sie erhalten eine eigene Arbeitsumgebung, die beim Start eingerichtet wird.",
+	"labRun.preparing":
+		"Ihre Arbeitsumgebung wird eingerichtet. Diese Seite geht von selbst weiter, sobald sie bereit ist. Sie können die Seite verlassen und zurückkommen.",
+	"labRun.ready": "Ihre Arbeitsumgebung ist bereit.",
+	"labRun.look": "Erneut nachsehen",
+	"labRun.checking":
+		"Ihre Arbeit wird geprüft. Das Ergebnis erscheint hier von selbst. Sie können die Seite verlassen und zurückkommen.",
+	"labRun.open": "Arbeitsumgebung öffnen",
+	"labRun.copy": "Kopieren",
+	"labRun.copied": "Kopiert",
+	"labRun.left": "Verbleibende Zeit: {time}",
+	"labRun.almostUp":
+		"Verbleibende Zeit: {time}. Danach wird Ihre Arbeitsumgebung entfernt: Schließen Sie ab, woran Sie arbeiten, und lassen Sie es prüfen.",
+	"labRun.examAlmostUp":
+		"Verbleibende Zeit: {time}. Danach wird Ihre Arbeit so geprüft, wie sie ist.",
+	"labRun.reset": "Von vorn beginnen",
+	"labRun.resetQuestion": "Von vorn beginnen?",
+	"labRun.resetSays":
+		"Ihre Arbeitsumgebung wird auf den Anfang zurückgesetzt, und die Arbeit darin geht verloren. Bestandene Schritte bleiben bestanden.",
+	"labRun.resetFailed":
+		"Ihre Arbeitsumgebung konnte nicht zurückgesetzt werden. Versuchen Sie es gleich noch einmal.",
+	"labRun.end": "Übungslabor beenden",
+	"labRun.endQuestion": "Übungslabor beenden?",
+	"labRun.endSays": "Sie können es später wieder von vorn starten.",
+	"labRun.handIn": "Prüfung abgeben",
+	"labRun.handInQuestion": "Prüfung abgeben?",
+	"labRun.handInSays":
+		"Ihre Arbeit wird so geprüft, wie sie jetzt ist, und Sie können danach nicht daran weiterarbeiten.",
+	"labRun.hint": "Hinweis anzeigen",
+	"labRun.nextHint": "Nächsten Hinweis anzeigen",
+	"labRun.hintNumber": "Hinweis {number} von {count}",
+	"labRun.examTime": "Ihre Zeit ab dem Start: {time}.",
+	"labRun.examTimeInPlace": "Ihre Zeit: {time}. Sie läuft, sobald Ihre Arbeitsumgebung bereit ist.",
+	"labRun.examRules":
+		"Es gibt keine Hinweise, und während Sie arbeiten, wird kein Schritt geprüft. Alle Schritte werden geprüft, wenn Sie abgeben oder die Zeit abgelaufen ist.",
+	"labRun.examAttempt": "Dies ist Versuch {attempt} von {max}.",
+	"labRun.unsupervised": "Diese Prüfung wird nicht beaufsichtigt: Niemand sieht Ihnen dabei zu.",
+	"labRun.couldNotStart":
+		"Ihre Arbeitsumgebung konnte nicht eingerichtet werden. Versuchen Sie, neu zu starten.",
+	"labRun.examCouldNotStart":
+		"Ihre Arbeitsumgebung konnte nicht eingerichtet werden. Das zählte nicht als Versuch: Versuchen Sie, neu zu starten.",
+	"labRun.timeUp": "Die Zeit Ihrer Arbeitsumgebung ist abgelaufen, und sie wurde entfernt.",
+	"labRun.abandoned":
+		"Das Übungslabor wurde von selbst beendet, weil einen Tag lang nichts darin getan wurde.",
+	"labRun.examPassed": "Sie haben die Prüfung bestanden.",
+	"labRun.examFailed": "Sie haben die Prüfung dieses Mal nicht bestanden.",
+	"labRun.areas": "Daran können Sie arbeiten",
+	"labRun.notChecked":
+		"Ihre Arbeit konnte nicht geprüft werden. Dieser Versuch zählt deshalb nicht.",
+	"labRun.givenBack": "Dieser Versuch wurde Ihnen zurückgegeben und zählt nicht.",
+	"labRun.noAttempts": {
+		one: "Sie haben Ihren einzigen Versuch genutzt.",
+		other: "Sie haben alle {count} Versuche genutzt.",
+	},
+	"labRun.wait": "Wartezeit bis zum nächsten Versuch: {time}.",
+	"labRun.tooOften": "Das wurde gerade sehr oft gemacht. Wartezeit: {time}.",
+	"labRun.cannotNow": "Das hat gerade nicht geklappt. Versuchen Sie es gleich noch einmal.",
+	"labRun.broken": "In diesem Zustand Ihrer Arbeitsumgebung kann der Schritt nicht geprüft werden.",
+	"labRun.brokenStartOver": "Beginnen Sie von vorn, um sie zurückzusetzen.",
+	"labRun.brokenLabel": "Umgebung zurücksetzen",
 	"practice.done": "Erledigt",
 	"practice.notDone": "Nicht erledigt",
 	"practice.right": "Richtig",

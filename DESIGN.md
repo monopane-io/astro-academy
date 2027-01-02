@@ -603,7 +603,14 @@ hosted elsewhere (a game, a simulation) in a frame with the `sandbox` and
 on a page loaded whole so that only it may frame that address;
 a SCORM package is its title, description and state with one button, Start,
 Resume or Open again, to the page that plays it (below); `Lab`: hands-on work, its steps on the track, each with what to do,
-its state as a Badge, what the check said as plain text, and "Check my work";
+its state as a Badge, what the check said as plain text, and "Check my work".
+One that makes a place to work, has hints or is an exam is done in a run
+(`LabRun`, around the same `LabSteps`): Start, the place with its values to copy, the time left, hints, and
+starting over or ending it, each asked once more in a dialog. Not passed yet is
+text, could not be checked is a red Alert, and a broken place says to start over.
+An exam shows its steps only while it is taken and no state on any of them, says
+before and after that nobody watches, and ends with passed or not and what to
+work on;
 an embedded lab is a frame with the `sandbox` and `allow` of
 `src/lib/labs.ts`, on a page loaded whole so that only it may frame the lab's
 address; `Practice`: a task done elsewhere on the site and graded by the

@@ -68,11 +68,14 @@ import {
 import type { MessageKey, Translate, Words } from "./i18n";
 import {
 	type LabEmbed,
+	type LabRunView,
 	type StepStatus,
 	checkProblemText,
+	doneInRuns,
 	isEmbeddedLab,
 	isUnknownLab,
 	labEmbed,
+	labRunView,
 	labSteps,
 	opensAtProvider,
 	stepLabel,
@@ -118,7 +121,9 @@ import {
 	type Enrollment,
 	type EnrollmentProgress,
 	type EnrollmentWithProgress,
+	type LabPlace,
 	type LabStepStanding,
+	type LabWork,
 	type Leaderboard,
 	type LearningPlan,
 	type Lesson,
@@ -174,6 +179,7 @@ import {
 	isSequential,
 	issueCredential,
 	issuePathCredential,
+	labPlace,
 	labStanding,
 	latestPracticeResult,
 	launchActivity,
@@ -237,6 +243,7 @@ import {
 	userSessions,
 	userWithToken,
 	verify,
+	workLab,
 } from "./monopane";
 import type { BoughtCode, HandIn, Observations } from "./monopane";
 import {
@@ -310,6 +317,7 @@ import {
 	sessionTalk,
 } from "./taught-session";
 import { renderText } from "./text";
+import { timeText } from "./time-left";
 import {
 	type TutorProblem,
 	type TutorView,
@@ -2446,6 +2454,11 @@ export interface LabStepView {
 	locked: boolean;
 	/** Why pressing "Check my work" on it just now checked nothing. */
 	problem: string | null;
+	/** Whether the button that checks it is shown. */
+	canCheck: boolean;
+	/** The hints opened in this run, as safe HTML, of how many. */
+	hints: string[];
+	hintCount: number;
 }
 
 export interface LabView extends ActivityBase {
@@ -2461,6 +2474,16 @@ export interface LabView extends ActivityBase {
 	embed: LabEmbed | null;
 	/** Why the lab cannot be shown, in words for the user. */
 	problem: string | null;
+	/** The run of a lab that makes a place, has hints or is an exam; null for any other. */
+	run: LabRunView | null;
+}
+
+/** What is read of a lab checked step by step. */
+interface LabState {
+	checks: { steps: LabStepStanding[]; completed: boolean } | null;
+	place: LabPlace | null;
+	/** The course is over: no run is started in it. */
+	closed: boolean;
 }
 
 export interface PracticeView extends ActivityBase {
@@ -2614,7 +2637,15 @@ interface PracticeState {
 	result: AssessmentResult | null | undefined;
 }
 
-/** Pressing "Check my work" checked nothing: on which step, and why. */
+/** What a form of a lab's run asks for, by its `do`. */
+const LAB_FORMS: Record<string, LabWork | undefined> = {
+	"lab-start": "start",
+	"lab-reset": "reset",
+	"lab-end": "end",
+	"lab-hint": "hint",
+};
+
+/** What was pressed in a lab did nothing: on which step ("" for the lab itself), and why. */
 interface CheckRefused {
 	activityId: string;
 	stepId: string;
@@ -2684,7 +2715,7 @@ export function activityView(
 	given: Map<string, string[]>,
 	quizzes: Map<string, { attempt: QuizAttempt } | QuizRefusal>,
 	stale: string | null,
-	labs: Map<string, { steps: LabStepStanding[]; completed: boolean } | null>,
+	labs: Map<string, LabState>,
 	refused: CheckRefused | null,
 	practices: Map<string, PracticeState>,
 	acknowledgements: { confirmed: Map<string, string | null>; changed: string | null } = {
@@ -2878,6 +2909,7 @@ export function activityView(
 				opens: true,
 				embed: null,
 				problem: providerProblems.has(activity.id) ? t("lessonPage.labUnavailable") : null,
+				run: null,
 			};
 		}
 		if (isEmbeddedLab(config)) {
@@ -2891,6 +2923,7 @@ export function activityView(
 				opens: false,
 				embed,
 				problem: embed ? null : t("lessonPage.labUnavailable"),
+				run: null,
 			};
 		}
 		if (isUnknownLab(config)) {
@@ -2903,37 +2936,61 @@ export function activityView(
 				opens: false,
 				embed: null,
 				problem: t("lessonPage.labNotHere"),
+				run: null,
 			};
 		}
-		const standing = labs.get(activity.id);
-		const byStep = new Map(standing?.steps.map((step) => [step.stepId, step]) ?? []);
-		const steps = labSteps(config).map((step): LabStepView => {
+		const state = labs.get(activity.id);
+		const place = state?.place ?? null;
+		const inRuns = doneInRuns(config, place);
+		// Whether it makes a place is in `place` alone, so without it nothing is known.
+		const unread = !preview && !(place && (inRuns || state?.checks));
+		const said = refused?.activityId === activity.id ? refused : null;
+		const run =
+			inRuns && !unread
+				? labRunView(config, place, words, {
+						problem: said && !said.stepId ? said.text : null,
+						closed: state?.closed,
+					})
+				: null;
+		const exam = run?.exam ?? false;
+		const standings = inRuns
+			? exam || place?.run?.mode === "exam"
+				? []
+				: (place?.run?.steps ?? [])
+			: (state?.checks?.steps ?? []);
+		const byStep = new Map(standings.map((step) => [step.stepId, step]));
+		// What an exam asks is shown while it is taken, and no step's state then or after.
+		const shown = preview || (inRuns ? run && (!exam || run.phase === "ready") : true);
+		const steps = (shown ? labSteps(config) : []).map((step): LabStepView => {
 			const found = byStep.get(step.id);
-			const status = found?.status ?? "not_checked";
+			const hints = found && "hints" in found ? (found.hints as string[]) : [];
 			return {
 				id: step.id,
 				title: step.title,
 				html: renderText(step.instructions, t),
-				status,
-				label: stepLabel(status, t),
-				message: stepMessage(found, t),
+				status: found?.status ?? "not_checked",
+				label: stepLabel(found, t),
+				message: stepMessage(found, t, run?.canReset),
 				locked: found?.locked ?? false,
-				problem:
-					refused?.activityId === activity.id && refused.stepId === step.id ? refused.text : null,
+				problem: said?.stepId === step.id ? said.text : null,
+				canCheck: !run || (!exam && run.phase === "ready"),
+				hints: hints.map((hint) => renderText(hint, t)),
+				hintCount: exam ? 0 : step.hintCount,
 			};
 		});
 		const passed = steps.filter((step) => step.status === "passed").length;
 		return {
 			...base,
 			// Done when Monopane says so: its progress, or every step passed just now.
-			done: base.done || standing?.completed === true,
+			done: base.done || state?.checks?.completed === true || place?.exam?.passed === true,
 			type: "lab",
 			description,
 			steps,
-			summary: t("lessonPage.labPassed", { passed, count: steps.length }),
+			summary: exam || unread ? null : t("lessonPage.labPassed", { passed, count: steps.length }),
 			opens: false,
 			embed: null,
-			problem: standing || preview ? null : t("lessonPage.labUnread"),
+			problem: unread ? t("lessonPage.labUnread") : null,
+			run,
 		};
 	}
 	if (activity.type === "practice") {
@@ -3126,14 +3183,17 @@ export async function lessonPage(context: PageContext): Promise<PageResult<Lesso
 		Promise.all([
 			Promise.all(
 				ofType("lab")
-					.filter(({ config }) => !isEmbeddedLab(config) && !opensAtProvider(config))
-					.map(
-						async (activity) =>
-							[
-								activity.id,
-								await labStanding(enrollmentId, activity.id).catch(() => null),
-							] as const,
-					),
+					.filter(
+						({ config }) =>
+							!isEmbeddedLab(config) && !opensAtProvider(config) && !isUnknownLab(config),
+					)
+					.map(async ({ id }) => {
+						const [checks, place] = await Promise.all([
+							labStanding(enrollmentId, id).catch(() => null),
+							labPlace(enrollmentId, id).catch(() => null),
+						]);
+						return [id, { checks, place, closed: enrollment.status !== "active" }] as const;
+					}),
 			),
 			Promise.all(
 				ofType("practice").map(
@@ -3347,11 +3407,26 @@ export async function lessonPage(context: PageContext): Promise<PageResult<Lesso
 		} else if (activity.type === "lab" && !opensAtProvider(activity.config)) {
 			// "Check my work": Monopane asks the project's backend, and the page
 			// shows what it said. Nothing here can mark a lab done.
-			const stepId = form.get("stepId");
-			if (typeof stepId !== "string") return notFound(context);
-			const run = await runLabCheck(enrollment.id, activity.id, stepId);
-			if (run.ran) return respond(context.redirect(`${here}#${activity.id}`, 303));
-			refused = { activityId: activity.id, stepId, text: checkProblemText(run, context.locals.t) };
+			const stepId = String(form.get("stepId") ?? "");
+			const runId = String(form.get("runId") ?? "");
+			const work = LAB_FORMS[String(form.get("do"))];
+			if (!work && !stepId) return notFound(context);
+			const { t, lang } = context.locals;
+			let text: string | null = null;
+			if (work) {
+				// Starting a run, putting its place back, ending it, or a hint.
+				const refusal = await workLab(work, enrollment.id, activity.id, { runId, stepId });
+				if (refusal) {
+					text = refusal.retryAfter
+						? t("labRun.tooOften", { time: timeText(refusal.retryAfter, lang) })
+						: t("labRun.cannotNow");
+				}
+			} else {
+				const run = await runLabCheck(enrollment.id, activity.id, stepId, runId || undefined);
+				if (!run.ran) text = checkProblemText(run, t);
+			}
+			if (text === null) return respond(context.redirect(`${here}#${activity.id}`, 303));
+			refused = { activityId: activity.id, stepId, text };
 		} else if (activity.type === "provider" || activity.type === "lab") {
 			// "Start the course" or "Open the lab": a link to the provider that works
 			// once, asked for now. The form opens in a new window, which goes on

@@ -693,6 +693,68 @@ export default {
 	"labs.finishStepBefore": "Terminez d’abord l’étape précédente.",
 	"labs.cannotCheck":
 		"Cet atelier pratique ne peut pas être vérifié pour le moment. Réessayez plus tard.",
+	"labRun.start": "Commencer l’atelier",
+	"labRun.startAgain": "Recommencer",
+	"labRun.startExam": "Commencer l’examen",
+	"labRun.startExamAgain": "Repasser l’examen",
+	"labRun.place": "Vous recevez un espace de travail à vous, préparé quand vous commencez.",
+	"labRun.preparing":
+		"Votre espace se prépare. Cette page continue d’elle-même quand il est prêt. Vous pouvez la quitter et y revenir.",
+	"labRun.ready": "Votre espace est prêt.",
+	"labRun.look": "Regarder à nouveau",
+	"labRun.checking":
+		"Votre travail est en cours de vérification. Le résultat s’affiche ici de lui-même. Vous pouvez quitter cette page et y revenir.",
+	"labRun.open": "Ouvrir votre espace",
+	"labRun.copy": "Copier",
+	"labRun.copied": "Copié",
+	"labRun.left": "Temps restant : {time}",
+	"labRun.almostUp":
+		"Temps restant : {time}. Votre espace sera ensuite supprimé : terminez ce que vous faites et vérifiez-le.",
+	"labRun.examAlmostUp": "Temps restant : {time}. Votre travail sera ensuite vérifié tel quel.",
+	"labRun.reset": "Repartir de zéro",
+	"labRun.resetQuestion": "Repartir de zéro ?",
+	"labRun.resetSays":
+		"Votre espace revient à son état de départ et le travail qu’il contient est perdu. Les étapes réussies restent réussies.",
+	"labRun.resetFailed":
+		"Votre espace n’a pas pu être remis à son état de départ. Réessayez dans un instant.",
+	"labRun.end": "Terminer l’atelier",
+	"labRun.endQuestion": "Terminer l’atelier ?",
+	"labRun.endSays": "Vous pourrez le recommencer plus tard, depuis le début.",
+	"labRun.handIn": "Rendre l’examen",
+	"labRun.handInQuestion": "Rendre l’examen ?",
+	"labRun.handInSays":
+		"Votre travail est vérifié tel qu’il est maintenant, et vous ne pourrez plus le continuer.",
+	"labRun.hint": "Voir un indice",
+	"labRun.nextHint": "Voir l’indice suivant",
+	"labRun.hintNumber": "Indice {number} sur {count}",
+	"labRun.examTime": "Temps accordé : {time}, à partir du moment où vous commencez.",
+	"labRun.examTimeInPlace":
+		"Temps accordé : {time}. Le décompte commence quand votre espace est prêt.",
+	"labRun.examRules":
+		"Il n’y a pas d’indices et aucune étape n’est vérifiée pendant que vous travaillez. Toutes les étapes sont vérifiées quand vous rendez l’examen ou quand le temps est écoulé.",
+	"labRun.examAttempt": "C’est la tentative {attempt} sur {max}.",
+	"labRun.unsupervised": "Cet examen n’est pas surveillé : personne ne vous observe.",
+	"labRun.couldNotStart": "Votre espace n’a pas pu être préparé. Essayez de recommencer.",
+	"labRun.examCouldNotStart":
+		"Votre espace n’a pas pu être préparé. Cela n’a pas compté comme une tentative : essayez de recommencer.",
+	"labRun.timeUp": "Le temps de votre espace est écoulé et il a été supprimé.",
+	"labRun.abandoned":
+		"L’atelier s’est terminé de lui-même, car rien n’y a été fait pendant une journée.",
+	"labRun.examPassed": "Vous avez réussi l’examen.",
+	"labRun.examFailed": "Vous n’avez pas réussi l’examen cette fois-ci.",
+	"labRun.areas": "À travailler",
+	"labRun.notChecked": "Votre travail n’a pas pu être vérifié : cette tentative ne compte pas.",
+	"labRun.givenBack": "Cette tentative vous a été rendue : elle ne compte pas.",
+	"labRun.noAttempts": {
+		one: "Vous avez utilisé votre seule tentative.",
+		other: "Vous avez utilisé vos {count} tentatives.",
+	},
+	"labRun.wait": "Vous pourrez repasser l’examen dans {time}.",
+	"labRun.tooOften": "Vous l’avez fait beaucoup de fois. Réessayez dans {time}.",
+	"labRun.cannotNow": "Cela n’a pas fonctionné. Réessayez dans un instant.",
+	"labRun.broken": "Votre espace est dans un état où cette étape ne peut pas être vérifiée.",
+	"labRun.brokenStartOver": "Repartez de zéro pour le remettre en état.",
+	"labRun.brokenLabel": "Espace à remettre en état",
 	"practice.done": "Terminé",
 	"practice.notDone": "Non terminé",
 	"practice.right": "Juste",
