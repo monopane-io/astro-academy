@@ -779,6 +779,10 @@ export default {
 	"handIn.filesHint":
 		"Hasta {most} archivos, {total} MB en total: imágenes PNG, JPEG, GIF, WebP o AVIF de hasta 10 MB cada una, o PDF.",
 	"handIn.replaces": "Entregar de nuevo reemplaza el trabajo pendiente de calificar.",
+	"handIn.aiBefore":
+		"Una IA sugiere puntuaciones a la persona que califica tu trabajo. Esa persona decide el resultado.",
+	"handIn.aiAfter":
+		"Una IA leyó este trabajo y sugirió puntuaciones. Una persona decidió el resultado.",
 	"handIn.submit": "Entregar",
 	"handIn.submitAgain": "Entregar de nuevo",
 	"handIn.earlier": "Entregas anteriores",

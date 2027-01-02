@@ -2519,6 +2519,8 @@ export interface HandInView extends ActivityBase {
 	refusal: string | null;
 	/** What fills the box: what was typed before a refusal, or the last answer after a grade that did not pass. */
 	typed: string;
+	/** What to know before handing in: that AI suggests scores to whoever grades it. Null when it does not. */
+	aiNote: string | null;
 }
 
 export interface AcknowledgementView extends ActivityBase {
@@ -3051,6 +3053,10 @@ export function activityView(
 			refusal: refused?.text ?? null,
 			// After a refusal, what was typed; after a grade that did not pass, the last answer to revise.
 			typed: refused?.typed ?? (latest?.status === "not_passed" ? (latest.text ?? "") : ""),
+			aiNote:
+				config.aiSuggestions === true && config.purpose !== "practice"
+					? t("handIn.aiBefore")
+					: null,
 		};
 	}
 	// Work someone watches and signs by a link.

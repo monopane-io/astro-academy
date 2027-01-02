@@ -60,6 +60,8 @@ export interface HandInEntry {
 	files: { name: string; href: string }[];
 	/** Once graded: whether it passed, the headline, "7 of 10 points", the feedback. */
 	grade: { passed: boolean; headline: string; points: string | null; note: string } | null;
+	/** That AI read graded work and suggested scores, and a person decided. */
+	aiNote: string | null;
 }
 
 const STATES: Record<HandIn["status"], MessageKey> = {
@@ -67,6 +69,8 @@ const STATES: Record<HandIn["status"], MessageKey> = {
 	passed: "handIn.passed",
 	not_passed: "handIn.notPassed",
 	replaced: "handIn.replaced",
+	// Practice AI gave its feedback on, which a site other than this one asked for.
+	done: "activity.done",
 };
 
 /** One hand-in as the lesson shows it; `base` is the lesson's address. */
@@ -104,6 +108,7 @@ export function handInEntry(
 					note: result.note ?? "",
 				}
 			: null,
+		aiNote: result && item.ai?.use === "counts" && item.ai.readAt ? t("handIn.aiAfter") : null,
 	};
 }
 

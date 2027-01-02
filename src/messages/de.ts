@@ -793,6 +793,10 @@ export default {
 	"handIn.filesHint":
 		"Bis zu {most} Dateien, zusammen {total} MB: Bilder als PNG, JPEG, GIF, WebP oder AVIF bis je 10 MB oder PDFs.",
 	"handIn.replaces": "Eine neue Abgabe ersetzt die Arbeit, die noch auf Bewertung wartet.",
+	"handIn.aiBefore":
+		"Eine KI schlägt der Person, die deine Arbeit bewertet, Punkte vor. Über das Ergebnis entscheidet diese Person.",
+	"handIn.aiAfter":
+		"Eine KI hat diese Arbeit gelesen und Punkte vorgeschlagen. Über das Ergebnis hat ein Mensch entschieden.",
 	"handIn.submit": "Abgeben",
 	"handIn.submitAgain": "Erneut abgeben",
 	"handIn.earlier": "Frühere Abgaben",

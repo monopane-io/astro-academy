@@ -50,6 +50,18 @@ describe("a hand-in on the lesson", () => {
 		});
 	});
 
+	it("says that AI suggested scores once it read graded work, and not before", () => {
+		const noteOf = (ai: HandIn["ai"], over: Partial<HandIn> = {}) =>
+			handInEntry({ ...graded, ...over, ai }, 10, "/courses/a/lsn_1", ENGLISH).aiNote;
+		const read = { use: "counts", readAt: "2026-12-06T09:30:00Z" } as const;
+		expect(noteOf(read)).toBe(
+			"AI read this work and suggested scores. A person decided the result.",
+		);
+		expect(noteOf({ use: "counts", readAt: null })).toBeNull();
+		expect(noteOf(read, { status: "waiting", result: null })).toBeNull();
+		expect(noteOf(undefined)).toBeNull();
+	});
+
 	it("says what passes when the work did not", () => {
 		const entry = handInEntry(graded, 10, "/courses/a/lsn_1", ENGLISH, 7);
 		expect(entry.grade?.points).toBe("5 of 10 points, 7 to pass");
@@ -201,6 +213,8 @@ describe("a hand-in's settings in the course editor", () => {
 				{
 					instructions: "Old",
 					scoringGuideId: "sgd_1",
+					purpose: "practice",
+					aiSuggestions: true,
 				},
 			),
 		).toEqual({
@@ -208,6 +222,8 @@ describe("a hand-in's settings in the course editor", () => {
 			text: true,
 			files: true,
 			scoringGuideId: "sgd_1",
+			purpose: "practice",
+			aiSuggestions: true,
 			reviewers: [],
 		});
 	});

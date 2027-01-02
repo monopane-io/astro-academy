@@ -2149,7 +2149,13 @@ export function handInSettings(
 		text: allows !== "files",
 		files: allows !== "text",
 		...(byGuide(before)
-			? { scoringGuideId: before.scoringGuideId }
+			? {
+					scoringGuideId: before.scoringGuideId,
+					// Set over the API until this page has them (#1454).
+					...(before.purpose !== undefined && { purpose: before.purpose }),
+					...(before.aiSuggestions !== undefined && { aiSuggestions: before.aiSuggestions }),
+					...(before.grading !== undefined && { grading: before.grading }),
+				}
 			: maxScore !== undefined
 				? { maxScore, passMark }
 				: {}),

@@ -1616,7 +1616,7 @@ export interface HandIn {
 	activityId: string;
 	userId: string;
 	number: number;
-	status: "waiting" | "passed" | "not_passed" | "replaced";
+	status: "waiting" | "passed" | "not_passed" | "done" | "replaced";
 	text: string | null;
 	files: HandInFile[];
 	/** The grade, once graded: `score` is the points over the most, the feedback is `note`. */
@@ -1628,6 +1628,8 @@ export interface HandIn {
 	} | null;
 	gradedAt: string | null;
 	handedInAt: string;
+	/** What AI does with the work, when it does something: whom it is for, and when it read it. */
+	ai?: { use: "practice" | "counts"; readAt: string | null };
 }
 
 /** This enrollment's hand-ins for an activity, newest first; undefined when they cannot be read now. */
@@ -1644,7 +1646,7 @@ export async function listHandIns(
 
 /** A user's hand-ins that wait, were passed or were not, across their courses (`analytics:read`). */
 export async function listUserHandIns(userId: string): Promise<HandIn[]> {
-	const read = (status: HandIn["status"]) =>
+	const read = (status: Exclude<HandIn["status"], "done" | "replaced">) =>
 		all(async (cursor) => {
 			const result = await listProjectHandIns({
 				path: { projectId: project() },

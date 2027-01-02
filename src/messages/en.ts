@@ -759,6 +759,9 @@ export default {
 	"handIn.filesHint":
 		"Up to {most} files, {total} MB together: PNG, JPEG, GIF, WebP or AVIF pictures up to 10 MB each, or PDFs.",
 	"handIn.replaces": "Handing in again replaces the work waiting to be graded.",
+	"handIn.aiBefore":
+		"AI suggests scores to the person who grades your work. That person decides the result.",
+	"handIn.aiAfter": "AI read this work and suggested scores. A person decided the result.",
 	"handIn.submit": "Hand in",
 	"handIn.submitAgain": "Hand in again",
 	"handIn.earlier": "Earlier",

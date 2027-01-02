@@ -28,7 +28,7 @@ import { plainReference } from "./plain-words";
 
 export const GRADING_PATH = "/admin/grading";
 
-type Status = "waiting" | "passed" | "not_passed" | "replaced";
+type Status = "waiting" | "passed" | "not_passed" | "done" | "replaced";
 
 interface ApiHandIn {
 	id: string;
@@ -72,6 +72,7 @@ export const STATUS_LABELS: Record<Status, string> = {
 	waiting: "Waiting",
 	passed: "Passed",
 	not_passed: "Not passed",
+	done: "Done",
 	replaced: "Replaced",
 };
 
@@ -79,6 +80,7 @@ export const STATUS_TONES = {
 	waiting: "primary",
 	passed: "success",
 	not_passed: "destructive",
+	done: "neutral",
 	replaced: "neutral",
 } as const;
 

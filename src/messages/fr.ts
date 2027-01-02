@@ -792,6 +792,10 @@ export default {
 	"handIn.filesHint":
 		"Jusqu’à {most} fichiers, {total} Mo en tout : des images PNG, JPEG, GIF, WebP ou AVIF de 10 Mo chacune au plus, ou des PDF.",
 	"handIn.replaces": "Rendre à nouveau remplace le travail en attente de correction.",
+	"handIn.aiBefore":
+		"Une IA suggère des notes à la personne qui corrige votre travail. C’est cette personne qui décide du résultat.",
+	"handIn.aiAfter":
+		"Une IA a lu ce travail et suggéré des notes. Une personne a décidé du résultat.",
 	"handIn.submit": "Rendre",
 	"handIn.submitAgain": "Rendre à nouveau",
 	"handIn.earlier": "Rendus précédents",

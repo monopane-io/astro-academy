@@ -64,6 +64,7 @@ const tone = (entry: HandInEntry) =>
 				<div class="flex flex-col gap-2" data-hand-in-feedback>
 					<h3 class="text-subheading">{t("handIn.feedback")}</h3>
 					<p class="whitespace-pre-line">{latest.grade.note}</p>
+					{latest.aiNote && <p class="text-muted-foreground text-sm" data-hand-in-ai="after">{latest.aiNote}</p>}
 				</div>
 			)}
 			<Fragment>
@@ -117,6 +118,7 @@ const tone = (entry: HandInEntry) =>
 				/>
 			)}
 			{latest?.status === "waiting" && <p class="text-muted-foreground text-sm">{t("handIn.replaces")}</p>}
+			{handIn.aiNote && <p class="text-muted-foreground text-sm" data-hand-in-ai="before">{handIn.aiNote}</p>}
 			<div>
 				<Button variant="secondary" size="lg" type="submit" disabled={preview} data-hand-in-submit>
 					{latest ? t("handIn.submitAgain") : t("handIn.submit")}
