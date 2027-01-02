@@ -841,6 +841,8 @@ function waitingText(
 // --- Home -------------------------------------------------------------------
 
 export interface HomePage {
+	/** The user's required training could not be read: said in one line. */
+	requiredUnread: boolean;
 	/** The topic the catalogue is narrowed to, if any. */
 	tag: string | null;
 	/** Every topic, for the filter. Empty when no course has one. */
@@ -1044,6 +1046,7 @@ export async function homePage(context: PageContext): Promise<PageResult<HomePag
 	return page({
 		tag,
 		catalog: features.catalog,
+		requiredUnread: assignments === null,
 		path: cards.map((card) => ({
 			title: card.title,
 			href: card.href,
@@ -1286,6 +1289,20 @@ async function findPathEnrollment(userId: string, pathId: string): Promise<PathE
 }
 
 /**
+ * With learning paths off nobody browses them: a path's pages open only for a
+ * signed-in user it is required of, or who is enrolled in it (an assignment
+ * is no longer open once the path is completed).
+ */
+async function hiddenPath(context: PageContext, pathId: string): Promise<boolean> {
+	const { user, settings } = context.locals;
+	if (settings.features.paths) return false;
+	if (!user) return true;
+	if (await findPathEnrollment(user.userId, pathId)) return false;
+	const assignments = await listMyAssignments(user.userId);
+	return !openAssignments(assignments).some((a) => a.pathId === pathId);
+}
+
+/**
  * GET shows the path. POST enrols the user (after sign-in) in it and its
  * courses; for a path sold as one, it sends them to pay instead, and they
  * come back here enrolled in it and its courses.
@@ -1293,9 +1310,8 @@ async function findPathEnrollment(userId: string, pathId: string): Promise<PathE
 export async function pathPage(context: PageContext): Promise<PageResult<PathPage>> {
 	const { user } = context.locals;
 	const { features } = context.locals.settings;
-	if (!features.paths) return notFound(context);
 	const path = await getPublishedPath(context.params.slug ?? "");
-	if (!path) return notFound(context);
+	if (!path || (await hiddenPath(context, path.id))) return notFound(context);
 	const here = pathHref(path);
 	const paidFor = isPaid(path);
 	// A path enrollment a refund or a subscription's end dropped is not theirs any more.
@@ -1522,9 +1538,8 @@ export async function pathCompletePage(
 	context: PageContext,
 ): Promise<PageResult<PathCompletePage>> {
 	const { user } = context.locals;
-	if (!context.locals.settings.features.paths) return notFound(context);
 	const path = await getPublishedPath(context.params.slug ?? "");
-	if (!path) return notFound(context);
+	if (!path || (await hiddenPath(context, path.id))) return notFound(context);
 	const here = pathHref(path);
 	if (!user) return respond(context.redirect(signInUrl(`${here}/complete`)));
 
@@ -3915,6 +3930,8 @@ export interface ComingSession {
 export interface MyLearningPage {
 	/** The academy's required training still to do, overdue first, then soonest due. */
 	training: TrainingItem[];
+	/** The required training could not be read: said in one line. */
+	requiredUnread: boolean;
 	/** The live sessions the user registered for, soonest first. */
 	comingUp: ComingSession[];
 	/** The learning paths the user is enrolled in. */
@@ -3985,7 +4002,7 @@ export async function myLearningPage(context: PageContext): Promise<PageResult<M
 		listPublishedCourses(),
 		withPaths ? listPathEnrollments(user.userId) : Promise.resolve([]),
 		withPaths ? listPublishedPaths() : Promise.resolve([]),
-		listMyAssignments(user.userId).catch((): Assignment[] => []),
+		assignmentsOf(user.userId),
 		managesSomeone(user.userId),
 		pointsSettings?.enabled ? getMyPoints(user.userId).catch(() => null) : null,
 		context.locals.settings.features.accessCodes
@@ -4073,7 +4090,12 @@ export async function myLearningPage(context: PageContext): Promise<PageResult<M
 		];
 	});
 
-	const training = trainingItems(assignments, courses, paths, items, context.locals);
+	// With paths off, a required one is still shown: they are read only for that.
+	const requiredPaths =
+		!withPaths && openAssignments(assignments).some((a) => a.pathId)
+			? await listPublishedPaths()
+			: paths;
+	const training = trainingItems(assignments, courses, requiredPaths, items, context.locals);
 	// A required course is listed once, under required training.
 	const required = new Set(training.map((item) => item.href));
 	const courseOf = new Map(courses.map((course) => [course.id, course]));
@@ -4113,6 +4135,7 @@ export async function myLearningPage(context: PageContext): Promise<PageResult<M
 	});
 	return page({
 		training,
+		requiredUnread: assignments === null,
 		comingUp,
 		paths: pathItems,
 		inProgress: items.filter(
@@ -4471,8 +4494,8 @@ function remindedLine(sent: number, skipped: number, t: Translate): string {
 }
 
 /** The required training still to do: what is overdue or expired first, then the soonest due. */
-function openAssignments(assignments: Assignment[]) {
-	const open = assignments.filter(
+function openAssignments(assignments: Assignment[] | null) {
+	const open = (assignments ?? []).filter(
 		(a): a is Assignment & { state: TrainingItem["state"] } =>
 			a.state === "assigned" || a.state === "overdue" || a.state === "expired",
 	);
@@ -4488,13 +4511,13 @@ function requiredText(assignment: Assignment, words: Words): string {
 	});
 }
 
-/** The user's assignments, read with the page's first reads (none when the key may not read them). */
-function assignmentsOf(userId: string | undefined): Promise<Assignment[]> {
-	return userId ? listMyAssignments(userId).catch((): Assignment[] => []) : Promise.resolve([]);
+/** The user's assignments, read with the page's first reads; null when they could not be read. */
+function assignmentsOf(userId: string | undefined): Promise<Assignment[] | null> {
+	return userId ? listMyAssignments(userId).catch(() => null) : Promise.resolve([]);
 }
 
 /** The line for one course, or null when it is not required of the user. */
-function requiredFor(assignments: Assignment[], courseId: string, words: Words) {
+function requiredFor(assignments: Assignment[] | null, courseId: string, words: Words) {
 	const assignment = openAssignments(assignments).find((a) => a.courseId === courseId);
 	return assignment ? requiredText(assignment, words) : null;
 }
@@ -4510,7 +4533,7 @@ const TRAINING_KINDS = {
  * user) is left out, as on the rest of the page.
  */
 function trainingItems(
-	assignments: Assignment[],
+	assignments: Assignment[] | null,
 	courses: Course[],
 	paths: Path[],
 	items: LearningItem[],

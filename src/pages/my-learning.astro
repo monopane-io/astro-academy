@@ -21,6 +21,7 @@ if (response) return response;
 const { training, paths, inProgress, completed, plans } = data;
 const { t } = Astro.locals;
 const empty =
+	!data.requiredUnread &&
 	training.length + paths.length + inProgress.length + completed.length + plans.length === 0;
 // The first thing to do is the page's one primary button; every other action is secondary.
 let primaryLeft = !empty;
@@ -61,6 +62,14 @@ const primary = () => {
 					</form>
 				)}
 			</Section>
+		)
+	}
+
+	{
+		data.requiredUnread && (
+			<p class="mt-6 text-muted-foreground" data-required-unread>
+				{t("required.unread")}
+			</p>
 		)
 	}
 

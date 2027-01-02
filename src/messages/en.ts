@@ -1402,6 +1402,7 @@ export default {
 	},
 	"teamPage.remindedAndNot": "{reminded} {notSent}",
 	"required.line": "Required training. {due}",
+	"required.unread": "Your required training could not be loaded. Try again in a moment.",
 	"trainingItem.renewal": "Renewal",
 	"trainingItem.again": "Required again",
 	"trainingItem.continue": "Continue",

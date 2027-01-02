@@ -38,6 +38,7 @@ const heading = searched
 		</Hero>
 	</HeroArt>
 
+	{data.requiredUnread && <p class="mb-12 text-muted-foreground" data-required-unread>{t("required.unread")}</p>}
 	{data.continuing.length > 0 && <Continue courses={data.continuing} />}
 	{data.plan && <PlanBox {...data.plan} />}
 	{data.featured && <FeaturedCourse course={data.featured} />}

@@ -1472,6 +1472,8 @@ export default {
 	},
 	"teamPage.remindedAndNot": "{reminded} {notSent}",
 	"required.line": "Formation obligatoire. {due}",
+	"required.unread":
+		"Impossible de charger vos formations obligatoires. Réessayez dans un instant.",
 	"trainingItem.renewal": "Renouvellement",
 	"trainingItem.again": "À refaire",
 	"trainingItem.continue": "Continuer",

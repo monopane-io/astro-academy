@@ -1426,6 +1426,8 @@ export default {
 	},
 	"teamPage.remindedAndNot": "{reminded} {notSent}",
 	"required.line": "Treinamento obrigatório. {due}",
+	"required.unread":
+		"Não foi possível carregar seu treinamento obrigatório. Tente novamente em instantes.",
 	"trainingItem.renewal": "Renovação",
 	"trainingItem.again": "Obrigatório de novo",
 	"trainingItem.continue": "Continuar",

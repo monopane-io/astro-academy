@@ -412,7 +412,7 @@ Only published content appears: a course, lesson or activity must be published, 
 
 ### Learning paths
 
-A path is courses taken one after another, with a certificate at the end (`/paths/<slug>`). Each course in it is required or optional, and a path can be taken in order: then a course opens when the required ones before it are completed. Enrolling in a path enrolls the user in its required courses as each one opens; when every required course is completed, the path is too, and its certificate is issued and checked like a course's. Paths are listed under the courses on the home page and on My learning. Make them in the admin area, with the connector, or through the API (`/projects/{projectId}/paths`).
+A path is courses taken one after another, with a certificate at the end (`/paths/<slug>`). Each course in it is required or optional, and a path can be taken in order: then a course opens when the required ones before it are completed. Enrolling in a path enrolls the user in its required courses as each one opens; when every required course is completed, the path is too, and its certificate is issued and checked like a course's. Paths are listed under the courses on the home page and on My learning. With learning paths switched off nobody browses them, but a path required of someone is still on their My learning, and its pages open for them. Make them in the admin area, with the connector, or through the API (`/projects/{projectId}/paths`).
 
 ### Hands-on labs
 

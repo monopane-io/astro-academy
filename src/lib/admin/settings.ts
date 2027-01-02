@@ -150,7 +150,11 @@ export const FEATURES: { name: FeatureName; label: string; hint: string }[] = [
 		label: "Catalogue",
 		hint: "Every published course on the home page and at /courses. Off: people reach a course by its link, or from their own learning.",
 	},
-	{ name: "paths", label: "Learning paths", hint: "Courses taken one after another, at /paths." },
+	{
+		name: "paths",
+		label: "Learning paths",
+		hint: "Courses taken one after another, at /paths. Off: a path required of someone still shows to them.",
+	},
 	{
 		name: "selling",
 		label: "Selling courses",

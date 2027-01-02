@@ -2539,16 +2539,19 @@ export async function playbookFile(enrollmentId: string): Promise<Blob | null> {
 //
 // A course or path the academy requires of a user, with a due date (and, for
 // training that recurs, a renewal), and a statement the user confirms.
-// It is read as the user; when Monopane will not say, none is shown and
-// nothing breaks.
+// It is read as the user; when Monopane will not say, the page says it could
+// not be loaded.
 
-/** The user's current required training; empty when it cannot be read. */
+/** The user's current required training. Throws when it cannot be read, which is not "none". */
 export async function listMyAssignments(userId: string): Promise<Assignment[]> {
 	const result = await listUserAssignments({
 		path: { projectId: project(), userId },
 		query: { limit: 100 },
 	});
-	return result.data?.data ?? [];
+	if (!result.data) {
+		throw new Error(`Monopane answered ${result.response?.status} for a user's assignments.`);
+	}
+	return result.data.data;
 }
 
 /**

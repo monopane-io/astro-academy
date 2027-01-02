@@ -1,8 +1,15 @@
 import { client } from "@monopane/sdk";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { configure, forgetContent } from "../../src/lib/monopane";
-import { type PageContext, continuePage, myLearningPage } from "../../src/lib/pages";
-import { adminPage, list, location, monopane } from "./admin-harness";
+import {
+	type PageContext,
+	continuePage,
+	homePage,
+	myLearningPage,
+	pathCompletePage,
+	pathPage,
+} from "../../src/lib/pages";
+import { adminPage, list, location, monopane, refusal } from "./admin-harness";
 
 /**
  * My learning makes as many requests to Monopane for many courses as for
@@ -159,5 +166,114 @@ describe("My learning", () => {
 		});
 		const result = await continuePage(userPage("/courses/course-1/continue", { slug: "course-1" }));
 		expect(location(result)).toBe("/courses/course-1");
+	});
+});
+
+describe("required training", () => {
+	const path = {
+		id: "pth_1",
+		title: "Safety",
+		slug: "safety",
+		status: "published",
+		sequential: false,
+		courses: [],
+		tags: [],
+	};
+	const assignment = (over: Record<string, unknown>) => ({
+		id: "asg_1",
+		courseId: null,
+		pathId: null,
+		kind: "initial",
+		state: "overdue",
+		dueAt: "2026-12-01T00:00:00Z",
+		...over,
+	});
+	const answers = (assignments: unknown) => ({
+		"GET /users/usr_ann/enrollments": list([
+			{
+				id: "enr_1",
+				courseId: "crs_1",
+				status: "active",
+				enrolledAt: "2026-11-01T00:00:00Z",
+				completedAt: null,
+				progress: { completed: 0, total: 1 },
+			},
+		]),
+		"GET /courses": list([course(1)]),
+		"GET /users/usr_ann/assignments": assignments,
+		"GET /paths": list([path]),
+		"GET /paths/safety": path,
+		"GET /users/usr_ann/path-enrollments": list([]),
+	});
+	const requiredPath = list([assignment({ pathId: "pth_1" })]);
+	const withPaths = (paths: boolean, signedIn = true) => {
+		const context = userPage("/my-learning", { slug: "safety" });
+		const locals = context.locals as unknown as Record<string, unknown>;
+		locals.settings = { features: { paths }, signIn: { emailLink: false } };
+		if (!signedIn) locals.user = null;
+		return context;
+	};
+
+	it("lists a required course, once", async () => {
+		monopane(answers(list([assignment({ courseId: "crs_1" })])));
+		const { data } = await myLearningPage(withPaths(true));
+		expect(data?.training.map((item) => item.title)).toEqual(["Course 1"]);
+		expect(data?.inProgress).toEqual([]);
+		expect(data?.requiredUnread).toBe(false);
+	});
+
+	it("says so when assignments cannot be read, and shows the rest", async () => {
+		for (const failed of [
+			refusal(503, "Unavailable"),
+			refusal(403, "Forbidden"),
+			() => {
+				throw new TypeError("fetch failed");
+			},
+		]) {
+			forgetContent();
+			monopane(answers(failed));
+			const { data } = await myLearningPage(withPaths(true));
+			expect(data?.requiredUnread).toBe(true);
+			expect(data?.training).toEqual([]);
+			expect(data?.inProgress).toHaveLength(1);
+			// The home page, without a course in progress (whose lessons it would read).
+			monopane({ ...answers(failed), "GET /users/usr_ann/enrollments": list([]) });
+			expect((await homePage(withPaths(true))).data?.requiredUnread).toBe(true);
+		}
+	});
+
+	it("shows a required path and opens its pages, with learning paths on or off", async () => {
+		for (const on of [true, false]) {
+			forgetContent();
+			monopane(answers(requiredPath));
+			const { data } = await myLearningPage(withPaths(on));
+			expect(data?.training.map((item) => item.href)).toEqual(["/paths/safety"]);
+			expect((await pathPage(withPaths(on))).data?.path.title).toBe("Safety");
+		}
+	});
+
+	it("reads paths, when they are off, only for a required one", async () => {
+		const calls = monopane(answers(list([assignment({ courseId: "crs_1" })])));
+		await myLearningPage(withPaths(false));
+		expect(calls.some((call) => call.path === "/paths")).toBe(false);
+	});
+
+	it("keeps a path a 404, with them off, for everyone it is not required of", async () => {
+		monopane(answers(list([])));
+		for (const context of [withPaths(false), withPaths(false, false)]) {
+			expect((await pathPage(context)).response?.status).toBe(404);
+			expect((await pathCompletePage(context)).response?.status).toBe(404);
+		}
+	});
+
+	it("opens the completion page, with them off, once the assignment is done", async () => {
+		monopane({
+			...answers(list([assignment({ pathId: "pth_1", state: "completed" })])),
+			"GET /users/usr_ann/path-enrollments": list([
+				{ id: "pen_1", pathId: "pth_1", status: "active", courses: [] },
+			]),
+		});
+		const { data } = await pathCompletePage(withPaths(false));
+		expect(data?.path.title).toBe("Safety");
 	});
 });

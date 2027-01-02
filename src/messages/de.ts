@@ -1480,6 +1480,8 @@ export default {
 	},
 	"teamPage.remindedAndNot": "{reminded} {notSent}",
 	"required.line": "Pflichtschulung. {due}",
+	"required.unread":
+		"Ihre Pflichtschulungen konnten nicht geladen werden. Versuchen Sie es gleich noch einmal.",
 	"trainingItem.renewal": "Auffrischung",
 	"trainingItem.again": "Erneut erforderlich",
 	"trainingItem.continue": "Weiter",
